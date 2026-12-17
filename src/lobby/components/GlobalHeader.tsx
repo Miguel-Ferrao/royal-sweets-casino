@@ -79,9 +79,9 @@ export function GlobalHeader({
   const hasAnyBooster = xpBoostRem > 0 || coinBoostRem > 0;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-amber-300/12 bg-[#0a0f18]/92 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
-        {/* Left: Brand + VIP/XP Bar */}
+    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#111622]/95 backdrop-blur-xl">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[60px] sm:gap-3 sm:px-6">
+        {/* Left: Brand + VIP/XP Progress */}
         <div className="flex min-w-0 items-center gap-3">
           <button
             id="header-brand-btn"
@@ -92,20 +92,20 @@ export function GlobalHeader({
             }}
             className="flex shrink-0 items-center gap-2.5 text-left transition hover:opacity-90"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-600 shadow-lg shadow-amber-500/20 sm:h-10 sm:w-10">
-              <Crown className="h-5 w-5 text-slate-950" strokeWidth={2.5} />
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5B84B]/35 bg-[#161C2C] text-[#E5B84B] sm:h-9 sm:w-9">
+              <Crown className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.2} />
             </div>
-            <div className="hidden xs:block sm:block">
-              <div className="font-display text-sm font-extrabold leading-tight tracking-wide text-amber-50 sm:text-base">
+            <div className="hidden sm:block">
+              <div className="text-sm font-bold leading-none tracking-tight text-white">
                 ROYAL SWEETS
               </div>
-              <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-300/75">
-                Social Casino
+              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#8B95A5]">
+                VIP Social Casino
               </div>
             </div>
           </button>
 
-          {/* Level + XP + VIP Badge (Desktop md+) */}
+          {/* Desktop Level + VIP + XP Bar */}
           <button
             id="header-vip-progress-btn"
             type="button"
@@ -113,44 +113,42 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenVip?.();
             }}
-            className="hidden items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-1.5 text-left transition hover:border-amber-300/35 hover:bg-white/[0.06] lg:flex"
+            className="hidden items-center gap-2.5 rounded-lg border border-white/[0.08] bg-[#161C2C] px-3 py-1.5 text-left transition hover:border-white/[0.16] lg:flex"
             title="Abrir Perfil & VIP"
           >
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300/25 to-amber-500/10 font-display text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/30">
+            <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#E5B84B]/12 text-xs font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
               {level}
             </div>
             <div className="w-36">
               <div className="mb-1 flex items-center justify-between gap-1 text-[10px]">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.2 font-bold uppercase ${vip.badgeBorder} bg-gradient-to-r ${vip.badgeBg} text-amber-100`}
-                >
+                <span className="font-semibold uppercase tracking-wider text-[#E5B84B]">
                   VIP {vip.name}
                 </span>
-                <span className="font-medium text-slate-400">
+                <span className="tabular font-medium text-[#8B95A5]">
                   {xp}/{xpNeeded} XP
                 </span>
               </div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-rose-400 transition-all duration-500"
+                  className="h-full rounded-full bg-[#E5B84B] transition-all duration-500"
                   style={{ width: `${xpPct}%` }}
                 />
               </div>
             </div>
           </button>
 
-          {/* Active Boosters Pills (Desktop xl+) */}
+          {/* Active Boosters (Desktop xl+) */}
           {hasAnyBooster && (
             <div className="hidden items-center gap-1.5 xl:flex">
               {xpBoostRem > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-bold text-cyan-200">
-                  <Zap className="h-3 w-3 text-cyan-300" />
+                <span className="tabular inline-flex items-center gap-1 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[11px] font-semibold text-[#E5B84B]">
+                  <Zap className="h-3 w-3" />
                   XP 2× {formatShortTimer(xpBoostRem)}
                 </span>
               )}
               {coinBoostRem > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
-                  <Coins className="h-3 w-3 text-amber-300" />
+                <span className="tabular inline-flex items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1 text-[11px] font-semibold text-[#10B981]">
+                  <Coins className="h-3 w-3" />
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
               )}
@@ -158,18 +156,15 @@ export function GlobalHeader({
           )}
         </div>
 
-        {/* Right: Dual-Currency Wallet (Coins + 2h Refill, Diamonds) + History + Audio */}
+        {/* Right: Dual-Currency Wallet + History + Audio */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* Coins + Timed Refill */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/25 bg-[#121a28] py-1 pl-2.5 pr-1 shadow-inner sm:gap-2 sm:pl-3">
-            <Coins className="h-4 w-4 shrink-0 text-amber-400" />
+          {/* Unified Wallet Pill */}
+          <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0B0E14] py-1 pl-2.5 pr-1 sm:gap-2 sm:pl-3">
+            <Coins className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
             <div className="pr-0.5">
-              <div className="hidden text-[9px] font-semibold uppercase tracking-wider text-slate-400 sm:block">
-                Moedas
-              </div>
               <div
                 id="header-balance-value"
-                className="font-display text-xs font-bold leading-none text-amber-100 sm:text-sm"
+                className="tabular text-xs font-semibold leading-none text-white sm:text-sm"
               >
                 {formatCoins(balance)}
               </div>
@@ -181,28 +176,28 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenRefill();
               }}
-              className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+              className={`tabular flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition ${
                 refillStatus.canRefill
-                  ? 'btn-candy-gold text-slate-950'
-                  : 'border border-white/10 bg-white/[0.06] text-slate-300 hover:bg-white/12'
+                  ? 'btn-vip-gold'
+                  : 'border border-white/[0.08] bg-[#161C2C] text-[#8B95A5] hover:text-white'
               }`}
               title={
                 refillStatus.canRefill
-                  ? 'Bónus de Recarga Grátis Disponível!'
+                  ? 'Bónus de Recarga Grátis Disponível'
                   : `Próxima recarga em ${formatShortTimer(refillStatus.cooldownRemainingMs)}`
               }
             >
               {refillStatus.canRefill ? (
                 <>
-                  <Gift className="h-3.5 w-3.5" />
+                  <Gift className="h-3 w-3" />
                   <span className="hidden sm:inline">
                     {refillStatus.isEmergency ? 'Resgate' : 'Grátis'}
                   </span>
                 </>
               ) : (
                 <>
-                  <Clock className="h-3 w-3 text-amber-300" />
-                  <span className="font-mono text-[10px]">
+                  <Clock className="h-3 w-3 text-[#E5B84B]" />
+                  <span className="text-[10px]">
                     {formatShortTimer(refillStatus.cooldownRemainingMs)}
                   </span>
                 </>
@@ -213,13 +208,13 @@ export function GlobalHeader({
           {/* Diamonds Pill */}
           <div
             id="header-diamonds-pill"
-            className="flex items-center gap-1.5 rounded-xl border border-cyan-400/25 bg-cyan-950/35 px-2.5 py-1.5 sm:px-3"
-            title="Diamantes — Usa em Boosters, Roda da Fortuna e Missões"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5"
+            title="Diamantes"
           >
-            <Gem className="h-3.5 w-3.5 shrink-0 text-cyan-300 sm:h-4 sm:w-4" />
+            <Gem className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
             <span
               id="header-diamonds-value"
-              className="font-display text-xs font-bold text-cyan-100 sm:text-sm"
+              className="tabular text-xs font-semibold text-white sm:text-sm"
             >
               {diamonds}
             </span>
@@ -233,7 +228,7 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/10"
+            className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-lg"
             title="Histórico de Prémios"
             aria-label="Histórico de Prémios"
           >
@@ -246,30 +241,30 @@ export function GlobalHeader({
               id="header-audio-btn"
               type="button"
               onClick={() => setShowAudioMenu((prev) => !prev)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/10"
+              className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-lg"
               title="Controlos de Áudio"
               aria-label="Controlos de Áudio"
             >
               {audioSettings.muted ? (
-                <VolumeX className="h-4 w-4 text-rose-400" />
+                <VolumeX className="h-4 w-4 text-[#8B95A5]" />
               ) : (
-                <Volume2 className="h-4 w-4 text-emerald-300" />
+                <Volume2 className="h-4 w-4 text-[#10B981]" />
               )}
             </button>
 
             {showAudioMenu && (
-              <div className="glass-panel absolute right-0 mt-2 w-64 rounded-2xl p-4 shadow-2xl">
+              <div className="glass-panel absolute right-0 mt-2 w-64 rounded-xl p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-200">
-                    Áudio (Howler.js)
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    Áudio
                   </span>
                   <button
                     type="button"
                     onClick={() => audioManager.toggleMute()}
-                    className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-semibold transition ${
                       audioSettings.muted
-                        ? 'bg-rose-500/20 text-rose-300'
-                        : 'bg-emerald-500/20 text-emerald-300'
+                        ? 'bg-white/[0.06] text-[#8B95A5]'
+                        : 'bg-[#10B981]/15 text-[#10B981]'
                     }`}
                   >
                     {audioSettings.muted ? 'Sem Som' : 'Ativo'}
@@ -278,9 +273,11 @@ export function GlobalHeader({
 
                 <div className="space-y-3 text-xs">
                   <label className="block">
-                    <div className="mb-1 flex justify-between text-slate-300">
+                    <div className="mb-1 flex justify-between text-[#8B95A5]">
                       <span>Volume Geral</span>
-                      <span>{Math.round(audioSettings.masterVolume * 100)}%</span>
+                      <span className="tabular text-white">
+                        {Math.round(audioSettings.masterVolume * 100)}%
+                      </span>
                     </div>
                     <input
                       type="range"
@@ -291,14 +288,16 @@ export function GlobalHeader({
                       onChange={(e) =>
                         audioManager.setMasterVolume(Number(e.target.value))
                       }
-                      className="w-full accent-amber-400"
+                      className="w-full accent-[#10B981]"
                     />
                   </label>
 
                   <label className="block">
-                    <div className="mb-1 flex justify-between text-slate-300">
-                      <span>Música Ambiente</span>
-                      <span>{Math.round(audioSettings.musicVolume * 100)}%</span>
+                    <div className="mb-1 flex justify-between text-[#8B95A5]">
+                      <span>Música</span>
+                      <span className="tabular text-white">
+                        {Math.round(audioSettings.musicVolume * 100)}%
+                      </span>
                     </div>
                     <input
                       type="range"
@@ -309,14 +308,16 @@ export function GlobalHeader({
                       onChange={(e) =>
                         audioManager.setMusicVolume(Number(e.target.value))
                       }
-                      className="w-full accent-amber-400"
+                      className="w-full accent-[#10B981]"
                     />
                   </label>
 
                   <label className="block">
-                    <div className="mb-1 flex justify-between text-slate-300">
+                    <div className="mb-1 flex justify-between text-[#8B95A5]">
                       <span>Efeitos (SFX)</span>
-                      <span>{Math.round(audioSettings.sfxVolume * 100)}%</span>
+                      <span className="tabular text-white">
+                        {Math.round(audioSettings.sfxVolume * 100)}%
+                      </span>
                     </div>
                     <input
                       type="range"
@@ -327,7 +328,7 @@ export function GlobalHeader({
                       onChange={(e) =>
                         audioManager.setSfxVolume(Number(e.target.value))
                       }
-                      className="w-full accent-amber-400"
+                      className="w-full accent-[#10B981]"
                     />
                   </label>
                 </div>
@@ -337,8 +338,8 @@ export function GlobalHeader({
         </div>
       </div>
 
-      {/* Compact Mobile/Tablet VIP + XP + Active Booster Sub-Bar (< xl) */}
-      <div className="border-t border-white/6 bg-[#0d1320]/90 px-3 py-1.5 lg:hidden">
+      {/* Compact Mobile VIP + XP + Active Booster Sub-Strip (< lg) */}
+      <div className="border-t border-white/[0.06] bg-[#0B0E14]/90 px-3 py-1.5 lg:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
@@ -348,17 +349,15 @@ export function GlobalHeader({
             }}
             className="flex min-w-0 flex-1 items-center gap-2 text-left"
           >
-            <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 font-display text-[11px] font-bold text-amber-300">
+            <span className="tabular rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B]">
               Nv.{level}
             </span>
-            <span
-              className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${vip.badgeBorder} bg-gradient-to-r ${vip.badgeBg} text-amber-100`}
-            >
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
               VIP {vip.name}
             </span>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
               <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-400"
+                className="h-full rounded-full bg-[#E5B84B]"
                 style={{ width: `${xpPct}%` }}
               />
             </div>
@@ -367,13 +366,13 @@ export function GlobalHeader({
           {hasAnyBooster && (
             <div className="flex shrink-0 items-center gap-1">
               {xpBoostRem > 0 && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                <span className="tabular inline-flex items-center gap-0.5 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E5B84B]">
                   <Zap className="h-2.5 w-2.5" />
                   {formatShortTimer(xpBoostRem)}
                 </span>
               )}
               {coinBoostRem > 0 && (
-                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                <span className="tabular inline-flex items-center gap-0.5 rounded bg-[#10B981]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
               )}

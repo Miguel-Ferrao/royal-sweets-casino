@@ -34,6 +34,15 @@ function formatTimer(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+/** Refined dark-luxury alternating roulette palette */
+const LUXURY_SLICE_FILLS = [
+  '#161C2C',
+  '#1E263B',
+  '#23201A',
+  '#152320',
+  '#1C1B2E',
+];
+
 export function FortuneWheelPanel() {
   const diamonds = useWalletStore((s) => s.diamonds);
   const totalXp = useProgressionStore((s) => s.totalXp);
@@ -82,7 +91,7 @@ export function FortuneWheelPanel() {
       setPrizeBanner(
         prep.reason === 'INSUFFICIENT_DIAMONDS'
           ? `Precisas de ${WHEEL_EXTRA_SPIN_DIAMONDS} Diamantes para um giro extra.`
-          : 'O giro grátis de hoje já foi usado!'
+          : 'O giro grátis de hoje já foi usado.'
       );
       return;
     }
@@ -91,7 +100,6 @@ export function FortuneWheelPanel() {
     setPrizeBanner(null);
     audioManager.play('spin_start');
 
-    // Compute exact final angle so chosen slice lands cleanly under top pointer (0 deg / 12 o'clock)
     const sliceCenterAngle = prep.sliceIndex * sliceAngle + sliceAngle / 2;
     const jitter = (Math.random() - 0.5) * (sliceAngle * 0.52);
     const desiredMod = (360 - (sliceCenterAngle + jitter) + 360) % 360;
@@ -122,12 +130,12 @@ export function FortuneWheelPanel() {
         const result = applyFortuneWheelPrize(prep.slice!);
         audioManager.play('free_spins_trigger');
         if (result.coinsAwarded > 0) {
-          setPrizeBanner(`Ganhaste +${formatWholeCoins(result.coinsAwarded)} Moedas!`);
+          setPrizeBanner(`Ganhaste +${formatWholeCoins(result.coinsAwarded)} Moedas.`);
         } else if (result.diamondsAwarded > 0) {
-          setPrizeBanner(`Ganhaste +${result.diamondsAwarded} Diamantes!`);
+          setPrizeBanner(`Ganhaste +${result.diamondsAwarded} Diamantes.`);
         } else if (result.boosterAwarded) {
           setPrizeBanner(
-            `Ganhaste 1× ${BOOSTERS[result.boosterAwarded].name} (guardado no Inventário)!`
+            `Ganhaste 1× ${BOOSTERS[result.boosterAwarded].name} (guardado no Inventário).`
           );
         }
         setSpinning(false);
@@ -140,7 +148,7 @@ export function FortuneWheelPanel() {
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setPrizeBanner(
-        `Bónus Diário resgatado: +${formatWholeCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes!`
+        `Bónus Diário resgatado: +${formatWholeCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes.`
       );
     }
   };
@@ -150,7 +158,7 @@ export function FortuneWheelPanel() {
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setPrizeBanner(
-        `Recarga creditada: +${formatWholeCoins(res.coinsAwarded ?? 0)} Moedas!`
+        `Recarga creditada: +${formatWholeCoins(res.coinsAwarded ?? 0)} Moedas.`
       );
       setNow(Date.now());
     }
@@ -159,50 +167,46 @@ export function FortuneWheelPanel() {
   return (
     <div className="space-y-6">
       {prizeBanner && (
-        <div className="flex items-center justify-between rounded-2xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3 text-sm font-semibold text-emerald-100">
+        <div className="flex items-center justify-between rounded-xl border border-[#10B981]/35 bg-[#161C2C] px-4 py-3 text-xs font-semibold text-[#10B981]">
           <span className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-amber-300" />
+            <Sparkles className="h-4 w-4 text-[#E5B84B]" />
             {prizeBanner}
           </span>
           <button
             type="button"
             onClick={() => setPrizeBanner(null)}
-            className="text-xs text-emerald-200/80 hover:text-white"
+            className="text-xs text-[#8B95A5] hover:text-white"
           >
             Fechar
           </button>
         </div>
       )}
 
-      {/* Top Grid: Animated Fortune Wheel + 2h Timed Refill Card */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Fortune Wheel */}
-        <section className="flex flex-col items-center justify-between rounded-3xl border border-amber-300/20 bg-gradient-to-b from-[#172032] to-[#0f1522] p-6 shadow-2xl lg:col-span-7">
+      {/* Top Grid: Luxury Fortune Wheel + 2h Timed Refill */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <section className="vip-card flex flex-col items-center justify-between rounded-2xl p-6 lg:col-span-7">
           <div className="text-center">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/10 px-3 py-0.5 text-[11px] font-bold uppercase tracking-widest text-amber-300">
-              <Sparkles className="h-3 w-3" />
-              <span>Roda da Fortuna Royal</span>
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5B84B]">
+              Roda da Fortuna Royal
             </div>
-            <h2 className="font-display mt-2 text-2xl font-bold text-white">
-              Gira para Ganhar Moedas, Diamantes & Boosters
+            <h2 className="mt-1 text-xl font-bold tracking-tight text-white">
+              Moedas, Diamantes & Boosters
             </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Prémios de moedas multiplicados pelo teu escalão{' '}
-              <strong className="text-amber-300">
+            <p className="mt-1 text-xs text-[#8B95A5]">
+              Prémios de moedas escalados pelo teu escalão{' '}
+              <span className="font-semibold text-[#E5B84B]">
                 VIP {vip.name} ({vip.rewardMultiplier}×)
-              </strong>
-              .
+              </span>
             </p>
           </div>
 
-          {/* Interactive SVG Wheel */}
           <div className="relative my-6 flex items-center justify-center">
-            {/* Top Golden Pointer */}
-            <div className="pointer-events-none absolute -top-3 left-1/2 z-20 -translate-x-1/2">
-              <div className="h-0 w-0 border-x-[13px] border-t-[24px] border-x-transparent border-t-amber-300 drop-shadow-[0_4px_8px_rgba(0,0,0,0.7)]" />
+            {/* Pointer */}
+            <div className="pointer-events-none absolute -top-2.5 left-1/2 z-20 -translate-x-1/2">
+              <div className="h-0 w-0 border-x-[10px] border-t-[20px] border-x-transparent border-t-[#E5B84B]" />
             </div>
 
-            <div className="relative h-72 w-72 rounded-full border-[6px] border-amber-400/85 bg-[#0b101a] p-1.5 shadow-[0_0_50px_rgba(245,158,11,0.28)] sm:h-80 sm:w-80">
+            <div className="relative h-68 w-68 rounded-full border-2 border-[#E5B84B]/60 bg-[#0B0E14] p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] sm:h-76 sm:w-76">
               <svg
                 ref={wheelRef}
                 viewBox="0 0 320 320"
@@ -220,21 +224,31 @@ export function FortuneWheelPanel() {
                   const y2 = 160 + r * Math.sin(rad2);
                   const midDeg = startDeg + sliceAngle / 2;
 
+                  const isJackpot = slice.amount >= 5000 || slice.kind === 'diamonds';
+                  const fillHex = isJackpot
+                    ? '#262014'
+                    : LUXURY_SLICE_FILLS[i % LUXURY_SLICE_FILLS.length];
+                  const txtHex =
+                    slice.kind === 'booster'
+                      ? '#10B981'
+                      : isJackpot
+                        ? '#E5B84B'
+                        : '#F8FAFC';
+
                   return (
                     <g key={slice.id}>
                       <path
                         d={`M 160 160 L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`}
-                        fill={slice.color}
-                        stroke="#fef08a"
-                        strokeWidth="1.5"
-                        strokeOpacity="0.45"
+                        fill={fillHex}
+                        stroke="rgba(229,184,75,0.28)"
+                        strokeWidth="1.2"
                       />
                       <text
                         x="160"
                         y="160"
-                        fill={slice.textColor}
-                        fontSize="13"
-                        fontWeight="800"
+                        fill={txtHex}
+                        fontSize="12"
+                        fontWeight="700"
                         textAnchor="middle"
                         dominantBaseline="middle"
                         transform={`rotate(${midDeg}, 160, 160) translate(102, 0)`}
@@ -244,43 +258,43 @@ export function FortuneWheelPanel() {
                     </g>
                   );
                 })}
-                {/* Center Cap */}
                 <circle
                   cx="160"
                   cy="160"
-                  r="30"
-                  fill="#0f172a"
-                  stroke="#fde047"
-                  strokeWidth="4"
+                  r="28"
+                  fill="#0B0E14"
+                  stroke="#E5B84B"
+                  strokeWidth="2.5"
                 />
                 <text
                   x="160"
                   y="162"
-                  fill="#fef08a"
-                  fontSize="11"
-                  fontWeight="800"
+                  fill="#E5B84B"
+                  fontSize="10"
+                  fontWeight="700"
+                  letterSpacing="1"
                   textAnchor="middle"
                 >
-                  ROYAL
+                  VIP
                 </text>
               </svg>
             </div>
           </div>
 
-          <div className="flex w-full max-w-md flex-col gap-2.5 sm:flex-row">
+          <div className="flex w-full max-w-md flex-col gap-2 sm:flex-row">
             <button
               id="btn-wheel-free-spin"
               type="button"
               disabled={spinning || !freeAvailable}
               onClick={() => handleSpinWheel(false)}
-              className={`flex flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-3.5 font-display text-sm font-bold transition ${
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
                 freeAvailable && !spinning
-                  ? 'btn-candy-spin text-slate-950'
-                  : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-400'
+                  ? 'btn-primary-emerald'
+                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
               }`}
             >
               <Gift className="h-4 w-4" />
-              <span>{freeAvailable ? 'Giro Grátis Diário' : 'Giro Grátis Usado Hoje'}</span>
+              <span>{freeAvailable ? 'Giro Grátis Diário' : 'Giro Grátis Usado'}</span>
             </button>
 
             <button
@@ -288,52 +302,50 @@ export function FortuneWheelPanel() {
               type="button"
               disabled={spinning || diamonds < WHEEL_EXTRA_SPIN_DIAMONDS}
               onClick={() => handleSpinWheel(true)}
-              className={`flex flex-1 items-center justify-center gap-2 rounded-2xl px-4 py-3.5 font-display text-sm font-bold transition ${
+              className={`tabular flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
                 diamonds >= WHEEL_EXTRA_SPIN_DIAMONDS && !spinning
-                  ? 'btn-candy-gold text-slate-950'
-                  : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-400'
+                  ? 'btn-vip-gold'
+                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
               }`}
             >
               <Gem className="h-4 w-4" />
-              <span>Giro Extra ({WHEEL_EXTRA_SPIN_DIAMONDS} ◆)</span>
+              <span>Giro Extra ({WHEEL_EXTRA_SPIN_DIAMONDS}◆)</span>
             </button>
           </div>
         </section>
 
-        {/* Right Column: 2h Free Refill Chest */}
-        <section className="flex flex-col justify-between rounded-3xl border border-white/10 bg-[#131b2a] p-6 shadow-xl lg:col-span-5">
+        {/* 2h Timed Refill Card */}
+        <section className="vip-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E5B84B]">
                 <Clock className="h-3.5 w-3.5" />
                 <span>Recarga Ritmada 2h</span>
               </span>
               {coinBoost > 1 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-orange-500/20 px-2.5 py-0.5 text-[11px] font-bold text-orange-300">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#10B981]">
                   <Zap className="h-3 w-3" />
                   +50% Ativo
                 </span>
               )}
             </div>
 
-            <h3 className="font-display mt-4 text-2xl font-bold text-white">
+            <h3 className="mt-3 text-xl font-bold tracking-tight text-white">
               Bónus de Recarga Grátis
             </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-slate-400">
-              Resgata moedas gratuitas a cada <strong>2 horas</strong>. Se o teu saldo
-              cair abaixo da aposta mínima (2,00), o{' '}
-              <strong className="text-emerald-300">Resgate de Emergência</strong> ativa
-              automaticamente.
+            <p className="mt-1.5 text-xs leading-relaxed text-[#8B95A5]">
+              Disponível a cada 2 horas. Se o saldo baixar da aposta mínima (2,00), o
+              Resgate de Emergência é desbloqueado automaticamente.
             </p>
 
-            <div className="mt-5 rounded-2xl border border-amber-300/20 bg-gradient-to-br from-amber-500/12 via-amber-400/5 to-transparent p-5 text-center">
-              <Coins className="mx-auto h-9 w-9 text-amber-300" />
-              <div className="mt-2 text-[11px] font-bold uppercase tracking-wider text-amber-200/80">
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#111622] p-5 text-center">
+              <Coins className="mx-auto h-7 w-7 text-[#E5B84B]" />
+              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                 {refillStatus.isEmergency
                   ? 'Resgate de Emergência'
-                  : `Prémio Atual (VIP ${vip.name} ${vip.rewardMultiplier}×)`}
+                  : `Prémio Atual • VIP ${vip.name} ${vip.rewardMultiplier}×`}
               </div>
-              <div className="font-display mt-1 text-3xl font-extrabold text-amber-200">
+              <div className="tabular mt-1 text-3xl font-bold text-white">
                 +{formatWholeCoins(expectedRefillCoins)}
               </div>
             </div>
@@ -344,44 +356,44 @@ export function FortuneWheelPanel() {
             type="button"
             disabled={!refillStatus.canRefill}
             onClick={handleClaimRefill}
-            className={`mt-6 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-base font-bold transition ${
+            className={`tabular mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition ${
               refillStatus.canRefill
-                ? 'btn-candy-gold text-slate-950'
-                : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-400'
+                ? 'btn-vip-gold'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
             }`}
           >
             {refillStatus.canRefill ? (
               <>
-                <Gift className="h-5 w-5" />
+                <Gift className="h-4 w-4" />
                 <span>
                   {refillStatus.isEmergency
-                    ? 'Resgatar Emergência Agora'
+                    ? 'Resgatar Emergência'
                     : 'Resgatar Recarga 2h'}
                 </span>
               </>
             ) : (
               <>
-                <Clock className="h-4 w-4" />
-                <span>Próxima Recarga em {formatTimer(refillStatus.cooldownRemainingMs)}</span>
+                <Clock className="h-4 w-4 text-[#E5B84B]" />
+                <span>Próxima em {formatTimer(refillStatus.cooldownRemainingMs)}</span>
               </>
             )}
           </button>
         </section>
       </div>
 
-      {/* 7-Day Daily Streak Strip */}
-      <section className="rounded-3xl border border-white/10 bg-[#131b2a] p-6 shadow-xl">
+      {/* 7-Day Daily Streak */}
+      <section className="vip-card rounded-2xl p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Calendar className="h-5 w-5 text-amber-400" />
-              <h3 className="font-display text-xl font-bold text-white">
+              <Calendar className="h-4 w-4 text-[#E5B84B]" />
+              <h3 className="text-lg font-bold tracking-tight text-white">
                 Bónus Diário — Streak de 7 Dias
               </h3>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Entra todos os dias para multiplicar prémios de Moedas, Diamantes e Boosters
-              (escala com VIP {vip.name} {vip.rewardMultiplier}×).
+            <p className="mt-1 text-xs text-[#8B95A5]">
+              Prémios crescentes multiplicados pelo teu escalão VIP {vip.name} (
+              {vip.rewardMultiplier}×).
             </p>
           </div>
 
@@ -390,15 +402,15 @@ export function FortuneWheelPanel() {
             type="button"
             disabled={!dailyAvailable}
             onClick={handleClaimDaily}
-            className={`rounded-2xl px-5 py-2.5 font-display text-sm font-bold transition ${
+            className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${
               dailyAvailable
-                ? 'btn-candy-spin text-slate-950'
-                : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-400'
+                ? 'btn-primary-emerald'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
             }`}
           >
             {dailyAvailable
               ? `Resgatar Dia ${nextStreakIdx + 1}`
-              : `Dia ${streakDay} Resgatado Hoje ✓`}
+              : `Dia ${streakDay} Resgatado ✓`}
           </button>
         </div>
 
@@ -415,42 +427,42 @@ export function FortuneWheelPanel() {
             return (
               <div
                 key={item.day}
-                className={`relative flex flex-col items-center justify-between rounded-2xl border p-3 text-center transition ${
+                className={`flex flex-col items-center justify-between rounded-xl border p-3 text-center transition ${
                   isCurrent
-                    ? 'border-amber-300 bg-gradient-to-b from-amber-500/20 to-amber-900/20 shadow-lg shadow-amber-500/15'
+                    ? 'border-[#E5B84B]/55 bg-[#111622]'
                     : pastClaimed
-                      ? 'border-emerald-400/30 bg-emerald-500/10 opacity-80'
-                      : 'border-white/8 bg-[#0e1522]'
+                      ? 'border-[#10B981]/30 bg-[#111622]/70 opacity-75'
+                      : 'border-white/[0.07] bg-[#111622]'
                 }`}
               >
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-300">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                   {item.label}
                 </div>
 
-                <div className="my-2.5 space-y-1">
-                  <div className="font-display text-base font-bold text-amber-200">
+                <div className="tabular my-2.5 space-y-1">
+                  <div className="text-sm font-bold text-white">
                     +{formatWholeCoins(scaledCoins)}
                   </div>
-                  <div className="flex items-center justify-center gap-1 text-xs font-bold text-cyan-300">
+                  <div className="flex items-center justify-center gap-1 text-xs font-semibold text-[#E5B84B]">
                     <Gem className="h-3 w-3" />
                     <span>+{item.diamonds}</span>
                   </div>
                   {item.booster && (
-                    <div className="rounded-md bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-200">
+                    <div className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-[#CBD5E1]">
                       +1 {BOOSTERS[item.booster].shortLabel}
                     </div>
                   )}
                 </div>
 
-                <div className="text-[10px] font-bold uppercase">
+                <div className="text-[10px] font-semibold uppercase">
                   {pastClaimed || claimedToday ? (
-                    <span className="inline-flex items-center gap-1 text-emerald-300">
+                    <span className="inline-flex items-center gap-1 text-[#10B981]">
                       <Check className="h-3 w-3" /> Feito
                     </span>
                   ) : isCurrent ? (
-                    <span className="text-amber-300">Disponível</span>
+                    <span className="text-[#E5B84B]">Disponível</span>
                   ) : (
-                    <span className="text-slate-500">Bloqueado</span>
+                    <span className="text-[#8B95A5]/60">Bloqueado</span>
                   )}
                 </div>
               </div>

@@ -138,23 +138,23 @@ export class PixiStage {
     this.marqueeTitle = new Text({
       text: 'SUGAR RUSH 1000',
       style: new TextStyle({
-        fontFamily: 'Fredoka, Inter, sans-serif',
-        fontSize: 22,
-        fontWeight: '900',
-        fill: 0xfff8dc,
-        stroke: { color: 0x831843, width: 5, join: 'round' },
-        letterSpacing: 1.2,
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: 18,
+        fontWeight: '800',
+        fill: 0xf8fafc,
+        letterSpacing: 1.6,
       }),
     });
     this.marqueeTitle.anchor.set(0.5);
 
     this.marqueeBadge = new Text({
-      text: '1024× SPOTS',
+      text: '1024× MAX',
       style: new TextStyle({
-        fontFamily: 'Fredoka, Inter, sans-serif',
-        fontSize: 12,
-        fontWeight: '900',
-        fill: 0x2a081e,
+        fontFamily: 'Inter, system-ui, sans-serif',
+        fontSize: 11,
+        fontWeight: '800',
+        fill: 0x0b0e14,
+        letterSpacing: 0.6,
       }),
     });
     this.marqueeBadge.anchor.set(0.5);
@@ -173,11 +173,11 @@ export class PixiStage {
     const h = Math.max(320, this.app.renderer.height);
     const isNarrow = w < 640;
 
-    // Cover-fit 3D Pastel Candy Factory background
+    // Cover-fit sharp HD 3D Candy Factory background
     if (this.bgSprite) {
       const texW = this.bgSprite.texture.width || 1280;
       const texH = this.bgSprite.texture.height || 720;
-      const scale = Math.max(w / texW, h / texH) * 1.03;
+      const scale = Math.max(w / texW, h / texH) * 1.02;
       this.bgSprite.scale.set(scale);
       this.bgSprite.position.set(w * 0.5, h * 0.5);
     }
@@ -185,10 +185,9 @@ export class PixiStage {
     this.drawMoodOverlay(w, h);
     this.effectsLayer.setStageSize(w, h);
 
-    // Safe margins so illuminated top marquee NEVER clips and side Bonus Buy panels fit comfortably
-    const topMargin = isNarrow ? 50 : 64;
-    const bottomMargin = isNarrow ? 16 : 24;
-    const sideMargin = w >= 1280 ? 200 : isNarrow ? 14 : 36;
+    const topMargin = isNarrow ? 44 : 58;
+    const bottomMargin = isNarrow ? 12 : 20;
+    const sideMargin = w >= 1280 ? 204 : isNarrow ? 12 : 34;
 
     const availW = Math.max(240, w - sideMargin * 2);
     const availH = Math.max(240, h - topMargin - bottomMargin);
@@ -210,13 +209,9 @@ export class PixiStage {
   private drawMoodOverlay(w: number, h: number): void {
     this.moodOverlay.clear();
     if (this.freeSpinMood) {
-      this.moodOverlay
-        .rect(0, 0, w, h)
-        .fill({ color: 0x2e064d, alpha: 0.48 });
+      this.moodOverlay.rect(0, 0, w, h).fill({ color: 0x0b0e14, alpha: 0.44 });
     } else {
-      this.moodOverlay
-        .rect(0, 0, w, h)
-        .fill({ color: 0x1e092b, alpha: 0.22 });
+      this.moodOverlay.rect(0, 0, w, h).fill({ color: 0x0b0e14, alpha: 0.24 });
     }
   }
 
@@ -227,78 +222,64 @@ export class PixiStage {
     boardH: number,
     isNarrow: boolean
   ): void {
-    const pad = isNarrow ? 9 : 14;
+    const pad = isNarrow ? 8 : 12;
     const fx = boardX - pad;
     const fy = boardY - pad;
     const fw = boardW + pad * 2;
     const fh = boardH + pad * 2;
-    const rad = isNarrow ? 16 : 22;
+    const rad = isNarrow ? 14 : 18;
 
     this.cabinetGfx.clear();
 
-    // Soft drop shadow behind 7x7 cabinet
+    // Deep studio elevation shadow
     this.cabinetGfx
-      .roundRect(fx - 4, fy + 6, fw + 8, fh + 8, rad + 4)
-      .fill({ color: 0x160521, alpha: 0.52 });
+      .roundRect(fx - 4, fy + 8, fw + 8, fh + 8, rad + 4)
+      .fill({ color: 0x05070c, alpha: 0.62 });
 
-    // Outer metallic gold candy bezel
+    // Sleek dark obsidian-slate cabinet shell with subtle brushed metallic gold hairline border
     this.cabinetGfx
-      .roundRect(fx - 3, fy - 3, fw + 6, fh + 6, rad + 2)
-      .fill({ color: this.freeSpinMood ? 0xfbbf24 : 0xf59e0b })
-      .stroke({ color: 0xfef3c7, width: 2, alpha: 0.95 });
+      .roundRect(fx, fy, fw, fh, rad)
+      .fill({ color: 0x111622, alpha: 0.92 })
+      .stroke({
+        color: this.freeSpinMood ? 0xe5b84b : 0xffffff,
+        width: this.freeSpinMood ? 2 : 1.2,
+        alpha: this.freeSpinMood ? 0.78 : 0.14,
+      });
 
-    // Glossy berry-pink inner candy frame
+    // Dark recessed 7x7 playfield surface so 3D candies & multiplier glows pop crisply
     this.cabinetGfx
-      .roundRect(fx + 2, fy + 2, fw - 4, fh - 4, rad - 2)
-      .fill({ color: this.freeSpinMood ? 0x6d28d9 : 0xbe185d });
+      .roundRect(boardX - 3, boardY - 3, boardW + 6, boardH + 6, Math.max(8, rad - 5))
+      .fill({ color: 0x0b0e14, alpha: 0.88 })
+      .stroke({ color: 0xe5b84b, width: 1, alpha: this.freeSpinMood ? 0.42 : 0.22 });
 
-    // Frosted translucent cream-plum playfield backing (above bezel so grid always stays sharp!)
-    this.cabinetGfx
-      .roundRect(boardX - 3, boardY - 3, boardW + 6, boardH + 6, Math.max(10, rad - 6))
-      .fill({ color: this.freeSpinMood ? 0x1d0936 : 0x2a0f3b, alpha: 0.86 })
-      .stroke({ color: 0xf9a8d4, width: 1.5, alpha: 0.55 });
-
-    // Compute chasing marquee bulb positions along outer perimeter
     this.bulbPositions = [];
-    const step = isNarrow ? 26 : 32;
-    for (let x = fx + 14; x <= fx + fw - 14; x += step) {
-      this.bulbPositions.push({ x, y: fy + 2 });
-      this.bulbPositions.push({ x, y: fy + fh - 2 });
-    }
-    for (let y = fy + 24; y <= fy + fh - 24; y += step) {
-      this.bulbPositions.push({ x: fx + 2, y });
-      this.bulbPositions.push({ x: fx + fw - 2, y });
-    }
-    this.drawChasingBulbs();
+    this.bulbGfx.clear();
 
-    // Illuminated top marquee plaque ("SUGAR RUSH 1000" + "1024× SPOTS")
+    // Minimalist Luxury Top Plaque ("SUGAR RUSH 1000" + subtle gold "1024× MAX" pill)
     if (this.marqueeTitle && this.marqueeBadge) {
-      const mW = Math.min(fw * 0.92, isNarrow ? 268 : 370);
-      const mH = isNarrow ? 34 : 42;
+      const mW = Math.min(fw * 0.90, isNarrow ? 256 : 340);
+      const mH = isNarrow ? 30 : 36;
       const mx = boardX + boardW * 0.5;
-      const my = Math.max(mH * 0.5 + 4, fy - mH * 0.44);
+      const my = Math.max(mH * 0.5 + 4, fy - mH * 0.46);
 
       this.marqueeContainer.position.set(mx, my);
       this.marqueeBg.clear();
       this.marqueeBg
-        .roundRect(-mW / 2 - 2, -mH / 2 - 2, mW + 4, mH + 4, mH / 2 + 2)
-        .fill({ color: 0xfbbf24 });
+        .roundRect(-mW / 2, -mH / 2, mW, mH, 10)
+        .fill({ color: 0x111622, alpha: 0.96 })
+        .stroke({ color: 0xe5b84b, width: 1.2, alpha: 0.55 });
+
+      const badgeW = isNarrow ? 68 : 82;
+      const badgeH = isNarrow ? 18 : 22;
+      const bx = mW / 2 - badgeW / 2 - 7;
       this.marqueeBg
-        .roundRect(-mW / 2, -mH / 2, mW, mH, mH / 2)
-        .fill({ color: this.freeSpinMood ? 0x581c87 : 0x9d174d });
+        .roundRect(bx - badgeW / 2, -badgeH / 2, badgeW, badgeH, 6)
+        .fill({ color: 0xe5b84b });
 
-      // Gold badge pill on right inside marquee
-      const badgeW = isNarrow ? 76 : 96;
-      const badgeH = isNarrow ? 20 : 24;
-      const bx = mW / 2 - badgeW / 2 - 8;
-      this.marqueeBg
-        .roundRect(bx - badgeW / 2, -badgeH / 2, badgeW, badgeH, badgeH / 2)
-        .fill({ color: 0xfef08a });
+      this.marqueeTitle.style.fontSize = isNarrow ? 12.5 : 16;
+      this.marqueeTitle.position.set(-badgeW * 0.46, 0);
 
-      this.marqueeTitle.style.fontSize = isNarrow ? 15 : 21;
-      this.marqueeTitle.position.set(-badgeW * 0.48, 0);
-
-      this.marqueeBadge.style.fontSize = isNarrow ? 10 : 12;
+      this.marqueeBadge.style.fontSize = isNarrow ? 9 : 10.5;
       this.marqueeBadge.position.set(bx, 0);
     }
   }

@@ -71,7 +71,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setClaimedMessage(
-        `+${formatWholeCoins(res.coinsAwarded ?? effectiveAmount)} moedas creditadas na tua carteira!`
+        `+${formatWholeCoins(res.coinsAwarded ?? effectiveAmount)} moedas creditadas na carteira.`
       );
       setNow(Date.now());
     }
@@ -79,64 +79,62 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-3xl border border-amber-300/25 bg-[#111723] shadow-2xl"
+        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161C2C] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <Gift className="h-5 w-5 text-amber-400" />
-            <h2 className="font-display text-lg font-bold text-amber-50">
-              Bónus de Recarga Grátis
-            </h2>
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Gift className="h-4 w-4 text-[#E5B84B]" />
+            <h2 className="text-base font-bold text-white">Bónus de Recarga Grátis</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-1 text-[#8B95A5] transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Fechar modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-4 p-6">
-          <div className="rounded-2xl border border-amber-400/25 bg-gradient-to-br from-amber-500/15 via-amber-400/5 to-transparent p-5 text-center">
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
-              <Coins className="h-7 w-7" />
+        <div className="space-y-4 p-5">
+          <div className="rounded-xl border border-white/[0.08] bg-[#111622] p-5 text-center">
+            <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+              <Coins className="h-5 w-5" />
             </div>
-            <div className="text-xs font-semibold uppercase tracking-wider text-amber-300/85">
+            <div className="text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
               {status.isEmergency
-                ? 'Resgate de Emergência Desbloqueado'
-                : 'Recarga Periódica (a cada 2 horas)'}
+                ? 'Resgate de Emergência'
+                : 'Recarga Periódica (2h)'}
             </div>
-            <div className="font-display mt-1 text-3xl font-extrabold text-amber-200">
+            <div className="tabular mt-1 text-3xl font-bold text-white">
               +{formatWholeCoins(effectiveAmount)}
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-bold">
-              <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/30 bg-amber-400/10 px-2.5 py-0.5 text-amber-200">
+            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
+              <span className="inline-flex items-center gap-1 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-0.5 text-[#E5B84B]">
                 <Crown className="h-3 w-3" />
                 VIP {vip.name} {vip.rewardMultiplier.toFixed(2).replace(/\.00$/, '')}×
               </span>
               {coinBoostActive && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 text-emerald-200">
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-0.5 text-[#10B981]">
                   <Zap className="h-3 w-3" />
                   Booster +50%
                 </span>
               )}
             </div>
 
-            <p className="mt-2.5 text-xs text-slate-300">
-              Saldo atual: <strong className="text-white">{formatCoins(balance)}</strong>
+            <p className="tabular mt-2.5 text-xs text-[#8B95A5]">
+              Saldo atual: <span className="font-semibold text-white">{formatCoins(balance)}</span>
             </p>
           </div>
 
           {claimedMessage && (
-            <div className="rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-4 py-3 text-center text-sm font-semibold text-emerald-200">
+            <div className="rounded-lg border border-[#10B981]/35 bg-[#10B981]/10 px-4 py-2.5 text-center text-xs font-semibold text-[#10B981]">
               {claimedMessage}
             </div>
           )}
@@ -146,15 +144,15 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
             type="button"
             disabled={!status.canRefill}
             onClick={handleClaim}
-            className={`flex w-full items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-display text-base font-bold transition ${
+            className={`tabular flex w-full items-center justify-center gap-2 rounded-xl px-5 py-3 text-sm font-bold transition ${
               status.canRefill
-                ? 'btn-candy-gold text-slate-950'
-                : 'cursor-not-allowed border border-white/10 bg-white/[0.06] text-slate-400'
+                ? 'btn-vip-gold'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
             }`}
           >
             {status.canRefill ? (
               <>
-                <Gift className="h-5 w-5" />
+                <Gift className="h-4 w-4" />
                 <span>
                   {status.isEmergency
                     ? 'Resgatar Emergência Agora'
@@ -163,8 +161,8 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
               </>
             ) : (
               <>
-                <Clock className="h-4 w-4" />
-                <span>Próxima recarga em {formatHms(status.cooldownRemainingMs)}</span>
+                <Clock className="h-4 w-4 text-[#E5B84B]" />
+                <span>Disponível em {formatHms(status.cooldownRemainingMs)}</span>
               </>
             )}
           </button>
@@ -177,21 +175,19 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
                 onClose();
                 onOpenWheel();
               }}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-amber-300/25 bg-amber-400/10 px-4 py-2.5 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20"
+              className="btn-ghost-dark flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold"
             >
-              <Sparkles className="h-4 w-4" />
-              <span>Abrir Roda da Fortuna & Bónus Diário (7 Dias)</span>
+              <Sparkles className="h-3.5 w-3.5 text-[#E5B84B]" />
+              <span>Abrir Roda da Fortuna & Streak de 7 Dias</span>
             </button>
           )}
 
-          <div className="flex items-start gap-2.5 rounded-xl bg-white/[0.03] p-3 text-xs text-slate-400">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" />
+          <div className="flex items-start gap-2.5 rounded-lg bg-[#111622] p-3 text-[11px] leading-relaxed text-[#8B95A5]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
             <p>
-              Moedas 100% fictícias para entretenimento social. A recarga regular fica
-              disponível a cada 2 horas. Se o saldo cair abaixo da aposta mínima (
-              {formatCoins(EMERGENCY_REFILL_THRESHOLD)}), o{' '}
-              <strong className="text-slate-200">Resgate de Emergência</strong> ativa-se
-              automaticamente.
+              Moedas 100% fictícias para entretenimento social. Se o saldo baixar de{' '}
+              {formatCoins(EMERGENCY_REFILL_THRESHOLD)}, o Resgate de Emergência é
+              desbloqueado de imediato.
             </p>
           </div>
         </div>

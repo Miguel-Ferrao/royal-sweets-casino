@@ -10,88 +10,150 @@ interface SpotVisualStyle {
   fill: number;
   fillAlpha: number;
   border: number;
+  borderAlpha: number;
+  borderWidth: number;
   glow: number;
   glowAlpha: number;
+  pillFill: number;
+  pillAlpha: number;
+  pillBorder: number;
   textColor: number;
   pulseSpeed: number;
   isElectric: boolean;
 }
 
+/**
+ * Progressive visual intensity scale engineered for crystal-clear legibility
+ * even when ALL 49 cells are active in Super Free Spins:
+ * - Marked (1 hit): ultra-subtle rose outline
+ * - 2x–4x: discreet translucent tint + tiny bottom-right dark badge (never covers candies!)
+ * - 8x–16x: medium luminous purple glow
+ * - 32x–64x: intense metallic gold (#E5B84B / #F59E0B) radiance
+ * - 128x–1024x: blazing neon fire & electric plasma glow
+ */
 function getStyleForHits(hits: number): SpotVisualStyle {
   if (hits <= 0) {
     return {
-      fill: 0x1a0c2e,
-      fillAlpha: 0.24,
+      fill: 0x0b0e14,
+      fillAlpha: 0.28,
       border: 0xffffff,
+      borderAlpha: 0.06,
+      borderWidth: 1,
       glow: 0xffffff,
       glowAlpha: 0,
+      pillFill: 0x0b0e14,
+      pillAlpha: 0,
+      pillBorder: 0xffffff,
       textColor: 0xffffff,
       pulseSpeed: 0,
       isElectric: false,
     };
   }
   if (hits === 1) {
-    // Luminous pink marked spot (ready to become 2x on next hit)
     return {
       fill: 0xf472b6,
-      fillAlpha: 0.34,
-      border: 0xfbcfe8,
+      fillAlpha: 0.09,
+      border: 0xf472b6,
+      borderAlpha: 0.42,
+      borderWidth: 1.2,
       glow: 0xec4899,
-      glowAlpha: 0.32,
+      glowAlpha: 0.10,
+      pillFill: 0x0b0e14,
+      pillAlpha: 0,
+      pillBorder: 0xf472b6,
       textColor: 0xfdf2f8,
-      pulseSpeed: 2.2,
+      pulseSpeed: 1.6,
       isElectric: false,
     };
   }
+
   const mult = spotHitsToMultiplier(hits);
-  if (mult <= 4) {
-    // 2x - 4x: Vibrant Candy Pink / Magenta
+  if (mult === 2) {
+    // Ultra-discreet so 49 active 2x cells in Super Bonus stay 100% readable!
+    return {
+      fill: 0xec4899,
+      fillAlpha: 0.13,
+      border: 0xf472b6,
+      borderAlpha: 0.42,
+      borderWidth: 1.2,
+      glow: 0xec4899,
+      glowAlpha: 0.08,
+      pillFill: 0x0b0e14,
+      pillAlpha: 0.86,
+      pillBorder: 0xf472b6,
+      textColor: 0xf8fafc,
+      pulseSpeed: 1.8,
+      isElectric: false,
+    };
+  }
+  if (mult === 4) {
     return {
       fill: 0xdb2777,
-      fillAlpha: 0.62,
+      fillAlpha: 0.21,
       border: 0xf9a8d4,
+      borderAlpha: 0.56,
+      borderWidth: 1.4,
       glow: 0xf43f5e,
-      glowAlpha: 0.48,
-      textColor: 0xffffff,
-      pulseSpeed: 3.0,
+      glowAlpha: 0.18,
+      pillFill: 0x1e0b1a,
+      pillAlpha: 0.90,
+      pillBorder: 0xf472b6,
+      textColor: 0xfce7f3,
+      pulseSpeed: 2.3,
       isElectric: false,
     };
   }
   if (mult <= 16) {
-    // 8x - 16x: Royal Electric Purple
+    // 8x–16x: Medium Luminous Violet Glow
     return {
       fill: 0x7c3aed,
-      fillAlpha: 0.72,
-      border: 0xd8b4fe,
+      fillAlpha: mult === 16 ? 0.36 : 0.29,
+      border: 0xc084fc,
+      borderAlpha: 0.78,
+      borderWidth: 1.7,
       glow: 0xa855f7,
-      glowAlpha: 0.60,
-      textColor: 0xfef08a,
-      pulseSpeed: 3.8,
+      glowAlpha: mult === 16 ? 0.36 : 0.26,
+      pillFill: 0x2e1065,
+      pillAlpha: 0.94,
+      pillBorder: 0xd8b4fe,
+      textColor: 0xf5d0fe,
+      pulseSpeed: 3.2,
       isElectric: false,
     };
   }
   if (mult <= 64) {
-    // 32x - 64x: Radiant Liquid Gold
+    // 32x–64x: Intense Metallic Gold Radiance
     return {
       fill: 0xd97706,
-      fillAlpha: 0.80,
-      border: 0xfef08a,
-      glow: 0xfbbf24,
-      glowAlpha: 0.74,
-      textColor: 0xffffff,
-      pulseSpeed: 4.8,
+      fillAlpha: mult === 64 ? 0.52 : 0.44,
+      border: 0xe5b84b,
+      borderAlpha: 0.94,
+      borderWidth: 2.1,
+      glow: 0xf59e0b,
+      glowAlpha: mult === 64 ? 0.56 : 0.44,
+      pillFill: 0x451a03,
+      pillAlpha: 0.96,
+      pillBorder: 0xfde047,
+      textColor: 0xfef08a,
+      pulseSpeed: 4.4,
       isElectric: false,
     };
   }
-  // 128x - 1024x: Blazing Electric Neon Fire!
+  // 128x–1024x: Blazing Electric Fire & Neon Plasma!
+  const isMaxTier = mult >= 512;
   return {
-    fill: mult >= 512 ? 0xe11d48 : 0xea580c,
-    fillAlpha: 0.90,
-    border: mult >= 512 ? 0x22d3ee : 0xfef08a,
-    glow: mult >= 512 ? 0x06b6d4 : 0xff2a6d,
-    glowAlpha: 0.92,
+    fill: isMaxTier ? 0xe11d48 : 0xea580c,
+    fillAlpha: isMaxTier ? 0.72 : 0.62,
+    border: isMaxTier ? 0x22d3ee : 0xfef08a,
+    borderAlpha: 1.0,
+    borderWidth: 2.5,
+    glow: isMaxTier ? 0x06b6d4 : 0xff2a6d,
+    glowAlpha: isMaxTier ? 0.85 : 0.70,
+    pillFill: isMaxTier ? 0x083344 : 0x4c0519,
+    pillAlpha: 0.98,
+    pillBorder: isMaxTier ? 0x22d3ee : 0xfde047,
     textColor: 0xffffff,
-    pulseSpeed: 6.5,
+    pulseSpeed: 6.2,
     isElectric: true,
   };
 }
@@ -108,8 +170,8 @@ interface SpotCellNode {
 }
 
 /**
- * Renders the 7x7 Sugar Rush 1000 luminous multiplier spots behind the symbols (`container`)
- * plus crisp always-legible multiplier pills above the symbols (`overlayContainer`).
+ * Renders Sugar Rush 1000 7x7 multiplier spots behind symbols (`container`)
+ * and compact, clean bottom-right corner badges above symbols (`overlayContainer`).
  */
 export class MultiplierSpotsLayer {
   public readonly container: Container;
@@ -140,11 +202,10 @@ export class MultiplierSpotsLayer {
         const label = new Text({
           text: '',
           style: new TextStyle({
-            fontFamily: 'Fredoka, Inter, sans-serif',
-            fontSize: 16,
-            fontWeight: '900',
+            fontFamily: 'Inter, system-ui, sans-serif',
+            fontSize: 12,
+            fontWeight: '800',
             fill: 0xffffff,
-            stroke: { color: 0x220728, width: 3.5, join: 'round' },
             align: 'center',
           }),
         });
@@ -199,13 +260,14 @@ export class MultiplierSpotsLayer {
         this.redrawCell(node);
 
         if (animateWave && hits > 0) {
-          node.container.scale.set(0.4);
-          gsap.to(node.container.scale, {
+          node.container.scale.set(0.55);
+          node.overlayNode.scale.set(0.55);
+          gsap.to([node.container.scale, node.overlayNode.scale], {
             x: 1,
             y: 1,
-            duration: 0.42,
-            delay: (c + r) * 0.025,
-            ease: 'back.out(2.2)',
+            duration: 0.36,
+            delay: (c + r) * 0.022,
+            ease: 'back.out(1.8)',
           });
         }
       }
@@ -220,18 +282,18 @@ export class MultiplierSpotsLayer {
 
     gsap.killTweensOf(node.container.scale);
     gsap.killTweensOf(node.overlayNode.scale);
-    node.container.scale.set(1.32);
-    node.overlayNode.scale.set(1.42);
+    node.container.scale.set(1.22);
+    node.overlayNode.scale.set(1.36);
     gsap.to(node.container.scale, {
       x: 1,
       y: 1,
-      duration: 0.42,
-      ease: 'elastic.out(1, 0.48)',
+      duration: 0.38,
+      ease: 'elastic.out(1, 0.5)',
     });
     gsap.to(node.overlayNode.scale, {
       x: 1,
       y: 1,
-      duration: 0.46,
+      duration: 0.42,
       ease: 'elastic.out(1, 0.45)',
     });
   }
@@ -242,8 +304,8 @@ export class MultiplierSpotsLayer {
         const node = this.cells[c][r];
         if (animate && node.hits > 0) {
           gsap.to([node.container, node.overlayNode], {
-            alpha: 0.25,
-            duration: 0.18,
+            alpha: 0.2,
+            duration: 0.16,
             onComplete: () => {
               node.hits = 0;
               node.container.alpha = 1;
@@ -263,9 +325,9 @@ export class MultiplierSpotsLayer {
 
   private redrawCell(node: SpotCellNode): void {
     const size = this.cellSize;
-    const pad = Math.max(2, size * 0.055);
+    const pad = Math.max(2, size * 0.048);
     const w = size - pad * 2;
-    const r = Math.max(6, size * 0.16);
+    const r = Math.max(6, size * 0.14);
     const style = getStyleForHits(node.hits);
 
     node.glowGfx.clear();
@@ -276,37 +338,35 @@ export class MultiplierSpotsLayer {
       node.tileGfx
         .roundRect(-w / 2, -w / 2, w, w, r)
         .fill({ color: style.fill, alpha: style.fillAlpha })
-        .stroke({ color: 0xfbcfe8, alpha: 0.14, width: 1 });
+        .stroke({ color: style.border, alpha: style.borderAlpha, width: 1 });
       node.label.visible = false;
       node.overlayNode.visible = false;
       return;
     }
 
-    // Additive outer aura glow
-    node.glowGfx
-      .roundRect(-w / 2 - 3, -w / 2 - 3, w + 6, w + 6, r + 2)
-      .fill({ color: style.glow, alpha: style.glowAlpha * 0.62 });
+    // Progressive outer glow (very subtle at 2x, blazing at 32x–1024x)
+    if (style.glowAlpha > 0.01) {
+      node.glowGfx
+        .roundRect(-w / 2 - 2, -w / 2 - 2, w + 4, w + 4, r + 2)
+        .fill({ color: style.glow, alpha: style.glowAlpha * 0.55 });
+    }
 
-    // Main vibrant luminous tile
+    // Translucent tinted tile
     node.tileGfx
       .roundRect(-w / 2, -w / 2, w, w, r)
       .fill({ color: style.fill, alpha: style.fillAlpha })
       .stroke({
         color: style.border,
-        alpha: node.hits >= 2 ? 0.95 : 0.72,
-        width: style.isElectric ? 2.8 : 2,
+        alpha: style.borderAlpha,
+        width: style.borderWidth,
       });
 
-    // Glossy inner top-half candy highlight strip
-    node.tileGfx
-      .roundRect(-w / 2 + 3, -w / 2 + 2, w - 6, w * 0.36, Math.max(3, r * 0.6))
-      .fill({ color: 0xffffff, alpha: node.hits >= 2 ? 0.26 : 0.16 });
-
     if (node.hits === 1) {
-      // Marked spot (ready for 2x on next explosion): subtle glowing candy dot marker
+      // Subtle marked corner indicator dot (zero symbol obstruction)
+      const dotR = Math.max(2.5, size * 0.055);
       node.tileGfx
-        .circle(0, 0, Math.max(4, size * 0.11))
-        .fill({ color: 0xfdf2f8, alpha: 0.42 });
+        .circle(w * 0.5 - dotR * 2.1, w * 0.5 - dotR * 2.1, dotR)
+        .fill({ color: 0xf9a8d4, alpha: 0.72 });
       node.label.visible = false;
       node.overlayNode.visible = false;
       return;
@@ -314,29 +374,42 @@ export class MultiplierSpotsLayer {
 
     const mult = spotHitsToMultiplier(node.hits);
     const textStr = `${mult}×`;
-    const fontScale = mult >= 1000 ? 0.20 : mult >= 100 ? 0.225 : mult >= 10 ? 0.25 : 0.28;
-    const fontSize = Math.max(9, Math.round(size * fontScale));
+    // Compact, crisp corner badge: tiny for 2x–4x, progressively bolder for 32x–1024x
+    const isHighTier = mult >= 32;
+    const fontScale =
+      mult >= 1000
+        ? 0.165
+        : mult >= 100
+          ? 0.18
+          : isHighTier
+            ? 0.21
+            : 0.19;
+    const fontSize = Math.max(8, Math.round(size * fontScale));
 
     node.label.text = textStr;
     node.label.style.fontSize = fontSize;
     node.label.style.fill = style.textColor;
-    node.label.style.stroke = {
-      color: style.isElectric ? 0x1a0415 : 0x220728,
-      width: Math.max(2, Math.round(size * 0.048)),
-      join: 'round',
-    };
 
-    // Compact legible badge pinned to lower edge of cell so both candy & multiplier shine clearly!
-    const pillW = Math.min(w - 2, Math.max(size * 0.56, textStr.length * fontSize * 0.66 + 10));
-    const pillH = Math.max(14, Math.round(fontSize * 1.28));
-    const py = w * 0.5 - pillH * 0.52;
+    const pillH = Math.max(12, Math.round(fontSize * 1.38));
+    const pillW = Math.min(
+      w - 3,
+      Math.max(pillH * 1.35, Math.round(textStr.length * fontSize * 0.64 + 7))
+    );
+
+    // Pin cleanly to bottom-right corner so the candy center stays 100% unobstructed!
+    const px = w * 0.5 - pillW * 0.5 - 1.5;
+    const py = w * 0.5 - pillH * 0.5 - 1.5;
 
     node.pillBg
-      .roundRect(-pillW / 2, py - pillH / 2, pillW, pillH, pillH / 2)
-      .fill({ color: style.fill, alpha: 0.92 })
-      .stroke({ color: style.border, width: style.isElectric ? 2 : 1.4, alpha: 0.98 });
+      .roundRect(px - pillW / 2, py - pillH / 2, pillW, pillH, Math.min(5, pillH / 2))
+      .fill({ color: style.pillFill, alpha: style.pillAlpha })
+      .stroke({
+        color: style.pillBorder,
+        width: style.isElectric ? 1.6 : 1,
+        alpha: mult <= 4 ? 0.65 : 0.95,
+      });
 
-    node.label.position.set(0, py);
+    node.label.position.set(px, py);
     node.label.visible = true;
     node.overlayNode.visible = true;
   }
@@ -345,10 +418,12 @@ export class MultiplierSpotsLayer {
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
       for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
         const node = this.cells[c][r];
-        if (node.hits <= 0) continue;
+        if (node.hits < 2) continue;
         const style = getStyleForHits(node.hits);
         const wave = 0.5 + 0.5 * Math.sin(this.elapsed * style.pulseSpeed + node.phaseOffset);
-        node.glowGfx.alpha = 0.55 + wave * (style.isElectric ? 0.75 : 0.45);
+        // 2x stays calm & steady; 32x+ breathes intensely
+        const amp = style.isElectric ? 0.65 : node.hits >= 6 ? 0.42 : 0.18;
+        node.glowGfx.alpha = 0.65 + wave * amp;
       }
     }
   }

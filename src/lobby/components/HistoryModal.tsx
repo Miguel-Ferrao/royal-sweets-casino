@@ -45,100 +45,98 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
     switch (type) {
       case 'win':
         return {
-          icon: <Trophy className="h-4 w-4 text-emerald-300" />,
-          bg: 'bg-emerald-500/15',
-          amountClass: 'text-emerald-300',
+          icon: <Trophy className="h-4 w-4 text-[#10B981]" />,
+          bg: 'bg-[#10B981]/12',
+          amountClass: 'text-[#10B981]',
         };
       case 'free_refill':
       case 'level_up':
-        return {
-          icon: <Gift className="h-4 w-4 text-amber-300" />,
-          bg: 'bg-amber-500/15',
-          amountClass: 'text-amber-300',
-        };
       case 'reward':
         return {
-          icon: <Sparkles className="h-4 w-4 text-amber-300" />,
-          bg: 'bg-amber-400/15',
-          amountClass: 'text-amber-300',
+          icon:
+            type === 'reward' ? (
+              <Sparkles className="h-4 w-4 text-[#E5B84B]" />
+            ) : (
+              <Gift className="h-4 w-4 text-[#E5B84B]" />
+            ),
+          bg: 'bg-[#E5B84B]/12',
+          amountClass: 'text-[#E5B84B]',
         };
       case 'diamond_spend':
         return {
-          icon: <Gem className="h-4 w-4 text-cyan-300" />,
-          bg: 'bg-cyan-500/15',
-          amountClass: 'text-cyan-300',
+          icon: <Gem className="h-4 w-4 text-[#E5B84B]" />,
+          bg: 'bg-[#E5B84B]/10',
+          amountClass: 'text-[#8B95A5]',
         };
       case 'bonus_buy':
         return {
-          icon: <ArrowUpRight className="h-4 w-4 text-rose-300" />,
-          bg: 'bg-rose-500/15',
-          amountClass: 'text-rose-300',
+          icon: <ArrowUpRight className="h-4 w-4 text-[#8B95A5]" />,
+          bg: 'bg-white/[0.06]',
+          amountClass: 'text-[#CBD5E1]',
         };
       default:
         return {
-          icon: <ArrowDownLeft className="h-4 w-4 text-slate-300" />,
-          bg: 'bg-white/8',
-          amountClass: 'text-slate-300',
+          icon: <ArrowDownLeft className="h-4 w-4 text-[#8B95A5]" />,
+          bg: 'bg-white/[0.05]',
+          amountClass: 'text-[#8B95A5]',
         };
     }
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#111723] shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161C2C] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <Trophy className="h-5 w-5 text-amber-400" />
-            <h2 className="font-display text-lg font-bold text-amber-50">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <Trophy className="h-4 w-4 text-[#E5B84B]" />
+            <h2 className="text-base font-bold text-white">
               Histórico de Prémios & Carteira
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/10 hover:text-white"
+            className="rounded-lg p-1 text-[#8B95A5] transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Fechar histórico"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Summary Stats */}
-        <div className="grid grid-cols-3 gap-3 border-b border-white/10 bg-white/[0.02] px-6 py-4">
-          <div className="rounded-2xl border border-white/8 bg-[#0b1019] p-3">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">
+        <div className="grid grid-cols-3 gap-3 border-b border-white/[0.08] bg-[#111622] px-5 py-4">
+          <div className="rounded-xl border border-white/[0.07] bg-[#161C2C] p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Rodadas
             </div>
-            <div className="font-display mt-1 text-xl font-bold text-white">
+            <div className="tabular mt-1 text-lg font-bold text-white">
               {totalSpins}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/8 bg-[#0b1019] p-3">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.07] bg-[#161C2C] p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Maior Prémio
             </div>
-            <div className="font-display mt-1 text-xl font-bold text-emerald-300">
+            <div className="tabular mt-1 text-lg font-bold text-[#10B981]">
               {formatCoins(biggestWin)}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/8 bg-[#0b1019] p-3">
-            <div className="text-[11px] uppercase tracking-wider text-slate-400">
+          <div className="rounded-xl border border-white/[0.07] bg-[#161C2C] p-3">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Melhor Mult.
             </div>
-            <div className="font-display mt-1 text-xl font-bold text-amber-300">
+            <div className="tabular mt-1 text-lg font-bold text-[#E5B84B]">
               {biggestMultiplier > 0 ? `${biggestMultiplier.toFixed(1)}×` : '—'}
             </div>
           </div>
         </div>
 
-        {/* Filter Tabs */}
-        <div className="flex items-center gap-2 px-6 pt-4">
+        <div className="flex items-center gap-1.5 px-5 pt-4">
           {(
             [
               ['all', 'Todos'],
@@ -150,10 +148,10 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 tab === key
-                  ? 'bg-amber-400 text-slate-950'
-                  : 'bg-white/[0.05] text-slate-300 hover:bg-white/10'
+                  ? 'bg-[#E5B84B] text-[#0B0E14]'
+                  : 'bg-white/[0.04] text-[#8B95A5] hover:bg-white/[0.08] hover:text-white'
               }`}
             >
               {label}
@@ -161,15 +159,13 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
           ))}
         </div>
 
-        {/* Transactions List */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto p-5">
           {filtered.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center text-sm text-slate-400">
-              Ainda não há registos nesta categoria. Faz a tua primeira rodada ou gira a
-              Roda da Fortuna!
+            <div className="rounded-xl border border-dashed border-white/[0.1] py-12 text-center text-xs text-[#8B95A5]">
+              Ainda não existem registos nesta categoria.
             </div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="space-y-2">
               {filtered.map((tx) => {
                 const style = badgeForType(tx.type);
                 const sign = tx.amount > 0 ? '+' : '';
@@ -178,24 +174,24 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                 return (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between gap-3 rounded-2xl border border-white/6 bg-white/[0.025] px-4 py-3"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-[#111622] px-3.5 py-2.5"
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <div
-                        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${style.bg}`}
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${style.bg}`}
                       >
                         {style.icon}
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-slate-100">
+                        <div className="truncate text-xs font-semibold text-white sm:text-sm">
                           {tx.label}
                           {tx.multiplier && tx.multiplier >= 1 && (
-                            <span className="ml-2 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
+                            <span className="tabular ml-2 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B]">
                               {tx.multiplier.toFixed(1)}×
                             </span>
                           )}
                         </div>
-                        <div className="text-xs text-slate-400">
+                        <div className="text-[11px] text-[#8B95A5]">
                           {tx.gameTitle} •{' '}
                           {new Date(tx.timestamp).toLocaleTimeString('pt-PT', {
                             hour: '2-digit',
@@ -209,25 +205,19 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                     <div className="shrink-0 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         {hasCoins && (
-                          <span className={`font-display text-sm font-bold ${style.amountClass}`}>
+                          <span className={`tabular text-xs font-bold sm:text-sm ${style.amountClass}`}>
                             {sign}
                             {formatCoins(tx.amount)}
                           </span>
                         )}
                         {hasDiamonds && (
-                          <span
-                            className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-display text-xs font-bold ${
-                              (tx.diamonds ?? 0) > 0
-                                ? 'bg-cyan-400/15 text-cyan-200'
-                                : 'bg-rose-500/15 text-rose-300'
-                            }`}
-                          >
+                          <span className="tabular rounded bg-[#E5B84B]/12 px-1.5 py-0.5 text-[11px] font-bold text-[#E5B84B]">
                             {(tx.diamonds ?? 0) > 0 ? '+' : ''}
                             {tx.diamonds}◆
                           </span>
                         )}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="tabular text-[10px] text-[#8B95A5]">
                         Saldo: {formatCoins(tx.balanceAfter)}
                       </div>
                     </div>

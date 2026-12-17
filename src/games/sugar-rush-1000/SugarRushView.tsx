@@ -733,10 +733,10 @@ export function SugarRushView({
         : 'BIG WIN!';
 
   return (
-    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#1a0b26] text-white select-none">
-      {/* Compact Top Slot Header */}
-      <header className="z-30 flex shrink-0 items-center justify-between gap-1.5 border-b border-pink-300/15 bg-[#1b0b28]/95 px-2.5 py-1.5 backdrop-blur-md sm:gap-2 sm:px-5 sm:py-2">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0B0E14] text-[#F8FAFC] select-none">
+      {/* Sleek VIP Top Slot Header */}
+      <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/[0.08] bg-[#111622]/96 px-2.5 backdrop-blur-md sm:h-13 sm:gap-2 sm:px-5">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             id="sr-back-lobby-btn"
             type="button"
@@ -745,16 +745,16 @@ export function SugarRushView({
               audioManager.play('click');
               onExitToLobby();
             }}
-            className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-white/12 bg-white/[0.06] px-2 text-xs font-semibold text-slate-100 transition hover:bg-white/12 disabled:opacity-45 sm:h-9 sm:px-3"
+            className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold disabled:opacity-40 sm:px-2.5"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Lobby</span>
           </button>
 
           <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="truncate font-display text-sm font-bold tracking-wide text-pink-100 sm:text-lg">
+            <h1 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
               SUGAR RUSH{' '}
-              <span className="rounded-md bg-gradient-to-r from-pink-500 to-amber-400 px-1.5 py-0.5 text-[10px] font-extrabold text-slate-950 sm:text-xs">
+              <span className="ml-1 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
                 1000
               </span>
             </h1>
@@ -764,33 +764,33 @@ export function SugarRushView({
         {/* Center Free Spins / Live Status Pill (Desktop) */}
         <div className="hidden items-center gap-2 md:flex">
           {freeSpinMode ? (
-            <div className="flex items-center gap-3 rounded-full border border-amber-300/50 bg-gradient-to-r from-pink-600/85 via-purple-600/85 to-amber-500/80 px-4 py-1 text-xs font-bold text-white shadow-lg">
-              <span>
-                {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}:{' '}
-                <strong className="text-amber-100">
-                  {freeSpinsLeft}/{freeSpinsTotalSpins}
-                </strong>
+            <div className="tabular flex items-center gap-3 rounded-lg border border-[#E5B84B]/40 bg-[#161C2C] px-3.5 py-1 text-xs font-semibold text-white">
+              <span className="text-[#E5B84B]">
+                {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}
               </span>
-              <span className="h-3.5 w-px bg-white/35" />
-              <span>
-                GANHO:{' '}
-                <strong className="text-amber-100">
+              <span className="font-bold">
+                {freeSpinsLeft}/{freeSpinsTotalSpins}
+              </span>
+              <span className="h-3 w-px bg-white/[0.12]" />
+              <span className="text-[#8B95A5]">
+                Ganho:{' '}
+                <strong className="text-[#10B981]">
                   {formatCoins(freeSpinsTotalWin)}
                 </strong>
               </span>
               {peakSpotMult >= 2 && (
                 <>
-                  <span className="h-3.5 w-px bg-white/35" />
-                  <span className="text-amber-200">PICO {peakSpotMult}×</span>
+                  <span className="h-3 w-px bg-white/[0.12]" />
+                  <span className="font-bold text-[#E5B84B]">Pico {peakSpotMult}×</span>
                 </>
               )}
             </div>
           ) : (
             <div
-              className={`rounded-full border px-4 py-1 text-xs font-semibold transition ${
+              className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
                 anticipationActive
-                  ? 'animate-pulse border-amber-300 bg-amber-500/25 text-amber-100'
-                  : 'border-white/10 bg-white/[0.05] text-pink-100/90'
+                  ? 'animate-pulse border-[#E5B84B]/50 bg-[#E5B84B]/10 text-[#E5B84B]'
+                  : 'border-white/[0.06] bg-white/[0.03] text-[#8B95A5]'
               }`}
             >
               {statusBanner}
@@ -798,26 +798,26 @@ export function SugarRushView({
           )}
         </div>
 
-        {/* Top Right Controls */}
+        {/* Top Right Minimalist Ghost Controls */}
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {xpBoostRem > 0 && (
-            <span className="hidden items-center gap-1 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-2 py-1 text-[11px] font-bold text-cyan-200 lg:inline-flex">
-              <Zap className="h-3 w-3 text-cyan-300" />
+            <span className="tabular hidden items-center gap-1 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[10px] font-semibold text-[#E5B84B] lg:inline-flex">
+              <Zap className="h-3 w-3" />
               2× {formatMiniTimer(xpBoostRem)}
             </span>
           )}
           {coinBoostRem > 0 && (
-            <span className="hidden items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200 lg:inline-flex">
-              <Coins className="h-3 w-3 text-amber-300" />
+            <span className="tabular hidden items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#10B981] lg:inline-flex">
+              <Coins className="h-3 w-3" />
               +50% {formatMiniTimer(coinBoostRem)}
             </span>
           )}
 
           <div
-            className="hidden h-9 items-center gap-1 rounded-xl border border-cyan-400/25 bg-cyan-950/40 px-2.5 text-xs font-bold text-cyan-100 sm:flex"
+            className="tabular hidden h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5 text-xs font-semibold text-white sm:flex"
             title="Diamantes"
           >
-            <Gem className="h-3.5 w-3.5 text-cyan-300" />
+            <Gem className="h-3.5 w-3.5 text-[#E5B84B]" />
             <span>{diamonds}</span>
           </div>
 
@@ -828,21 +828,19 @@ export function SugarRushView({
               audioManager.play('click');
               setShowMissionsDrawer((v) => !v);
             }}
-            className={`relative flex h-8 items-center gap-1 rounded-xl border px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
+            className={`tabular relative flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition sm:px-2.5 ${
               showMissionsDrawer
-                ? 'border-amber-300 bg-amber-400/20 text-amber-200'
+                ? 'border-[#E5B84B]/45 bg-[#161C2C] text-[#E5B84B]'
                 : missionsReadyBadge > 0
-                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                  : 'border-white/10 bg-white/[0.06] text-slate-200 hover:bg-white/12'
+                  ? 'border-[#10B981]/45 bg-[#10B981]/10 text-[#10B981]'
+                  : 'btn-ghost-dark'
             }`}
             title="Missões Diárias & Slot Tour"
           >
             <Target className="h-3.5 w-3.5 shrink-0" />
-            <span className="font-display text-[11px] sm:text-xs">
-              {completedMissionsCount}/3
-            </span>
+            <span className="text-[11px]">{completedMissionsCount}/3</span>
             {missionsReadyBadge > 0 && (
-              <span className="flex h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-emerald-400/40" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
             )}
           </button>
 
@@ -853,11 +851,11 @@ export function SugarRushView({
               audioManager.play('click');
               setShowInfoModal(true);
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:h-9 sm:w-9"
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
             title="Tabela de Pagamentos & Regras"
             aria-label="Tabela de Pagamentos"
           >
-            <Info className="h-4 w-4" />
+            <Info className="h-3.5 w-3.5" />
           </button>
 
           <button
@@ -866,25 +864,25 @@ export function SugarRushView({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="hidden h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:flex sm:h-9 sm:w-9"
+            className="btn-ghost-dark hidden h-8 w-8 items-center justify-center rounded-lg sm:flex"
             title="Histórico de Prémios"
             aria-label="Histórico"
           >
-            <History className="h-4 w-4" />
+            <History className="h-3.5 w-3.5" />
           </button>
 
           <button
             id="sr-audio-mute-btn"
             type="button"
             onClick={() => audioManager.toggleMute()}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:h-9 sm:w-9"
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
             title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
             aria-label="Som"
           >
             {audioSettings.muted ? (
-              <VolumeX className="h-4 w-4 text-rose-400" />
+              <VolumeX className="h-3.5 w-3.5 text-[#8B95A5]" />
             ) : (
-              <Volume2 className="h-4 w-4 text-emerald-300" />
+              <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
             )}
           </button>
 
@@ -895,14 +893,14 @@ export function SugarRushView({
               audioManager.play('click');
               onOpenRefill();
             }}
-            className={`flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
+            className={`tabular flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition sm:px-2.5 ${
               refillStatus.canRefill
-                ? 'btn-candy-gold text-slate-950'
-                : 'border border-white/10 bg-white/[0.06] text-slate-300 hover:bg-white/12'
+                ? 'btn-vip-gold'
+                : 'btn-ghost-dark'
             }`}
             title={
               refillStatus.canRefill
-                ? 'Bónus de Recarga Grátis Disponível!'
+                ? 'Bónus de Recarga Grátis Disponível'
                 : `Recarga disponível em ${formatMiniTimer(refillStatus.cooldownRemainingMs)}`
             }
           >
@@ -913,8 +911,8 @@ export function SugarRushView({
               </>
             ) : (
               <>
-                <Clock className="h-3.5 w-3.5 text-amber-300" />
-                <span className="hidden font-mono text-[11px] sm:inline">
+                <Clock className="h-3.5 w-3.5 text-[#E5B84B]" />
+                <span className="hidden text-[11px] sm:inline">
                   {formatMiniTimer(refillStatus.cooldownRemainingMs)}
                 </span>
               </>
@@ -923,27 +921,33 @@ export function SugarRushView({
         </div>
       </header>
 
-      {/* Mobile Free Spins / Anticipation Status Strip (< md) */}
+      {/* Compact Mobile Free Spins / Anticipation Strip (< md) */}
       {(freeSpinMode || anticipationActive) && (
-        <div className="z-20 flex shrink-0 items-center justify-center gap-3 border-b border-amber-300/30 bg-gradient-to-r from-pink-700/90 via-purple-700/90 to-amber-600/85 px-3 py-1 text-[11px] font-bold text-white md:hidden">
+        <div className="tabular z-20 flex shrink-0 items-center justify-center gap-3 border-b border-[#E5B84B]/25 bg-[#161C2C] px-3 py-1.5 text-[11px] font-semibold text-white md:hidden">
           {freeSpinMode ? (
             <>
-              <span>
+              <span className="text-[#E5B84B]">
                 {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}:{' '}
-                <strong className="text-amber-100">
+                <strong className="text-white">
                   {freeSpinsLeft}/{freeSpinsTotalSpins}
                 </strong>
               </span>
-              <span className="h-3 w-px bg-white/35" />
-              <span>
-                GANHO:{' '}
-                <strong className="text-amber-100">
+              <span className="h-3 w-px bg-white/[0.15]" />
+              <span className="text-[#8B95A5]">
+                Ganho:{' '}
+                <strong className="text-[#10B981]">
                   {formatCoins(freeSpinsTotalWin)}
                 </strong>
               </span>
+              {peakSpotMult >= 2 && (
+                <>
+                  <span className="h-3 w-px bg-white/[0.15]" />
+                  <span className="text-[#E5B84B]">{peakSpotMult}×</span>
+                </>
+              )}
             </>
           ) : (
-            <span className="animate-pulse text-amber-100">{statusBanner}</span>
+            <span className="animate-pulse text-[#E5B84B]">{statusBanner}</span>
           )}
         </div>
       )}
@@ -958,112 +962,110 @@ export function SugarRushView({
 
         {/* Loading Overlay */}
         {!stageReady && !stageError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#1a0b26]/92 backdrop-blur-sm">
-            <div className="h-12 w-12 animate-spin rounded-full border-4 border-pink-400/25 border-t-pink-400" />
-            <p className="font-display mt-4 text-base font-semibold text-pink-100">
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/92 backdrop-blur-sm">
+            <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/[0.1] border-t-[#E5B84B]" />
+            <p className="mt-3 text-xs font-medium text-[#8B95A5]">
               A carregar Sugar Rush 1000 (WebGL 7×7)...
             </p>
           </div>
         )}
 
         {stageError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#1a0b26]/95 p-6 text-center">
-            <p className="font-display text-lg font-bold text-rose-300">{stageError}</p>
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/95 p-6 text-center">
+            <p className="text-sm font-semibold text-rose-400">{stageError}</p>
             <button
               type="button"
               onClick={onExitToLobby}
-              className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold"
+              className="btn-ghost-dark mt-4 rounded-lg px-4 py-2 text-xs font-semibold"
             >
               Voltar ao Lobby
             </button>
           </div>
         )}
 
-        {/* Left Side Bonus Buy Controls (Desktop xl+) */}
-        <aside className="pointer-events-none absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2.5 xl:flex">
-          <button
-            id="sr-btn-buy-normal"
-            type="button"
-            disabled={isSpinning || Boolean(freeSpinMode)}
-            onClick={() => {
-              audioManager.play('click');
-              setShowBuyConfirm('normal');
-            }}
-            className="btn-candy-rose pointer-events-auto w-44 rounded-2xl p-3 text-center text-white transition disabled:opacity-45"
-          >
-            <div className="text-[10px] font-bold uppercase tracking-wider text-rose-100">
-              Comprar Bónus • 100×
-            </div>
-            <div className="font-display text-sm font-bold leading-tight">
-              RODADAS GRÁTIS
-            </div>
-            <div className="mt-0.5 text-[10px] text-rose-100/85">
-              3–7 Scatters • Spots Fixos
-            </div>
-            <div className="mt-1.5 rounded-lg bg-black/30 py-1 font-display text-sm font-bold text-amber-200">
-              {formatCoins(buyNormalCost)}
-            </div>
-          </button>
+        {/* Left Side Bonus Buy Controls (Desktop xl+) — HIDDEN during Free Spins for maximum clean focus! */}
+        {!freeSpinMode && (
+          <aside className="pointer-events-none absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2 xl:flex">
+            <button
+              id="sr-btn-buy-normal"
+              type="button"
+              disabled={isSpinning}
+              onClick={() => {
+                audioManager.play('click');
+                setShowBuyConfirm('normal');
+              }}
+              className="btn-vip-surface pointer-events-auto w-44 rounded-xl p-3 text-left transition disabled:opacity-45"
+            >
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                Comprar Bónus • 100×
+              </div>
+              <div className="mt-0.5 text-xs font-bold text-white">Rodadas Grátis</div>
+              <div className="tabular mt-2 rounded-lg bg-[#0B0E14] px-2.5 py-1.5 text-center text-sm font-bold text-white ring-1 ring-white/[0.07]">
+                {formatCoins(buyNormalCost)}
+              </div>
+            </button>
 
-          <button
-            id="sr-btn-buy-super"
-            type="button"
-            disabled={isSpinning || Boolean(freeSpinMode)}
-            onClick={() => {
-              audioManager.play('click');
-              setShowBuyConfirm('super');
-            }}
-            className="btn-candy-gold pointer-events-auto w-44 rounded-2xl p-3 text-center text-slate-950 transition disabled:opacity-45"
-          >
-            <div className="flex items-center justify-center gap-1 text-[10px] font-extrabold uppercase tracking-wider">
-              <Flame className="h-3 w-3" />
-              <span>Super Bónus • 500×</span>
-            </div>
-            <div className="font-display text-sm font-bold leading-tight">
-              49 CÉLULAS A 2×!
-            </div>
-            <div className="mt-0.5 text-[10px] font-semibold text-slate-900/80">
-              Grelha Toda Pré-Marcada
-            </div>
-            <div className="mt-1.5 rounded-lg bg-black/15 py-1 font-display text-sm font-bold">
-              {formatCoins(buySuperCost)}
-            </div>
-          </button>
+            <button
+              id="sr-btn-buy-super"
+              type="button"
+              disabled={isSpinning}
+              onClick={() => {
+                audioManager.play('click');
+                setShowBuyConfirm('super');
+              }}
+              className="pointer-events-auto w-44 rounded-xl border border-[#E5B84B]/40 bg-[#161C2C]/96 p-3 text-left shadow-lg transition hover:border-[#E5B84B]/70 hover:bg-[#1B2235] disabled:opacity-45"
+            >
+              <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+                <Flame className="h-3 w-3" />
+                <span>Super Bónus • 500×</span>
+              </div>
+              <div className="mt-0.5 text-xs font-bold text-white">49 Células a 2×</div>
+              <div className="tabular mt-2 rounded-lg bg-[#E5B84B] px-2.5 py-1.5 text-center text-sm font-bold text-[#0B0E14]">
+                {formatCoins(buySuperCost)}
+              </div>
+            </button>
 
-          {/* Compact Multiplier Spots Color Legend */}
-          <div className="pointer-events-auto w-44 rounded-2xl border border-pink-300/20 bg-[#1a0b28]/85 p-2.5 text-center backdrop-blur-md">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-pink-200">
-              Escala de Células
+            {/* Minimalist Multiplier Tier Legend */}
+            <div className="pointer-events-auto w-44 rounded-xl border border-white/[0.08] bg-[#111622]/90 p-2.5 backdrop-blur-md">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                Escala de Células
+              </div>
+              <div className="tabular mt-1.5 grid grid-cols-2 gap-1 text-[10px] font-semibold">
+                <span className="rounded bg-white/[0.05] px-1.5 py-0.5 text-center text-[#CBD5E1]">
+                  2×–4×
+                </span>
+                <span className="rounded bg-purple-500/20 px-1.5 py-0.5 text-center text-purple-200">
+                  8×–16×
+                </span>
+                <span className="rounded bg-[#E5B84B]/20 px-1.5 py-0.5 text-center text-[#E5B84B]">
+                  32×–64×
+                </span>
+                <span className="rounded bg-rose-500/25 px-1.5 py-0.5 text-center text-rose-200">
+                  128×–1024×
+                </span>
+              </div>
             </div>
-            <div className="mt-1.5 flex flex-wrap justify-center gap-1 text-[10px] font-extrabold">
-              <span className="rounded-md bg-pink-600/80 px-1.5 py-0.5 text-white">2×-4×</span>
-              <span className="rounded-md bg-purple-600/85 px-1.5 py-0.5 text-amber-200">8×-16×</span>
-              <span className="rounded-md bg-amber-600/90 px-1.5 py-0.5 text-white">32×-64×</span>
-              <span className="rounded-md bg-gradient-to-r from-rose-600 to-cyan-500 px-1.5 py-0.5 text-white">
-                128×–1024×
-              </span>
-            </div>
-          </div>
-        </aside>
+          </aside>
+        )}
 
-        {/* Bottom-Center Live Tumble Ticker (never overlaps top SUGAR RUSH 1000 marquee) */}
+        {/* Bottom-Center Live Tumble Ticker */}
         {tumbleWin > 0 && (
           <div
             id="sr-tumble-ticker"
             className="pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2"
           >
-            <div className="flex items-center gap-2.5 rounded-2xl border border-amber-300/75 bg-[#230a2e]/92 px-5 py-1.5 shadow-[0_6px_28px_rgba(0,0,0,0.65)] backdrop-blur-md">
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#E5B84B]/40 bg-[#111622]/94 px-4 py-1.5 shadow-xl backdrop-blur-md">
               <div className="text-center">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200/85">
-                  {cascadeCombo > 1 ? `Cascata ×${cascadeCombo}` : 'Ganho da Rodada'}
+                <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                  {cascadeCombo > 1 ? `Cascata ×${cascadeCombo}` : 'Ganho'}
                 </div>
-                <div className="font-display text-lg font-bold leading-tight text-amber-100 sm:text-xl">
+                <div className="tabular text-base font-bold leading-tight text-white sm:text-lg">
                   {formatCoins(tumbleWin)}
                 </div>
               </div>
               {peakSpotMult >= 2 && (
-                <div className="rounded-xl bg-gradient-to-r from-pink-500 via-purple-500 to-amber-400 px-2.5 py-0.5 font-display text-sm font-extrabold text-white shadow">
-                  PICO {peakSpotMult}×
+                <div className="tabular rounded-md bg-[#E5B84B]/15 px-2 py-0.5 text-xs font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/35">
+                  {peakSpotMult}×
                 </div>
               )}
             </div>
@@ -1074,12 +1076,12 @@ export function SugarRushView({
         {missionToast && !showMissionsDrawer && (
           <div
             id="sr-mission-complete-toast"
-            className="absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-2xl border border-emerald-400/55 bg-[#0e1f1c]/95 px-3.5 py-2.5 shadow-[0_10px_35px_rgba(0,0,0,0.65)] backdrop-blur-md"
+            className="absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-xl border border-[#10B981]/35 bg-[#111622]/96 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"
           >
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+            <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-[#10B981]" />
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                Missão Concluída!
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#10B981]">
+                Missão Concluída
               </div>
               <div className="truncate text-xs font-semibold text-white">
                 {missionToast.title}
@@ -1091,14 +1093,14 @@ export function SugarRushView({
                 const res = claimMission(missionToast.uid);
                 if (res.ok) audioManager.play('free_spins_trigger');
               }}
-              className="btn-candy-spin shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-950"
+              className="btn-primary-emerald shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold"
             >
               Resgatar
             </button>
             <button
               type="button"
               onClick={dismissMissionToast}
-              className="rounded-lg p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-0.5 text-[#8B95A5] hover:bg-white/[0.06] hover:text-white"
               aria-label="Fechar"
             >
               <X className="h-3.5 w-3.5" />
@@ -1110,19 +1112,19 @@ export function SugarRushView({
         {showMissionsDrawer && (
           <div
             id="sr-missions-drawer"
-            className="absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-amber-300/30 bg-[#101624]/96 p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+            className="absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/[0.1] bg-[#161C2C]/98 p-3.5 shadow-2xl backdrop-blur-xl"
           >
             <div className="mb-2.5 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Target className="h-4 w-4 text-amber-300" />
-                <span className="font-display text-sm font-bold text-amber-100">
+                <Target className="h-4 w-4 text-[#E5B84B]" />
+                <span className="tabular text-xs font-bold uppercase tracking-wider text-white">
                   Missões Diárias ({completedMissionsCount}/3)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowMissionsDrawer(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1 text-[#8B95A5] hover:bg-white/[0.06] hover:text-white"
                 aria-label="Fechar missões"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1137,14 +1139,14 @@ export function SugarRushView({
                     key={m.uid}
                     className={`rounded-xl border p-2.5 ${
                       m.claimed
-                        ? 'border-emerald-500/20 bg-emerald-950/20 opacity-70'
+                        ? 'border-white/[0.06] bg-[#111622]/70 opacity-65'
                         : m.completed
-                          ? 'border-emerald-400/50 bg-emerald-950/35'
-                          : 'border-white/10 bg-white/[0.03]'
+                          ? 'border-[#10B981]/35 bg-[#10B981]/[0.07]'
+                          : 'border-white/[0.07] bg-[#111622]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-white">{m.title}</span>
+                      <span className="text-xs font-semibold text-white">{m.title}</span>
                       {m.completed && !m.claimed ? (
                         <button
                           type="button"
@@ -1152,32 +1154,30 @@ export function SugarRushView({
                             const res = claimMission(m.uid);
                             if (res.ok) audioManager.play('free_spins_trigger');
                           }}
-                          className="btn-candy-spin rounded-lg px-2 py-0.5 text-[10px] font-bold text-slate-950"
+                          className="btn-primary-emerald rounded-md px-2 py-0.5 text-[10px] font-bold"
                         >
                           Resgatar
                         </button>
                       ) : m.claimed ? (
-                        <span className="text-[10px] font-bold text-emerald-300">
+                        <span className="text-[10px] font-semibold text-[#10B981]">
                           ✓ Resgatada
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-amber-300">
+                        <span className="tabular text-[10px] font-semibold text-[#E5B84B]">
                           +{formatWholeCoins(m.rewardCoins)} / +{m.rewardDiamonds}◆
                         </span>
                       )}
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
                         <div
                           className={`h-full rounded-full ${
-                            m.completed
-                              ? 'bg-emerald-400'
-                              : 'bg-gradient-to-r from-amber-400 to-pink-400'
+                            m.completed ? 'bg-[#10B981]' : 'bg-[#E5B84B]'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="tabular text-[10px] text-[#8B95A5]">
                         {Math.floor(m.progress)}/{m.target}
                       </span>
                     </div>
@@ -1193,21 +1193,21 @@ export function SugarRushView({
                   const res = claimDailyChest();
                   if (res.ok) audioManager.play('big_win');
                 }}
-                className="btn-candy-gold mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold text-slate-950"
+                className="btn-vip-gold mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
               >
                 <Trophy className="h-3.5 w-3.5" />
-                <span>Abrir Baú Diário!</span>
+                <span>Abrir Baú Diário</span>
               </button>
             )}
 
-            <div className="mt-2.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
-              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-300">
+            <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-[#111622] px-2.5 py-2">
+              <div className="flex items-center justify-between text-[10px] font-medium text-[#8B95A5]">
                 <span>Slot Tour</span>
-                <span className="text-cyan-300">{tourPct}%</span>
+                <span className="tabular font-semibold text-[#E5B84B]">{tourPct}%</span>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400"
+                  className="h-full rounded-full bg-[#E5B84B]"
                   style={{ width: `${tourPct}%` }}
                 />
               </div>
@@ -1217,80 +1217,81 @@ export function SugarRushView({
 
         {/* Toast Notification */}
         {toastError && (
-          <div className="absolute bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-pink-400/40 bg-[#2a0b28]/95 px-4 py-2.5 text-center text-xs font-semibold text-pink-100 shadow-xl">
+          <div className="absolute bottom-14 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-white/[0.12] bg-[#161C2C]/96 px-4 py-2 text-center text-xs font-semibold text-white shadow-xl">
             {toastError}
           </div>
         )}
       </div>
 
-      {/* Compact 2-Column Bonus Buy Bar on Tablet / Mobile (< xl) */}
-      <div className="z-20 grid shrink-0 grid-cols-2 gap-2 border-t border-white/10 bg-[#1a0b28]/95 px-2.5 py-1.5 xl:hidden">
-        <button
-          id="sr-btn-buy-normal-mobile"
-          type="button"
-          disabled={isSpinning || Boolean(freeSpinMode)}
-          onClick={() => {
-            audioManager.play('click');
-            setShowBuyConfirm('normal');
-          }}
-          className="btn-candy-rose flex items-center justify-between rounded-xl px-3 py-1.5 text-white transition disabled:opacity-45"
-        >
-          <span className="text-left leading-tight">
-            <span className="block text-[10px] font-extrabold uppercase">Bónus 100×</span>
-            <span className="block text-[9px] text-rose-100/80">Spots Fixos</span>
-          </span>
-          <span className="font-display text-xs font-bold text-amber-100">
-            {formatCoins(buyNormalCost)}
-          </span>
-        </button>
-
-        <button
-          id="sr-btn-buy-super-mobile"
-          type="button"
-          disabled={isSpinning || Boolean(freeSpinMode)}
-          onClick={() => {
-            audioManager.play('click');
-            setShowBuyConfirm('super');
-          }}
-          className="btn-candy-gold flex items-center justify-between rounded-xl px-3 py-1.5 text-slate-950 transition disabled:opacity-45"
-        >
-          <span className="text-left leading-tight">
-            <span className="flex items-center gap-0.5 text-[10px] font-extrabold uppercase">
-              <Flame className="h-2.5 w-2.5" />
-              Super 500×
+      {/* Compact 2-Column Bonus Buy Bar on Tablet / Mobile (< xl) — HIDDEN during Free Spins! */}
+      {!freeSpinMode && (
+        <div className="z-20 grid shrink-0 grid-cols-2 gap-1.5 border-t border-white/[0.08] bg-[#111622] px-2.5 py-1.5 xl:hidden">
+          <button
+            id="sr-btn-buy-normal-mobile"
+            type="button"
+            disabled={isSpinning}
+            onClick={() => {
+              audioManager.play('click');
+              setShowBuyConfirm('normal');
+            }}
+            className="btn-vip-surface flex items-center justify-between rounded-lg px-2.5 py-1.5 transition disabled:opacity-45"
+          >
+            <span className="text-left leading-tight">
+              <span className="block text-[10px] font-semibold uppercase tracking-wide text-white">
+                Bónus 100×
+              </span>
+              <span className="block text-[9px] text-[#8B95A5]">Spots Fixos</span>
             </span>
-            <span className="block text-[9px] font-bold text-slate-900/75">
-              49 Células 2×
+            <span className="tabular text-xs font-bold text-white">
+              {formatCoins(buyNormalCost)}
             </span>
-          </span>
-          <span className="font-display text-xs font-bold">
-            {formatCoins(buySuperCost)}
-          </span>
-        </button>
-      </div>
+          </button>
 
-      {/* Bottom Casino HUD Console */}
-      <footer className="candy-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-3">
-        {/* MOBILE 2-ROW CONSOLE (< sm) */}
-        <div className="flex flex-col gap-2 sm:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-white/[0.03] px-2.5 py-1.5">
+          <button
+            id="sr-btn-buy-super-mobile"
+            type="button"
+            disabled={isSpinning}
+            onClick={() => {
+              audioManager.play('click');
+              setShowBuyConfirm('super');
+            }}
+            className="flex items-center justify-between rounded-lg border border-[#E5B84B]/40 bg-[#161C2C] px-2.5 py-1.5 transition hover:border-[#E5B84B]/70 disabled:opacity-45"
+          >
+            <span className="text-left leading-tight">
+              <span className="flex items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#E5B84B]">
+                <Flame className="h-2.5 w-2.5" />
+                Super 500×
+              </span>
+              <span className="block text-[9px] text-[#8B95A5]">49 Células 2×</span>
+            </span>
+            <span className="tabular text-xs font-bold text-[#E5B84B]">
+              {formatCoins(buySuperCost)}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* Sleek Compact VIP Bottom HUD Console */}
+      <footer className="vip-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5">
+        {/* MOBILE 2-ROW COMPACT CONSOLE (< sm) */}
+        <div className="flex flex-col gap-1.5 sm:hidden">
+          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5 py-1.5">
             <div className="min-w-0">
-              <div className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                <Coins className="h-2.5 w-2.5 text-amber-400" />
-                <span>Saldo</span>
+              <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                Saldo
               </div>
-              <div className="truncate font-display text-xs font-bold text-amber-100">
+              <div className="tabular truncate text-xs font-bold text-white">
                 {formatCoins(balance)}
               </div>
             </div>
 
             <div className="text-center">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-amber-300/80">
+              <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Prémio
               </div>
               <div
-                className={`font-display text-xs font-bold ${
-                  displayWin > 0 ? 'text-emerald-300' : 'text-slate-400'
+                className={`tabular text-xs font-bold ${
+                  displayWin > 0 ? 'text-[#10B981]' : 'text-[#8B95A5]'
                 }`}
               >
                 {formatCoins(displayWin)}
@@ -1298,7 +1299,7 @@ export function SugarRushView({
             </div>
 
             <div className="flex flex-col items-end">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Aposta
               </div>
               <div className="mt-0.5 flex items-center gap-1">
@@ -1306,12 +1307,12 @@ export function SugarRushView({
                   type="button"
                   disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
-                  className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white disabled:opacity-35"
+                  className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
                   aria-label="Diminuir aposta"
                 >
                   <Minus className="h-3 w-3" />
                 </button>
-                <span className="min-w-[46px] text-center font-display text-xs font-bold text-white">
+                <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
                   {formatCoins(baseBet)}
                 </span>
                 <button
@@ -1322,11 +1323,11 @@ export function SugarRushView({
                     safeBetIndex >= game.betSteps.length - 1
                   }
                   onClick={() => adjustBet(1)}
-                  className={`flex h-6 w-6 items-center justify-center rounded-md border text-white disabled:opacity-35 ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-md border disabled:opacity-35 ${
                     safeBetIndex >= maxAllowedBetIndex &&
                     maxAllowedBetIndex < game.betSteps.length - 1
-                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-300'
-                      : 'border-white/15 bg-white/10'
+                      ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
+                      : 'btn-ghost-dark'
                   }`}
                   aria-label="Aumentar aposta"
                 >
@@ -1341,7 +1342,7 @@ export function SugarRushView({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               id="sr-turbo-btn-mobile"
               type="button"
@@ -1349,10 +1350,10 @@ export function SugarRushView({
                 audioManager.play('click');
                 setTurbo((t) => !t);
               }}
-              className={`flex h-11 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+              className={`flex h-10 items-center justify-center gap-1 rounded-lg border px-3 text-xs font-semibold transition ${
                 turbo
-                  ? 'border-amber-300 bg-amber-400/20 text-amber-200'
-                  : 'border-white/12 bg-white/[0.06] text-slate-200'
+                  ? 'border-[#E5B84B]/45 bg-[#E5B84B]/12 text-[#E5B84B]'
+                  : 'btn-ghost-dark'
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
@@ -1367,7 +1368,7 @@ export function SugarRushView({
                     audioManager.play('click');
                     setAutoSpinsLeft(0);
                   }}
-                  className="flex h-11 items-center gap-1 rounded-xl border border-rose-400/50 bg-rose-600/90 px-3 text-xs font-bold text-white"
+                  className="tabular flex h-10 items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-xs font-semibold text-white"
                 >
                   <Square className="h-3 w-3 fill-white" />
                   <span>{autoSpinsLeft}</span>
@@ -1381,7 +1382,7 @@ export function SugarRushView({
                     audioManager.play('click');
                     setShowAutoMenu((s) => !s);
                   }}
-                  className="flex h-11 items-center gap-1 rounded-xl border border-white/12 bg-white/[0.06] px-3 text-xs font-bold text-slate-200 disabled:opacity-40"
+                  className="btn-ghost-dark flex h-10 items-center gap-1 rounded-lg px-3 text-xs font-semibold disabled:opacity-40"
                 >
                   <Repeat className="h-3.5 w-3.5" />
                   <span>Auto</span>
@@ -1389,8 +1390,8 @@ export function SugarRushView({
               )}
 
               {showAutoMenu && (
-                <div className="glass-panel absolute bottom-13 left-0 z-40 w-44 rounded-2xl p-2 shadow-2xl">
-                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="glass-panel absolute bottom-12 left-0 z-40 w-44 rounded-xl p-2">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Rodadas Automáticas
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-1.5">
@@ -1403,7 +1404,7 @@ export function SugarRushView({
                           setShowAutoMenu(false);
                           setAutoSpinsLeft(count);
                         }}
-                        className="rounded-xl bg-white/8 py-2 font-display text-sm font-bold text-white transition hover:bg-amber-400 hover:text-slate-950"
+                        className="tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E]"
                       >
                         {count}
                       </button>
@@ -1418,34 +1419,35 @@ export function SugarRushView({
               type="button"
               disabled={!stageReady || isSpinning || Boolean(freeSpinMode)}
               onClick={() => executeSpin()}
-              className="btn-candy-spin flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-4 font-display text-base font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-primary-emerald flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
             >
               <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
-              <span>{freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}</span>
+              <span className="tabular">
+                {freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}
+              </span>
             </button>
           </div>
         </div>
 
-        {/* TABLET & DESKTOP SINGLE-ROW CONSOLE (sm+) */}
+        {/* DESKTOP COMPACT SINGLE-ROW CONSOLE (sm+) */}
         <div className="mx-auto hidden max-w-6xl items-center justify-between gap-3 sm:flex">
-          <div className="flex items-center gap-3 md:gap-5">
+          <div className="flex items-center gap-4">
             <div>
-              <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                <Coins className="h-3 w-3 text-amber-400" />
-                <span>Saldo</span>
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                Saldo
               </div>
               <div
                 id="sr-hud-balance"
-                className="font-display text-base font-bold text-amber-100 md:text-lg"
+                className="tabular text-sm font-bold text-white md:text-base"
               >
                 {formatCoins(balance)}
               </div>
             </div>
 
-            <div className="h-8 w-px bg-white/10" />
+            <div className="h-7 w-px bg-white/[0.08]" />
 
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Aposta
               </div>
               <div className="mt-0.5 flex items-center gap-1.5">
@@ -1454,14 +1456,14 @@ export function SugarRushView({
                   type="button"
                   disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white transition hover:bg-white/15 disabled:opacity-35"
+                  className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-md disabled:opacity-35"
                   aria-label="Diminuir aposta"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
                 <span
                   id="sr-hud-bet"
-                  className="min-w-[66px] text-center font-display text-sm font-bold text-white md:text-base"
+                  className="tabular min-w-[60px] text-center text-sm font-bold text-white"
                 >
                   {formatCoins(baseBet)}
                 </span>
@@ -1474,11 +1476,11 @@ export function SugarRushView({
                     safeBetIndex >= game.betSteps.length - 1
                   }
                   onClick={() => adjustBet(1)}
-                  className={`flex h-7 w-7 items-center justify-center rounded-lg border transition disabled:opacity-35 ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-35 ${
                     safeBetIndex >= maxAllowedBetIndex &&
                     maxAllowedBetIndex < game.betSteps.length - 1
-                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                      : 'border-white/15 bg-white/8 text-white hover:bg-white/15'
+                      ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
+                      : 'btn-ghost-dark'
                   }`}
                   title={
                     safeBetIndex >= maxAllowedBetIndex &&
@@ -1500,20 +1502,20 @@ export function SugarRushView({
           </div>
 
           <div className="flex flex-col items-center text-center">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300/80">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               {freeSpinMode ? 'Prémio da Rodada Grátis' : 'Último Prémio'}
             </div>
             <div
               id="sr-hud-win"
-              className={`font-display text-2xl font-bold transition ${
-                displayWin > 0 ? 'text-emerald-300' : 'text-slate-400'
+              className={`tabular text-lg font-bold transition md:text-xl ${
+                displayWin > 0 ? 'text-[#10B981]' : 'text-[#8B95A5]'
               }`}
             >
               {formatCoins(displayWin)}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex items-center gap-2">
             <button
               id="sr-turbo-btn"
               type="button"
@@ -1521,14 +1523,14 @@ export function SugarRushView({
                 audioManager.play('click');
                 setTurbo((t) => !t);
               }}
-              className={`flex h-11 items-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+              className={`flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
                 turbo
-                  ? 'border-amber-300 bg-amber-400/20 text-amber-200'
-                  : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10'
+                  ? 'border-[#E5B84B]/45 bg-[#E5B84B]/12 text-[#E5B84B]'
+                  : 'btn-ghost-dark'
               }`}
               title="Modo Turbo"
             >
-              <Zap className="h-4 w-4" />
+              <Zap className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Turbo</span>
             </button>
 
@@ -1540,9 +1542,9 @@ export function SugarRushView({
                     audioManager.play('click');
                     setAutoSpinsLeft(0);
                   }}
-                  className="flex h-11 items-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-600/90 px-3 text-xs font-bold text-white"
+                  className="tabular flex h-10 items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-xs font-semibold text-white"
                 >
-                  <Square className="h-3.5 w-3.5 fill-white" />
+                  <Square className="h-3 w-3 fill-white" />
                   <span>{autoSpinsLeft}</span>
                 </button>
               ) : (
@@ -1554,16 +1556,16 @@ export function SugarRushView({
                     audioManager.play('click');
                     setShowAutoMenu((s) => !s);
                   }}
-                  className="flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 transition hover:bg-white/10 disabled:opacity-40"
+                  className="btn-ghost-dark flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-40"
                 >
-                  <Repeat className="h-4 w-4" />
+                  <Repeat className="h-3.5 w-3.5" />
                   <span className="hidden md:inline">Auto</span>
                 </button>
               )}
 
               {showAutoMenu && (
-                <div className="glass-panel absolute bottom-14 right-0 w-44 rounded-2xl p-2 shadow-2xl">
-                  <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="glass-panel absolute bottom-12 right-0 w-44 rounded-xl p-2">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Rodadas Automáticas
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-1.5">
@@ -1576,7 +1578,7 @@ export function SugarRushView({
                           setShowAutoMenu(false);
                           setAutoSpinsLeft(count);
                         }}
-                        className="rounded-xl bg-white/8 py-2 font-display text-sm font-bold text-white transition hover:bg-amber-400 hover:text-slate-950"
+                        className="tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E]"
                       >
                         {count}
                       </button>
@@ -1591,10 +1593,12 @@ export function SugarRushView({
               type="button"
               disabled={!stageReady || isSpinning || Boolean(freeSpinMode)}
               onClick={() => executeSpin()}
-              className="btn-candy-spin flex h-13 items-center gap-2 rounded-2xl px-5 font-display text-base font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 md:h-14 md:px-7 md:text-lg"
+              className="btn-primary-emerald flex h-10 items-center gap-2 rounded-lg px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45 md:h-11 md:px-6"
             >
-              <RotateCw className={`h-5 w-5 ${isSpinning ? 'animate-spin' : ''}`} />
-              <span>{freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}</span>
+              <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
+              <span className="tabular">
+                {freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}
+              </span>
             </button>
           </div>
         </div>
@@ -1607,37 +1611,37 @@ export function SugarRushView({
           onClick={() => setShowBuyConfirm(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-pink-300/35 bg-[#1d0f2e] p-6 text-center shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#161C2C] p-6 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
-              <Sparkles className="h-7 w-7" />
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+              <Sparkles className="h-5 w-5" />
             </div>
-            <h2 className="font-display text-2xl font-bold text-amber-100">
+            <h2 className="text-lg font-bold text-white">
               {showBuyConfirm === 'super'
                 ? 'Comprar Super Bónus (500×)'
                 : 'Comprar Rodadas Grátis (100×)'}
             </h2>
-            <p className="mt-2 text-sm text-slate-300">
+            <p className="mt-2 text-xs leading-relaxed text-[#8B95A5]">
               {showBuyConfirm === 'super'
-                ? 'Garante 3 a 7 Foguetes Scatter imediatos e inicia as Rodadas Grátis com TODAS as 49 células pré-marcadas com multiplicador 2× (fixo e a duplicar até 1024×)!'
-                : 'Garante 3 a 7 Foguetes Scatter imediatos (10 a 30 Rodadas Grátis) onde todas as células multiplicadoras permanecem FIXAS até 1024×!'}
+                ? 'Garante 3 a 7 Foguetes Scatter imediatos e inicia as Rodadas Grátis com todas as 49 células pré-marcadas a 2× (fixas e a duplicar até 1024×).'
+                : 'Garante 3 a 7 Foguetes Scatter imediatos (10 a 30 Rodadas Grátis) com todas as células multiplicadoras fixas até 1024×.'}
             </p>
-            <div className="mt-5 rounded-2xl border border-white/10 bg-black/30 py-3">
-              <div className="text-xs uppercase tracking-wider text-slate-400">
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#111622] py-3">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
               </div>
-              <div className="font-display mt-1 text-3xl font-bold text-amber-300">
+              <div className="tabular mt-1 text-2xl font-bold text-[#E5B84B]">
                 {formatCoins(
                   showBuyConfirm === 'super' ? buySuperCost : buyNormalCost
                 )}
               </div>
             </div>
-            <div className="mt-6 flex gap-3">
+            <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowBuyConfirm(null)}
-                className="flex-1 rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10"
+                className="btn-ghost-dark flex-1 rounded-xl py-2.5 text-xs font-semibold"
               >
                 Cancelar
               </button>
@@ -1645,7 +1649,7 @@ export function SugarRushView({
                 id="sr-confirm-buy-btn"
                 type="button"
                 onClick={() => executeSpin(showBuyConfirm)}
-                className="btn-candy-spin flex-1 rounded-2xl py-3 font-display text-base font-bold text-slate-950"
+                className="btn-primary-emerald flex-1 rounded-xl py-2.5 text-xs font-bold"
               >
                 Confirmar Compra
               </button>
@@ -1657,7 +1661,7 @@ export function SugarRushView({
       {/* Free Spins Intro & Summary Modal */}
       {fsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-          <div className="w-full max-w-md rounded-3xl border-2 border-amber-300/65 bg-gradient-to-b from-[#3d114d] via-[#240d34] to-[#140821] p-7 text-center shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#E5B84B]/35 bg-[#161C2C] p-7 text-center shadow-2xl">
             <img
               src={
                 fsModal.kind === 'intro'
@@ -1665,31 +1669,31 @@ export function SugarRushView({
                   : SUGAR_RUSH_SPRITE_URLS.round_pink
               }
               alt="Bónus"
-              className="mx-auto h-24 w-24 object-contain drop-shadow-2xl"
+              className="mx-auto h-20 w-20 object-contain drop-shadow-2xl"
             />
-            <div className="mt-2 text-xs font-bold uppercase tracking-widest text-amber-300">
+            <div className="mt-2.5 text-[11px] font-semibold uppercase tracking-widest text-[#E5B84B]">
               {fsModal.mode === 'super_free_spin'
-                ? 'SUPER RODADAS GRÁTIS'
-                : 'RODADAS GRÁTIS'}
+                ? 'Super Rodadas Grátis'
+                : 'Rodadas Grátis'}
             </div>
-            <h2 className="font-display mt-1 text-3xl font-bold text-white text-stroke-dark">
+            <h2 className="tabular mt-1 text-2xl font-bold text-white sm:text-3xl">
               {fsModal.kind === 'intro'
-                ? `${fsModal.spinsCount} RODADAS GRÁTIS!`
-                : 'PARABÉNS!'}
+                ? `${fsModal.spinsCount} Rodadas Grátis`
+                : 'Bónus Concluído'}
             </h2>
 
             {fsModal.kind === 'intro' ? (
-              <p className="mt-3 text-sm text-pink-100/90">
+              <p className="mt-2.5 text-xs leading-relaxed text-[#8B95A5]">
                 {fsModal.mode === 'super_free_spin'
-                  ? 'Todas as 49 células começam marcadas a 2× e duplicam até 1024× em cada explosão!'
-                  : 'Todas as células multiplicadoras permanecem FIXAS durante o bónus e duplicam até 1024×!'}
+                  ? 'Todas as 49 células começam pré-marcadas a 2× e duplicam até 1024× em cada explosão.'
+                  : 'Todas as células multiplicadoras permanecem fixas durante o bónus e duplicam até 1024×.'}
               </p>
             ) : (
-              <div className="mt-4 rounded-2xl border border-amber-300/35 bg-black/35 py-4">
-                <div className="text-xs uppercase tracking-wider text-amber-200/80">
+              <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#111622] py-4">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
                   Prémio Total em {fsModal.spinsCount} Rodadas
                 </div>
-                <div className="font-display mt-1 text-4xl font-bold text-amber-300 text-stroke-gold">
+                <div className="tabular mt-1 text-3xl font-extrabold text-[#E5B84B] sm:text-4xl">
                   {formatCoins(fsSummaryDisplay)}
                 </div>
               </div>
@@ -1702,9 +1706,9 @@ export function SugarRushView({
                 audioManager.play('click');
                 fsModal.resolveWait();
               }}
-              className="btn-candy-spin mt-6 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-lg font-bold text-slate-950"
+              className="btn-primary-emerald mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold"
             >
-              <Play className="h-5 w-5 fill-slate-950" />
+              <Play className="h-4 w-4 fill-current" />
               <span>
                 {fsModal.kind === 'intro' ? 'Iniciar Bónus' : 'Recolher Prémio'}
               </span>
@@ -1716,20 +1720,20 @@ export function SugarRushView({
       {/* Big / Mega / Sensational Win Celebration Overlay */}
       {celebration && (
         <div
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
           onClick={() => celebration.resolveWait()}
         >
-          <div className="max-w-lg rounded-3xl border-2 border-amber-300/90 bg-gradient-to-b from-pink-900/92 via-purple-900/90 to-[#1b0926]/95 px-10 py-8 text-center shadow-[0_0_80px_rgba(244,114,182,0.55)]">
-            <div className="font-display text-4xl font-extrabold tracking-wide text-amber-200 text-stroke-gold sm:text-5xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#E5B84B]/55 bg-[#111622]/96 px-8 py-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.8)]">
+            <div className="text-xs font-bold uppercase tracking-[0.22em] text-[#E5B84B]">
               {celebrationTitle}
             </div>
-            <div className="font-display mt-4 text-5xl font-extrabold text-white text-stroke-dark sm:text-6xl">
+            <div className="tabular mt-3 text-4xl font-extrabold text-white sm:text-5xl">
               {formatCoins(celebrationDisplay)}
             </div>
-            <div className="mt-3 inline-block rounded-full border border-amber-300/40 bg-amber-400/25 px-4 py-1 font-display text-base font-bold text-amber-100">
-              {celebration.multiplier.toFixed(1)}× APOSTA
+            <div className="tabular mt-3 inline-block rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/12 px-3.5 py-1 text-sm font-bold text-[#E5B84B]">
+              {celebration.multiplier.toFixed(1)}× Aposta
             </div>
-            <div className="mt-5 text-xs text-amber-100/80">
+            <div className="mt-5 text-[11px] text-[#8B95A5]">
               Clica em qualquer lugar para continuar
             </div>
           </div>
@@ -1743,15 +1747,15 @@ export function SugarRushView({
           onClick={() => setShowInfoModal(false)}
         >
           <div
-            className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#151226] shadow-2xl"
+            className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161C2C] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#111622] px-6 py-4">
               <div>
-                <h2 className="font-display text-xl font-bold text-amber-100">
+                <h2 className="text-base font-bold text-white sm:text-lg">
                   Sugar Rush 1000 — Tabela de Pagamentos (7×7 Cluster)
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="tabular text-xs text-[#8B95A5]">
                   Valores para aposta atual de{' '}
                   <strong className="text-white">{formatCoins(baseBet)}</strong> • RTP{' '}
                   {game.rtp.toFixed(2)}% • Máx. 25.000×
@@ -1760,7 +1764,7 @@ export function SugarRushView({
               <button
                 type="button"
                 onClick={() => setShowInfoModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1.5 text-[#8B95A5] hover:bg-white/[0.06] hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1774,29 +1778,29 @@ export function SugarRushView({
                   return (
                     <div
                       key={id}
-                      className="flex items-center gap-3 rounded-2xl border border-white/8 bg-[#0e0c1a] p-3"
+                      className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#111622] p-3"
                     >
                       <img
                         src={SUGAR_RUSH_SPRITE_URLS[id]}
                         alt={sym.name}
-                        className="h-14 w-14 shrink-0 object-contain"
+                        className="h-13 w-13 shrink-0 object-contain"
                       />
                       <div className="flex-1 text-xs">
                         <div className="font-semibold text-white">{sym.name}</div>
-                        <div className="mt-1 space-y-0.5 text-slate-300">
+                        <div className="tabular mt-1 space-y-0.5 text-[#8B95A5]">
                           <div className="flex justify-between">
-                            <span className="text-slate-400">15+</span>
-                            <span className="font-bold text-amber-300">
+                            <span>15+</span>
+                            <span className="font-bold text-[#E5B84B]">
                               {formatCoins(baseBet * p[10])}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-slate-400">10</span>
-                            <span>{formatCoins(baseBet * p[5])}</span>
+                            <span>10</span>
+                            <span className="text-white">{formatCoins(baseBet * p[5])}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-slate-400">5</span>
-                            <span>{formatCoins(baseBet * p[0])}</span>
+                            <span>5</span>
+                            <span className="text-white">{formatCoins(baseBet * p[0])}</span>
                           </div>
                         </div>
                       </div>
@@ -1806,55 +1810,59 @@ export function SugarRushView({
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex items-start gap-3.5 rounded-2xl border border-pink-400/25 bg-pink-500/10 p-4">
+                <div className="flex items-start gap-3.5 rounded-xl border border-white/[0.08] bg-[#111622] p-4">
                   <img
                     src={SUGAR_RUSH_SPRITE_URLS.scatter}
                     alt="Scatter Foguete"
-                    className="h-16 w-16 shrink-0 object-contain"
+                    className="h-14 w-14 shrink-0 object-contain"
                   />
-                  <div className="text-xs leading-relaxed text-slate-200">
-                    <div className="font-display text-sm font-bold text-pink-200">
+                  <div className="text-xs leading-relaxed text-[#8B95A5]">
+                    <div className="text-sm font-bold text-white">
                       Foguete Scatter (3 a 7 = 10 a 30 FS)
                     </div>
-                    <p className="mt-1">
-                      <strong>3</strong>=10 FS • <strong>4</strong>=12 FS •{' '}
-                      <strong>5</strong>=15 FS • <strong>6</strong>=20 FS •{' '}
-                      <strong>7</strong>=30 FS. Retrigger nas Rodadas Grátis usa a mesma
-                      tabela!
+                    <p className="tabular mt-1">
+                      <strong className="text-white">3</strong>=10 FS •{' '}
+                      <strong className="text-white">4</strong>=12 FS •{' '}
+                      <strong className="text-white">5</strong>=15 FS •{' '}
+                      <strong className="text-white">6</strong>=20 FS •{' '}
+                      <strong className="text-white">7</strong>=30 FS. Retrigger nas Rodadas
+                      Grátis usa a mesma tabela.
                     </p>
                   </div>
                 </div>
 
-                <div className="rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4 text-xs leading-relaxed text-slate-200">
-                  <div className="font-display text-sm font-bold text-amber-200">
+                <div className="rounded-xl border border-[#E5B84B]/20 bg-[#111622] p-4 text-xs leading-relaxed text-[#8B95A5]">
+                  <div className="text-sm font-bold text-[#E5B84B]">
                     Células Multiplicadoras (2× até 1024×)
                   </div>
-                  <p className="mt-1">
-                    1ª explosão marca a célula; 2ª ativa <strong>2×</strong>; cada nova
-                    explosão duplica: <strong>2× → 4× → 8× → 16× → 32× → 64× → 128× → 256× → 512× → 1024×</strong>.
-                    Clusters somam todos os multiplicadores que cobrem. Fixos nas Rodadas
-                    Grátis!
+                  <p className="tabular mt-1">
+                    1ª explosão marca a célula; 2ª ativa <strong className="text-white">2×</strong>;
+                    cada nova explosão duplica:{' '}
+                    <strong className="text-white">
+                      2× → 4× → 8× → 16× → 32× → 64× → 128× → 256× → 512× → 1024×
+                    </strong>
+                    . Clusters somam todos os multiplicadores que cobrem. Fixos nas Rodadas Grátis.
                   </p>
                 </div>
               </div>
 
               {lastTimeline && (
-                <div className="rounded-2xl border border-white/10 bg-[#0d0b17] p-4 text-xs text-slate-300">
-                  <div className="font-bold uppercase tracking-wider text-slate-400">
+                <div className="rounded-xl border border-white/[0.08] bg-[#111622] p-4 text-xs text-[#8B95A5]">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Auditoria da Última Rodada (PRNG Seed)
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <div className="tabular mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
                     <div>
-                      <span className="text-slate-500">Seed:</span>{' '}
-                      <code className="text-amber-300">{lastTimeline.seed}</code>
+                      <span>Seed:</span>{' '}
+                      <code className="text-[#E5B84B]">{lastTimeline.seed}</code>
                     </div>
                     <div>
-                      <span className="text-slate-500">Cascatas:</span>{' '}
+                      <span>Cascatas:</span>{' '}
                       <strong className="text-white">{lastTimeline.cascades.length}</strong>
                     </div>
                     <div>
-                      <span className="text-slate-500">Prémio Total:</span>{' '}
-                      <strong className="text-emerald-300">
+                      <span>Prémio Total:</span>{' '}
+                      <strong className="text-[#10B981]">
                         {formatCoins(lastTimeline.totalWin)}
                       </strong>
                     </div>

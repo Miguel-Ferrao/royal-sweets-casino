@@ -330,7 +330,38 @@ export class GridRenderer {
       if (this.destroyed) return;
       const step = timeline.cascades[stepIdx];
 
-      // 3a) Highlight & elastic pulse all winning cluster candies
+      const winningKeySet = new Set(step.removedCells.map((x) => `${x.col},${x.row}`));
+
+      // 3a) Spotlight effect: subtly dim non-winning symbols while brightly illuminating the winning cluster!
+      const highlightGfx = new Graphics();
+      highlightGfx.blendMode = 'add';
+      for (const cell of step.removedCells) {
+        const cx = this.cellCenterX(cell.col);
+        const cy = this.cellCenterY(cell.row);
+        const hw = this.cellSize * 0.88;
+        highlightGfx
+          .roundRect(cx - hw / 2, cy - hw / 2, hw, hw, Math.max(8, this.cellSize * 0.16))
+          .fill({ color: 0xfef08a, alpha: 0.22 })
+          .stroke({ color: 0xffffff, width: 2.4, alpha: 0.92 });
+      }
+      this.symbolLayer.addChildAt(highlightGfx, 0);
+
+      for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+        for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
+          const node = this.cells[c][r];
+          if (!node) continue;
+          if (!winningKeySet.has(`${c},${r}`)) {
+            gsap.to(node.sprite, {
+              alpha: 0.30,
+              duration: 0.14 * speed,
+              ease: 'power2.out',
+            });
+          } else {
+            node.sprite.alpha = 1;
+          }
+        }
+      }
+
       const pulsePromises: Promise<void>[] = [];
       for (const cell of step.removedCells) {
         const node = this.cells[cell.col][cell.row];
@@ -338,9 +369,9 @@ export class GridRenderer {
         const baseScale = node.sprite.scale.x;
         const p = new Promise<void>((resolve) => {
           gsap.to(node.sprite.scale, {
-            x: baseScale * 1.20,
-            y: baseScale * 1.20,
-            duration: 0.17 * speed,
+            x: baseScale * 1.22,
+            y: baseScale * 1.22,
+            duration: 0.18 * speed,
             yoyo: true,
             repeat: 1,
             ease: 'power2.out',
@@ -350,6 +381,7 @@ export class GridRenderer {
         pulsePromises.push(p);
       }
       await Promise.all(pulsePromises);
+      highlightGfx.destroy();
       if (this.destroyed) return;
 
       // 3b) Audio pop (C Major Scale ascending!) + floating cluster win labels
@@ -412,6 +444,20 @@ export class GridRenderer {
         });
         popPromises.push(p);
         this.cells[cell.col][cell.row] = null;
+      }
+
+      // Restore non-winning symbols smoothly to full brightness right as the cluster pops
+      for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+        for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
+          const node = this.cells[c][r];
+          if (node) {
+            gsap.to(node.sprite, {
+              alpha: 1,
+              duration: 0.16 * speed,
+              ease: 'power2.out',
+            });
+          }
+        }
       }
 
       // Upgrade multiplier spots simultaneously with satisfying charge chime & shockwave!

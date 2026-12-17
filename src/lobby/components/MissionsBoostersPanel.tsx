@@ -67,24 +67,24 @@ export function MissionsBoostersPanel() {
   return (
     <div className="space-y-6">
       {notice && (
-        <div className="rounded-2xl border border-amber-300/35 bg-amber-400/15 px-4 py-3 text-sm font-semibold text-amber-100">
+        <div className="rounded-xl border border-[#10B981]/35 bg-[#161C2C] px-4 py-3 text-xs font-semibold text-[#10B981]">
           {notice}
         </div>
       )}
 
-      {/* Daily Missions Section */}
-      <section className="rounded-3xl border border-white/10 bg-[#131b2a] p-6 shadow-xl">
+      {/* Daily Missions */}
+      <section className="vip-card rounded-2xl p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Target className="h-5 w-5 text-amber-400" />
-              <h2 className="font-display text-2xl font-bold text-white">
+              <Target className="h-4 w-4 text-[#E5B84B]" />
+              <h2 className="tabular text-lg font-bold tracking-tight text-white sm:text-xl">
                 Missões Diárias ({claimedCount}/3)
               </h2>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Progresso atualizado em tempo real pelo Event Bus em todas as slots.
-              Completa as 3 missões para abrir o <strong>Baú Diário</strong>!
+            <p className="mt-1 text-xs text-[#8B95A5]">
+              Progresso sincronizado automaticamente em todas as slots. Completa as 3 para
+              abrir o Baú Diário.
             </p>
           </div>
 
@@ -96,21 +96,20 @@ export function MissionsBoostersPanel() {
                 const res = refreshMissionSet();
                 if (res.ok) {
                   audioManager.play('click');
-                  flash('Novo conjunto de 3 missões diárias ativado!');
+                  flash('Novo conjunto de 3 missões ativado.');
                 } else {
                   flash('Diamantes insuficientes.');
                 }
               }}
-              className="flex items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-40"
+              className="btn-ghost-dark flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40"
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Novas Missões ({MISSION_SET_REFRESH_COST_DIAMONDS} ◆)</span>
+              <RefreshCw className="h-3.5 w-3.5 text-[#E5B84B]" />
+              <span>Renovar ({MISSION_SET_REFRESH_COST_DIAMONDS}◆)</span>
             </button>
           )}
         </div>
 
-        {/* 3 Active Mission Cards */}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
           {missions.map((m) => {
             const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
             const scaledCoins = Math.round(m.rewardCoins * coinBoost);
@@ -118,19 +117,17 @@ export function MissionsBoostersPanel() {
             return (
               <div
                 key={m.uid}
-                className={`flex flex-col justify-between rounded-2xl border p-4 transition ${
+                className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                   m.completed && !m.claimed
-                    ? 'border-emerald-400/60 bg-emerald-500/10 shadow-lg shadow-emerald-500/10'
+                    ? 'border-[#10B981]/50 bg-[#111622]'
                     : m.claimed
-                      ? 'border-white/8 bg-[#0d1420]/70 opacity-75'
-                      : 'border-white/10 bg-[#0e1523]'
+                      ? 'border-white/[0.06] bg-[#111622]/60 opacity-65'
+                      : 'border-white/[0.08] bg-[#111622]'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display text-base font-bold text-white">
-                      {m.title}
-                    </h3>
+                    <h3 className="text-sm font-bold text-white">{m.title}</h3>
                     {!m.claimed && !m.completed && (
                       <button
                         type="button"
@@ -139,33 +136,30 @@ export function MissionsBoostersPanel() {
                           const res = rerollMission(m.uid);
                           if (res.ok) {
                             audioManager.play('click');
-                            flash('Missão renovada!');
+                            flash('Missão substituída.');
                           }
                         }}
-                        className="flex shrink-0 items-center gap-1 rounded-lg border border-white/10 bg-white/5 px-2 py-1 text-[10px] font-bold text-slate-300 transition hover:bg-white/10 disabled:opacity-35"
-                        title={`Trocar missão por ${MISSION_REROLL_COST_DIAMONDS} Diamantes`}
+                        className="btn-ghost-dark flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold disabled:opacity-35"
+                        title={`Trocar missão (${MISSION_REROLL_COST_DIAMONDS} Diamantes)`}
                       >
-                        <RefreshCw className="h-2.5 w-2.5" />
-                        <span>{MISSION_REROLL_COST_DIAMONDS} ◆</span>
+                        <RefreshCw className="h-2.5 w-2.5 text-[#E5B84B]" />
+                        <span className="tabular">{MISSION_REROLL_COST_DIAMONDS}◆</span>
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-400">{m.description}</p>
+                  <p className="mt-1 text-xs text-[#8B95A5]">{m.description}</p>
 
-                  {/* Progress Bar */}
                   <div className="mt-4">
-                    <div className="mb-1 flex justify-between text-[11px] font-semibold">
-                      <span className="text-slate-300">Progresso</span>
-                      <span className="text-amber-200">
+                    <div className="mb-1.5 flex justify-between text-[11px]">
+                      <span className="text-[#8B95A5]">Progresso</span>
+                      <span className="tabular font-semibold text-white">
                         {formatWholeCoins(m.progress)} / {formatWholeCoins(m.target)}
                       </span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          m.completed
-                            ? 'bg-gradient-to-r from-emerald-400 to-teal-300'
-                            : 'bg-gradient-to-r from-amber-400 to-rose-400'
+                          m.completed ? 'bg-[#10B981]' : 'bg-[#E5B84B]'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -173,19 +167,19 @@ export function MissionsBoostersPanel() {
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/8 pt-3">
-                  <div className="flex items-center gap-2.5 text-xs font-bold">
-                    <span className="flex items-center gap-1 text-amber-300">
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
+                  <div className="tabular flex items-center gap-2.5 text-xs font-semibold">
+                    <span className="flex items-center gap-1 text-[#E5B84B]">
                       <Coins className="h-3.5 w-3.5" />+{formatWholeCoins(scaledCoins)}
                     </span>
-                    <span className="flex items-center gap-1 text-cyan-300">
-                      <Gem className="h-3.5 w-3.5" />+{m.rewardDiamonds}
+                    <span className="flex items-center gap-1 text-white">
+                      <Gem className="h-3 w-3 text-[#E5B84B]" />+{m.rewardDiamonds}
                     </span>
                   </div>
 
                   {m.claimed ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-300">
-                      <CheckCircle2 className="h-4 w-4" /> Resgatada
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981]">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Resgatada
                     </span>
                   ) : m.completed ? (
                     <button
@@ -195,16 +189,16 @@ export function MissionsBoostersPanel() {
                         if (res.ok) {
                           audioManager.play('free_spins_trigger');
                           flash(
-                            `Missão concluída: +${formatWholeCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes!`
+                            `Missão resgatada: +${formatWholeCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes.`
                           );
                         }
                       }}
-                      className="btn-candy-spin rounded-xl px-3.5 py-1.5 font-display text-xs font-bold text-slate-950"
+                      className="btn-primary-emerald rounded-lg px-3 py-1.5 text-xs font-bold"
                     >
                       Resgatar
                     </button>
                   ) : (
-                    <span className="text-[11px] font-semibold text-slate-500">
+                    <span className="tabular text-[11px] font-medium text-[#8B95A5]">
                       {pct}%
                     </span>
                   )}
@@ -214,33 +208,27 @@ export function MissionsBoostersPanel() {
           })}
         </div>
 
-        {/* Daily Chest Banner */}
+        {/* Daily Chest */}
         <div
-          className={`mt-5 flex flex-col items-center justify-between gap-4 rounded-2xl border p-4 sm:flex-row ${
+          className={`mt-5 flex flex-col items-center justify-between gap-4 rounded-xl border p-4 sm:flex-row ${
             canOpenDailyChest
-              ? 'border-amber-300 bg-gradient-to-r from-amber-500/20 via-rose-500/15 to-amber-500/20'
-              : 'border-white/10 bg-[#0d1420]'
+              ? 'border-[#E5B84B]/45 bg-[#111622]'
+              : 'border-white/[0.08] bg-[#111622]'
           }`}
         >
           <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
-              <Gift className="h-6 w-6" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+              <Gift className="h-5 w-5" />
             </div>
             <div>
-              <div className="font-display text-base font-bold text-white">
-                Baú Diário de Missões
-              </div>
-              <div className="text-xs text-slate-300">
-                Recompensa:{' '}
-                <strong className="text-amber-300">
+              <div className="text-sm font-bold text-white">Baú Diário de Missões</div>
+              <div className="tabular mt-0.5 text-xs text-[#8B95A5]">
+                <span className="font-semibold text-[#E5B84B]">
                   +{formatWholeCoins(DAILY_CHEST_REWARD.coins * vip.rewardMultiplier * coinBoost)}{' '}
                   Moedas
-                </strong>
-                ,{' '}
-                <strong className="text-cyan-300">
-                  +{DAILY_CHEST_REWARD.diamonds} Diamantes
-                </strong>{' '}
-                e <strong className="text-sky-300">1× XP 2× (15 min)</strong>.
+                </span>{' '}
+                • <span className="font-semibold text-white">+{DAILY_CHEST_REWARD.diamonds}◆</span>{' '}
+                • 1× XP 2× (15 min)
               </div>
             </div>
           </div>
@@ -254,42 +242,41 @@ export function MissionsBoostersPanel() {
               if (res.ok) {
                 audioManager.play('big_win');
                 flash(
-                  `Baú Diário aberto! +${formatWholeCoins(res.coins ?? 0)} Moedas, +${res.diamonds ?? 0} Diamantes e +1 XP 2×!`
+                  `Baú Diário aberto: +${formatWholeCoins(res.coins ?? 0)} Moedas, +${res.diamonds ?? 0} Diamantes e +1 XP 2×.`
                 );
               }
             }}
-            className={`shrink-0 rounded-2xl px-5 py-2.5 font-display text-sm font-bold transition ${
+            className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
               canOpenDailyChest
-                ? 'btn-candy-gold text-slate-950'
-                : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-400'
+                ? 'btn-vip-gold'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
             }`}
           >
             {dailyChestClaimed
               ? 'Baú Aberto ✓'
               : canOpenDailyChest
                 ? 'Abrir Baú Diário'
-                : `Completa ${3 - claimedCount} Missões`}
+                : `Faltam ${3 - claimedCount} missões`}
           </button>
         </div>
       </section>
 
-      {/* Boosters Inventory & Diamond Shop */}
-      <section className="rounded-3xl border border-white/10 bg-[#131b2a] p-6 shadow-xl">
+      {/* Boosters Inventory & Shop */}
+      <section className="vip-card rounded-2xl p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <Zap className="h-5 w-5 text-cyan-400" />
-              <h2 className="font-display text-2xl font-bold text-white">
+              <Zap className="h-4 w-4 text-[#E5B84B]" />
+              <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
                 Inventário & Loja de Boosters
               </h2>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Usa os teus <strong>Diamantes</strong> para comprar Boosters ou ativa os que
-              ganhaste em Missões, Baús e na Roda da Fortuna.
+            <p className="mt-1 text-xs text-[#8B95A5]">
+              Ativa Boosters do teu inventário ou adquire extras com Diamantes.
             </p>
           </div>
-          <div className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3 py-1.5 text-sm font-bold text-cyan-200">
-            <Gem className="h-4 w-4 text-cyan-300" />
+          <div className="tabular inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111622] px-3 py-1.5 text-xs font-semibold text-white">
+            <Gem className="h-3.5 w-3.5 text-[#E5B84B]" />
             <span>{diamonds} Diamantes</span>
           </div>
         </div>
@@ -304,38 +291,34 @@ export function MissionsBoostersPanel() {
             return (
               <div
                 key={type}
-                className="flex flex-col justify-between rounded-2xl border border-white/10 bg-[#0e1523] p-5"
+                className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#111622] p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div
-                      className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br ${def.accentClass} text-slate-950 shadow-lg`}
-                    >
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
                       {type === 'xp_2x' ? (
-                        <Sparkles className="h-6 w-6" />
+                        <Sparkles className="h-5 w-5" />
                       ) : (
-                        <Coins className="h-6 w-6" />
+                        <Coins className="h-5 w-5" />
                       )}
                     </div>
                     <div>
-                      <h3 className="font-display text-lg font-bold text-white">
-                        {def.name}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-slate-400">{def.description}</p>
+                      <h3 className="text-sm font-bold text-white">{def.name}</h3>
+                      <p className="mt-0.5 text-xs text-[#8B95A5]">{def.description}</p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-xl border border-white/10 bg-white/5 px-2.5 py-1 text-xs font-bold text-amber-200">
+                  <span className="tabular shrink-0 rounded-md border border-white/[0.08] bg-[#161C2C] px-2.5 py-1 text-xs font-semibold text-white">
                     Stock: {stock}
                   </span>
                 </div>
 
                 {remainingMs > 0 && (
-                  <div className="mt-3 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-xs font-bold text-emerald-200">
-                    Ativo agora — tempo restante: {formatMinSec(remainingMs)}
+                  <div className="tabular mt-3 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1.5 text-xs font-semibold text-[#10B981]">
+                    Ativo — tempo restante: {formatMinSec(remainingMs)}
                   </div>
                 )}
 
-                <div className="mt-4 flex gap-2.5">
+                <div className="mt-4 flex gap-2">
                   <button
                     id={`btn-activate-${type}`}
                     type="button"
@@ -344,13 +327,13 @@ export function MissionsBoostersPanel() {
                       const res = activateBooster(type);
                       if (res.ok) {
                         audioManager.play('free_spins_trigger');
-                        flash(`${def.name} ativado! +15 minutos adicionados.`);
+                        flash(`${def.name} ativado (+15 min).`);
                       }
                     }}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs font-bold transition ${
+                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
                       stock > 0
-                        ? 'btn-candy-spin text-slate-950'
-                        : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-500'
+                        ? 'btn-primary-emerald'
+                        : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-[#8B95A5]'
                     }`}
                   >
                     <Zap className="h-3.5 w-3.5" />
@@ -365,19 +348,19 @@ export function MissionsBoostersPanel() {
                       const res = buyBooster(type);
                       if (res.ok) {
                         audioManager.play('click');
-                        flash(`Compraste 1× ${def.name}!`);
+                        flash(`Compraste 1× ${def.name}.`);
                       } else {
                         flash('Diamantes insuficientes.');
                       }
                     }}
-                    className={`flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 font-display text-xs font-bold transition ${
+                    className={`tabular flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
                       diamonds >= def.diamondCost
-                        ? 'btn-candy-gold text-slate-950'
-                        : 'cursor-not-allowed border border-white/10 bg-white/5 text-slate-500'
+                        ? 'btn-vip-gold'
+                        : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-[#8B95A5]'
                     }`}
                   >
                     <ShoppingBag className="h-3.5 w-3.5" />
-                    <span>Comprar ({def.diamondCost} ◆)</span>
+                    <span>Comprar ({def.diamondCost}◆)</span>
                   </button>
                 </div>
               </div>

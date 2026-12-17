@@ -695,9 +695,9 @@ export function SweetBonanzaView({
         : 'BIG WIN!';
 
   return (
-    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#120d1c] text-white select-none">
+    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0B0E14] text-white select-none">
       {/* Compact Top Slot Header */}
-      <header className="z-30 flex shrink-0 items-center justify-between gap-1.5 border-b border-white/10 bg-[#140e20]/95 px-2.5 py-1.5 backdrop-blur-md sm:gap-2 sm:px-5 sm:py-2">
+      <header className="z-30 flex shrink-0 items-center justify-between gap-1.5 border-b border-white/[0.08] bg-[#111622]/96 px-2.5 py-1.5 backdrop-blur-md sm:gap-2 sm:px-5 sm:py-2">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <button
             id="slot-back-lobby-btn"
@@ -707,46 +707,46 @@ export function SweetBonanzaView({
               audioManager.play('click');
               onExitToLobby();
             }}
-            className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-white/12 bg-white/[0.06] px-2 text-xs font-semibold text-slate-100 transition hover:bg-white/12 disabled:opacity-45 sm:h-9 sm:px-3"
+            className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium disabled:opacity-45 sm:h-9 sm:px-3"
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Lobby</span>
           </button>
 
-          <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="truncate font-display text-sm font-bold tracking-wide text-amber-200 sm:text-lg">
-              SWEET BONANZA{' '}
-              <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-[10px] text-white sm:text-xs">
-                2500
-              </span>
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className="truncate text-[11px] font-bold tracking-tight text-white sm:text-sm sm:tracking-wide">
+              SWEET BONANZA
             </h1>
+            <span className="shrink-0 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30 sm:text-[11px]">
+              2500
+            </span>
           </div>
         </div>
 
         {/* Center Free Spins / Live Status Pill (Desktop) */}
         <div className="hidden items-center gap-2 md:flex">
           {freeSpinMode ? (
-            <div className="flex items-center gap-3 rounded-full border border-amber-300/45 bg-gradient-to-r from-rose-600/80 via-amber-500/75 to-rose-600/80 px-4 py-1 text-xs font-bold text-white shadow-lg">
-              <span>
+            <div className="tabular flex items-center gap-3 rounded-lg border border-[#E5B84B]/40 bg-[#161C2C] px-3.5 py-1 text-xs font-semibold text-white">
+              <span className="text-[#8B95A5]">
                 {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}:{' '}
-                <strong className="text-amber-100">
+                <strong className="text-[#E5B84B]">
                   {freeSpinsLeft}/{freeSpinsTotalSpins}
                 </strong>
               </span>
-              <span className="h-3.5 w-px bg-white/35" />
-              <span>
-                GANHO BÓNUS:{' '}
-                <strong className="text-amber-100">
+              <span className="h-3.5 w-px bg-white/12" />
+              <span className="text-[#8B95A5]">
+                GANHO:{' '}
+                <strong className="text-[#10B981]">
                   {formatCoins(freeSpinsTotalWin)}
                 </strong>
               </span>
             </div>
           ) : (
             <div
-              className={`rounded-full border px-4 py-1 text-xs font-semibold transition ${
+              className={`rounded-lg border px-3.5 py-1 text-xs font-medium transition ${
                 anticipationActive
-                  ? 'animate-pulse border-amber-300 bg-amber-500/25 text-amber-100'
-                  : 'border-white/10 bg-white/[0.05] text-amber-100/90'
+                  ? 'animate-pulse border-[#E5B84B]/60 bg-[#E5B84B]/12 text-[#E5B84B]'
+                  : 'border-white/[0.08] bg-[#161C2C]/80 text-[#8B95A5]'
               }`}
             >
               {statusBanner}
@@ -758,24 +758,24 @@ export function SweetBonanzaView({
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
           {/* Active Booster Mini Pill */}
           {xpBoostRem > 0 && (
-            <span className="hidden items-center gap-1 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-2 py-1 text-[11px] font-bold text-cyan-200 lg:inline-flex">
-              <Zap className="h-3 w-3 text-cyan-300" />
+            <span className="tabular hidden items-center gap-1 rounded-lg border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[11px] font-semibold text-[#E5B84B] lg:inline-flex">
+              <Zap className="h-3 w-3" />
               2× {formatMiniTimer(xpBoostRem)}
             </span>
           )}
           {coinBoostRem > 0 && (
-            <span className="hidden items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200 lg:inline-flex">
-              <Coins className="h-3 w-3 text-amber-300" />
+            <span className="tabular hidden items-center gap-1 rounded-lg border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[11px] font-semibold text-[#E5B84B] lg:inline-flex">
+              <Coins className="h-3 w-3" />
               +50% {formatMiniTimer(coinBoostRem)}
             </span>
           )}
 
           {/* Diamonds Mini Pill (sm+) */}
           <div
-            className="hidden h-9 items-center gap-1 rounded-xl border border-cyan-400/25 bg-cyan-950/40 px-2.5 text-xs font-bold text-cyan-100 sm:flex"
+            className="tabular hidden h-9 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5 text-xs font-semibold text-white sm:flex"
             title="Diamantes"
           >
-            <Gem className="h-3.5 w-3.5 text-cyan-300" />
+            <Gem className="h-3.5 w-3.5 text-[#E5B84B]" />
             <span>{diamonds}</span>
           </div>
 
@@ -787,21 +787,21 @@ export function SweetBonanzaView({
               audioManager.play('click');
               setShowMissionsDrawer((v) => !v);
             }}
-            className={`relative flex h-8 items-center gap-1 rounded-xl border px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
+            className={`relative flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition sm:h-9 sm:px-2.5 ${
               showMissionsDrawer
-                ? 'border-amber-300 bg-amber-400/20 text-amber-200'
+                ? 'border-[#E5B84B]/50 bg-[#E5B84B]/15 text-[#E5B84B]'
                 : missionsReadyBadge > 0
-                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
-                  : 'border-white/10 bg-white/[0.06] text-slate-200 hover:bg-white/12'
+                  ? 'border-[#10B981]/45 bg-[#10B981]/12 text-[#10B981]'
+                  : 'btn-ghost-dark'
             }`}
             title="Missões Diárias & Slot Tour"
           >
             <Target className="h-3.5 w-3.5 shrink-0" />
-            <span className="font-display text-[11px] sm:text-xs">
+            <span className="tabular text-[11px] sm:text-xs">
               {completedMissionsCount}/3
             </span>
             {missionsReadyBadge > 0 && (
-              <span className="flex h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-emerald-400/40" />
+              <span className="flex h-1.5 w-1.5 rounded-full bg-[#10B981]" />
             )}
           </button>
 
@@ -812,7 +812,7 @@ export function SweetBonanzaView({
               audioManager.play('click');
               setShowInfoModal(true);
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:h-9 sm:w-9"
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
             title="Tabela de Pagamentos & Regras"
             aria-label="Tabela de Pagamentos"
           >
@@ -825,7 +825,7 @@ export function SweetBonanzaView({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="hidden h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:flex sm:h-9 sm:w-9"
+            className="btn-ghost-dark hidden h-8 w-8 items-center justify-center rounded-lg sm:flex sm:h-9 sm:w-9"
             title="Histórico de Prémios"
             aria-label="Histórico"
           >
@@ -836,14 +836,14 @@ export function SweetBonanzaView({
             id="slot-audio-mute-btn"
             type="button"
             onClick={() => audioManager.toggleMute()}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:h-9 sm:w-9"
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
             title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
             aria-label="Som"
           >
             {audioSettings.muted ? (
-              <VolumeX className="h-4 w-4 text-rose-400" />
+              <VolumeX className="h-4 w-4 text-[#8B95A5]" />
             ) : (
-              <Volume2 className="h-4 w-4 text-emerald-300" />
+              <Volume2 className="h-4 w-4 text-[#10B981]" />
             )}
           </button>
 
@@ -854,10 +854,8 @@ export function SweetBonanzaView({
               audioManager.play('click');
               onOpenRefill();
             }}
-            className={`flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
-              refillStatus.canRefill
-                ? 'btn-candy-gold text-slate-950'
-                : 'border border-white/10 bg-white/[0.06] text-slate-300 hover:bg-white/12'
+            className={`flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition sm:h-9 sm:px-2.5 ${
+              refillStatus.canRefill ? 'btn-vip-gold' : 'btn-ghost-dark'
             }`}
             title={
               refillStatus.canRefill
@@ -872,8 +870,8 @@ export function SweetBonanzaView({
               </>
             ) : (
               <>
-                <Clock className="h-3.5 w-3.5 text-amber-300" />
-                <span className="hidden font-mono text-[11px] sm:inline">
+                <Clock className="h-3.5 w-3.5 text-[#E5B84B]" />
+                <span className="tabular hidden text-[11px] sm:inline">
                   {formatMiniTimer(refillStatus.cooldownRemainingMs)}
                 </span>
               </>
@@ -884,25 +882,25 @@ export function SweetBonanzaView({
 
       {/* Mobile Free Spins / Anticipation Status Strip (< md) */}
       {(freeSpinMode || anticipationActive) && (
-        <div className="z-20 flex shrink-0 items-center justify-center gap-3 border-b border-amber-300/30 bg-gradient-to-r from-rose-700/90 via-amber-600/85 to-rose-700/90 px-3 py-1 text-[11px] font-bold text-white md:hidden">
+        <div className="tabular z-20 flex shrink-0 items-center justify-center gap-3 border-b border-[#E5B84B]/25 bg-[#161C2C] px-3 py-1 text-[11px] font-semibold text-white md:hidden">
           {freeSpinMode ? (
             <>
-              <span>
+              <span className="text-[#8B95A5]">
                 {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}:{' '}
-                <strong className="text-amber-100">
+                <strong className="text-[#E5B84B]">
                   {freeSpinsLeft}/{freeSpinsTotalSpins}
                 </strong>
               </span>
-              <span className="h-3 w-px bg-white/35" />
-              <span>
+              <span className="h-3 w-px bg-white/15" />
+              <span className="text-[#8B95A5]">
                 GANHO:{' '}
-                <strong className="text-amber-100">
+                <strong className="text-[#10B981]">
                   {formatCoins(freeSpinsTotalWin)}
                 </strong>
               </span>
             </>
           ) : (
-            <span className="animate-pulse text-amber-100">{statusBanner}</span>
+            <span className="animate-pulse text-[#E5B84B]">{statusBanner}</span>
           )}
         </div>
       )}
@@ -918,116 +916,133 @@ export function SweetBonanzaView({
 
         {/* Loading Overlay while WebGL Spritesheet Decodes */}
         {!stageReady && !stageError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#140e20]/90 backdrop-blur-sm">
-            <div className="h-12 w-12 animate-spin rounded-full border-4 border-amber-400/25 border-t-amber-400" />
-            <p className="font-display mt-4 text-base font-semibold text-amber-100">
-              A carregar motor WebGL PixiJS & Spritesheets...
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/92 backdrop-blur-sm">
+            <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/10 border-t-[#E5B84B]" />
+            <p className="mt-3 text-xs font-medium text-[#8B95A5]">
+              A carregar motor WebGL PixiJS...
             </p>
           </div>
         )}
 
         {stageError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#140e20]/95 p-6 text-center">
-            <p className="font-display text-lg font-bold text-rose-300">{stageError}</p>
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/95 p-6 text-center">
+            <p className="text-sm font-semibold text-white">{stageError}</p>
             <button
               type="button"
               onClick={onExitToLobby}
-              className="mt-4 rounded-xl bg-white/10 px-4 py-2 text-sm font-semibold"
+              className="btn-ghost-dark mt-4 rounded-lg px-4 py-2 text-xs font-semibold"
             >
               Voltar ao Lobby
             </button>
           </div>
         )}
 
-        {/* Left Side Bonus Buy & Ante Bet Controls (Desktop) */}
-        <aside className="pointer-events-none absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2.5 xl:flex">
-          <button
-            id="btn-buy-free-spins"
-            type="button"
-            disabled={isSpinning || Boolean(freeSpinMode) || anteBet}
-            onClick={() => {
-              if (anteBet) return;
-              audioManager.play('click');
-              setShowBuyConfirm('standard');
-            }}
-            title={anteBet ? 'Desativa a Aposta Ante +25% para comprar bónus' : 'Comprar 10 Rodadas Grátis'}
-            className={`pointer-events-auto w-40 rounded-2xl p-3 text-center text-white transition ${
-              anteBet
-                ? 'cursor-not-allowed border border-white/15 bg-slate-900/75 opacity-45 grayscale'
-                : 'btn-candy-rose disabled:opacity-45'
-            }`}
-          >
-            <div className="flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-wider text-rose-100">
-              {anteBet && <Lock className="h-3 w-3" />}
-              <span>{anteBet ? 'Bloqueado (Ante)' : 'Comprar Bónus'}</span>
-            </div>
-            <div className="font-display text-sm font-bold leading-tight">
-              RODADAS GRÁTIS
-            </div>
-            <div className="mt-1.5 rounded-lg bg-black/30 py-1 font-display text-sm font-bold text-amber-200">
-              {formatCoins(buyStandardCost)}
-            </div>
-          </button>
+        {/* Left Side Bonus Buy & Ante Bet Controls (Desktop xl+) — HIDDEN during Free Spins! */}
+        {!freeSpinMode && (
+          <aside className="pointer-events-none absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 flex-col gap-2 xl:flex">
+            <button
+              id="btn-buy-free-spins"
+              type="button"
+              disabled={isSpinning || anteBet}
+              onClick={() => {
+                if (anteBet) return;
+                audioManager.play('click');
+                setShowBuyConfirm('standard');
+              }}
+              title={
+                anteBet
+                  ? 'Desativa a Aposta Ante +25% para comprar bónus'
+                  : 'Comprar 10 Rodadas Grátis'
+              }
+              className={`pointer-events-auto w-40 rounded-xl p-3 text-left transition ${
+                anteBet
+                  ? 'cursor-not-allowed border border-white/[0.06] bg-[#111622]/75 text-[#8B95A5] opacity-45'
+                  : 'btn-vip-surface disabled:opacity-45'
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                <span>{anteBet ? 'Bloqueado' : 'Comprar Bónus'}</span>
+                {anteBet ? (
+                  <Lock className="h-3 w-3 text-[#8B95A5]" />
+                ) : (
+                  <span className="tabular font-bold text-[#E5B84B]">100×</span>
+                )}
+              </div>
+              <div className="mt-1 text-xs font-bold text-white">Rodadas Grátis</div>
+              <div className="tabular mt-2 rounded-lg border border-white/[0.06] bg-[#0B0E14]/80 px-2 py-1 text-center text-xs font-bold text-white">
+                {formatCoins(buyStandardCost)}
+              </div>
+            </button>
 
-          <button
-            id="btn-buy-super-spins"
-            type="button"
-            disabled={isSpinning || Boolean(freeSpinMode) || anteBet}
-            onClick={() => {
-              if (anteBet) return;
-              audioManager.play('click');
-              setShowBuyConfirm('super');
-            }}
-            title={anteBet ? 'Desativa a Aposta Ante +25% para comprar Super Bónus' : 'Comprar 10 Super Rodadas Grátis'}
-            className={`pointer-events-auto w-40 rounded-2xl p-3 text-center transition ${
-              anteBet
-                ? 'cursor-not-allowed border border-white/15 bg-slate-900/75 text-slate-300 opacity-45 grayscale'
-                : 'btn-candy-gold text-slate-950 disabled:opacity-45'
-            }`}
-          >
-            <div className="flex items-center justify-center gap-1 text-[10px] font-extrabold uppercase tracking-wider">
-              {anteBet ? <Lock className="h-3 w-3" /> : <Flame className="h-3 w-3" />}
-              <span>{anteBet ? 'Bloqueado (Ante)' : 'Bombas ≥ 20×'}</span>
-            </div>
-            <div className="font-display text-sm font-bold leading-tight">
-              SUPER BÓNUS
-            </div>
-            <div className="mt-1.5 rounded-lg bg-black/15 py-1 font-display text-sm font-bold">
-              {formatCoins(buySuperCost)}
-            </div>
-          </button>
+            <button
+              id="btn-buy-super-spins"
+              type="button"
+              disabled={isSpinning || anteBet}
+              onClick={() => {
+                if (anteBet) return;
+                audioManager.play('click');
+                setShowBuyConfirm('super');
+              }}
+              title={
+                anteBet
+                  ? 'Desativa a Aposta Ante +25% para comprar Super Bónus'
+                  : 'Comprar 10 Super Rodadas Grátis'
+              }
+              className={`pointer-events-auto w-40 rounded-xl p-3 text-left transition ${
+                anteBet
+                  ? 'cursor-not-allowed border border-white/[0.06] bg-[#111622]/75 text-[#8B95A5] opacity-45'
+                  : 'border border-[#E5B84B]/35 bg-[#161C2C]/96 shadow-lg hover:border-[#E5B84B]/65 hover:bg-[#1b2236] disabled:opacity-45'
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+                <span className="flex items-center gap-1">
+                  {anteBet ? <Lock className="h-3 w-3 text-[#8B95A5]" /> : <Flame className="h-3 w-3" />}
+                  <span className={anteBet ? 'text-[#8B95A5]' : ''}>
+                    {anteBet ? 'Bloqueado' : 'Bombas ≥ 20×'}
+                  </span>
+                </span>
+                {!anteBet && <span className="tabular font-bold">500×</span>}
+              </div>
+              <div className="mt-1 text-xs font-bold text-white">Super Bónus</div>
+              <div className="tabular mt-2 rounded-lg border border-[#E5B84B]/25 bg-[#0B0E14]/85 px-2 py-1 text-center text-xs font-bold text-[#E5B84B]">
+                {formatCoins(buySuperCost)}
+              </div>
+            </button>
 
-          <button
-            id="btn-ante-bet"
-            type="button"
-            disabled={isSpinning || Boolean(freeSpinMode)}
-            onClick={() => {
-              audioManager.play('click');
-              setShowBuyConfirm(null);
-              setAnteBet((v) => !v);
-            }}
-            className={`pointer-events-auto w-40 rounded-2xl border p-3 text-center backdrop-blur-md transition disabled:opacity-45 ${
-              anteBet
-                ? 'border-emerald-300 bg-emerald-600/85 text-white shadow-lg shadow-emerald-500/25'
-                : 'border-white/15 bg-[#1a1329]/85 text-slate-100 hover:bg-[#231936]'
-            }`}
-          >
-            <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200">
-              Aposta Ante +25%
-            </div>
-            <div className="font-display mt-0.5 text-sm font-bold">
-              2× CHANCE SCATTER
-            </div>
-            <div className="mt-1.5 flex items-center justify-center gap-1.5 text-xs font-bold">
-              <span
-                className={`inline-block h-2.5 w-2.5 rounded-full ${
-                  anteBet ? 'bg-emerald-200' : 'bg-slate-500'
+            <button
+              id="btn-ante-bet"
+              type="button"
+              disabled={isSpinning}
+              onClick={() => {
+                audioManager.play('click');
+                setShowBuyConfirm(null);
+                setAnteBet((v) => !v);
+              }}
+              className={`pointer-events-auto w-40 rounded-xl border p-3 text-left backdrop-blur-md transition disabled:opacity-45 ${
+                anteBet
+                  ? 'border-[#10B981]/60 bg-[#10B981]/15 text-white'
+                  : 'border-white/[0.08] bg-[#161C2C]/92 text-white hover:border-white/[0.16]'
+              }`}
+            >
+              <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                <span>Ante +25%</span>
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    anteBet ? 'bg-[#10B981]' : 'bg-white/25'
+                  }`}
+                />
+              </div>
+              <div className="mt-1 text-xs font-bold text-white">2× Chance Scatter</div>
+              <div
+                className={`mt-1.5 text-[10px] font-bold uppercase tracking-wider ${
+                  anteBet ? 'text-[#10B981]' : 'text-[#8B95A5]'
                 }`}
-              />
-              <span>{anteBet ? 'ATIVADO' : 'DESATIVADO'}</span>
-            </div>
-          </button>
-        </aside>
+              >
+                {anteBet ? 'Ativado' : 'Desativado'}
+              </div>
+            </button>
+          </aside>
+        )}
 
         {/* Floating Live Tumble + Multiplier Ticker (Bottom-center so top SWEET BONANZA 2500 marquee is NEVER overlapped) */}
         {(tumbleWin > 0 || activeMultiplier > 0) && (
@@ -1035,19 +1050,19 @@ export function SweetBonanzaView({
             id="tumble-win-ticker"
             className="pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2"
           >
-            <div className="flex items-center gap-2.5 rounded-2xl border border-amber-300/75 bg-[#200b2a]/92 px-5 py-1.5 shadow-[0_6px_28px_rgba(0,0,0,0.65)] backdrop-blur-md">
+            <div className="flex items-center gap-2.5 rounded-xl border border-[#E5B84B]/40 bg-[#111622]/94 px-4 py-1.5 shadow-xl backdrop-blur-md">
               <div className="text-center">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-amber-200/85">
-                  {cascadeCombo > 1 ? `Cascata ×${cascadeCombo}` : 'Ganho da Rodada'}
+                <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                  {cascadeCombo > 1 ? `Cascata ×${cascadeCombo}` : 'Ganho'}
                 </div>
-                <div className="font-display text-lg font-bold leading-tight text-amber-100 sm:text-xl">
+                <div className="tabular text-base font-bold leading-tight text-white sm:text-lg">
                   {formatCoins(tumbleWin)}
                 </div>
               </div>
               {activeMultiplier > 0 && (
                 <>
-                  <span className="font-display text-xl font-bold text-rose-400">×</span>
-                  <div className="rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 px-3 py-0.5 font-display text-xl font-bold text-slate-950 shadow">
+                  <span className="text-sm font-bold text-[#8B95A5]">×</span>
+                  <div className="tabular rounded-md bg-[#E5B84B]/15 px-2.5 py-0.5 text-sm font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/35">
                     {activeMultiplier}×
                   </div>
                 </>
@@ -1060,12 +1075,12 @@ export function SweetBonanzaView({
         {missionToast && !showMissionsDrawer && (
           <div
             id="slot-mission-complete-toast"
-            className="absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-2xl border border-emerald-400/55 bg-[#0e1f1c]/95 px-3.5 py-2.5 shadow-[0_10px_35px_rgba(0,0,0,0.65)] backdrop-blur-md"
+            className="absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-xl border border-[#10B981]/35 bg-[#111622]/96 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"
           >
-            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+            <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-[#10B981]" />
             <div className="min-w-0 flex-1">
-              <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
-                Missão Concluída!
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-[#10B981]">
+                Missão Concluída
               </div>
               <div className="truncate text-xs font-semibold text-white">
                 {missionToast.title}
@@ -1077,14 +1092,14 @@ export function SweetBonanzaView({
                 const res = claimMission(missionToast.uid);
                 if (res.ok) audioManager.play('free_spins_trigger');
               }}
-              className="btn-candy-spin shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-950"
+              className="btn-primary-emerald shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-bold"
             >
               Resgatar
             </button>
             <button
               type="button"
               onClick={dismissMissionToast}
-              className="rounded-lg p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              className="rounded-lg p-0.5 text-[#8B95A5] hover:bg-white/[0.06] hover:text-white"
               aria-label="Fechar"
             >
               <X className="h-3.5 w-3.5" />
@@ -1096,19 +1111,19 @@ export function SweetBonanzaView({
         {showMissionsDrawer && (
           <div
             id="slot-missions-drawer"
-            className="absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-amber-300/30 bg-[#101624]/96 p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+            className="absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/[0.1] bg-[#161C2C]/98 p-3.5 shadow-2xl backdrop-blur-xl"
           >
             <div className="mb-2.5 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Target className="h-4 w-4 text-amber-300" />
-                <span className="font-display text-sm font-bold text-amber-100">
+                <Target className="h-4 w-4 text-[#E5B84B]" />
+                <span className="tabular text-xs font-bold uppercase tracking-wider text-white">
                   Missões Diárias ({completedMissionsCount}/3)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setShowMissionsDrawer(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1 text-[#8B95A5] hover:bg-white/[0.06] hover:text-white"
                 aria-label="Fechar painel de missões"
               >
                 <X className="h-3.5 w-3.5" />
@@ -1123,14 +1138,14 @@ export function SweetBonanzaView({
                     key={m.uid}
                     className={`rounded-xl border p-2.5 ${
                       m.claimed
-                        ? 'border-emerald-500/20 bg-emerald-950/20 opacity-70'
+                        ? 'border-white/[0.06] bg-[#111622]/70 opacity-65'
                         : m.completed
-                          ? 'border-emerald-400/50 bg-emerald-950/35'
-                          : 'border-white/10 bg-white/[0.03]'
+                          ? 'border-[#10B981]/35 bg-[#10B981]/[0.07]'
+                          : 'border-white/[0.07] bg-[#111622]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-white">{m.title}</span>
+                      <span className="text-xs font-semibold text-white">{m.title}</span>
                       {m.completed && !m.claimed ? (
                         <button
                           type="button"
@@ -1138,32 +1153,30 @@ export function SweetBonanzaView({
                             const res = claimMission(m.uid);
                             if (res.ok) audioManager.play('free_spins_trigger');
                           }}
-                          className="btn-candy-spin rounded-lg px-2 py-0.5 text-[10px] font-bold text-slate-950"
+                          className="btn-primary-emerald rounded-md px-2 py-0.5 text-[10px] font-bold"
                         >
                           Resgatar
                         </button>
                       ) : m.claimed ? (
-                        <span className="text-[10px] font-bold text-emerald-300">
+                        <span className="text-[10px] font-semibold text-[#10B981]">
                           ✓ Resgatada
                         </span>
                       ) : (
-                        <span className="text-[10px] font-semibold text-amber-300">
+                        <span className="tabular text-[10px] font-semibold text-[#E5B84B]">
                           +{formatWholeCoins(m.rewardCoins)} / +{m.rewardDiamonds}◆
                         </span>
                       )}
                     </div>
                     <div className="mt-1.5 flex items-center gap-2">
-                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
                         <div
                           className={`h-full rounded-full ${
-                            m.completed
-                              ? 'bg-emerald-400'
-                              : 'bg-gradient-to-r from-amber-400 to-rose-400'
+                            m.completed ? 'bg-[#10B981]' : 'bg-[#E5B84B]'
                           }`}
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                      <span className="text-[10px] text-slate-400">
+                      <span className="tabular text-[10px] text-[#8B95A5]">
                         {Math.floor(m.progress)}/{m.target}
                       </span>
                     </div>
@@ -1179,22 +1192,22 @@ export function SweetBonanzaView({
                   const res = claimDailyChest();
                   if (res.ok) audioManager.play('big_win');
                 }}
-                className="btn-candy-gold mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold text-slate-950"
+                className="btn-vip-gold mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold"
               >
                 <Trophy className="h-3.5 w-3.5" />
-                <span>Abrir Baú Diário!</span>
+                <span>Abrir Baú Diário</span>
               </button>
             )}
 
             {/* Mini Slot Tour bar */}
-            <div className="mt-2.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
-              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-300">
+            <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-[#111622] px-2.5 py-2">
+              <div className="flex items-center justify-between text-[10px] font-medium text-[#8B95A5]">
                 <span>Slot Tour</span>
-                <span className="text-cyan-300">{tourPct}%</span>
+                <span className="tabular font-semibold text-[#E5B84B]">{tourPct}%</span>
               </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400"
+                  className="h-full rounded-full bg-[#E5B84B]"
                   style={{ width: `${tourPct}%` }}
                 />
               </div>
@@ -1204,109 +1217,126 @@ export function SweetBonanzaView({
 
         {/* Toast Notification */}
         {toastError && (
-          <div className="absolute bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-rose-400/40 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-xl">
+          <div className="absolute bottom-14 left-1/2 z-30 -translate-x-1/2 rounded-xl border border-white/[0.12] bg-[#161C2C]/96 px-4 py-2 text-center text-xs font-semibold text-white shadow-xl">
             {toastError}
           </div>
         )}
       </div>
 
-      {/* Compact 3-Column Bonus & Ante Row on Tablet / Mobile (< xl) */}
-      <div className="z-20 grid shrink-0 grid-cols-3 gap-1.5 border-t border-white/10 bg-[#150f22]/95 px-2.5 py-1.5 xl:hidden">
-        <button
-          id="btn-buy-free-spins-mobile"
-          type="button"
-          disabled={isSpinning || Boolean(freeSpinMode) || anteBet}
-          onClick={() => {
-            if (anteBet) return;
-            audioManager.play('click');
-            setShowBuyConfirm('standard');
-          }}
-          className={`flex flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-center leading-tight transition ${
-            anteBet
-              ? 'cursor-not-allowed border border-white/15 bg-slate-800/70 text-slate-400 opacity-45 grayscale'
-              : 'btn-candy-rose text-white disabled:opacity-45'
-          }`}
-        >
-          <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-tight">
-            {anteBet && <Lock className="h-2.5 w-2.5 shrink-0" />}
-            <span>{anteBet ? 'Bloqueado' : 'Bónus 100×'}</span>
-          </span>
-          <span className="mt-0.5 font-display text-[11px] font-bold text-amber-100">
-            {formatCoins(buyStandardCost)}
-          </span>
-        </button>
+      {/* Compact 3-Column Bonus & Ante Row on Tablet / Mobile (< xl) — HIDDEN during Free Spins! */}
+      {!freeSpinMode && (
+        <div className="z-20 grid shrink-0 grid-cols-3 gap-1.5 border-t border-white/[0.08] bg-[#111622] px-2.5 py-1.5 xl:hidden">
+          <button
+            id="btn-buy-free-spins-mobile"
+            type="button"
+            disabled={isSpinning || anteBet}
+            onClick={() => {
+              if (anteBet) return;
+              audioManager.play('click');
+              setShowBuyConfirm('standard');
+            }}
+            className={`flex flex-col items-center justify-center rounded-lg px-1.5 py-1.5 text-center leading-tight transition ${
+              anteBet
+                ? 'cursor-not-allowed border border-white/[0.06] bg-[#161C2C]/60 text-[#8B95A5] opacity-45'
+                : 'btn-vip-surface disabled:opacity-45'
+            }`}
+          >
+            <span className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide text-[#8B95A5]">
+              {anteBet && <Lock className="h-2.5 w-2.5 shrink-0" />}
+              <span>{anteBet ? 'Bloqueado' : 'Bónus 100×'}</span>
+            </span>
+            <span className="tabular mt-0.5 text-[11px] font-bold text-white">
+              {formatCoins(buyStandardCost)}
+            </span>
+          </button>
 
-        <button
-          id="btn-buy-super-spins-mobile"
-          type="button"
-          disabled={isSpinning || Boolean(freeSpinMode) || anteBet}
-          onClick={() => {
-            if (anteBet) return;
-            audioManager.play('click');
-            setShowBuyConfirm('super');
-          }}
-          className={`flex flex-col items-center justify-center rounded-xl px-1.5 py-1.5 text-center leading-tight transition ${
-            anteBet
-              ? 'cursor-not-allowed border border-white/15 bg-slate-800/70 text-slate-400 opacity-45 grayscale'
-              : 'btn-candy-gold text-slate-950 disabled:opacity-45'
-          }`}
-        >
-          <span className="flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-tight">
-            {anteBet ? <Lock className="h-2.5 w-2.5 shrink-0" /> : <Flame className="h-2.5 w-2.5 shrink-0" />}
-            <span>{anteBet ? 'Bloqueado' : 'Super 500×'}</span>
-          </span>
-          <span className="mt-0.5 font-display text-[11px] font-bold">
-            {formatCoins(buySuperCost)}
-          </span>
-        </button>
+          <button
+            id="btn-buy-super-spins-mobile"
+            type="button"
+            disabled={isSpinning || anteBet}
+            onClick={() => {
+              if (anteBet) return;
+              audioManager.play('click');
+              setShowBuyConfirm('super');
+            }}
+            className={`flex flex-col items-center justify-center rounded-lg px-1.5 py-1.5 text-center leading-tight transition ${
+              anteBet
+                ? 'cursor-not-allowed border border-white/[0.06] bg-[#161C2C]/60 text-[#8B95A5] opacity-45'
+                : 'border border-[#E5B84B]/35 bg-[#161C2C] hover:border-[#E5B84B]/60 disabled:opacity-45'
+            }`}
+          >
+            <span
+              className={`flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wide ${
+                anteBet ? 'text-[#8B95A5]' : 'text-[#E5B84B]'
+              }`}
+            >
+              {anteBet ? (
+                <Lock className="h-2.5 w-2.5 shrink-0" />
+              ) : (
+                <Flame className="h-2.5 w-2.5 shrink-0" />
+              )}
+              <span>{anteBet ? 'Bloqueado' : 'Super 500×'}</span>
+            </span>
+            <span
+              className={`tabular mt-0.5 text-[11px] font-bold ${
+                anteBet ? 'text-[#8B95A5]' : 'text-[#E5B84B]'
+              }`}
+            >
+              {formatCoins(buySuperCost)}
+            </span>
+          </button>
 
-        <button
-          id="btn-ante-bet-mobile"
-          type="button"
-          disabled={isSpinning || Boolean(freeSpinMode)}
-          onClick={() => {
-            audioManager.play('click');
-            setShowBuyConfirm(null);
-            setAnteBet((v) => !v);
-          }}
-          className={`flex flex-col items-center justify-center rounded-xl border px-1.5 py-1.5 text-center leading-tight transition disabled:opacity-45 ${
-            anteBet
-              ? 'border-emerald-300 bg-emerald-600 text-white shadow-md shadow-emerald-500/25'
-              : 'border-white/15 bg-white/[0.06] text-slate-200'
-          }`}
-        >
-          <span className="text-[10px] font-extrabold uppercase tracking-tight text-amber-200">
-            Ante +25%
-          </span>
-          <span className="mt-0.5 text-[11px] font-bold">
-            2× {anteBet ? 'ON' : 'OFF'}
-          </span>
-        </button>
-      </div>
+          <button
+            id="btn-ante-bet-mobile"
+            type="button"
+            disabled={isSpinning}
+            onClick={() => {
+              audioManager.play('click');
+              setShowBuyConfirm(null);
+              setAnteBet((v) => !v);
+            }}
+            className={`flex flex-col items-center justify-center rounded-lg border px-1.5 py-1.5 text-center leading-tight transition disabled:opacity-45 ${
+              anteBet
+                ? 'border-[#10B981]/60 bg-[#10B981]/15 text-white'
+                : 'border-white/[0.08] bg-[#161C2C] text-white'
+            }`}
+          >
+            <span className="text-[9px] font-semibold uppercase tracking-wide text-[#8B95A5]">
+              Ante +25%
+            </span>
+            <span
+              className={`tabular mt-0.5 text-[11px] font-bold ${
+                anteBet ? 'text-[#10B981]' : 'text-white'
+              }`}
+            >
+              2× {anteBet ? 'ON' : 'OFF'}
+            </span>
+          </button>
+        </div>
+      )}
 
       {/* Bottom Casino HUD Bar */}
-      <footer className="candy-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.55rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-3">
-        {/* MOBILE 2-ROW CONSOLE (< sm): All telemetry + controls visible with zero horizontal clipping */}
+      <footer className="vip-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-2.5">
+        {/* MOBILE 2-ROW CONSOLE (< sm) */}
         <div className="flex flex-col gap-2 sm:hidden">
-          {/* Row 1: Balance | Last Win | Bet Selector */}
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/8 bg-white/[0.03] px-2.5 py-1.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-white/[0.07] bg-[#161C2C] px-2.5 py-1.5">
             <div className="min-w-0">
-              <div className="flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400">
-                <Coins className="h-2.5 w-2.5 text-amber-400" />
+              <div className="flex items-center gap-1 text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                <Coins className="h-2.5 w-2.5 text-[#E5B84B]" />
                 <span>Saldo</span>
               </div>
-              <div className="truncate font-display text-xs font-bold text-amber-100">
+              <div className="tabular truncate text-xs font-bold text-white">
                 {formatCoins(balance)}
               </div>
             </div>
 
             <div className="text-center">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-amber-300/80">
+              <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Prémio
               </div>
               <div
-                className={`font-display text-xs font-bold ${
-                  displayWin > 0 ? 'text-emerald-300' : 'text-slate-400'
+                className={`tabular text-xs font-bold ${
+                  displayWin > 0 ? 'text-[#E5B84B]' : 'text-[#8B95A5]'
                 }`}
               >
                 {formatCoins(displayWin)}
@@ -1314,7 +1344,7 @@ export function SweetBonanzaView({
             </div>
 
             <div className="flex flex-col items-end">
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
+              <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Aposta {anteBet ? '(Ante)' : ''}
               </div>
               <div className="mt-0.5 flex items-center gap-1">
@@ -1322,12 +1352,12 @@ export function SweetBonanzaView({
                   type="button"
                   disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
-                  className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white disabled:opacity-35"
+                  className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
                   aria-label="Diminuir aposta"
                 >
                   <Minus className="h-3 w-3" />
                 </button>
-                <span className="min-w-[46px] text-center font-display text-xs font-bold text-white">
+                <span className="tabular min-w-[46px] text-center text-xs font-bold text-white">
                   {formatCoins(effectiveStake)}
                 </span>
                 <button
@@ -1338,11 +1368,11 @@ export function SweetBonanzaView({
                     safeBetIndex >= game.betSteps.length - 1
                   }
                   onClick={() => adjustBet(1)}
-                  className={`flex h-6 w-6 items-center justify-center rounded-md border text-white disabled:opacity-35 ${
+                  className={`flex h-6 w-6 items-center justify-center rounded-md border disabled:opacity-35 ${
                     safeBetIndex >= maxAllowedBetIndex &&
                     maxAllowedBetIndex < game.betSteps.length - 1
-                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-300'
-                      : 'border-white/15 bg-white/10'
+                      ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
+                      : 'btn-ghost-dark'
                   }`}
                   aria-label="Aumentar aposta"
                 >
@@ -1357,8 +1387,7 @@ export function SweetBonanzaView({
             </div>
           </div>
 
-          {/* Row 2: Turbo | Auto | Big Glowing RODAR */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               id="slot-turbo-btn-mobile"
               type="button"
@@ -1366,10 +1395,10 @@ export function SweetBonanzaView({
                 audioManager.play('click');
                 setTurbo((t) => !t);
               }}
-              className={`flex h-11 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+              className={`flex h-10 items-center justify-center gap-1 rounded-lg border px-2.5 text-xs font-semibold transition ${
                 turbo
-                  ? 'border-amber-300 bg-amber-400/20 text-amber-200'
-                  : 'border-white/12 bg-white/[0.06] text-slate-200'
+                  ? 'border-[#E5B84B]/50 bg-[#E5B84B]/15 text-[#E5B84B]'
+                  : 'btn-ghost-dark'
               }`}
             >
               <Zap className="h-3.5 w-3.5" />
@@ -1384,9 +1413,9 @@ export function SweetBonanzaView({
                     audioManager.play('click');
                     setAutoSpinsLeft(0);
                   }}
-                  className="flex h-11 items-center gap-1 rounded-xl border border-rose-400/50 bg-rose-600/90 px-3 text-xs font-bold text-white"
+                  className="tabular flex h-10 items-center gap-1 rounded-lg border border-rose-500/45 bg-rose-500/15 px-2.5 text-xs font-bold text-rose-300"
                 >
-                  <Square className="h-3 w-3 fill-white" />
+                  <Square className="h-3 w-3 fill-current" />
                   <span>{autoSpinsLeft}</span>
                 </button>
               ) : (
@@ -1398,7 +1427,7 @@ export function SweetBonanzaView({
                     audioManager.play('click');
                     setShowAutoMenu((s) => !s);
                   }}
-                  className="flex h-11 items-center gap-1 rounded-xl border border-white/12 bg-white/[0.06] px-3 text-xs font-bold text-slate-200 disabled:opacity-40"
+                  className="btn-ghost-dark flex h-10 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold disabled:opacity-40"
                 >
                   <Repeat className="h-3.5 w-3.5" />
                   <span>Auto</span>
@@ -1406,8 +1435,8 @@ export function SweetBonanzaView({
               )}
 
               {showAutoMenu && (
-                <div className="glass-panel absolute bottom-13 left-0 z-40 w-44 rounded-2xl p-2 shadow-2xl">
-                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="absolute bottom-12 left-0 z-40 w-44 rounded-xl border border-white/[0.1] bg-[#161C2C] p-2 shadow-2xl">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Rodadas Automáticas
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-1.5">
@@ -1420,7 +1449,7 @@ export function SweetBonanzaView({
                           setShowAutoMenu(false);
                           setAutoSpinsLeft(count);
                         }}
-                        className="rounded-xl bg-white/8 py-2 font-display text-sm font-bold text-white transition hover:bg-amber-400 hover:text-slate-950"
+                        className="tabular rounded-lg border border-white/[0.06] bg-[#111622] py-1.5 text-xs font-bold text-white transition hover:border-[#10B981]/50 hover:bg-[#10B981]/15 hover:text-[#10B981]"
                       >
                         {count}
                       </button>
@@ -1435,10 +1464,12 @@ export function SweetBonanzaView({
               type="button"
               disabled={!stageReady || isSpinning || Boolean(freeSpinMode)}
               onClick={() => executeSpin()}
-              className="btn-candy-spin flex h-11 flex-1 items-center justify-center gap-2 rounded-2xl px-4 font-display text-base font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50"
+              className="btn-primary-emerald flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
             >
               <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
-              <span>{freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}</span>
+              <span className="tabular">
+                {freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}
+              </span>
             </button>
           </div>
         </div>
@@ -1448,22 +1479,22 @@ export function SweetBonanzaView({
           {/* Left: Balance & Bet Selector */}
           <div className="flex items-center gap-3 md:gap-5">
             <div>
-              <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                <Coins className="h-3 w-3 text-amber-400" />
+              <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                <Coins className="h-3 w-3 text-[#E5B84B]" />
                 <span>Saldo</span>
               </div>
               <div
                 id="slot-hud-balance"
-                className="font-display text-base font-bold text-amber-100 md:text-lg"
+                className="tabular text-sm font-bold text-white md:text-base"
               >
                 {formatCoins(balance)}
               </div>
             </div>
 
-            <div className="h-8 w-px bg-white/10" />
+            <div className="h-7 w-px bg-white/[0.08]" />
 
             <div>
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Aposta {anteBet ? '(Ante)' : ''}
               </div>
               <div className="mt-0.5 flex items-center gap-1.5">
@@ -1472,14 +1503,14 @@ export function SweetBonanzaView({
                   type="button"
                   disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white transition hover:bg-white/15 disabled:opacity-35"
+                  className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-md disabled:opacity-35"
                   aria-label="Diminuir aposta"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
                 <span
                   id="slot-hud-bet"
-                  className="min-w-[66px] text-center font-display text-sm font-bold text-white md:text-base"
+                  className="tabular min-w-[64px] text-center text-sm font-bold text-white"
                 >
                   {formatCoins(effectiveStake)}
                 </span>
@@ -1492,11 +1523,11 @@ export function SweetBonanzaView({
                     safeBetIndex >= game.betSteps.length - 1
                   }
                   onClick={() => adjustBet(1)}
-                  className={`flex h-7 w-7 items-center justify-center rounded-lg border transition disabled:opacity-35 ${
+                  className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-35 ${
                     safeBetIndex >= maxAllowedBetIndex &&
                     maxAllowedBetIndex < game.betSteps.length - 1
-                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
-                      : 'border-white/15 bg-white/8 text-white hover:bg-white/15'
+                      ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
+                      : 'btn-ghost-dark'
                   }`}
                   title={
                     safeBetIndex >= maxAllowedBetIndex &&
@@ -1519,13 +1550,13 @@ export function SweetBonanzaView({
 
           {/* Center: Animated Win Display */}
           <div className="flex flex-col items-center text-center">
-            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-300/80">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               {freeSpinMode ? 'Prémio da Rodada Grátis' : 'Último Prémio'}
             </div>
             <div
               id="slot-hud-win"
-              className={`font-display text-2xl font-bold transition ${
-                displayWin > 0 ? 'text-emerald-300' : 'text-slate-400'
+              className={`tabular text-lg font-bold transition md:text-xl ${
+                displayWin > 0 ? 'text-[#E5B84B]' : 'text-[#8B95A5]'
               }`}
             >
               {formatCoins(displayWin)}
@@ -1533,7 +1564,7 @@ export function SweetBonanzaView({
           </div>
 
           {/* Right: Turbo + Autoplay + Main Spin Button */}
-          <div className="flex items-center gap-2 md:gap-3">
+          <div className="flex items-center gap-2">
             <button
               id="slot-turbo-btn"
               type="button"
@@ -1541,14 +1572,14 @@ export function SweetBonanzaView({
                 audioManager.play('click');
                 setTurbo((t) => !t);
               }}
-              className={`flex h-11 items-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+              className={`flex h-10 items-center gap-1 rounded-lg border px-3 text-xs font-semibold transition ${
                 turbo
-                  ? 'border-amber-300 bg-amber-400/20 text-amber-200'
-                  : 'border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10'
+                  ? 'border-[#E5B84B]/50 bg-[#E5B84B]/15 text-[#E5B84B]'
+                  : 'btn-ghost-dark'
               }`}
               title="Modo Turbo"
             >
-              <Zap className="h-4 w-4" />
+              <Zap className="h-3.5 w-3.5" />
               <span className="hidden md:inline">Turbo</span>
             </button>
 
@@ -1562,9 +1593,9 @@ export function SweetBonanzaView({
                     audioManager.play('click');
                     setAutoSpinsLeft(0);
                   }}
-                  className="flex h-11 items-center gap-1.5 rounded-xl border border-rose-400/50 bg-rose-600/90 px-3 text-xs font-bold text-white"
+                  className="tabular flex h-10 items-center gap-1.5 rounded-lg border border-rose-500/45 bg-rose-500/15 px-3 text-xs font-bold text-rose-300"
                 >
-                  <Square className="h-3.5 w-3.5 fill-white" />
+                  <Square className="h-3 w-3 fill-current" />
                   <span>{autoSpinsLeft}</span>
                 </button>
               ) : (
@@ -1576,16 +1607,16 @@ export function SweetBonanzaView({
                     audioManager.play('click');
                     setShowAutoMenu((s) => !s);
                   }}
-                  className="flex h-11 items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.05] px-3 text-xs font-bold text-slate-200 transition hover:bg-white/10 disabled:opacity-40"
+                  className="btn-ghost-dark flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-40"
                 >
-                  <Repeat className="h-4 w-4" />
+                  <Repeat className="h-3.5 w-3.5" />
                   <span className="hidden md:inline">Auto</span>
                 </button>
               )}
 
               {showAutoMenu && (
-                <div className="glass-panel absolute bottom-14 right-0 w-44 rounded-2xl p-2 shadow-2xl">
-                  <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                <div className="absolute bottom-12 right-0 z-40 w-44 rounded-xl border border-white/[0.1] bg-[#161C2C] p-2 shadow-2xl">
+                  <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Rodadas Automáticas
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-1.5">
@@ -1598,7 +1629,7 @@ export function SweetBonanzaView({
                           setShowAutoMenu(false);
                           setAutoSpinsLeft(count);
                         }}
-                        className="rounded-xl bg-white/8 py-2 font-display text-sm font-bold text-white transition hover:bg-amber-400 hover:text-slate-950"
+                        className="tabular rounded-lg border border-white/[0.06] bg-[#111622] py-1.5 text-xs font-bold text-white transition hover:border-[#10B981]/50 hover:bg-[#10B981]/15 hover:text-[#10B981]"
                       >
                         {count}
                       </button>
@@ -1614,10 +1645,12 @@ export function SweetBonanzaView({
               type="button"
               disabled={!stageReady || isSpinning || Boolean(freeSpinMode)}
               onClick={() => executeSpin()}
-              className="btn-candy-spin flex h-13 items-center gap-2 rounded-2xl px-5 font-display text-base font-bold text-slate-950 disabled:cursor-not-allowed disabled:opacity-50 md:h-14 md:px-7 md:text-lg"
+              className="btn-primary-emerald flex h-10 items-center gap-2 rounded-lg px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45 md:h-11 md:px-6"
             >
-              <RotateCw className={`h-5 w-5 ${isSpinning ? 'animate-spin' : ''}`} />
-              <span>{freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}</span>
+              <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
+              <span className="tabular">
+                {freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}
+              </span>
             </button>
           </div>
         </div>
@@ -1630,37 +1663,37 @@ export function SweetBonanzaView({
           onClick={() => setShowBuyConfirm(null)}
         >
           <div
-            className="w-full max-w-md rounded-3xl border border-amber-300/30 bg-[#1a1228] p-6 text-center shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#161C2C] p-6 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-400/20 text-amber-300">
-              <Sparkles className="h-7 w-7" />
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+              <Sparkles className="h-5 w-5" />
             </div>
-            <h2 className="font-display text-2xl font-bold text-amber-100">
+            <h2 className="text-lg font-bold text-white">
               {showBuyConfirm === 'super'
-                ? 'Comprar Super Rodadas Grátis'
-                : 'Comprar Rodadas Grátis'}
+                ? 'Comprar Super Bónus (500×)'
+                : 'Comprar Rodadas Grátis (100×)'}
             </h2>
-            <p className="mt-2 text-sm text-slate-300">
+            <p className="mt-2 text-xs leading-relaxed text-[#8B95A5]">
               {showBuyConfirm === 'super'
-                ? 'Garante 4+ Scatters imediatos e 10 Super Rodadas Grátis onde TODAS as Bombas Multiplicadoras valem entre 20× e 2500×!'
-                : 'Garante 4+ Scatters imediatos e ativa 10 Rodadas Grátis com Bombas Multiplicadoras até 2500×!'}
+                ? 'Garante 4+ Scatters imediatos e 10 Super Rodadas Grátis onde todas as Bombas Multiplicadoras valem entre 20× e 2.500×.'
+                : 'Garante 4+ Scatters imediatos e ativa 10 Rodadas Grátis com Bombas Multiplicadoras até 2.500×.'}
             </p>
-            <div className="mt-5 rounded-2xl border border-white/10 bg-black/30 py-3">
-              <div className="text-xs uppercase tracking-wider text-slate-400">
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#111622] py-3">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
               </div>
-              <div className="font-display mt-1 text-3xl font-bold text-amber-300">
+              <div className="tabular mt-1 text-2xl font-bold text-[#E5B84B]">
                 {formatCoins(
                   showBuyConfirm === 'super' ? buySuperCost : buyStandardCost
                 )}
               </div>
             </div>
-            <div className="mt-6 flex gap-3">
+            <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
                 onClick={() => setShowBuyConfirm(null)}
-                className="flex-1 rounded-2xl border border-white/15 bg-white/5 py-3 text-sm font-bold text-slate-200 transition hover:bg-white/10"
+                className="btn-ghost-dark flex-1 rounded-xl py-2.5 text-xs font-semibold"
               >
                 Cancelar
               </button>
@@ -1668,7 +1701,7 @@ export function SweetBonanzaView({
                 id="confirm-buy-bonus-btn"
                 type="button"
                 onClick={() => executeSpin(showBuyConfirm)}
-                className="btn-candy-spin flex-1 rounded-2xl py-3 font-display text-base font-bold text-slate-950"
+                className="btn-primary-emerald flex-1 rounded-xl py-2.5 text-xs font-bold"
               >
                 Confirmar Compra
               </button>
@@ -1680,7 +1713,7 @@ export function SweetBonanzaView({
       {/* Free Spins Intro & Summary Modal */}
       {fsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
-          <div className="w-full max-w-md rounded-3xl border-2 border-amber-300/60 bg-gradient-to-b from-[#33103b] via-[#210d2b] to-[#14091d] p-7 text-center shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#E5B84B]/35 bg-[#161C2C] p-7 text-center shadow-2xl">
             <img
               src={
                 fsModal.kind === 'intro'
@@ -1688,31 +1721,31 @@ export function SweetBonanzaView({
                   : SYMBOL_SPRITE_URLS.multiplier_bomb
               }
               alt="Bónus"
-              className="mx-auto h-24 w-24 object-contain drop-shadow-2xl"
+              className="mx-auto h-20 w-20 object-contain drop-shadow-2xl"
             />
-            <div className="mt-2 text-xs font-bold uppercase tracking-widest text-amber-300">
+            <div className="mt-2.5 text-[11px] font-semibold uppercase tracking-widest text-[#E5B84B]">
               {fsModal.mode === 'super_free_spin'
-                ? 'SUPER RODADAS GRÁTIS'
-                : 'RODADAS GRÁTIS'}
+                ? 'Super Rodadas Grátis'
+                : 'Rodadas Grátis'}
             </div>
-            <h2 className="font-display mt-1 text-3xl font-bold text-white text-stroke-dark">
+            <h2 className="tabular mt-1 text-2xl font-bold text-white sm:text-3xl">
               {fsModal.kind === 'intro'
-                ? `${fsModal.spinsCount} RODADAS GRÁTIS!`
-                : 'PARABÉNS!'}
+                ? `${fsModal.spinsCount} Rodadas Grátis`
+                : 'Bónus Concluído'}
             </h2>
 
             {fsModal.kind === 'intro' ? (
-              <p className="mt-3 text-sm text-rose-100/90">
+              <p className="mt-2.5 text-xs leading-relaxed text-[#8B95A5]">
                 {fsModal.mode === 'super_free_spin'
-                  ? 'Todas as Bombas Multiplicadoras começam em 20× e podem atingir 2.500×!'
-                  : 'Bombas Arco-Íris de 2× até 2.500× multiplicam todas as tuas cascatas!'}
+                  ? 'Todas as Bombas Multiplicadoras começam em 20× e podem atingir 2.500×.'
+                  : 'Bombas multiplicadoras de 2× até 2.500× somam-se e multiplicam as tuas cascatas.'}
               </p>
             ) : (
-              <div className="mt-4 rounded-2xl border border-amber-300/35 bg-black/35 py-4">
-                <div className="text-xs uppercase tracking-wider text-amber-200/80">
+              <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#111622] py-4">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
                   Prémio Total em {fsModal.spinsCount} Rodadas
                 </div>
-                <div className="font-display mt-1 text-4xl font-bold text-amber-300 text-stroke-gold">
+                <div className="tabular mt-1 text-3xl font-extrabold text-[#E5B84B] sm:text-4xl">
                   {formatCoins(fsSummaryDisplay)}
                 </div>
               </div>
@@ -1725,9 +1758,9 @@ export function SweetBonanzaView({
                 audioManager.play('click');
                 fsModal.resolveWait();
               }}
-              className="btn-candy-spin mt-6 flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 font-display text-lg font-bold text-slate-950"
+              className="btn-primary-emerald mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold"
             >
-              <Play className="h-5 w-5 fill-slate-950" />
+              <Play className="h-4 w-4 fill-current" />
               <span>
                 {fsModal.kind === 'intro' ? 'Iniciar Bónus' : 'Recolher Prémio'}
               </span>
@@ -1736,23 +1769,23 @@ export function SweetBonanzaView({
         </div>
       )}
 
-      {/* Big / Mega / Sensational Win Celebration Overlay (transparent backdrop so WebGL 3D spinning gold coins shine through) */}
+      {/* Big / Mega / Sensational Win Celebration Overlay */}
       {celebration && (
         <div
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
           onClick={() => celebration.resolveWait()}
         >
-          <div className="max-w-lg rounded-3xl border-2 border-amber-300/90 bg-gradient-to-b from-rose-900/92 via-amber-900/88 to-[#1b0c24]/95 px-10 py-8 text-center shadow-[0_0_80px_rgba(251,191,36,0.55)]">
-            <div className="font-display text-4xl font-extrabold tracking-wide text-amber-200 text-stroke-gold sm:text-5xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#E5B84B]/55 bg-[#111622]/96 px-8 py-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.8)]">
+            <div className="text-xs font-bold uppercase tracking-[0.22em] text-[#E5B84B]">
               {celebrationTitle}
             </div>
-            <div className="font-display mt-4 text-5xl font-extrabold text-white text-stroke-dark sm:text-6xl">
+            <div className="tabular mt-3 text-4xl font-extrabold text-white sm:text-5xl">
               {formatCoins(celebrationDisplay)}
             </div>
-            <div className="mt-3 inline-block rounded-full border border-amber-300/40 bg-amber-400/25 px-4 py-1 font-display text-base font-bold text-amber-100">
-              {celebration.multiplier.toFixed(1)}× APOSTA
+            <div className="tabular mt-3 inline-block rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/12 px-3.5 py-1 text-sm font-bold text-[#E5B84B]">
+              {celebration.multiplier.toFixed(1)}× Aposta
             </div>
-            <div className="mt-5 text-xs text-amber-100/80">
+            <div className="mt-5 text-[11px] text-[#8B95A5]">
               Clica em qualquer lugar para continuar
             </div>
           </div>
@@ -1766,15 +1799,15 @@ export function SweetBonanzaView({
           onClick={() => setShowInfoModal(false)}
         >
           <div
-            className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-[#151c29] shadow-2xl"
+            className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161C2C] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
+            <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#111622] px-6 py-4">
               <div>
-                <h2 className="font-display text-xl font-bold text-amber-100">
+                <h2 className="text-base font-bold text-white sm:text-lg">
                   Sweet Bonanza 2500 — Tabela de Pagamentos
                 </h2>
-                <p className="text-xs text-slate-400">
+                <p className="tabular text-xs text-[#8B95A5]">
                   Valores exibidos para aposta base atual de{' '}
                   <strong className="text-white">{formatCoins(baseBet)}</strong> • RTP{' '}
                   {MATH_CONFIG.targetRtp}%
@@ -1783,7 +1816,7 @@ export function SweetBonanzaView({
               <button
                 type="button"
                 onClick={() => setShowInfoModal(false)}
-                className="rounded-lg p-1.5 text-slate-400 hover:bg-white/10 hover:text-white"
+                className="rounded-lg p-1.5 text-[#8B95A5] hover:bg-white/[0.06] hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1798,29 +1831,29 @@ export function SweetBonanzaView({
                   return (
                     <div
                       key={id}
-                      className="flex items-center gap-3 rounded-2xl border border-white/8 bg-[#0e1520] p-3"
+                      className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-[#111622] p-3"
                     >
                       <img
                         src={SYMBOL_SPRITE_URLS[id]}
                         alt={sym.name}
-                        className="h-14 w-14 shrink-0 object-contain"
+                        className="h-13 w-13 shrink-0 object-contain"
                       />
                       <div className="flex-1 text-xs">
                         <div className="font-semibold text-white">{sym.name}</div>
-                        <div className="mt-1 space-y-0.5 text-slate-300">
+                        <div className="tabular mt-1 space-y-0.5 text-[#8B95A5]">
                           <div className="flex justify-between">
-                            <span className="text-slate-400">12+</span>
-                            <span className="font-bold text-amber-300">
+                            <span>12+</span>
+                            <span className="font-bold text-[#E5B84B]">
                               {formatCoins(baseBet * p.tier12Plus)}
                             </span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-slate-400">10-11</span>
-                            <span>{formatCoins(baseBet * p.tier10_11)}</span>
+                            <span>10-11</span>
+                            <span className="text-white">{formatCoins(baseBet * p.tier10_11)}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-slate-400">8-9</span>
-                            <span>{formatCoins(baseBet * p.tier8_9)}</span>
+                            <span>8-9</span>
+                            <span className="text-white">{formatCoins(baseBet * p.tier8_9)}</span>
                           </div>
                         </div>
                       </div>
@@ -1831,37 +1864,37 @@ export function SweetBonanzaView({
 
               {/* Special Symbols */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="flex items-start gap-3.5 rounded-2xl border border-pink-400/25 bg-pink-500/10 p-4">
+                <div className="flex items-start gap-3.5 rounded-xl border border-white/[0.08] bg-[#111622] p-4">
                   <img
                     src={SYMBOL_SPRITE_URLS.scatter}
                     alt="Scatter"
-                    className="h-16 w-16 shrink-0 object-contain"
+                    className="h-14 w-14 shrink-0 object-contain"
                   />
-                  <div className="text-xs leading-relaxed text-slate-200">
-                    <div className="font-display text-sm font-bold text-pink-200">
+                  <div className="text-xs leading-relaxed text-[#8B95A5]">
+                    <div className="text-sm font-bold text-white">
                       Chupa-Chupa Scatter
                     </div>
                     <p className="mt-1">
-                      4, 5 ou 6 Scatters pagam <strong>3× / 5× / 100×</strong> e ativam{' '}
-                      <strong>10 Rodadas Grátis</strong>. 3+ Scatters durante o bónus
-                      adicionam <strong>+5 Rodadas Grátis</strong>.
+                      4, 5 ou 6 Scatters pagam <strong className="text-white">3× / 5× / 100×</strong> e
+                      ativam <strong className="text-white">10 Rodadas Grátis</strong>. 3+ Scatters
+                      durante o bónus adicionam <strong className="text-white">+5 Rodadas Grátis</strong>.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-start gap-3.5 rounded-2xl border border-amber-400/25 bg-amber-500/10 p-4">
+                <div className="flex items-start gap-3.5 rounded-xl border border-[#E5B84B]/20 bg-[#111622] p-4">
                   <img
                     src={SYMBOL_SPRITE_URLS.multiplier_bomb}
                     alt="Bomba Multiplicadora"
-                    className="h-16 w-16 shrink-0 object-contain"
+                    className="h-14 w-14 shrink-0 object-contain"
                   />
-                  <div className="text-xs leading-relaxed text-slate-200">
-                    <div className="font-display text-sm font-bold text-amber-200">
+                  <div className="text-xs leading-relaxed text-[#8B95A5]">
+                    <div className="text-sm font-bold text-[#E5B84B]">
                       Bomba Multiplicadora (2× até 2500×)
                     </div>
                     <p className="mt-1">
                       Aparece nas Rodadas Grátis e permanece até ao fim das cascatas. No
-                      final, todas as bombas somam-se e multiplicam o ganho da rodada!
+                      final, todas as bombas somam-se e multiplicam o ganho da rodada.
                     </p>
                   </div>
                 </div>
@@ -1869,28 +1902,28 @@ export function SweetBonanzaView({
 
               {/* Last Spin Deterministic PRNG Audit */}
               {lastTimeline && (
-                <div className="rounded-2xl border border-white/10 bg-[#0d131d] p-4 text-xs text-slate-300">
-                  <div className="font-bold uppercase tracking-wider text-slate-400">
+                <div className="rounded-xl border border-white/[0.08] bg-[#111622] p-4 text-xs text-[#8B95A5]">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Auditoria Técnica da Última Rodada (PRNG Seed)
                   </div>
-                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="tabular mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     <div>
-                      <span className="text-slate-500">Seed:</span>{' '}
-                      <code className="text-amber-300">{lastTimeline.seed}</code>
+                      <span>Seed:</span>{' '}
+                      <code className="text-[#E5B84B]">{lastTimeline.seed}</code>
                     </div>
                     <div>
-                      <span className="text-slate-500">Cascatas:</span>{' '}
+                      <span>Cascatas:</span>{' '}
                       <strong className="text-white">{lastTimeline.cascades.length}</strong>
                     </div>
                     <div>
-                      <span className="text-slate-500">Multiplicador:</span>{' '}
-                      <strong className="text-amber-300">
+                      <span>Multiplicador:</span>{' '}
+                      <strong className="text-[#E5B84B]">
                         {lastTimeline.totalMultiplier}×
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-500">Prémio Total:</span>{' '}
-                      <strong className="text-emerald-300">
+                      <span>Prémio Total:</span>{' '}
+                      <strong className="text-[#10B981]">
                         {formatCoins(lastTimeline.totalWin)}
                       </strong>
                     </div>

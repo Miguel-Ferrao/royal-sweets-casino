@@ -84,7 +84,8 @@ export class SweetBonanzaEngine {
     prng: SeededPRNG,
     mode: SpinMode,
     allowBomb: boolean,
-    currentBombCount: number
+    currentBombCount: number,
+    prevRegularSymbol?: RegularSymbolId | null
   ): GridCell {
     if (allowBomb && mode !== 'base' && currentBombCount < MATH_CONFIG.maxBombsPerSpin) {
       const bombChance =
@@ -96,6 +97,24 @@ export class SweetBonanzaEngine {
           uid: this.createUid(),
           symbolId: 'multiplier_bomb',
           multiplier: this.rollBombValue(prng, mode),
+        };
+      }
+    }
+
+    if (prevRegularSymbol) {
+      const isHigh = SYMBOLS[prevRegularSymbol].tier === 'high';
+      const stackChance =
+        mode === 'base'
+          ? isHigh
+            ? MATH_CONFIG.reelStackHighBase
+            : MATH_CONFIG.reelStackLowBase
+          : isHigh
+            ? MATH_CONFIG.reelStackHighFreeSpin
+            : MATH_CONFIG.reelStackLowFreeSpin;
+      if (prng.nextBool(stackChance)) {
+        return {
+          uid: this.createUid(),
+          symbolId: prevRegularSymbol,
         };
       }
     }
@@ -126,7 +145,7 @@ export class SweetBonanzaEngine {
     if (forceScatters > 0) {
       const count = Math.min(GRID_COLS, Math.max(forceScatters, 4));
       // Small chance for 5 or 6 scatters even on bonus buy
-      const bonusExtra = prng.nextBool(0.11) ? 1 : prng.nextBool(0.02) ? 2 : 0;
+      const bonusExtra = prng.nextBool(0.08) ? 1 : prng.nextBool(0.01) ? 2 : 0;
       const finalCount = Math.min(GRID_COLS, count + bonusExtra);
       const cols = prng.shuffle([0, 1, 2, 3, 4, 5]).slice(0, finalCount);
       cols.forEach((c) => scatterColumns.add(c));
@@ -144,6 +163,7 @@ export class SweetBonanzaEngine {
     for (let col = 0; col < GRID_COLS; col++) {
       const column: GridCell[] = [];
       const scatterRow = scatterColumns.has(col) ? prng.nextInt(0, GRID_ROWS - 1) : -1;
+      let prevRegular: RegularSymbolId | null = null;
 
       for (let row = 0; row < GRID_ROWS; row++) {
         if (row === scatterRow) {
@@ -151,10 +171,14 @@ export class SweetBonanzaEngine {
             uid: this.createUid(),
             symbolId: 'scatter',
           });
+          prevRegular = null;
         } else {
-          const cell = this.generateCell(prng, mode, true, bombCount);
+          const cell = this.generateCell(prng, mode, true, bombCount, prevRegular);
           if (cell.symbolId === 'multiplier_bomb') {
             bombCount++;
+            prevRegular = null;
+          } else if (cell.symbolId !== 'scatter') {
+            prevRegular = cell.symbolId;
           }
           column.push(cell);
         }

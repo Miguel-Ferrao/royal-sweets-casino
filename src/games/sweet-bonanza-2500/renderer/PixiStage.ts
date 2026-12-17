@@ -258,9 +258,10 @@ export class PixiStage {
     const h = Math.max(280, this.app?.screen.height ?? this.hostElement.clientHeight);
 
     const horizontalMargin = w < 640 ? 14 : w >= 1200 ? 188 : 28;
-    // Reserve crisp vertical space for the illuminated 3D Gold & Candy Marquee Header
-    const topMargin = h < 500 ? 46 : 62;
-    const bottomMargin = h < 500 ? 14 : 22;
+    // Generous vertical clearance so illuminated marquee crest never clips at top
+    // and floating tumble win badge sits cleanly at bottom without covering title
+    const topMargin = h < 540 ? 64 : 84;
+    const bottomMargin = h < 540 ? 28 : 42;
 
     const availW = Math.max(240, w - horizontalMargin * 2);
     const availH = Math.max(190, h - topMargin - bottomMargin);
@@ -416,9 +417,9 @@ export class PixiStage {
 
   private drawTopMarquee(m: BoardMetrics): void {
     const cx = m.x + m.width / 2;
-    const crestW = Math.min(m.width * 0.72, 420);
+    const crestW = Math.min(m.width * 0.72, 430);
     const crestH = m.width < 460 ? 40 : 48;
-    const cy = Math.max(crestH / 2 + 4, m.y - crestH / 2 - 2);
+    const cy = Math.max(crestH / 2 + 12, m.y - crestH / 2 - 14);
 
     const g = this.marqueeBg;
     g.clear();

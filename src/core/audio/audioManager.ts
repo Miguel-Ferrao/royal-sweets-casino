@@ -37,30 +37,44 @@ export interface AudioSettings {
   musicEnabled: boolean;
 }
 
-const STORAGE_KEY = 'royal-sweets-audio-settings-v1';
+const STORAGE_KEY = 'royal-sweets-audio-settings-v2';
 
 const DEFAULT_SETTINGS: AudioSettings = {
   muted: false,
-  masterVolume: 0.75,
-  musicVolume: 0.35,
-  sfxVolume: 0.85,
+  masterVolume: 0.72,
+  musicVolume: 0.22,
+  sfxVolume: 0.82,
   musicEnabled: true,
 };
 
+/** Exact Just-Intonation Major Scale ratios (C-D-E-F-G-A-B-C-D-E) for joyful ascending cascades */
+const MAJOR_SCALE_RATIOS = [
+  1.0,
+  9 / 8,
+  5 / 4,
+  4 / 3,
+  3 / 2,
+  5 / 3,
+  15 / 8,
+  2.0,
+  9 / 4,
+  5 / 2,
+];
+
 const SFX_PATHS: Record<SfxKey, { src: string; baseVolume: number }> = {
-  click: { src: clickWav, baseVolume: 0.55 },
-  spin_start: { src: spinStartWav, baseVolume: 0.5 },
-  drop: { src: dropWav, baseVolume: 0.45 },
-  cascade: { src: cascadeWav, baseVolume: 0.65 },
-  scatter_land: { src: scatterLandWav, baseVolume: 0.75 },
-  anticipation: { src: anticipationWav, baseVolume: 0.6 },
-  bomb_land: { src: bombLandWav, baseVolume: 0.7 },
-  bomb_explode: { src: bombExplodeWav, baseVolume: 0.85 },
-  free_spins_trigger: { src: freeSpinsTriggerWav, baseVolume: 0.85 },
-  big_win: { src: bigWinWav, baseVolume: 0.85 },
-  mega_win: { src: megaWinWav, baseVolume: 0.9 },
-  sensational_win: { src: sensationalWinWav, baseVolume: 0.95 },
-  coin_tick: { src: coinTickWav, baseVolume: 0.32 },
+  click: { src: clickWav, baseVolume: 0.45 },
+  spin_start: { src: spinStartWav, baseVolume: 0.45 },
+  drop: { src: dropWav, baseVolume: 0.42 },
+  cascade: { src: cascadeWav, baseVolume: 0.68 },
+  scatter_land: { src: scatterLandWav, baseVolume: 0.72 },
+  anticipation: { src: anticipationWav, baseVolume: 0.55 },
+  bomb_land: { src: bombLandWav, baseVolume: 0.65 },
+  bomb_explode: { src: bombExplodeWav, baseVolume: 0.78 },
+  free_spins_trigger: { src: freeSpinsTriggerWav, baseVolume: 0.8 },
+  big_win: { src: bigWinWav, baseVolume: 0.8 },
+  mega_win: { src: megaWinWav, baseVolume: 0.85 },
+  sensational_win: { src: sensationalWinWav, baseVolume: 0.88 },
+  coin_tick: { src: coinTickWav, baseVolume: 0.28 },
 };
 
 type AudioListener = (settings: AudioSettings) => void;
@@ -181,16 +195,17 @@ class AudioManager {
   }
 
   /**
-   * Plays the cascade win chime with ascending pitch per consecutive cascade combo.
+   * Plays a soft candy bubble pop + warm musical note rising up the C Major Scale
+   * on each consecutive tumble combo.
    */
   public playCascade(cascadeIndex: number): void {
-    const pitchRate = 1.0 + Math.min(cascadeIndex, 10) * 0.095;
-    this.play('cascade', { rate: pitchRate });
+    const idx = Math.max(0, Math.min(cascadeIndex, MAJOR_SCALE_RATIOS.length - 1));
+    this.play('cascade', { rate: MAJOR_SCALE_RATIOS[idx] });
   }
 
   public playDrop(columnIndex = 0): void {
-    const pitchRate = 0.94 + columnIndex * 0.03;
-    this.play('drop', { rate: pitchRate, volumeScale: 0.72 });
+    const pitchRate = 0.92 + columnIndex * 0.024;
+    this.play('drop', { rate: pitchRate, volumeScale: 0.56 });
   }
 
   public playWinFanfare(tier: 'big' | 'mega' | 'sensational'): void {

@@ -61,7 +61,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     subtitle: 'Cascatas Pay-Anywhere • Bombas até 2500x',
     provider: 'Royal Sweets Studio',
     thumbnail: sweetBonanzaThumb,
-    rtp: 96.53,
+    rtp: 96.04,
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,

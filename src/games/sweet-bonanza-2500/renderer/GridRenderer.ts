@@ -690,7 +690,7 @@ export class GridRenderer {
     // 4) Detonate Multiplier Bombs with smoke, bloom, light-trail beam & shake
     if (timeline.tumbleWin > 0 && timeline.bombs.length > 0 && !this.destroyed) {
       const targetX = this.metrics.x + this.metrics.width / 2;
-      const targetY = Math.max(36, this.metrics.y - 24);
+      const targetY = this.metrics.y + this.metrics.height + 6;
       let runningMult = 0;
 
       for (const bomb of timeline.bombs) {

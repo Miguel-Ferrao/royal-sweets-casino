@@ -6,7 +6,11 @@ import {
   MATH_CONFIG,
   classifyWinTier,
 } from '../config/mathConfig';
-import { getScatterPayoutMultiplier, type SymbolId } from '../config/symbols';
+import {
+  getScatterPayoutMultiplier,
+  type RegularSymbolId,
+  type SymbolId,
+} from '../config/symbols';
 import {
   sweetBonanzaEngine,
   type GridCell,
@@ -181,17 +185,28 @@ export function resolveSpin(options: SpinOptions): SpinTimeline {
       }
 
       // Generate new symbols dropping from above into rows [0 .. emptySlots - 1]
-      for (let toRow = 0; toRow < emptySlots; toRow++) {
+      let prevRegular: RegularSymbolId | null = null;
+      for (let toRow = emptySlots - 1; toRow >= 0; toRow--) {
         // Also allow a rare scatter drop if column doesn't already have one
         const colHasScatter = survivors.some((s) => s.cell.symbolId === 'scatter');
-        const canDropScatter = !colHasScatter && prng.nextBool(0.015);
+        const canDropScatter = !colHasScatter && prng.nextBool(0.012);
         let newCell: GridCell;
         if (canDropScatter) {
           newCell = { uid: sweetBonanzaEngine.createUid(), symbolId: 'scatter' };
+          prevRegular = null;
         } else {
-          newCell = sweetBonanzaEngine.generateCell(prng, mode, true, activeBombs);
+          newCell = sweetBonanzaEngine.generateCell(
+            prng,
+            mode,
+            true,
+            activeBombs,
+            prevRegular
+          );
           if (newCell.symbolId === 'multiplier_bomb') {
             activeBombs++;
+            prevRegular = null;
+          } else if (newCell.symbolId !== 'scatter') {
+            prevRegular = newCell.symbolId;
           }
         }
         nextCol[toRow] = newCell;

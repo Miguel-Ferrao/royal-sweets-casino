@@ -1,4 +1,12 @@
-import { ArrowDownLeft, ArrowUpRight, Gift, Trophy, X } from 'lucide-react';
+import {
+  ArrowDownLeft,
+  ArrowUpRight,
+  Gem,
+  Gift,
+  Sparkles,
+  Trophy,
+  X,
+} from 'lucide-react';
 import { useState } from 'react';
 import { formatCoins, type TransactionType } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
@@ -8,7 +16,7 @@ interface HistoryModalProps {
   onClose: () => void;
 }
 
-type FilterTab = 'all' | 'wins' | 'bonuses';
+type FilterTab = 'all' | 'wins' | 'rewards';
 
 export function HistoryModal({ open, onClose }: HistoryModalProps) {
   const history = useWalletStore((s) => s.history);
@@ -22,8 +30,14 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
 
   const filtered = history.filter((tx) => {
     if (tab === 'wins') return tx.type === 'win';
-    if (tab === 'bonuses')
-      return tx.type === 'bonus_buy' || tx.type === 'free_refill' || tx.type === 'level_up';
+    if (tab === 'rewards')
+      return (
+        tx.type === 'bonus_buy' ||
+        tx.type === 'free_refill' ||
+        tx.type === 'level_up' ||
+        tx.type === 'reward' ||
+        tx.type === 'diamond_spend'
+      );
     return true;
   });
 
@@ -42,6 +56,18 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
           bg: 'bg-amber-500/15',
           amountClass: 'text-amber-300',
         };
+      case 'reward':
+        return {
+          icon: <Sparkles className="h-4 w-4 text-amber-300" />,
+          bg: 'bg-amber-400/15',
+          amountClass: 'text-amber-300',
+        };
+      case 'diamond_spend':
+        return {
+          icon: <Gem className="h-4 w-4 text-cyan-300" />,
+          bg: 'bg-cyan-500/15',
+          amountClass: 'text-cyan-300',
+        };
       case 'bonus_buy':
         return {
           icon: <ArrowUpRight className="h-4 w-4 text-rose-300" />,
@@ -59,11 +85,11 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/78 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#141c28] shadow-2xl"
+        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/12 bg-[#111723] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-white/10 px-6 py-4">
@@ -85,7 +111,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
 
         {/* Summary Stats */}
         <div className="grid grid-cols-3 gap-3 border-b border-white/10 bg-white/[0.02] px-6 py-4">
-          <div className="rounded-2xl border border-white/8 bg-[#0e1520] p-3">
+          <div className="rounded-2xl border border-white/8 bg-[#0b1019] p-3">
             <div className="text-[11px] uppercase tracking-wider text-slate-400">
               Rodadas
             </div>
@@ -93,7 +119,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               {totalSpins}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/8 bg-[#0e1520] p-3">
+          <div className="rounded-2xl border border-white/8 bg-[#0b1019] p-3">
             <div className="text-[11px] uppercase tracking-wider text-slate-400">
               Maior Prémio
             </div>
@@ -101,7 +127,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               {formatCoins(biggestWin)}
             </div>
           </div>
-          <div className="rounded-2xl border border-white/8 bg-[#0e1520] p-3">
+          <div className="rounded-2xl border border-white/8 bg-[#0b1019] p-3">
             <div className="text-[11px] uppercase tracking-wider text-slate-400">
               Melhor Mult.
             </div>
@@ -117,7 +143,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
             [
               ['all', 'Todos'],
               ['wins', 'Prémios'],
-              ['bonuses', 'Bónus & Recargas'],
+              ['rewards', 'Bónus & Diamantes'],
             ] as const
           ).map(([key, label]) => (
             <button
@@ -139,27 +165,29 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
         <div className="flex-1 overflow-y-auto p-6">
           {filtered.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/10 py-12 text-center text-sm text-slate-400">
-              Ainda não há registos nesta categoria. Faz a tua primeira rodada em Sweet
-              Bonanza 2500!
+              Ainda não há registos nesta categoria. Faz a tua primeira rodada ou gira a
+              Roda da Fortuna!
             </div>
           ) : (
             <div className="space-y-2.5">
               {filtered.map((tx) => {
                 const style = badgeForType(tx.type);
-                const sign = tx.amount >= 0 ? '+' : '';
+                const sign = tx.amount > 0 ? '+' : '';
+                const hasCoins = tx.amount !== 0;
+                const hasDiamonds = typeof tx.diamonds === 'number' && tx.diamonds !== 0;
                 return (
                   <div
                     key={tx.id}
                     className="flex items-center justify-between gap-3 rounded-2xl border border-white/6 bg-white/[0.025] px-4 py-3"
                   >
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <div
                         className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${style.bg}`}
                       >
                         {style.icon}
                       </div>
-                      <div>
-                        <div className="text-sm font-semibold text-slate-100">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-slate-100">
                           {tx.label}
                           {tx.multiplier && tx.multiplier >= 1 && (
                             <span className="ml-2 rounded-md bg-amber-400/20 px-1.5 py-0.5 text-[11px] font-bold text-amber-300">
@@ -178,10 +206,26 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                       </div>
                     </div>
 
-                    <div className="text-right">
-                      <div className={`font-display text-sm font-bold ${style.amountClass}`}>
-                        {sign}
-                        {formatCoins(tx.amount)}
+                    <div className="shrink-0 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        {hasCoins && (
+                          <span className={`font-display text-sm font-bold ${style.amountClass}`}>
+                            {sign}
+                            {formatCoins(tx.amount)}
+                          </span>
+                        )}
+                        {hasDiamonds && (
+                          <span
+                            className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 font-display text-xs font-bold ${
+                              (tx.diamonds ?? 0) > 0
+                                ? 'bg-cyan-400/15 text-cyan-200'
+                                : 'bg-rose-500/15 text-rose-300'
+                            }`}
+                          >
+                            {(tx.diamonds ?? 0) > 0 ? '+' : ''}
+                            {tx.diamonds}◆
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] text-slate-500">
                         Saldo: {formatCoins(tx.balanceAfter)}

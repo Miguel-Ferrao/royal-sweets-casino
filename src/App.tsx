@@ -1,36 +1,56 @@
 import { useState } from 'react';
-import { CASINO_GAMES, type SlotGameMeta } from './core/types/game';
+import { initProgressionEventBus } from './core/progression/progressionStore';
+import type { SlotGameMeta } from './core/types/game';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
 import { HistoryModal } from './lobby/components/HistoryModal';
+import { LevelUpModal } from './lobby/components/LevelUpModal';
 import { RefillModal } from './lobby/components/RefillModal';
-import { LobbyView } from './lobby/LobbyView';
+import { LobbyView, type LobbyTab } from './lobby/LobbyView';
+
+// Register global progression Event Bus listeners once before any slot emits events
+initProgressionEventBus();
 
 export function App() {
-  // Open directly in Sweet Bonanza 2500 so players immediately experience the PixiJS v8 WebGL slot,
-  // with one-click access to the full modular Lobby at the top-left.
-  const [activeGame, setActiveGame] = useState<SlotGameMeta | null>(CASINO_GAMES[0]);
+  const [activeGame, setActiveGame] = useState<SlotGameMeta | null>(null);
+  const [lobbyTab, setLobbyTab] = useState<LobbyTab>('slots');
   const [refillOpen, setRefillOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [slotBusy, setSlotBusy] = useState(false);
 
   return (
     <>
       {activeGame && activeGame.id === 'sweet-bonanza-2500' ? (
         <SweetBonanzaView
           game={activeGame}
-          onExitToLobby={() => setActiveGame(null)}
+          onExitToLobby={() => {
+            setSlotBusy(false);
+            setActiveGame(null);
+          }}
           onOpenRefill={() => setRefillOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
+          onBusyChange={setSlotBusy}
         />
       ) : (
         <LobbyView
+          activeTab={lobbyTab}
+          onChangeTab={setLobbyTab}
           onSelectGame={(game) => setActiveGame(game)}
           onOpenRefill={() => setRefillOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
         />
       )}
 
-      <RefillModal open={refillOpen} onClose={() => setRefillOpen(false)} />
+      <RefillModal
+        open={refillOpen}
+        onClose={() => setRefillOpen(false)}
+        onOpenWheel={() => {
+          setSlotBusy(false);
+          setActiveGame(null);
+          setLobbyTab('wheel');
+        }}
+      />
       <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      <LevelUpModal suppress={slotBusy} />
     </>
   );
 }

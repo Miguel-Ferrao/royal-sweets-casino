@@ -1,8 +1,11 @@
 import gsap from 'gsap';
 import {
   ArrowLeft,
+  CheckCircle2,
+  Clock,
   Coins,
   Flame,
+  Gem,
   Gift,
   History,
   Info,
@@ -14,6 +17,8 @@ import {
   RotateCw,
   Sparkles,
   Square,
+  Target,
+  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -21,8 +26,13 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { casinoEvents } from '../../core/progression/casinoEvents';
+import { useProgressionStore } from '../../core/progression/progressionStore';
+import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
+import { maxBetForLevel } from '../../core/progression/vipConfig';
 import {
   formatCoins,
+  formatWholeCoins,
   type SlotViewProps,
   type WinTier,
 } from '../../core/types/game';
@@ -38,6 +48,16 @@ import { PixiStage } from './renderer/PixiStage';
 interface SweetBonanzaViewProps extends SlotViewProps {
   onOpenRefill: () => void;
   onOpenHistory: () => void;
+  onBusyChange?: (busy: boolean) => void;
+}
+
+function formatMiniTimer(ms: number): string {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hrs > 0) return `${hrs}h${String(mins).padStart(2, '0')}`;
+  return `${mins}:${String(remSec).padStart(2, '0')}`;
 }
 
 interface CelebrationState {
@@ -60,8 +80,21 @@ export function SweetBonanzaView({
   onExitToLobby,
   onOpenRefill,
   onOpenHistory,
+  onBusyChange,
 }: SweetBonanzaViewProps) {
   const balance = useWalletStore((s) => s.balance);
+  const diamonds = useWalletStore((s) => s.diamonds);
+
+  const playerLevel = useProgressionStore((s) => s.level);
+  const missions = useProgressionStore((s) => s.missions);
+  const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
+  const missionToast = useProgressionStore((s) => s.missionToast);
+  const claimMission = useProgressionStore((s) => s.claimMission);
+  const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
+  const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
+  const activeBoosters = useProgressionStore((s) => s.activeBoosters);
+  const tourPoints = useProgressionStore((s) => s.tourPoints);
+
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
 
@@ -82,7 +115,9 @@ export function SweetBonanzaView({
   const [autoSpinsLeft, setAutoSpinsLeft] = useState(0);
   const [showAutoMenu, setShowAutoMenu] = useState(false);
   const [showInfoModal, setShowInfoModal] = useState(false);
+  const [showMissionsDrawer, setShowMissionsDrawer] = useState(false);
   const [showBuyConfirm, setShowBuyConfirm] = useState<'standard' | 'super' | null>(null);
+  const [nowTick, setNowTick] = useState(Date.now());
 
   // Live spin telemetry
   const [displayWin, setDisplayWin] = useState(0);
@@ -115,12 +150,32 @@ export function SweetBonanzaView({
 
   turboRef.current = turbo;
 
-  const baseBet = game.betSteps[betIndex] ?? 20;
+  const unlockedMaxBet = maxBetForLevel(playerLevel);
+  let maxAllowedBetIndex = 0;
+  for (let i = 0; i < game.betSteps.length; i++) {
+    if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
+  }
+  const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
+
+  const baseBet = game.betSteps[safeBetIndex] ?? 20;
   const effectiveStake = anteBet
     ? Math.round(baseBet * MATH_CONFIG.anteBetMultiplier * 100) / 100
     : baseBet;
   const buyStandardCost = baseBet * MATH_CONFIG.buyFreeSpinsCostMultiplier;
   const buySuperCost = baseBet * MATH_CONFIG.buySuperFreeSpinsCostMultiplier;
+
+  // Report busy state so LevelUpModal waits until spin/celebration finishes
+  useEffect(() => {
+    onBusyChange?.(
+      isSpinning || Boolean(freeSpinMode) || Boolean(celebration) || Boolean(fsModal)
+    );
+  }, [isSpinning, freeSpinMode, celebration, fsModal, onBusyChange]);
+
+  // 1-second timer for active booster countdowns & 2h refill badge
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
   // Subscribe to audio manager
   useEffect(() => audioManager.subscribe(setAudioSettings), []);
@@ -307,6 +362,13 @@ export function SweetBonanzaView({
         );
 
         audioManager.play('spin_start');
+        casinoEvents.emit('SPIN_PLACED', {
+          bet: sessionBet,
+          gameId: game.id,
+          isFreeSpin: true,
+          isBonusBuy: false,
+        });
+
         const timeline = resolveSpin({
           baseBet: sessionBet,
           mode,
@@ -329,6 +391,13 @@ export function SweetBonanzaView({
 
         if (!mountedRef.current) return;
 
+        if (timeline.cascades.length >= 3) {
+          casinoEvents.emit('TUMBLE_COMBO', {
+            count: timeline.cascades.length,
+            gameId: game.id,
+          });
+        }
+
         if (timeline.totalWin > 0) {
           accumulatedWin = Math.round((accumulatedWin + timeline.totalWin) * 100) / 100;
           setFreeSpinsTotalWin(accumulatedWin);
@@ -343,6 +412,13 @@ export function SweetBonanzaView({
               mode === 'super_free_spin'
                 ? 'Prémio Super Rodada Grátis'
                 : 'Prémio Rodada Grátis',
+          });
+
+          casinoEvents.emit('WIN_AWARDED', {
+            win: timeline.totalWin,
+            multiplier: sessionBet > 0 ? timeline.totalWin / sessionBet : 0,
+            bet: sessionBet,
+            gameId: game.id,
           });
 
           if (
@@ -412,10 +488,18 @@ export function SweetBonanzaView({
 
       if (!debit.ok) {
         setAutoSpinsLeft(0);
-        showTempToast('Saldo insuficiente! Usa a Recarga Gratuita para continuar.');
+        showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
         onOpenRefill();
         return;
       }
+
+      // Emit standardized SPIN_PLACED event to global progression bus
+      casinoEvents.emit('SPIN_PLACED', {
+        bet: cost,
+        gameId: game.id,
+        isFreeSpin: false,
+        isBonusBuy: Boolean(buyMode),
+      });
 
       spinningRef.current = true;
       setIsSpinning(true);
@@ -459,6 +543,13 @@ export function SweetBonanzaView({
 
         if (!mountedRef.current) return;
 
+        if (timeline.cascades.length >= 3) {
+          casinoEvents.emit('TUMBLE_COMBO', {
+            count: timeline.cascades.length,
+            gameId: game.id,
+          });
+        }
+
         if (timeline.totalWin > 0) {
           animateWinCounter(timeline.totalWin);
           walletService.creditWin({
@@ -470,6 +561,13 @@ export function SweetBonanzaView({
               timeline.cascades.length > 1
                 ? `Prémio (${timeline.cascades.length} Cascatas)`
                 : 'Prémio de Rodada',
+          });
+
+          casinoEvents.emit('WIN_AWARDED', {
+            win: timeline.totalWin,
+            multiplier: baseBet > 0 ? timeline.totalWin / baseBet : 0,
+            bet: baseBet,
+            gameId: game.id,
           });
 
           if (
@@ -488,6 +586,11 @@ export function SweetBonanzaView({
           setAutoSpinsLeft(0);
           const bonusMode: 'free_spin' | 'super_free_spin' =
             buyMode === 'super' ? 'super_free_spin' : 'free_spin';
+          casinoEvents.emit('BONUS_TRIGGERED', {
+            gameId: game.id,
+            isSuper: bonusMode === 'super_free_spin',
+            awardedSpins: timeline.scatterResult.awardedSpins,
+          });
           await runFreeSpinsSession(
             bonusMode,
             timeline.scatterResult.awardedSpins,
@@ -538,6 +641,7 @@ export function SweetBonanzaView({
       if (e.code === 'Escape') {
         if (showInfoModal) setShowInfoModal(false);
         if (showBuyConfirm) setShowBuyConfirm(null);
+        if (showMissionsDrawer) setShowMissionsDrawer(false);
         return;
       }
       if (e.code !== 'Space') return;
@@ -549,13 +653,39 @@ export function SweetBonanzaView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [executeSpin, showInfoModal, showBuyConfirm, celebration, fsModal]);
+  }, [executeSpin, showInfoModal, showBuyConfirm, showMissionsDrawer, celebration, fsModal]);
 
   const adjustBet = (delta: number) => {
     if (isSpinning || freeSpinMode) return;
+    const next = safeBetIndex + delta;
+    if (next > maxAllowedBetIndex && maxAllowedBetIndex < game.betSteps.length - 1) {
+      showTempToast(
+        `Limite atual: ${formatCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
+      );
+      return;
+    }
     audioManager.play('click');
-    setBetIndex((idx) => Math.max(0, Math.min(game.betSteps.length - 1, idx + delta)));
+    setBetIndex(Math.max(0, Math.min(maxAllowedBetIndex, next)));
   };
+
+  const refillStatus = walletService.getRefillStatus(nowTick);
+  const xpBoostRem =
+    activeBoosters.xp_2x && activeBoosters.xp_2x > nowTick
+      ? activeBoosters.xp_2x - nowTick
+      : 0;
+  const coinBoostRem =
+    activeBoosters.coins_50 && activeBoosters.coins_50 > nowTick
+      ? activeBoosters.coins_50 - nowTick
+      : 0;
+  const completedMissionsCount = missions.filter((m) => m.completed).length;
+  const unclaimedMissionsCount = missions.filter((m) => m.completed && !m.claimed).length;
+  const allMissionsClaimed =
+    missions.length === 3 && missions.every((m) => m.claimed);
+  const missionsReadyBadge =
+    unclaimedMissionsCount + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
+  const maxTourPts =
+    SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
+  const tourPct = Math.min(100, Math.round((tourPoints / maxTourPts) * 100));
 
   const celebrationTitle =
     celebration?.tier === 'sensational'
@@ -625,7 +755,56 @@ export function SweetBonanzaView({
         </div>
 
         {/* Top Right Controls */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+          {/* Active Booster Mini Pill */}
+          {xpBoostRem > 0 && (
+            <span className="hidden items-center gap-1 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-2 py-1 text-[11px] font-bold text-cyan-200 lg:inline-flex">
+              <Zap className="h-3 w-3 text-cyan-300" />
+              2× {formatMiniTimer(xpBoostRem)}
+            </span>
+          )}
+          {coinBoostRem > 0 && (
+            <span className="hidden items-center gap-1 rounded-xl border border-amber-400/35 bg-amber-500/15 px-2 py-1 text-[11px] font-bold text-amber-200 lg:inline-flex">
+              <Coins className="h-3 w-3 text-amber-300" />
+              +50% {formatMiniTimer(coinBoostRem)}
+            </span>
+          )}
+
+          {/* Diamonds Mini Pill (sm+) */}
+          <div
+            className="hidden h-9 items-center gap-1 rounded-xl border border-cyan-400/25 bg-cyan-950/40 px-2.5 text-xs font-bold text-cyan-100 sm:flex"
+            title="Diamantes"
+          >
+            <Gem className="h-3.5 w-3.5 text-cyan-300" />
+            <span>{diamonds}</span>
+          </div>
+
+          {/* Discrete In-Slot Daily Missions Badge & Drawer Trigger */}
+          <button
+            id="slot-missions-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              setShowMissionsDrawer((v) => !v);
+            }}
+            className={`relative flex h-8 items-center gap-1 rounded-xl border px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
+              showMissionsDrawer
+                ? 'border-amber-300 bg-amber-400/20 text-amber-200'
+                : missionsReadyBadge > 0
+                  ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25'
+                  : 'border-white/10 bg-white/[0.06] text-slate-200 hover:bg-white/12'
+            }`}
+            title="Missões Diárias & Slot Tour"
+          >
+            <Target className="h-3.5 w-3.5 shrink-0" />
+            <span className="font-display text-[11px] sm:text-xs">
+              {completedMissionsCount}/3
+            </span>
+            {missionsReadyBadge > 0 && (
+              <span className="flex h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-emerald-400/40" />
+            )}
+          </button>
+
           <button
             id="slot-info-btn"
             type="button"
@@ -646,7 +825,7 @@ export function SweetBonanzaView({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:h-9 sm:w-9"
+            className="hidden h-8 w-8 items-center justify-center rounded-xl border border-white/10 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 sm:flex sm:h-9 sm:w-9"
             title="Histórico de Prémios"
             aria-label="Histórico"
           >
@@ -669,16 +848,36 @@ export function SweetBonanzaView({
           </button>
 
           <button
+            id="slot-refill-btn"
             type="button"
             onClick={() => {
               audioManager.play('click');
               onOpenRefill();
             }}
-            className="btn-candy-gold flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-bold text-slate-950 sm:h-9 sm:px-2.5"
-            title="Recarga Gratuita"
+            className={`flex h-8 items-center gap-1 rounded-xl px-2 text-xs font-bold transition sm:h-9 sm:px-2.5 ${
+              refillStatus.canRefill
+                ? 'btn-candy-gold text-slate-950'
+                : 'border border-white/10 bg-white/[0.06] text-slate-300 hover:bg-white/12'
+            }`}
+            title={
+              refillStatus.canRefill
+                ? 'Bónus de Recarga Grátis Disponível!'
+                : `Recarga disponível em ${formatMiniTimer(refillStatus.cooldownRemainingMs)}`
+            }
           >
-            <Gift className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Recarga</span>
+            {refillStatus.canRefill ? (
+              <>
+                <Gift className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Bónus</span>
+              </>
+            ) : (
+              <>
+                <Clock className="h-3.5 w-3.5 text-amber-300" />
+                <span className="hidden font-mono text-[11px] sm:inline">
+                  {formatMiniTimer(refillStatus.cooldownRemainingMs)}
+                </span>
+              </>
+            )}
           </button>
         </div>
       </header>
@@ -857,9 +1056,155 @@ export function SweetBonanzaView({
           </div>
         )}
 
+        {/* Floating Non-Intrusive Mission Completed Toast */}
+        {missionToast && !showMissionsDrawer && (
+          <div
+            id="slot-mission-complete-toast"
+            className="absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-2xl border border-emerald-400/55 bg-[#0e1f1c]/95 px-3.5 py-2.5 shadow-[0_10px_35px_rgba(0,0,0,0.65)] backdrop-blur-md"
+          >
+            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-300" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300">
+                Missão Concluída!
+              </div>
+              <div className="truncate text-xs font-semibold text-white">
+                {missionToast.title}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const res = claimMission(missionToast.uid);
+                if (res.ok) audioManager.play('free_spins_trigger');
+              }}
+              className="btn-candy-spin shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold text-slate-950"
+            >
+              Resgatar
+            </button>
+            <button
+              type="button"
+              onClick={dismissMissionToast}
+              className="rounded-lg p-0.5 text-slate-400 hover:bg-white/10 hover:text-white"
+              aria-label="Fechar"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Discrete In-Slot Daily Missions & Tour Drawer */}
+        {showMissionsDrawer && (
+          <div
+            id="slot-missions-drawer"
+            className="absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-amber-300/30 bg-[#101624]/96 p-3.5 shadow-[0_18px_50px_rgba(0,0,0,0.75)] backdrop-blur-xl"
+          >
+            <div className="mb-2.5 flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <Target className="h-4 w-4 text-amber-300" />
+                <span className="font-display text-sm font-bold text-amber-100">
+                  Missões Diárias ({completedMissionsCount}/3)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMissionsDrawer(false)}
+                className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-white"
+                aria-label="Fechar painel de missões"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {missions.map((m) => {
+                const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+                return (
+                  <div
+                    key={m.uid}
+                    className={`rounded-xl border p-2.5 ${
+                      m.claimed
+                        ? 'border-emerald-500/20 bg-emerald-950/20 opacity-70'
+                        : m.completed
+                          ? 'border-emerald-400/50 bg-emerald-950/35'
+                          : 'border-white/10 bg-white/[0.03]'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{m.title}</span>
+                      {m.completed && !m.claimed ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const res = claimMission(m.uid);
+                            if (res.ok) audioManager.play('free_spins_trigger');
+                          }}
+                          className="btn-candy-spin rounded-lg px-2 py-0.5 text-[10px] font-bold text-slate-950"
+                        >
+                          Resgatar
+                        </button>
+                      ) : m.claimed ? (
+                        <span className="text-[10px] font-bold text-emerald-300">
+                          ✓ Resgatada
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-semibold text-amber-300">
+                          +{formatWholeCoins(m.rewardCoins)} / +{m.rewardDiamonds}◆
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className={`h-full rounded-full ${
+                            m.completed
+                              ? 'bg-emerald-400'
+                              : 'bg-gradient-to-r from-amber-400 to-rose-400'
+                          }`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] text-slate-400">
+                        {Math.floor(m.progress)}/{m.target}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {allMissionsClaimed && !dailyChestClaimed && (
+              <button
+                type="button"
+                onClick={() => {
+                  const res = claimDailyChest();
+                  if (res.ok) audioManager.play('big_win');
+                }}
+                className="btn-candy-gold mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl py-2 font-display text-xs font-bold text-slate-950"
+              >
+                <Trophy className="h-3.5 w-3.5" />
+                <span>Abrir Baú Diário!</span>
+              </button>
+            )}
+
+            {/* Mini Slot Tour bar */}
+            <div className="mt-2.5 rounded-xl border border-white/8 bg-black/25 px-2.5 py-2">
+              <div className="flex items-center justify-between text-[10px] font-semibold text-slate-300">
+                <span>Slot Tour</span>
+                <span className="text-cyan-300">{tourPct}%</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 to-cyan-400"
+                  style={{ width: `${tourPct}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Toast Notification */}
         {toastError && (
-          <div className="absolute bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-rose-400/40 bg-rose-950/95 px-4 py-2.5 text-xs font-semibold text-rose-100 shadow-xl">
+          <div className="absolute bottom-16 left-1/2 z-30 -translate-x-1/2 rounded-2xl border border-rose-400/40 bg-rose-950/95 px-4 py-2.5 text-center text-xs font-semibold text-rose-100 shadow-xl">
             {toastError}
           </div>
         )}
@@ -975,7 +1320,7 @@ export function SweetBonanzaView({
               <div className="mt-0.5 flex items-center gap-1">
                 <button
                   type="button"
-                  disabled={isSpinning || Boolean(freeSpinMode) || betIndex === 0}
+                  disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
                   className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white disabled:opacity-35"
                   aria-label="Diminuir aposta"
@@ -990,13 +1335,23 @@ export function SweetBonanzaView({
                   disabled={
                     isSpinning ||
                     Boolean(freeSpinMode) ||
-                    betIndex >= game.betSteps.length - 1
+                    safeBetIndex >= game.betSteps.length - 1
                   }
                   onClick={() => adjustBet(1)}
-                  className="flex h-6 w-6 items-center justify-center rounded-md border border-white/15 bg-white/10 text-white disabled:opacity-35"
+                  className={`flex h-6 w-6 items-center justify-center rounded-md border text-white disabled:opacity-35 ${
+                    safeBetIndex >= maxAllowedBetIndex &&
+                    maxAllowedBetIndex < game.betSteps.length - 1
+                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-300'
+                      : 'border-white/15 bg-white/10'
+                  }`}
                   aria-label="Aumentar aposta"
                 >
-                  <Plus className="h-3 w-3" />
+                  {safeBetIndex >= maxAllowedBetIndex &&
+                  maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                    <Lock className="h-2.5 w-2.5" />
+                  ) : (
+                    <Plus className="h-3 w-3" />
+                  )}
                 </button>
               </div>
             </div>
@@ -1115,7 +1470,7 @@ export function SweetBonanzaView({
                 <button
                   id="slot-bet-minus-btn"
                   type="button"
-                  disabled={isSpinning || Boolean(freeSpinMode) || betIndex === 0}
+                  disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
                   className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white transition hover:bg-white/15 disabled:opacity-35"
                   aria-label="Diminuir aposta"
@@ -1134,13 +1489,29 @@ export function SweetBonanzaView({
                   disabled={
                     isSpinning ||
                     Boolean(freeSpinMode) ||
-                    betIndex >= game.betSteps.length - 1
+                    safeBetIndex >= game.betSteps.length - 1
                   }
                   onClick={() => adjustBet(1)}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/15 bg-white/8 text-white transition hover:bg-white/15 disabled:opacity-35"
+                  className={`flex h-7 w-7 items-center justify-center rounded-lg border transition disabled:opacity-35 ${
+                    safeBetIndex >= maxAllowedBetIndex &&
+                    maxAllowedBetIndex < game.betSteps.length - 1
+                      ? 'border-amber-400/35 bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'
+                      : 'border-white/15 bg-white/8 text-white hover:bg-white/15'
+                  }`}
+                  title={
+                    safeBetIndex >= maxAllowedBetIndex &&
+                    maxAllowedBetIndex < game.betSteps.length - 1
+                      ? `Limite atual: ${formatCoins(unlockedMaxBet)} — Sobe de nível para desbloquear`
+                      : 'Aumentar aposta'
+                  }
                   aria-label="Aumentar aposta"
                 >
-                  <Plus className="h-3.5 w-3.5" />
+                  {safeBetIndex >= maxAllowedBetIndex &&
+                  maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                    <Lock className="h-3 w-3" />
+                  ) : (
+                    <Plus className="h-3.5 w-3.5" />
+                  )}
                 </button>
               </div>
             </div>

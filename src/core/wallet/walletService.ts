@@ -1,12 +1,11 @@
-import type { WalletTransaction } from '../types/game';
+import type { TransactionType, WalletTransaction } from '../types/game';
 import {
+  EMERGENCY_REFILL_AMOUNT,
   EMERGENCY_REFILL_THRESHOLD,
   MAX_HISTORY_ITEMS,
-  REFILL_AMOUNT,
+  REFILL_BASE_AMOUNT,
   REFILL_COOLDOWN_MS,
-  levelUpBonusForLevel,
   useWalletStore,
-  xpRequiredForLevel,
 } from './walletStore';
 
 export interface DebitBetRequest {
@@ -25,12 +24,31 @@ export interface CreditWinRequest {
   label?: string;
 }
 
+export interface CreditRewardRequest {
+  coins?: number;
+  diamonds?: number;
+  type?: TransactionType;
+  gameId?: string;
+  gameTitle?: string;
+  label: string;
+}
+
+export interface SpendDiamondsRequest {
+  amount: number;
+  label: string;
+}
+
 export interface WalletOperationResult {
   ok: boolean;
-  reason?: 'INVALID_AMOUNT' | 'INSUFFICIENT_FUNDS' | 'REFILL_COOLDOWN';
+  reason?:
+    | 'INVALID_AMOUNT'
+    | 'INSUFFICIENT_FUNDS'
+    | 'INSUFFICIENT_DIAMONDS'
+    | 'REFILL_COOLDOWN';
   txId?: string;
   balanceAfter: number;
-  leveledUp?: { level: number; bonus: number } | null;
+  diamondsAfter: number;
+  coinsAwarded?: number;
   cooldownRemainingMs?: number;
 }
 
@@ -38,19 +56,26 @@ export interface RefillAvailability {
   canRefill: boolean;
   isEmergency: boolean;
   cooldownRemainingMs: number;
-  amount: number;
+  baseAmount: number;
 }
 
 /**
- * Abstract wallet service contract.
- * Replace LocalWalletService with ApiWalletService when migrating to a backend.
+ * Abstract dual-currency wallet service contract.
+ * Ready for future backend/API migration without changing slot or UI code.
  */
 export interface IWalletService {
   getBalance(): number;
+  getDiamonds(): number;
   debitBet(req: DebitBetRequest): WalletOperationResult;
   creditWin(req: CreditWinRequest): WalletOperationResult;
+  creditReward(req: CreditRewardRequest): WalletOperationResult;
+  spendDiamonds(req: SpendDiamondsRequest): WalletOperationResult;
   getRefillStatus(now?: number): RefillAvailability;
-  freeRefill(now?: number): WalletOperationResult;
+  freeRefill(opts?: {
+    now?: number;
+    vipMultiplier?: number;
+    coinBoosterMultiplier?: number;
+  }): WalletOperationResult;
 }
 
 function roundCoins(n: number): number {
@@ -66,36 +91,37 @@ class LocalWalletService implements IWalletService {
     return useWalletStore.getState().balance;
   }
 
+  public getDiamonds(): number {
+    return useWalletStore.getState().diamonds;
+  }
+
   public debitBet(req: DebitBetRequest): WalletOperationResult {
     const amount = roundCoins(req.amount);
     const store = useWalletStore.getState();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance };
+      return {
+        ok: false,
+        reason: 'INVALID_AMOUNT',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+      };
     }
     if (store.balance < amount) {
-      return { ok: false, reason: 'INSUFFICIENT_FUNDS', balanceAfter: store.balance };
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+      };
     }
 
     const txId = makeTxId();
-    const now = Date.now();
-    let balanceAfter = roundCoins(store.balance - amount);
-
-    // XP progression based on wager size
-    const xpGain = Math.max(8, Math.round(amount * (req.isBonusBuy ? 0.35 : 1.2)));
-    let nextXp = store.xp + xpGain;
-    let nextLevel = store.level;
-    let levelBonusTotal = 0;
-
-    while (nextXp >= xpRequiredForLevel(nextLevel)) {
-      nextXp -= xpRequiredForLevel(nextLevel);
-      nextLevel += 1;
-      levelBonusTotal += levelUpBonusForLevel(nextLevel);
-    }
+    const balanceAfter = roundCoins(store.balance - amount);
 
     const betTx: WalletTransaction = {
       id: txId,
-      timestamp: now,
+      timestamp: Date.now(),
       type: req.isBonusBuy ? 'bonus_buy' : 'bet',
       amount: -amount,
       balanceAfter,
@@ -104,37 +130,19 @@ class LocalWalletService implements IWalletService {
       label: req.label ?? (req.isBonusBuy ? 'Compra de Bónus' : 'Aposta'),
     };
 
-    const newEntries: WalletTransaction[] = [betTx];
-    let leveledUp: { level: number; bonus: number } | null = null;
-
-    if (levelBonusTotal > 0) {
-      balanceAfter = roundCoins(balanceAfter + levelBonusTotal);
-      leveledUp = { level: nextLevel, bonus: levelBonusTotal };
-      newEntries.unshift({
-        id: makeTxId(),
-        timestamp: now + 1,
-        type: 'level_up',
-        amount: levelBonusTotal,
-        balanceAfter,
-        gameId: 'casino-core',
-        gameTitle: 'Clube VIP',
-        label: `Subida para Nível ${nextLevel}`,
-      });
-    }
-
     store._applyState((s) => ({
       balance: balanceAfter,
-      xp: nextXp,
-      level: nextLevel,
       totalSpins: s.totalSpins + 1,
       totalWagered: roundCoins(s.totalWagered + amount),
-      history: [...newEntries, ...s.history].slice(0, MAX_HISTORY_ITEMS),
-      levelUpNotice: leveledUp
-        ? { level: leveledUp.level, bonus: leveledUp.bonus, timestamp: now }
-        : s.levelUpNotice,
+      history: [betTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
     }));
 
-    return { ok: true, txId, balanceAfter, leveledUp };
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter: store.diamonds,
+    };
   }
 
   public creditWin(req: CreditWinRequest): WalletOperationResult {
@@ -142,7 +150,11 @@ class LocalWalletService implements IWalletService {
     const store = useWalletStore.getState();
 
     if (!Number.isFinite(amount) || amount <= 0) {
-      return { ok: true, balanceAfter: store.balance };
+      return {
+        ok: true,
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+      };
     }
 
     const txId = makeTxId();
@@ -169,18 +181,117 @@ class LocalWalletService implements IWalletService {
       history: [winTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
     }));
 
-    return { ok: true, txId, balanceAfter };
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter: store.diamonds,
+    };
+  }
+
+  public creditReward(req: CreditRewardRequest): WalletOperationResult {
+    const coins = roundCoins(Math.max(0, req.coins ?? 0));
+    const diamonds = Math.max(0, Math.round(req.diamonds ?? 0));
+    const store = useWalletStore.getState();
+
+    if (coins === 0 && diamonds === 0) {
+      return {
+        ok: true,
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+      };
+    }
+
+    const txId = makeTxId();
+    const balanceAfter = roundCoins(store.balance + coins);
+    const diamondsAfter = store.diamonds + diamonds;
+
+    const tx: WalletTransaction = {
+      id: txId,
+      timestamp: Date.now(),
+      type: req.type ?? 'reward',
+      amount: coins,
+      diamonds: diamonds > 0 ? diamonds : undefined,
+      balanceAfter,
+      gameId: req.gameId ?? 'casino-core',
+      gameTitle: req.gameTitle ?? 'Royal Sweets',
+      label: req.label,
+    };
+
+    store._applyState((s) => ({
+      balance: balanceAfter,
+      diamonds: diamondsAfter,
+      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+    }));
+
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter,
+      coinsAwarded: coins,
+    };
+  }
+
+  public spendDiamonds(req: SpendDiamondsRequest): WalletOperationResult {
+    const cost = Math.round(req.amount);
+    const store = useWalletStore.getState();
+
+    if (!Number.isFinite(cost) || cost <= 0) {
+      return {
+        ok: false,
+        reason: 'INVALID_AMOUNT',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+      };
+    }
+    if (store.diamonds < cost) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_DIAMONDS',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+      };
+    }
+
+    const txId = makeTxId();
+    const diamondsAfter = store.diamonds - cost;
+
+    const tx: WalletTransaction = {
+      id: txId,
+      timestamp: Date.now(),
+      type: 'diamond_spend',
+      amount: 0,
+      diamonds: -cost,
+      balanceAfter: store.balance,
+      gameId: 'casino-core',
+      gameTitle: 'Loja & Bónus',
+      label: req.label,
+    };
+
+    store._applyState((s) => ({
+      diamonds: diamondsAfter,
+      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+    }));
+
+    return {
+      ok: true,
+      txId,
+      balanceAfter: store.balance,
+      diamondsAfter,
+    };
   }
 
   public getRefillStatus(now = Date.now()): RefillAvailability {
     const { balance, lastRefillAt } = useWalletStore.getState();
     const isEmergency = balance < EMERGENCY_REFILL_THRESHOLD;
+
     if (isEmergency) {
       return {
         canRefill: true,
         isEmergency: true,
         cooldownRemainingMs: 0,
-        amount: REFILL_AMOUNT,
+        baseAmount: EMERGENCY_REFILL_AMOUNT,
       };
     }
     if (lastRefillAt === null) {
@@ -188,20 +299,26 @@ class LocalWalletService implements IWalletService {
         canRefill: true,
         isEmergency: false,
         cooldownRemainingMs: 0,
-        amount: REFILL_AMOUNT,
+        baseAmount: REFILL_BASE_AMOUNT,
       };
     }
+
     const elapsed = now - lastRefillAt;
     const remaining = Math.max(0, REFILL_COOLDOWN_MS - elapsed);
     return {
       canRefill: remaining === 0,
       isEmergency: false,
       cooldownRemainingMs: remaining,
-      amount: REFILL_AMOUNT,
+      baseAmount: REFILL_BASE_AMOUNT,
     };
   }
 
-  public freeRefill(now = Date.now()): WalletOperationResult {
+  public freeRefill(opts?: {
+    now?: number;
+    vipMultiplier?: number;
+    coinBoosterMultiplier?: number;
+  }): WalletOperationResult {
+    const now = opts?.now ?? Date.now();
     const store = useWalletStore.getState();
     const status = this.getRefillStatus(now);
 
@@ -210,31 +327,43 @@ class LocalWalletService implements IWalletService {
         ok: false,
         reason: 'REFILL_COOLDOWN',
         balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
         cooldownRemainingMs: status.cooldownRemainingMs,
       };
     }
 
+    const mult = (opts?.vipMultiplier ?? 1) * (opts?.coinBoosterMultiplier ?? 1);
+    const awarded = roundCoins(status.baseAmount * mult);
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance + status.amount);
+    const balanceAfter = roundCoins(store.balance + awarded);
 
     const refillTx: WalletTransaction = {
       id: txId,
       timestamp: now,
       type: 'free_refill',
-      amount: status.amount,
+      amount: awarded,
       balanceAfter,
       gameId: 'casino-core',
-      gameTitle: 'Carteira Social',
-      label: status.isEmergency ? 'Recarga de Emergência Gratuita' : 'Recarga Social Gratuita',
+      gameTitle: 'Bónus de Recarga',
+      label: status.isEmergency
+        ? 'Resgate de Emergência (Saldo Baixo)'
+        : 'Bónus de Recarga 2h',
     };
 
     store._applyState((s) => ({
       balance: balanceAfter,
-      lastRefillAt: now,
+      // Emergency refills don't reset the 2h timer if already waiting; normal refills start 2h timer
+      lastRefillAt: status.isEmergency ? s.lastRefillAt : now,
       history: [refillTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
     }));
 
-    return { ok: true, txId, balanceAfter };
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter: store.diamonds,
+      coinsAwarded: awarded,
+    };
   }
 }
 

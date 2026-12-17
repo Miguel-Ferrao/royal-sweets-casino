@@ -3,29 +3,18 @@ import { persist } from 'zustand/middleware';
 import type { WalletTransaction } from '../types/game';
 
 export const INITIAL_BALANCE = 10_000;
-export const REFILL_AMOUNT = 5_000;
-export const REFILL_COOLDOWN_MS = 3 * 60 * 1000; // 3 minutes (bypassed if balance < 100)
-export const EMERGENCY_REFILL_THRESHOLD = 100;
+export const INITIAL_DIAMONDS = 25;
+export const REFILL_BASE_AMOUNT = 2_500;
+export const EMERGENCY_REFILL_AMOUNT = 1_000;
+/** Rhythmic 2-hour cooldown for Free Refill Bonus */
+export const REFILL_COOLDOWN_MS = 2 * 60 * 60 * 1000;
+/** Safety threshold: below minimum bet (2.00 coins) */
+export const EMERGENCY_REFILL_THRESHOLD = 2;
 export const MAX_HISTORY_ITEMS = 120;
-
-export function xpRequiredForLevel(level: number): number {
-  return Math.round(180 * Math.pow(level, 1.32));
-}
-
-export function levelUpBonusForLevel(level: number): number {
-  return Math.min(25_000, 500 + level * 250);
-}
-
-export interface LevelUpNotice {
-  level: number;
-  bonus: number;
-  timestamp: number;
-}
 
 export interface WalletState {
   balance: number;
-  xp: number;
-  level: number;
+  diamonds: number;
   totalSpins: number;
   totalWagered: number;
   totalWon: number;
@@ -33,11 +22,9 @@ export interface WalletState {
   biggestMultiplier: number;
   lastRefillAt: number | null;
   history: WalletTransaction[];
-  levelUpNotice: LevelUpNotice | null;
 
-  /** Low-level state mutators invoked exclusively through walletService for atomicity */
+  /** Low-level mutator invoked exclusively via walletService */
   _applyState: (updater: (state: WalletState) => Partial<WalletState>) => void;
-  dismissLevelUpNotice: () => void;
   clearHistory: () => void;
 }
 
@@ -45,8 +32,7 @@ export const useWalletStore = create<WalletState>()(
   persist(
     (set) => ({
       balance: INITIAL_BALANCE,
-      xp: 0,
-      level: 1,
+      diamonds: INITIAL_DIAMONDS,
       totalSpins: 0,
       totalWagered: 0,
       totalWon: 0,
@@ -54,18 +40,15 @@ export const useWalletStore = create<WalletState>()(
       biggestMultiplier: 0,
       lastRefillAt: null,
       history: [],
-      levelUpNotice: null,
 
       _applyState: (updater) => set((state) => updater(state)),
-      dismissLevelUpNotice: () => set({ levelUpNotice: null }),
       clearHistory: () => set({ history: [] }),
     }),
     {
-      name: 'royal-sweets-casino-wallet-v1',
+      name: 'royal-sweets-casino-wallet-v2',
       partialize: (state) => ({
         balance: state.balance,
-        xp: state.xp,
-        level: state.level,
+        diamonds: state.diamonds,
         totalSpins: state.totalSpins,
         totalWagered: state.totalWagered,
         totalWon: state.totalWon,

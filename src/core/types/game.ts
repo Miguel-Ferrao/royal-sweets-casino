@@ -12,14 +12,18 @@ export type TransactionType =
   | 'win'
   | 'bonus_buy'
   | 'free_refill'
-  | 'level_up';
+  | 'level_up'
+  | 'reward'
+  | 'diamond_spend';
 
 export interface WalletTransaction {
   id: string;
   timestamp: number;
   type: TransactionType;
-  /** Positive for credits, negative for debits */
+  /** Positive for coin credits, negative for coin debits */
   amount: number;
+  /** Optional diamond delta (+ earned / - spent) */
+  diamonds?: number;
   balanceAfter: number;
   gameId: string;
   gameTitle: string;
@@ -52,72 +56,72 @@ export interface SlotViewProps {
 
 /**
  * Shared modular slot catalog.
- * New slots simply register here and mount their view component in App.tsx.
+ * Prepared for Sweet Bonanza 2500 (live) plus upcoming Sugar Rush & 5 Lions Megaways.
  */
 export const CASINO_GAMES: SlotGameMeta[] = [
   {
     id: 'sweet-bonanza-2500',
     title: 'Sweet Bonanza 2500',
-    subtitle: 'Cascatas Pay-Anywhere • Bombas até 2500x',
+    subtitle: 'Cascatas Pay-Anywhere • Bombas até 2500×',
     provider: 'Royal Sweets Studio',
     thumbnail: sweetBonanzaThumb,
     rtp: 96.04,
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 500,
-    betSteps: [2, 5, 10, 20, 40, 60, 100, 200, 300, 500],
+    maxBet: 2500,
+    betSteps: [2, 5, 10, 20, 40, 60, 100, 200, 300, 500, 1000, 2500],
     status: 'playable',
-    tags: ['WebGL PixiJS', 'Compra de Bónus', 'Bombas 2500x'],
+    tags: ['WebGL PixiJS', 'Compra de Bónus', 'Bombas 2500×'],
     accentColor: '#f43f5e',
     gridLabel: '6×5 Tumble',
   },
   {
-    id: 'sugar-gems-deluxe',
-    title: 'Sugar Gems Deluxe',
-    subtitle: 'Clusters Explosivos • Multiplicadores Progressivos',
+    id: 'sugar-rush-1000',
+    title: 'Sugar Rush 1000',
+    subtitle: '7×7 Cluster Pays • Células Multiplicadoras até 1024×',
     provider: 'Royal Sweets Studio',
     thumbnail: sugarGemsThumb,
-    rtp: 96.45,
-    maxWinMultiplier: 10000,
-    volatility: 'high',
+    rtp: 96.53,
+    maxWinMultiplier: 25000,
+    volatility: 'extreme',
     minBet: 2,
-    maxBet: 400,
-    betSteps: [2, 5, 10, 25, 50, 100, 200, 400],
+    maxBet: 1000,
+    betSteps: [2, 5, 10, 25, 50, 100, 250, 500, 1000],
     status: 'coming_soon',
-    tags: ['7×7 Cluster', 'Multiplicadores'],
+    tags: ['7×7 Cluster', 'Spots 1024×'],
     accentColor: '#38bdf8',
     gridLabel: '7×7 Cluster',
   },
   {
-    id: 'fruit-party-x500',
-    title: 'Fruit Party X500',
-    subtitle: 'Frutas Tropicais • Super Rodadas com Wilds',
+    id: '5-lions-megaways',
+    title: '5 Lions Megaways',
+    subtitle: '117.649 Formas de Ganhar • Wilds Multiplicadores até 40×',
     provider: 'Royal Sweets Studio',
     thumbnail: fruitPartyThumb,
     rtp: 96.5,
-    maxWinMultiplier: 12500,
+    maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: 2,
-    maxBet: 300,
-    betSteps: [2, 5, 10, 20, 50, 100, 300],
+    maxBet: 1000,
+    betSteps: [2, 5, 10, 20, 50, 100, 250, 500, 1000],
     status: 'coming_soon',
-    tags: ['Frutas', 'Rodadas Grátis'],
+    tags: ['Megaways', 'Wild 40×'],
     accentColor: '#f59e0b',
-    gridLabel: '6×5 Tumble',
+    gridLabel: '6 Rolos Megaways',
   },
   {
     id: 'candy-bomb-blitz',
     title: 'Candy Bomb Blitz',
-    subtitle: 'Hold & Spin • Jackpots Acumulados',
+    subtitle: 'Hold & Spin • Jackpots Acumulados Royal',
     provider: 'Royal Sweets Studio',
     thumbnail: candyBombBlitzThumb,
     rtp: 96.2,
     maxWinMultiplier: 15000,
-    volatility: 'extreme',
+    volatility: 'high',
     minBet: 5,
-    maxBet: 500,
-    betSteps: [5, 10, 25, 50, 100, 250, 500],
+    maxBet: 1000,
+    betSteps: [5, 10, 25, 50, 100, 250, 500, 1000],
     status: 'coming_soon',
     tags: ['Hold & Spin', 'Jackpot'],
     accentColor: '#ec4899',
@@ -130,6 +134,12 @@ export function formatCoins(value: number): string {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   }).format(value);
+}
+
+export function formatWholeCoins(value: number): string {
+  return new Intl.NumberFormat('pt-PT', {
+    maximumFractionDigits: 0,
+  }).format(Math.round(value));
 }
 
 export function formatCompactCoins(value: number): string {

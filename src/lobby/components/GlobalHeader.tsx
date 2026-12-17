@@ -1,109 +1,175 @@
 import {
+  Clock,
   Coins,
   Crown,
+  Gem,
+  Gift,
   History,
-  Plus,
-  Sparkles,
   Volume2,
   VolumeX,
-  X,
+  Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { useProgressionStore } from '../../core/progression/progressionStore';
+import {
+  getVipTierForXp,
+  xpRequiredForLevel,
+} from '../../core/progression/vipConfig';
 import { formatCoins } from '../../core/types/game';
-import { useWalletStore, xpRequiredForLevel } from '../../core/wallet/walletStore';
+import { walletService } from '../../core/wallet/walletService';
+import { useWalletStore } from '../../core/wallet/walletStore';
 
 interface GlobalHeaderProps {
   onOpenRefill: () => void;
   onOpenHistory: () => void;
   onGoHome?: () => void;
+  onOpenVip?: () => void;
+}
+
+function formatShortTimer(ms: number): string {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hrs > 0) return `${hrs}h${String(mins).padStart(2, '0')}`;
+  return `${mins}:${String(remSec).padStart(2, '0')}`;
 }
 
 export function GlobalHeader({
   onOpenRefill,
   onOpenHistory,
   onGoHome,
+  onOpenVip,
 }: GlobalHeaderProps) {
   const balance = useWalletStore((s) => s.balance);
-  const level = useWalletStore((s) => s.level);
-  const xp = useWalletStore((s) => s.xp);
-  const levelUpNotice = useWalletStore((s) => s.levelUpNotice);
-  const dismissLevelUpNotice = useWalletStore((s) => s.dismissLevelUpNotice);
+  const diamonds = useWalletStore((s) => s.diamonds);
+
+  const level = useProgressionStore((s) => s.level);
+  const xp = useProgressionStore((s) => s.xp);
+  const totalXp = useProgressionStore((s) => s.totalXp);
+  const activeBoosters = useProgressionStore((s) => s.activeBoosters);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
   );
   const [showAudioMenu, setShowAudioMenu] = useState(false);
+  const [now, setNow] = useState(Date.now());
 
   useEffect(() => audioManager.subscribe(setAudioSettings), []);
 
   useEffect(() => {
-    if (!levelUpNotice) return;
-    const t = window.setTimeout(() => dismissLevelUpNotice(), 5500);
-    return () => window.clearTimeout(t);
-  }, [levelUpNotice, dismissLevelUpNotice]);
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
 
+  const vip = getVipTierForXp(totalXp);
   const xpNeeded = xpRequiredForLevel(level);
   const xpPct = Math.min(100, Math.round((xp / xpNeeded) * 100));
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-white/10 bg-[#0d121a]/88 backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-        {/* Brand */}
-        <button
-          id="header-brand-btn"
-          type="button"
-          onClick={() => {
-            audioManager.play('click');
-            onGoHome?.();
-          }}
-          className="flex items-center gap-3 text-left transition hover:opacity-90"
-        >
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-600 shadow-lg shadow-amber-500/20">
-            <Crown className="h-5 w-5 text-slate-950" strokeWidth={2.5} />
-          </div>
-          <div>
-            <div className="font-display text-lg font-bold leading-tight tracking-wide text-amber-50">
-              ROYAL SWEETS
-            </div>
-            <div className="text-[11px] font-medium uppercase tracking-widest text-amber-300/75">
-              Casino Social
-            </div>
-          </div>
-        </button>
+  const refillStatus = walletService.getRefillStatus(now);
+  const xpBoostRem =
+    activeBoosters.xp_2x && activeBoosters.xp_2x > now
+      ? activeBoosters.xp_2x - now
+      : 0;
+  const coinBoostRem =
+    activeBoosters.coins_50 && activeBoosters.coins_50 > now
+      ? activeBoosters.coins_50 - now
+      : 0;
+  const hasAnyBooster = xpBoostRem > 0 || coinBoostRem > 0;
 
-        {/* XP / VIP Progress (hidden on very small mobile) */}
-        <div className="hidden items-center gap-3 rounded-xl border border-white/8 bg-white/[0.03] px-3.5 py-2 md:flex">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-400/15 font-display text-sm font-bold text-amber-300">
-            {level}
-          </div>
-          <div className="w-36">
-            <div className="mb-1 flex items-center justify-between text-[11px]">
-              <span className="font-semibold text-slate-200">Nível {level}</span>
-              <span className="text-slate-400">
-                {xp}/{xpNeeded} XP
-              </span>
+  return (
+    <header className="sticky top-0 z-40 border-b border-amber-300/12 bg-[#0a0f18]/92 backdrop-blur-xl">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-6">
+        {/* Left: Brand + VIP/XP Bar */}
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            id="header-brand-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onGoHome?.();
+            }}
+            className="flex shrink-0 items-center gap-2.5 text-left transition hover:opacity-90"
+          >
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-amber-300 via-amber-500 to-rose-600 shadow-lg shadow-amber-500/20 sm:h-10 sm:w-10">
+              <Crown className="h-5 w-5 text-slate-950" strokeWidth={2.5} />
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-400 transition-all duration-500"
-                style={{ width: `${xpPct}%` }}
-              />
+            <div className="hidden xs:block sm:block">
+              <div className="font-display text-sm font-extrabold leading-tight tracking-wide text-amber-50 sm:text-base">
+                ROYAL SWEETS
+              </div>
+              <div className="text-[10px] font-semibold uppercase tracking-widest text-amber-300/75">
+                Social Casino
+              </div>
             </div>
-          </div>
+          </button>
+
+          {/* Level + XP + VIP Badge (Desktop md+) */}
+          <button
+            id="header-vip-progress-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenVip?.();
+            }}
+            className="hidden items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.035] px-3 py-1.5 text-left transition hover:border-amber-300/35 hover:bg-white/[0.06] lg:flex"
+            title="Abrir Perfil & VIP"
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-amber-300/25 to-amber-500/10 font-display text-sm font-extrabold text-amber-300 ring-1 ring-amber-300/30">
+              {level}
+            </div>
+            <div className="w-36">
+              <div className="mb-1 flex items-center justify-between gap-1 text-[10px]">
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-0.2 font-bold uppercase ${vip.badgeBorder} bg-gradient-to-r ${vip.badgeBg} text-amber-100`}
+                >
+                  VIP {vip.name}
+                </span>
+                <span className="font-medium text-slate-400">
+                  {xp}/{xpNeeded} XP
+                </span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-amber-400 via-yellow-300 to-rose-400 transition-all duration-500"
+                  style={{ width: `${xpPct}%` }}
+                />
+              </div>
+            </div>
+          </button>
+
+          {/* Active Boosters Pills (Desktop xl+) */}
+          {hasAnyBooster && (
+            <div className="hidden items-center gap-1.5 xl:flex">
+              {xpBoostRem > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1 text-[11px] font-bold text-cyan-200">
+                  <Zap className="h-3 w-3 text-cyan-300" />
+                  XP 2× {formatShortTimer(xpBoostRem)}
+                </span>
+              )}
+              {coinBoostRem > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200">
+                  <Coins className="h-3 w-3 text-amber-300" />
+                  +50% {formatShortTimer(coinBoostRem)}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Right Controls: Balance + Refill + History + Audio */}
-        <div className="flex items-center gap-2 sm:gap-2.5">
-          <div className="flex items-center gap-2 rounded-xl border border-amber-300/20 bg-[#151e2c] py-1.5 pl-3 pr-1.5 shadow-inner">
+        {/* Right: Dual-Currency Wallet (Coins + 2h Refill, Diamonds) + History + Audio */}
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          {/* Coins + Timed Refill */}
+          <div className="flex items-center gap-1.5 rounded-xl border border-amber-300/25 bg-[#121a28] py-1 pl-2.5 pr-1 shadow-inner sm:gap-2 sm:pl-3">
             <Coins className="h-4 w-4 shrink-0 text-amber-400" />
-            <div className="pr-1">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-slate-400">
-                Saldo
+            <div className="pr-0.5">
+              <div className="hidden text-[9px] font-semibold uppercase tracking-wider text-slate-400 sm:block">
+                Moedas
               </div>
               <div
                 id="header-balance-value"
-                className="font-display text-sm font-bold leading-none text-amber-100 sm:text-base"
+                className="font-display text-xs font-bold leading-none text-amber-100 sm:text-sm"
               >
                 {formatCoins(balance)}
               </div>
@@ -115,14 +181,51 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenRefill();
               }}
-              className="btn-candy-gold flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-950"
-              title="Recarga Gratuita de Moedas"
+              className={`flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold transition ${
+                refillStatus.canRefill
+                  ? 'btn-candy-gold text-slate-950'
+                  : 'border border-white/10 bg-white/[0.06] text-slate-300 hover:bg-white/12'
+              }`}
+              title={
+                refillStatus.canRefill
+                  ? 'Bónus de Recarga Grátis Disponível!'
+                  : `Próxima recarga em ${formatShortTimer(refillStatus.cooldownRemainingMs)}`
+              }
             >
-              <Plus className="h-3.5 w-3.5" strokeWidth={3} />
-              <span className="hidden sm:inline">Recarga</span>
+              {refillStatus.canRefill ? (
+                <>
+                  <Gift className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">
+                    {refillStatus.isEmergency ? 'Resgate' : 'Grátis'}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Clock className="h-3 w-3 text-amber-300" />
+                  <span className="font-mono text-[10px]">
+                    {formatShortTimer(refillStatus.cooldownRemainingMs)}
+                  </span>
+                </>
+              )}
             </button>
           </div>
 
+          {/* Diamonds Pill */}
+          <div
+            id="header-diamonds-pill"
+            className="flex items-center gap-1.5 rounded-xl border border-cyan-400/25 bg-cyan-950/35 px-2.5 py-1.5 sm:px-3"
+            title="Diamantes — Usa em Boosters, Roda da Fortuna e Missões"
+          >
+            <Gem className="h-3.5 w-3.5 shrink-0 text-cyan-300 sm:h-4 sm:w-4" />
+            <span
+              id="header-diamonds-value"
+              className="font-display text-xs font-bold text-cyan-100 sm:text-sm"
+            >
+              {diamonds}
+            </span>
+          </div>
+
+          {/* History */}
           <button
             id="header-history-btn"
             type="button"
@@ -130,7 +233,7 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/10"
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/10"
             title="Histórico de Prémios"
             aria-label="Histórico de Prémios"
           >
@@ -143,7 +246,7 @@ export function GlobalHeader({
               id="header-audio-btn"
               type="button"
               onClick={() => setShowAudioMenu((prev) => !prev)}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/10"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] text-slate-200 transition hover:bg-white/10"
               title="Controlos de Áudio"
               aria-label="Controlos de Áudio"
             >
@@ -234,29 +337,50 @@ export function GlobalHeader({
         </div>
       </div>
 
-      {/* Level-Up Celebration Banner */}
-      {levelUpNotice && (
-        <div className="border-t border-amber-300/25 bg-gradient-to-r from-amber-500/20 via-rose-500/20 to-amber-500/20 px-4 py-2">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-xs sm:text-sm">
-            <div className="flex items-center gap-2 font-semibold text-amber-100">
-              <Sparkles className="h-4 w-4 text-amber-300" />
-              <span>
-                Parabéns! Subiste para o <strong>Nível {levelUpNotice.level}</strong> e
-                recebeste <strong>+{formatCoins(levelUpNotice.bonus)}</strong> moedas
-                bónus!
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={dismissLevelUpNotice}
-              className="rounded p-1 text-amber-200 hover:bg-white/10"
-              aria-label="Fechar aviso"
+      {/* Compact Mobile/Tablet VIP + XP + Active Booster Sub-Bar (< xl) */}
+      <div className="border-t border-white/6 bg-[#0d1320]/90 px-3 py-1.5 lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenVip?.();
+            }}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          >
+            <span className="rounded-md bg-amber-400/20 px-1.5 py-0.5 font-display text-[11px] font-bold text-amber-300">
+              Nv.{level}
+            </span>
+            <span
+              className={`shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-bold ${vip.badgeBorder} bg-gradient-to-r ${vip.badgeBg} text-amber-100`}
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
+              VIP {vip.name}
+            </span>
+            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-amber-400 to-rose-400"
+                style={{ width: `${xpPct}%` }}
+              />
+            </div>
+          </button>
+
+          {hasAnyBooster && (
+            <div className="flex shrink-0 items-center gap-1">
+              {xpBoostRem > 0 && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-200">
+                  <Zap className="h-2.5 w-2.5" />
+                  {formatShortTimer(xpBoostRem)}
+                </span>
+              )}
+              {coinBoostRem > 0 && (
+                <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] font-bold text-amber-200">
+                  +50% {formatShortTimer(coinBoostRem)}
+                </span>
+              )}
+            </div>
+          )}
         </div>
-      )}
+      </div>
     </header>
   );
 }

@@ -254,17 +254,18 @@ export class PixiStage {
   }
 
   private computeMetrics(): BoardMetrics {
-    const w = Math.max(320, this.app?.screen.width ?? this.hostElement.clientWidth);
-    const h = Math.max(280, this.app?.screen.height ?? this.hostElement.clientHeight);
+    const w = Math.max(300, this.app?.screen.width ?? this.hostElement.clientWidth);
+    const h = Math.max(240, this.app?.screen.height ?? this.hostElement.clientHeight);
 
-    const horizontalMargin = w < 640 ? 14 : w >= 1200 ? 188 : 28;
+    const isMobile = w < 640;
+    const horizontalMargin = isMobile ? 10 : w >= 1280 ? 188 : 24;
     // Generous vertical clearance so illuminated marquee crest never clips at top
     // and floating tumble win badge sits cleanly at bottom without covering title
-    const topMargin = h < 540 ? 64 : 84;
-    const bottomMargin = h < 540 ? 28 : 42;
+    const topMargin = isMobile ? 54 : h < 540 ? 64 : 84;
+    const bottomMargin = isMobile ? 22 : h < 540 ? 28 : 42;
 
     const availW = Math.max(240, w - horizontalMargin * 2);
-    const availH = Math.max(190, h - topMargin - bottomMargin);
+    const availH = Math.max(170, h - topMargin - bottomMargin);
 
     const aspect = 6.2 / 5.0;
     let boardW = availW;

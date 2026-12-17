@@ -1,0 +1,27 @@
+import type { SugarRushSymbolId } from '../config/symbols';
+import gummyOrangeUrl from './sprites/gummy_orange.webp';
+import gummyPurpleUrl from './sprites/gummy_purple.webp';
+import gummyRedUrl from './sprites/gummy_red.webp';
+import heartOrangeUrl from './sprites/heart_orange.webp';
+import jellyPinkUrl from './sprites/jelly_pink.webp';
+import roundPinkUrl from './sprites/round_pink.webp';
+import scatterUrl from './sprites/scatter.webp';
+import starGreenUrl from './sprites/star_green.webp';
+import sugarFactoryBgUrl from './sugar-factory-bg.webp';
+import symbolsAtlasData from './symbols-atlas.json';
+import symbolsAtlasUrl from './symbols-atlas.webp';
+
+export const SUGAR_RUSH_BG_URL = sugarFactoryBgUrl;
+export const SUGAR_RUSH_ATLAS_URL = symbolsAtlasUrl;
+export const SUGAR_RUSH_ATLAS_DATA = symbolsAtlasData;
+
+export const SUGAR_RUSH_SPRITE_URLS: Record<SugarRushSymbolId, string> = {
+  gummy_orange: gummyOrangeUrl,
+  gummy_purple: gummyPurpleUrl,
+  gummy_red: gummyRedUrl,
+  star_green: starGreenUrl,
+  jelly_pink: jellyPinkUrl,
+  heart_orange: heartOrangeUrl,
+  round_pink: roundPinkUrl,
+  scatter: scatterUrl,
+};

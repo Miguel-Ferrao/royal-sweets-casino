@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { initProgressionEventBus } from './core/progression/progressionStore';
 import type { SlotGameMeta } from './core/types/game';
+import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
 import { HistoryModal } from './lobby/components/HistoryModal';
 import { LevelUpModal } from './lobby/components/LevelUpModal';
@@ -17,15 +18,25 @@ export function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [slotBusy, setSlotBusy] = useState(false);
 
+  const handleExitToLobby = () => {
+    setSlotBusy(false);
+    setActiveGame(null);
+  };
+
   return (
     <>
       {activeGame && activeGame.id === 'sweet-bonanza-2500' ? (
         <SweetBonanzaView
           game={activeGame}
-          onExitToLobby={() => {
-            setSlotBusy(false);
-            setActiveGame(null);
-          }}
+          onExitToLobby={handleExitToLobby}
+          onOpenRefill={() => setRefillOpen(true)}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onBusyChange={setSlotBusy}
+        />
+      ) : activeGame && activeGame.id === 'sugar-rush-1000' ? (
+        <SugarRushView
+          game={activeGame}
+          onExitToLobby={handleExitToLobby}
           onOpenRefill={() => setRefillOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
           onBusyChange={setSlotBusy}

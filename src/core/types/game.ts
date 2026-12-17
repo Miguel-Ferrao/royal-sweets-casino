@@ -1,6 +1,6 @@
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fruitPartyThumb from '../../lobby/assets/fruit-party-x500.webp';
-import sugarGemsThumb from '../../lobby/assets/sugar-gems-deluxe.webp';
+import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
 import sweetBonanzaThumb from '../../lobby/assets/sweet-bonanza-2500.webp';
 
 export type VolatilityLevel = 'low' | 'medium' | 'high' | 'extreme';
@@ -56,7 +56,7 @@ export interface SlotViewProps {
 
 /**
  * Shared modular slot catalog.
- * Prepared for Sweet Bonanza 2500 (live) plus upcoming Sugar Rush & 5 Lions Megaways.
+ * Live WebGL slots: Sweet Bonanza 2500 & Sugar Rush 1000.
  */
 export const CASINO_GAMES: SlotGameMeta[] = [
   {
@@ -81,16 +81,16 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     title: 'Sugar Rush 1000',
     subtitle: '7×7 Cluster Pays • Células Multiplicadoras até 1024×',
     provider: 'Royal Sweets Studio',
-    thumbnail: sugarGemsThumb,
-    rtp: 96.53,
+    thumbnail: sugarRush1000Thumb,
+    rtp: 96.32,
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 1000,
-    betSteps: [2, 5, 10, 25, 50, 100, 250, 500, 1000],
-    status: 'coming_soon',
-    tags: ['7×7 Cluster', 'Spots 1024×'],
-    accentColor: '#38bdf8',
+    maxBet: 2500,
+    betSteps: [2, 5, 10, 20, 40, 60, 100, 200, 300, 500, 1000, 2500],
+    status: 'playable',
+    tags: ['7×7 Cluster', 'Spots 1024×', 'Super 500×'],
+    accentColor: '#ec4899',
     gridLabel: '7×7 Cluster',
   },
   {

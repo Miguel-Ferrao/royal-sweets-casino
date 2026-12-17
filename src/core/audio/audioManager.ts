@@ -13,6 +13,8 @@ import megaWinWav from './sfx/mega_win.wav';
 import scatterLandWav from './sfx/scatter_land.wav';
 import sensationalWinWav from './sfx/sensational_win.wav';
 import spinStartWav from './sfx/spin_start.wav';
+import spotChargeWav from './sfx/spot_charge.wav';
+import spotMarkWav from './sfx/spot_mark.wav';
 
 export type SfxKey =
   | 'click'
@@ -23,6 +25,8 @@ export type SfxKey =
   | 'anticipation'
   | 'bomb_land'
   | 'bomb_explode'
+  | 'spot_mark'
+  | 'spot_charge'
   | 'free_spins_trigger'
   | 'big_win'
   | 'mega_win'
@@ -70,6 +74,8 @@ const SFX_PATHS: Record<SfxKey, { src: string; baseVolume: number }> = {
   anticipation: { src: anticipationWav, baseVolume: 0.55 },
   bomb_land: { src: bombLandWav, baseVolume: 0.65 },
   bomb_explode: { src: bombExplodeWav, baseVolume: 0.78 },
+  spot_mark: { src: spotMarkWav, baseVolume: 0.48 },
+  spot_charge: { src: spotChargeWav, baseVolume: 0.66 },
   free_spins_trigger: { src: freeSpinsTriggerWav, baseVolume: 0.8 },
   big_win: { src: bigWinWav, baseVolume: 0.8 },
   mega_win: { src: megaWinWav, baseVolume: 0.85 },
@@ -201,6 +207,15 @@ class AudioManager {
   public playCascade(cascadeIndex: number): void {
     const idx = Math.max(0, Math.min(cascadeIndex, MAJOR_SCALE_RATIOS.length - 1));
     this.play('cascade', { rate: MAJOR_SCALE_RATIOS[idx] });
+  }
+
+  /**
+   * Plays a crisp ascending candy charge chime when a multiplier spot activates or doubles (2x..1024x).
+   */
+  public playSpotCharge(multiplier: number): void {
+    const tier = Math.max(0, Math.min(9, Math.round(Math.log2(Math.max(2, multiplier))) - 1));
+    const rate = 0.94 + tier * 0.065;
+    this.play('spot_charge', { rate, volumeScale: Math.min(1.15, 0.85 + tier * 0.04) });
   }
 
   public playDrop(columnIndex = 0): void {

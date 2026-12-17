@@ -43,7 +43,7 @@ const VOLATILITY_LABELS: Record<SlotGameMeta['volatility'], string> = {
   low: 'Baixa',
   medium: 'Média',
   high: 'Alta',
-  extreme: 'Extrema',
+  extreme: 'Muito Alta',
 };
 
 const VOLATILITY_STYLE: Record<SlotGameMeta['volatility'], string> = {

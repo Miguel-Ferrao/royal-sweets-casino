@@ -267,13 +267,40 @@ export class GridRenderer {
       .roundRect(-innerW * 0.5 + 3, -innerH * 0.5 + 3, innerW - 6, innerH - 6, 6)
       .stroke({ width: 2.2, color: rimCol, alpha: 0.85 });
 
-    // Glowing dark-gold medallion plate behind multiplier text right at reel center
-    const medR = Math.min(innerW * 0.42, innerH * 0.11);
+    // Sculpted 3D metallic octagonal gold/fire/lightning medallion crest behind multiplier!
+    const medR = Math.min(innerW * 0.44, innerH * 0.105);
+    const octPts = (r: number, sx = 1.12, sy = 0.88): number[] => {
+      const pts: number[] = [];
+      for (let i = 0; i < 8; i++) {
+        const ang = (Math.PI / 8) + (i * Math.PI) / 4;
+        pts.push(Math.cos(ang) * r * sx, Math.sin(ang) * r * sy);
+      }
+      return pts;
+    };
+    const isZeusWin = banner.winner === 'olympus';
+    const glowHex = isZeusWin ? 0x38bdf8 : 0xf97316;
+    const innerCoreHex = isZeusWin ? 0x0c2447 : 0x3b0c06;
+    const midRimHex = isZeusWin ? 0x7dd3fc : 0xfb923c;
+
     banner.medallionBg.clear();
+    // Outer radiant aura halo
     banner.medallionBg
-      .roundRect(-medR * 1.15, -medR * 0.78, medR * 2.3, medR * 1.56, medR * 0.45)
-      .fill({ color: 0x160a05, alpha: 0.84 })
-      .stroke({ width: 3.2, color: 0xfacc15, alpha: 0.96 });
+      .poly(octPts(medR * 1.24))
+      .fill({ color: glowHex, alpha: 0.34 });
+    // Sculpted burnished gold outer shield plate
+    banner.medallionBg
+      .poly(octPts(medR * 1.08))
+      .fill({ color: 0xb45309, alpha: 0.96 })
+      .stroke({ width: 3.2, color: 0xfef08a, alpha: 0.98 });
+    // Inner metallic energy ring & deep enameled crest face
+    banner.medallionBg
+      .poly(octPts(medR * 0.92))
+      .fill({ color: innerCoreHex, alpha: 0.94 })
+      .stroke({ width: 2.2, color: midRimHex, alpha: 0.95 });
+    // Top specular glass highlight inside crest
+    banner.medallionBg
+      .roundRect(-medR * 0.62, -medR * 0.56, medR * 1.24, medR * 0.36, medR * 0.18)
+      .fill({ color: 0xffffff, alpha: 0.16 });
     banner.medallionBg.position.set(0, -innerH * 0.02);
 
     const fontSz = Math.max(20, Math.min(46, Math.round(innerW * 0.34)));
@@ -289,6 +316,24 @@ export class GridRenderer {
       }
     }
     this.expandedBanners.forEach((b) => this.layoutExpandedBanner(b));
+  }
+
+  /**
+   * Deterministically locks every one of the 25 cells (5x5) to exact grid center coordinates,
+   * valid scale, and visibility so no cell can ever remain empty or clipped at the top edge.
+   */
+  private snapAllTilesToGrid(): void {
+    for (let c = 0; c < ZVH_COLS; c++) {
+      const colIsSticky = this.expandedBanners.has(c);
+      for (let r = 0; r < ZVH_ROWS; r++) {
+        const t = this.tiles[c]?.[r];
+        if (!t) continue;
+        const pos = this.getCellCenter(c, r);
+        t.wrap.position.set(pos.x, pos.y);
+        t.wrap.alpha = colIsSticky ? 0 : 1;
+        t.sprite.scale.set(t.baseScale);
+      }
+    }
   }
 
   public syncStickyWilds(sticky: Partial<Record<number, StickyExpandingWild>>): void {
@@ -430,6 +475,7 @@ export class GridRenderer {
     const hasScatterReel0 = result.rawGrid[0].includes('scatter');
     const hasScatterReel2 = result.rawGrid[2].includes('scatter');
     let anticipationActive = false;
+    const allColLandedPromises: Promise<void>[] = [];
 
     for (let c = 0; c < ZVH_COLS; c++) {
       const colIsSticky = this.expandedBanners.has(c);
@@ -458,13 +504,14 @@ export class GridRenderer {
 
       const dropDur = isReel5Anticipation ? 0.42 : turbo ? 0.13 : 0.34;
       const colPromises: Promise<void>[] = [];
+      const rowH = this.board.height / ZVH_ROWS;
 
       for (let r = 0; r < ZVH_ROWS; r++) {
         const sym = result.rawGrid[c][r];
         const tile = this.createTile(sym, c, r);
         const pos = this.getCellCenter(c, r);
-        tile.wrap.position.set(pos.x, this.board.y - (ZVH_ROWS - r) * 95 - 30);
-        if (colIsSticky) tile.wrap.alpha = 0;
+        tile.wrap.position.set(pos.x, this.board.y - (ZVH_ROWS - r) * rowH - 24);
+        tile.wrap.alpha = colIsSticky ? 0 : 1;
         this.tilesLayer.addChild(tile.wrap);
         this.tiles[c][r] = tile;
 
@@ -495,16 +542,20 @@ export class GridRenderer {
         }
       };
 
+      const colDone = Promise.all(colPromises).then(onColLanded);
+      allColLandedPromises.push(colDone);
+
       if (isReel5Anticipation) {
-        await Promise.all(colPromises);
-        onColLanded();
+        await colDone;
       } else {
-        void Promise.all(colPromises).then(onColLanded);
         await this.wait(turbo ? 32 : 95);
       }
     }
 
-    await this.wait(turbo ? 120 : 280);
+    // CRITICAL: Wait for EVERY reel (including Reels 4 & 5!) to finish landing and snap all 25 cells!
+    await Promise.all(allColLandedPromises);
+    this.snapAllTilesToGrid();
+    await this.wait(turbo ? 70 : 180);
     if (anticipationActive) {
       this.effects.setAnticipationColumn(false);
       callbacks?.onAnticipationChange?.(false);

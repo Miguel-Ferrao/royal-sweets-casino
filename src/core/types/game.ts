@@ -16,7 +16,10 @@ export type TransactionType =
   | 'free_refill'
   | 'level_up'
   | 'reward'
-  | 'diamond_spend';
+  | 'diamond_spend'
+  | 'vault_deposit'
+  | 'vault_withdraw'
+  | 'rakeback_claim';
 
 export interface WalletTransaction {
   id: string;
@@ -58,7 +61,7 @@ export interface SlotViewProps {
 
 /**
  * Global SpinArena-style bet ladder shared across all current & future slots.
- * Unlocked progressively by player level via `maxBetForLevel(level)`.
+ * Unlocked progressively by player level via `maxBetForLevel(level)` up to 10,000,000.
  */
 export const GLOBAL_BET_STEPS: number[] = [
   2,
@@ -81,11 +84,15 @@ export const GLOBAL_BET_STEPS: number[] = [
   100_000,
   250_000,
   500_000,
+  1_000_000,
+  2_500_000,
+  5_000_000,
+  10_000_000,
 ];
 
 /**
  * Shared modular slot catalog.
- * Live WebGL slots: Sweet Bonanza 2500 & Sugar Rush 1000.
+ * Live WebGL slots: Sweet Bonanza 2500, Sugar Rush 1000, 5 Lions Megaways, Le Bandit & Zeus vs Hades.
  */
 export const CASINO_GAMES: SlotGameMeta[] = [
   {
@@ -98,7 +105,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 500_000,
+    maxBet: 10_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['WebGL PixiJS', 'Compra de Bónus', 'Bombas 2500×'],
@@ -115,7 +122,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 500_000,
+    maxBet: 10_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['7×7 Cluster', 'Spots 1024×', 'Super 500×'],
@@ -132,7 +139,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: 2,
-    maxBet: 500_000,
+    maxBet: 10_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['200.704 Ways', 'Wild 40×', '7 Opções FS'],
@@ -149,7 +156,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 10000,
     volatility: 'high',
     minBet: 2,
-    maxBet: 500_000,
+    maxBet: 10_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['6×5 Cluster', 'Quadrados Ouro', '3 Modos FS'],
@@ -166,7 +173,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 15000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 500_000,
+    maxBet: 10_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['Olympus & Hades', 'Wilds 100×', 'Sticky FS'],
@@ -183,7 +190,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 15000,
     volatility: 'high',
     minBet: 5,
-    maxBet: 500_000,
+    maxBet: 10_000_000,
     betSteps: GLOBAL_BET_STEPS.filter((v) => v >= 5),
     status: 'coming_soon',
     tags: ['Hold & Spin', 'Jackpot'],

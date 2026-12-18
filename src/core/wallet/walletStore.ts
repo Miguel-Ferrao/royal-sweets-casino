@@ -15,6 +15,12 @@ export const MAX_HISTORY_ITEMS = 120;
 export interface WalletState {
   balance: number;
   diamonds: number;
+  /** Protected VIP Vault balance — NEVER debited by spins, Ante Bets, or Bonus Buys */
+  vaultBalance: number;
+  /** Continuous VIP Rakeback accumulated from all valid wagers */
+  rakebackBalance: number;
+  /** Lifetime Rakeback coins claimed */
+  totalRakebackClaimed: number;
   totalSpins: number;
   totalWagered: number;
   totalWon: number;
@@ -28,11 +34,19 @@ export interface WalletState {
   clearHistory: () => void;
 }
 
+function safeNonNeg(v: unknown, fallback = 0): number {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : fallback;
+}
+
 export const useWalletStore = create<WalletState>()(
   persist(
     (set) => ({
       balance: INITIAL_BALANCE,
       diamonds: INITIAL_DIAMONDS,
+      vaultBalance: 0,
+      rakebackBalance: 0,
+      totalRakebackClaimed: 0,
       totalSpins: 0,
       totalWagered: 0,
       totalWon: 0,
@@ -46,9 +60,24 @@ export const useWalletStore = create<WalletState>()(
     }),
     {
       name: 'royal-sweets-casino-wallet-v2',
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<WalletState>;
+        return {
+          ...currentState,
+          ...persisted,
+          balance: safeNonNeg(persisted.balance, currentState.balance),
+          diamonds: Math.max(0, Math.floor(safeNonNeg(persisted.diamonds, currentState.diamonds))),
+          vaultBalance: safeNonNeg(persisted.vaultBalance, 0),
+          rakebackBalance: safeNonNeg(persisted.rakebackBalance, 0),
+          totalRakebackClaimed: safeNonNeg(persisted.totalRakebackClaimed, 0),
+        };
+      },
       partialize: (state) => ({
         balance: state.balance,
         diamonds: state.diamonds,
+        vaultBalance: state.vaultBalance,
+        rakebackBalance: state.rakebackBalance,
+        totalRakebackClaimed: state.totalRakebackClaimed,
         totalSpins: state.totalSpins,
         totalWagered: state.totalWagered,
         totalWon: state.totalWon,

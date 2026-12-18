@@ -1,6 +1,8 @@
-import { Award, Check, Crown, Gem, Shield, TrendingUp, Trophy, Zap } from 'lucide-react';
+import { Award, Check, Crown, Gem, Lock, Percent, Shield, TrendingUp, Trophy, Vault, Zap } from 'lucide-react';
+import { audioManager } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import {
+  BET_TIER_MILESTONES,
   VIP_TIERS,
   getNextVipTier,
   getVipTierForXp,
@@ -9,20 +11,27 @@ import {
 } from '../../core/progression/vipConfig';
 import { formatCoins, formatWholeCoins } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import type { VipVaultModalTab } from './VipVaultModal';
 
-export function VipProfilePanel() {
+interface VipProfilePanelProps {
+  onOpenVault?: (tab?: VipVaultModalTab) => void;
+}
+
+export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
   const totalSpins = useWalletStore((s) => s.totalSpins);
   const totalWagered = useWalletStore((s) => s.totalWagered);
   const biggestWin = useWalletStore((s) => s.biggestWin);
   const biggestMultiplier = useWalletStore((s) => s.biggestMultiplier);
   const diamonds = useWalletStore((s) => s.diamonds);
+  const vaultBalance = useWalletStore((s) => s.vaultBalance);
+  const rakebackBalance = useWalletStore((s) => s.rakebackBalance);
 
   const level = useProgressionStore((s) => s.level);
   const xp = useProgressionStore((s) => s.xp);
   const totalXp = useProgressionStore((s) => s.totalXp);
 
-  const currentVip = getVipTierForXp(totalXp);
-  const nextVip = getNextVipTier(totalXp);
+  const currentVip = getVipTierForXp(totalXp, level);
+  const nextVip = getNextVipTier(totalXp, level);
   const xpNextLevel = xpRequiredForLevel(level);
   const lvlPct = Math.min(100, Math.round((xp / xpNextLevel) * 100));
 
@@ -36,17 +45,6 @@ export function VipProfilePanel() {
         )
       )
     : 100;
-
-  const betTierMilestones = [
-    { range: 'Nível 1–4', maxBet: 1_000, minLevel: 1 },
-    { range: 'Nível 5–9', maxBet: 2_500, minLevel: 5 },
-    { range: 'Nível 10–14', maxBet: 10_000, minLevel: 10 },
-    { range: 'Nível 15–19', maxBet: 25_000, minLevel: 15 },
-    { range: 'Nível 20–29', maxBet: 50_000, minLevel: 20 },
-    { range: 'Nível 30–39', maxBet: 100_000, minLevel: 30 },
-    { range: 'Nível 40–49', maxBet: 250_000, minLevel: 40 },
-    { range: 'Nível 50+', maxBet: 500_000, minLevel: 50 },
-  ];
 
   return (
     <div className="space-y-6">
@@ -66,6 +64,9 @@ export function VipProfilePanel() {
                 <span className="tabular rounded-md border border-[#E5B84B]/40 bg-[#E5B84B]/12 px-2 py-0.5 text-[11px] font-bold text-[#E5B84B]">
                   {currentVip.rewardMultiplier}× Prémios
                 </span>
+                <span className="tabular rounded-md border border-[#10B981]/40 bg-[#10B981]/12 px-2 py-0.5 text-[11px] font-bold text-[#10B981]">
+                  {(currentVip.rakebackRate * 100).toFixed(1)}% Rakeback
+                </span>
               </div>
               <p className="tabular mt-1 text-xs text-[#94A3B8]">
                 Nível <span className="font-bold text-[#00E5FF]">{level}</span> • XP Total:{' '}
@@ -74,7 +75,7 @@ export function VipProfilePanel() {
                 </span>{' '}
                 • Aposta Máx.:{' '}
                 <span className="font-bold text-white">
-                  {formatCoins(maxBetForLevel(level))}
+                  {formatWholeCoins(maxBetForLevel(level))}
                 </span>
               </p>
             </div>
@@ -86,7 +87,7 @@ export function VipProfilePanel() {
                 Nível {level} → {level + 1}
               </div>
               <div className="tabular mt-1 text-xs font-bold text-white">
-                {xp}/{xpNextLevel} XP
+                {formatWholeCoins(xp)}/{formatWholeCoins(xpNextLevel)} XP
               </div>
               <div className="neo-xp-track mt-1.5 h-1.5 overflow-hidden rounded-full">
                 <div
@@ -101,7 +102,9 @@ export function VipProfilePanel() {
                 {nextVip ? `Próximo: ${nextVip.name}` : 'Escalão Máximo'}
               </div>
               <div className="tabular mt-1 text-xs font-bold text-[#E5B84B]">
-                {nextVip ? `${formatWholeCoins(nextVip.minTotalXp - totalXp)} XP` : 'ELITE ★'}
+                {nextVip
+                  ? `${formatWholeCoins(Math.max(0, nextVip.minTotalXp - totalXp))} XP`
+                  : `${currentVip.name.toUpperCase()} ★`}
               </div>
               <div className="neo-xp-track mt-1.5 h-1.5 overflow-hidden rounded-full">
                 <div
@@ -113,8 +116,66 @@ export function VipProfilePanel() {
           </div>
         </div>
 
+        {/* High Roller Economy Quick Strip: Vault & Rakeback */}
+        {onOpenVault && (
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.play('click');
+                onOpenVault('vault');
+              }}
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#E5B84B]/28 bg-[#060913]/80 p-3.5 text-left transition hover:border-[#E5B84B]/55"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]">
+                  <Vault className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+                    <Lock className="h-3 w-3" />
+                    <span>Cofre VIP Protegido</span>
+                  </div>
+                  <div className="tabular text-base font-extrabold text-white">
+                    {formatCoins(vaultBalance)}
+                  </div>
+                </div>
+              </div>
+              <span className="rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/12 px-2.5 py-1 text-xs font-bold text-[#E5B84B]">
+                Gerir
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.play('click');
+                onOpenVault('rakeback');
+              }}
+              className="flex items-center justify-between gap-3 rounded-xl border border-[#10B981]/30 bg-[#060913]/80 p-3.5 text-left transition hover:border-[#10B981]/55"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#10B981]/35 bg-[#10B981]/12 text-[#10B981]">
+                  <Percent className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-semibold uppercase tracking-wider text-[#10B981]">
+                    Rakeback Acumulado ({(currentVip.rakebackRate * 100).toFixed(1)}%)
+                  </div>
+                  <div className="tabular text-base font-extrabold text-white">
+                    {formatCoins(rakebackBalance)}
+                  </div>
+                </div>
+              </div>
+              <span className="btn-primary-emerald rounded-lg px-2.5 py-1 text-xs font-bold">
+                Resgatar
+              </span>
+            </button>
+          </div>
+        )}
+
         {/* Career Telemetry */}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-white/[0.08] bg-[#060913]/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
               <Zap className="h-3.5 w-3.5 text-[#00E5FF]" />
@@ -153,13 +214,13 @@ export function VipProfilePanel() {
         </div>
       </section>
 
-      {/* SpinArena Progressive Max Bet Ladder */}
+      {/* High Roller Progressive Max Bet Ladder (up to 10,000,000) */}
       <section className="neo-glass rounded-2xl p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-[#00E5FF]" />
             <h3 className="text-lg font-bold tracking-tight text-white">
-              Escala de Aposta Máxima por Nível
+              Escala High Roller — Aposta Máxima por Nível
             </h3>
           </div>
           <span className="tabular rounded-lg border border-[#00E5FF]/30 bg-[#00E5FF]/10 px-2.5 py-1 text-xs font-bold text-[#00E5FF]">
@@ -167,10 +228,11 @@ export function VipProfilePanel() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-          {betTierMilestones.map((m) => {
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+          {BET_TIER_MILESTONES.map((m) => {
             const unlocked = level >= m.minLevel;
             const isCurrent = maxBetForLevel(level) === m.maxBet;
+            const isHighRoller = m.minLevel >= 75;
             return (
               <div
                 key={m.range}
@@ -179,11 +241,21 @@ export function VipProfilePanel() {
                     ? 'border-[#00E5FF]/55 bg-[#00E5FF]/[0.08] shadow-[0_0_20px_rgba(0,229,255,0.12)]'
                     : unlocked
                       ? 'border-[#10B981]/30 bg-[#060913]/75'
-                      : 'border-white/[0.07] bg-[#060913]/55 opacity-65'
+                      : isHighRoller
+                        ? 'border-[#E5B84B]/18 bg-[#0B0E18]/70 opacity-75'
+                        : 'border-white/[0.07] bg-[#060913]/55 opacity-65'
                 }`}
               >
                 <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider">
-                  <span className={isCurrent ? 'text-[#00E5FF]' : 'text-[#8B95A5]'}>
+                  <span
+                    className={
+                      isCurrent
+                        ? 'text-[#00E5FF]'
+                        : isHighRoller
+                          ? 'text-[#E5B84B]'
+                          : 'text-[#8B95A5]'
+                    }
+                  >
                     {m.range}
                   </span>
                   {unlocked && <Check className="h-3 w-3 text-[#10B981]" />}
@@ -197,44 +269,52 @@ export function VipProfilePanel() {
         </div>
       </section>
 
-      {/* 6-Tier VIP Ladder */}
+      {/* 9-Tier VIP Ladder (Bronze -> Soberano) */}
       <section className="neo-glass rounded-2xl p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
           <Award className="h-4 w-4 text-[#E5B84B]" />
           <h3 className="text-lg font-bold tracking-tight text-white">
-            Escalões VIP (Bronze → Elite)
+            Escalões VIP (Bronze → Soberano)
           </h3>
         </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {VIP_TIERS.map((tier) => {
             const isCurrent = tier.id === currentVip.id;
-            const unlocked = totalXp >= tier.minTotalXp;
+            const unlocked = totalXp >= tier.minTotalXp || level >= tier.approxLevel;
             return (
               <div
                 key={tier.id}
                 className={`rounded-xl border p-4 transition ${
                   isCurrent
-                    ? 'border-[#E5B84B]/55 bg-[#0A1124]/90 shadow-[0_0_24px_rgba(229,184,75,0.10)]'
+                    ? `bg-gradient-to-br ${tier.badgeBg} ${tier.badgeBorder} shadow-[0_0_24px_rgba(229,184,75,0.12)]`
                     : unlocked
                       ? 'border-[#10B981]/28 bg-[#060913]/75'
                       : 'border-white/[0.07] bg-[#060913]/55 opacity-75'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Shield className="h-4 w-4" style={{ color: tier.accentColor }} />
+                    <Shield className="h-4 w-4 shrink-0" style={{ color: tier.accentColor }} />
                     <span className="text-sm font-bold text-white">{tier.name}</span>
                   </div>
-                  <span className="tabular rounded-md border border-[#E5B84B]/25 bg-[#E5B84B]/10 px-2 py-0.5 text-xs font-bold text-[#E5B84B]">
-                    {tier.rewardMultiplier}×
-                  </span>
+                  <div className="flex items-center gap-1">
+                    <span className="tabular rounded-md border border-[#10B981]/30 bg-[#10B981]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#10B981]">
+                      {(tier.rakebackRate * 100).toFixed(1)}% RB
+                    </span>
+                    <span className="tabular rounded-md border border-[#E5B84B]/25 bg-[#E5B84B]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B]">
+                      {tier.rewardMultiplier}×
+                    </span>
+                  </div>
                 </div>
 
                 <div className="tabular mt-2 text-xs text-[#8B95A5]">
                   Requisito:{' '}
                   <span className="font-semibold text-white">
                     {formatWholeCoins(tier.minTotalXp)} XP
+                  </span>{' '}
+                  <span className="text-[10px] text-[#94A3B8]">
+                    (~Nv.{tier.approxLevel})
                   </span>
                 </div>
 

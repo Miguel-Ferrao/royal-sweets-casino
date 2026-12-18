@@ -9,7 +9,17 @@ declare(strict_types=1);
 date_default_timezone_set('UTC');
 mb_internal_encoding('UTF-8');
 
-const VIP_TIERS = ['bronze', 'prata', 'ouro', 'platina', 'diamante', 'elite'];
+const VIP_TIERS = [
+    'bronze',
+    'prata',
+    'ouro',
+    'platina',
+    'diamante',
+    'elite',
+    'royal',
+    'imperial',
+    'soberano',
+];
 const MAX_STATE_BYTES = 262144; // 256 KB
 const MAX_WINS_PER_REQUEST = 200;
 const HISTORY_RETURN_LIMIT = 120;

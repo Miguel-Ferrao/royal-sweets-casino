@@ -8,6 +8,7 @@ import {
   Gift,
   History,
   UserRound,
+  Vault,
   Volume2,
   VolumeX,
   Zap,
@@ -20,9 +21,10 @@ import {
   getVipTierForXp,
   xpRequiredForLevel,
 } from '../../core/progression/vipConfig';
-import { formatCoins } from '../../core/types/game';
+import { formatCoins, formatCompactCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import type { VipVaultModalTab } from './VipVaultModal';
 
 interface GlobalHeaderProps {
   onOpenRefill: () => void;
@@ -30,6 +32,7 @@ interface GlobalHeaderProps {
   onGoHome?: () => void;
   onOpenVip?: () => void;
   onOpenAccount?: () => void;
+  onOpenVault?: (tab?: VipVaultModalTab) => void;
 }
 
 function formatShortTimer(ms: number): string {
@@ -47,11 +50,14 @@ export function GlobalHeader({
   onGoHome,
   onOpenVip,
   onOpenAccount,
+  onOpenVault,
 }: GlobalHeaderProps) {
   const cloudUser = useCloudStore((s) => s.user);
   const cloudStatus = useCloudStore((s) => s.status);
   const balance = useWalletStore((s) => s.balance);
   const diamonds = useWalletStore((s) => s.diamonds);
+  const vaultBalance = useWalletStore((s) => s.vaultBalance);
+  const rakebackBalance = useWalletStore((s) => s.rakebackBalance);
 
   const level = useProgressionStore((s) => s.level);
   const xp = useProgressionStore((s) => s.xp);
@@ -71,7 +77,7 @@ export function GlobalHeader({
     return () => window.clearInterval(id);
   }, []);
 
-  const vip = getVipTierForXp(totalXp);
+  const vip = getVipTierForXp(totalXp, level);
   const xpNeeded = xpRequiredForLevel(level);
   const xpPct = Math.min(100, Math.round((xp / xpNeeded) * 100));
 
@@ -212,6 +218,32 @@ export function GlobalHeader({
               )}
             </button>
           </div>
+
+          {/* Compact VIP Vault & Rakeback Chip */}
+          {onOpenVault && (
+            <button
+              id="header-vault-btn"
+              type="button"
+              onClick={() => {
+                audioManager.play('click');
+                onOpenVault(rakebackBalance >= 0.01 && vaultBalance === 0 ? 'rakeback' : 'vault');
+              }}
+              className="relative flex h-9 items-center gap-1.5 rounded-xl border border-[#E5B84B]/26 bg-[#0B1224]/88 px-2.5 text-xs font-bold text-[#E5B84B] shadow-[inset_0_1px_0_rgba(229,184,75,0.08)] transition hover:border-[#E5B84B]/55 hover:bg-[#131C33]"
+              title={`Cofre VIP: ${formatCoins(vaultBalance)} • Rakeback: ${formatCoins(rakebackBalance)}`}
+              aria-label="Abrir Cofre VIP e Rakeback"
+            >
+              <Vault className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
+              <span className="tabular hidden md:inline">
+                {vaultBalance > 0 ? formatCompactCoins(vaultBalance) : 'Cofre'}
+              </span>
+              {rakebackBalance >= 0.01 && (
+                <span
+                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-[#060913] bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.85)]"
+                  title={`Rakeback disponível: ${formatCoins(rakebackBalance)}`}
+                />
+              )}
+            </button>
+          )}
 
           {/* Electric Cyan Diamonds Pill */}
           <div

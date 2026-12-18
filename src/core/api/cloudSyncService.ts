@@ -9,7 +9,7 @@
  */
 
 import { useProgressionStore } from '../progression/progressionStore';
-import { getVipTierForXp } from '../progression/vipConfig';
+import { cumulativeXpForLevel, getVipTierForXp } from '../progression/vipConfig';
 import type { WalletTransaction } from '../types/game';
 import {
   INITIAL_BALANCE,
@@ -249,6 +249,9 @@ const PROGRESSION_SYNC_KEYS = [
 ] as const;
 
 const WALLET_SYNC_KEYS = [
+  'vaultBalance',
+  'rakebackBalance',
+  'totalRakebackClaimed',
   'totalSpins',
   'totalWagered',
   'totalWon',
@@ -268,13 +271,14 @@ function buildSnapshot(): Snapshot {
   const progression: Record<string, unknown> = {};
   for (const k of PROGRESSION_SYNC_KEYS) progression[k] = p[k];
 
+  const level = Math.max(1, Math.floor(Number(p.level) || 1));
   const totalXp = Number(p.totalXp) || 0;
   return {
     coins: Number(w.balance) || 0,
     diamonds: Math.max(0, Math.floor(Number(w.diamonds) || 0)),
-    level: Math.max(1, Math.floor(Number(p.level) || 1)),
+    level,
     xp: Math.max(0, Math.floor(Number(p.xp) || 0)),
-    vip_tier: getVipTierForXp(totalXp).id,
+    vip_tier: getVipTierForXp(totalXp, level).id,
     state: { v: 1, wallet, progression },
   };
 }
@@ -289,6 +293,8 @@ function hasLocalProgress(): boolean {
   return (
     w.totalSpins > 0 ||
     w.history.length > 0 ||
+    w.vaultBalance > 0 ||
+    w.rakebackBalance > 0 ||
     Math.abs(w.balance - INITIAL_BALANCE) > 0.005 ||
     w.diamonds !== INITIAL_DIAMONDS ||
     p.level > 1 ||
@@ -362,6 +368,11 @@ function winsToTransactions(wins: WinDto[]): WalletTransaction[] {
   }));
 }
 
+function safeNonNegCoins(v: unknown): number {
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+}
+
 function applyPlayerToStores(data: StateResponse): void {
   const player = data.player;
   const state = (player.state && typeof player.state === 'object' ? player.state : {}) as Record<string, unknown>;
@@ -375,17 +386,30 @@ function applyPlayerToStores(data: StateResponse): void {
     ? (w.history as WalletTransaction[]).slice(0, MAX_HISTORY_ITEMS)
     : winsToTransactions(data.history ?? []).slice(0, MAX_HISTORY_ITEMS);
 
+  const pickedWallet = pickTyped(w, walletInit, WALLET_SYNC_KEYS);
   useWalletStore.setState({
-    ...(pickTyped(w, walletInit, WALLET_SYNC_KEYS) as object),
+    ...(pickedWallet as object),
     balance: player.coins,
     diamonds: player.diamonds,
+    vaultBalance: safeNonNegCoins(pickedWallet.vaultBalance),
+    rakebackBalance: safeNonNegCoins(pickedWallet.rakebackBalance),
+    totalRakebackClaimed: safeNonNegCoins(pickedWallet.totalRakebackClaimed),
     history,
   });
 
+  const pickedProg = pickTyped(p, progInit, PROGRESSION_SYNC_KEYS);
+  const safeLevel = Math.max(1, Math.floor(Number(player.level) || 1));
+  const safeXp = Math.max(0, Math.floor(Number(player.xp) || 0));
+  const alignedTotalXp = Math.max(
+    Math.floor(Number(pickedProg.totalXp) || 0),
+    cumulativeXpForLevel(safeLevel) + safeXp
+  );
+
   useProgressionStore.setState({
-    ...(pickTyped(p, progInit, PROGRESSION_SYNC_KEYS) as object),
-    level: player.level,
-    xp: player.xp,
+    ...(pickedProg as object),
+    level: safeLevel,
+    xp: safeXp,
+    totalXp: alignedTotalXp,
   });
 
   try {
@@ -407,6 +431,8 @@ function localDiffersFrom(player: PlayerDto): boolean {
   const localProg = snap.state.progression as Record<string, unknown>;
   return (
     Math.abs(snap.coins - player.coins) > 0.005 ||
+    Math.abs(Number(localWallet.vaultBalance ?? 0) - Number(serverWallet.vaultBalance ?? 0)) > 0.005 ||
+    Math.abs(Number(localWallet.rakebackBalance ?? 0) - Number(serverWallet.rakebackBalance ?? 0)) > 0.005 ||
     snap.diamonds !== player.diamonds ||
     snap.level !== player.level ||
     Number(localProg.totalXp) !== Number(serverProg.totalXp ?? 0) ||
@@ -642,6 +668,12 @@ function reconcile(res: StateResponse): void {
   pendingFresh = null;
   cloud()._set({ pendingImport: null });
   startSync();
+  if (!res.is_fresh && res.player.vip_tier !== buildSnapshot().vip_tier) {
+    meta.dirty = true;
+    saveMeta();
+    lastSavedFp = '';
+    scheduleSave(1_000);
+  }
 }
 
 async function restoreSession(): Promise<void> {
@@ -670,11 +702,23 @@ async function restoreSession(): Promise<void> {
         notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
       });
       startSync();
+      if (res.player.vip_tier !== buildSnapshot().vip_tier) {
+        meta.dirty = true;
+        saveMeta();
+        lastSavedFp = '';
+        scheduleSave(1_000);
+      }
     } else {
       if (res.player.updated_at !== meta.baseUpdatedAt) {
         adoptRemote(res, { backup: false });
       }
       startSync();
+      if (res.player.vip_tier !== buildSnapshot().vip_tier) {
+        meta.dirty = true;
+        saveMeta();
+        lastSavedFp = '';
+        scheduleSave(1_000);
+      }
     }
   } catch (err) {
     const e = err as ApiError;

@@ -17,6 +17,7 @@ import {
 } from './missionsConfig';
 import { SLOT_TOUR_FINAL_CHEST, SLOT_TOUR_STAGES } from './slotTourConfig';
 import {
+  cumulativeXpForLevel,
   getVipTierForXp,
   levelUpBoosterReward,
   levelUpCoinRewardBase,
@@ -567,7 +568,7 @@ export const useProgressionStore = create<ProgressionState>()(
 
       claimTimedRefill: () => {
         const st = get();
-        const vip = getVipTierForXp(st.totalXp);
+        const vip = getVipTierForXp(st.totalXp, st.level);
         const coinBoost = st.getActiveCoinMultiplier();
         const res = walletService.freeRefill({
           vipMultiplier: vip.rewardMultiplier,
@@ -597,6 +598,20 @@ export const useProgressionStore = create<ProgressionState>()(
           };
         }
         return state;
+      },
+      merge: (persistedState, currentState) => {
+        const persisted = (persistedState ?? {}) as Partial<ProgressionState>;
+        const merged = { ...currentState, ...persisted };
+        const safeLevel = Math.max(1, Math.floor(Number(merged.level) || 1));
+        const safeXp = Math.max(0, Math.floor(Number(merged.xp) || 0));
+        const minXpForLevel = cumulativeXpForLevel(safeLevel) + safeXp;
+        const safeTotalXp = Math.max(Math.floor(Number(merged.totalXp) || 0), minXpForLevel);
+        return {
+          ...merged,
+          level: safeLevel,
+          xp: safeXp,
+          totalXp: safeTotalXp,
+        };
       },
       partialize: (s) => ({
         level: s.level,
@@ -661,7 +676,7 @@ export function initProgressionEventBus(): void {
     }));
   };
 
-  // 1) SPIN_PLACED -> XP (diminishing returns), Level-Up, VIP, Boosters, Missions, Slot Tour
+  // 1) SPIN_PLACED -> XP (diminishing returns), Level-Up, VIP, Rakeback, Boosters, Missions, Slot Tour
   casinoEvents.on('SPIN_PLACED', ({ bet, isFreeSpin, isBonusBuy }) => {
     const st = useProgressionStore.getState();
     const now = Date.now();
@@ -669,9 +684,8 @@ export function initProgressionEventBus(): void {
     const rawXp = xpFromSpinBet(bet, { isFreeSpin, isBonusBuy });
     const xpGain = rawXp * xpMult;
 
-    const prevVip = getVipTierForXp(st.totalXp);
+    const prevVip = getVipTierForXp(st.totalXp, st.level);
     const nextTotalXp = st.totalXp + xpGain;
-    const nextVip = getVipTierForXp(nextTotalXp);
 
     let nextXp = st.xp + xpGain;
     let nextLevel = st.level;
@@ -680,21 +694,30 @@ export function initProgressionEventBus(): void {
     const boostersAwarded: BoosterType[] = [];
 
     const coinBoost = st.getActiveCoinMultiplier(now);
+    const provisionalVip = getVipTierForXp(nextTotalXp, st.level);
 
     while (nextXp >= xpRequiredForLevel(nextLevel)) {
       nextXp -= xpRequiredForLevel(nextLevel);
       nextLevel += 1;
+      const tierAtLevel = getVipTierForXp(nextTotalXp, nextLevel);
       const lvlCoins = Math.round(
-        levelUpCoinRewardBase(nextLevel) * nextVip.rewardMultiplier * coinBoost
+        levelUpCoinRewardBase(nextLevel) * tierAtLevel.rewardMultiplier * coinBoost
       );
       const lvlDiamonds =
-        levelUpDiamondRewardBase(nextLevel) + nextVip.levelUpDiamondBonus;
+        levelUpDiamondRewardBase(nextLevel) + tierAtLevel.levelUpDiamondBonus;
       totalCoinsBonus += lvlCoins;
       totalDiamondsBonus += lvlDiamonds;
       const lvlBooster = levelUpBoosterReward(nextLevel);
       if (lvlBooster) {
         boostersAwarded.push(lvlBooster);
       }
+    }
+
+    const nextVip = nextLevel > st.level ? getVipTierForXp(nextTotalXp, nextLevel) : provisionalVip;
+
+    // Continuous VIP Rakeback on every paid wager (normal spins, Ante Bet, FeatureSpins, Bonus Buys)
+    if (!isFreeSpin && bet > 0) {
+      walletService.accrueRakeback(bet, nextVip.rakebackRate);
     }
 
     let pendingLevelUp = st.pendingLevelUp;

@@ -10,12 +10,14 @@ import {
   Play,
   Sparkles,
   Target,
+  Vault,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { audioManager } from '../core/audio/audioManager';
 import { useProgressionStore } from '../core/progression/progressionStore';
 import { SLOT_TOUR_STAGES } from '../core/progression/slotTourConfig';
+import { getVipTierForXp } from '../core/progression/vipConfig';
 import {
   CASINO_GAMES,
   formatCoins,
@@ -27,6 +29,7 @@ import { GlobalHeader } from './components/GlobalHeader';
 import { MissionsBoostersPanel } from './components/MissionsBoostersPanel';
 import { SlotTourPanel } from './components/SlotTourPanel';
 import { VipProfilePanel } from './components/VipProfilePanel';
+import type { VipVaultModalTab } from './components/VipVaultModal';
 
 export type LobbyTab = 'slots' | 'missions' | 'wheel' | 'tour' | 'vip';
 
@@ -37,6 +40,7 @@ interface LobbyViewProps {
   onOpenRefill: () => void;
   onOpenHistory: () => void;
   onOpenAccount?: () => void;
+  onOpenVault?: (tab?: VipVaultModalTab) => void;
 }
 
 const VOLATILITY_LABELS: Record<SlotGameMeta['volatility'], string> = {
@@ -53,9 +57,15 @@ export function LobbyView({
   onOpenRefill,
   onOpenHistory,
   onOpenAccount,
+  onOpenVault,
 }: LobbyViewProps) {
   const biggestWin = useWalletStore((s) => s.biggestWin);
   const totalSpins = useWalletStore((s) => s.totalSpins);
+  const vaultBalance = useWalletStore((s) => s.vaultBalance);
+  const rakebackBalance = useWalletStore((s) => s.rakebackBalance);
+  const level = useProgressionStore((s) => s.level);
+  const totalXp = useProgressionStore((s) => s.totalXp);
+  const currentVip = getVipTierForXp(totalXp, level);
 
   const missions = useProgressionStore((s) => s.missions);
   const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
@@ -158,6 +168,7 @@ export function LobbyView({
         onOpenRefill={onOpenRefill}
         onOpenHistory={onOpenHistory}
         onOpenAccount={onOpenAccount}
+        onOpenVault={onOpenVault}
         onGoHome={() => onChangeTab('slots')}
         onOpenVip={() => onChangeTab('vip')}
       />
@@ -244,7 +255,45 @@ export function LobbyView({
         {activeTab === 'slots' && (
           <div className="space-y-7">
             {/* Neo-Tech VIP Retention Strip */}
-            <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {onOpenVault && (
+                <button
+                  id="lobby-vault-rakeback-card"
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    onOpenVault(rakebackBalance >= 0.01 ? 'rakeback' : 'vault');
+                  }}
+                  className="neo-glass group flex items-center justify-between gap-3 rounded-2xl border-[#E5B84B]/28 p-4 text-left transition hover:border-[#E5B84B]/55 hover:shadow-[0_12px_32px_rgba(229,184,75,0.10)]"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+                      <Vault className="h-3.5 w-3.5 text-[#E5B84B]" />
+                      <span>Cofre & Rakeback</span>
+                    </div>
+                    <div className="tabular mt-1 truncate text-base font-bold text-white">
+                      {rakebackBalance >= 0.01
+                        ? `+${formatCoins(rakebackBalance)}`
+                        : formatCoins(vaultBalance)}
+                    </div>
+                    <div className="tabular mt-0.5 truncate text-xs text-[#8B95A5]">
+                      {rakebackBalance >= 0.01
+                        ? `Rakeback ${(currentVip.rakebackRate * 100).toFixed(1)}% pronto a resgatar`
+                        : `VIP ${currentVip.name} • ${(currentVip.rakebackRate * 100).toFixed(1)}% Rakeback`}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                      rakebackBalance >= 0.01
+                        ? 'bg-[#10B981]/18 text-[#10B981] ring-1 ring-[#10B981]/45'
+                        : 'border border-[#E5B84B]/30 bg-[#E5B84B]/12 text-[#E5B84B]'
+                    }`}
+                  >
+                    {rakebackBalance >= 0.01 ? 'Resgatar' : 'Cofre'}
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => {
@@ -598,7 +647,7 @@ export function LobbyView({
         {activeTab === 'missions' && <MissionsBoostersPanel />}
         {activeTab === 'wheel' && <FortuneWheelPanel />}
         {activeTab === 'tour' && <SlotTourPanel />}
-        {activeTab === 'vip' && <VipProfilePanel />}
+        {activeTab === 'vip' && <VipProfilePanel onOpenVault={onOpenVault} />}
       </main>
     </div>
   );

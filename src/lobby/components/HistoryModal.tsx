@@ -36,7 +36,10 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
         tx.type === 'free_refill' ||
         tx.type === 'level_up' ||
         tx.type === 'reward' ||
-        tx.type === 'diamond_spend'
+        tx.type === 'diamond_spend' ||
+        tx.type === 'vault_deposit' ||
+        tx.type === 'vault_withdraw' ||
+        tx.type === 'rakeback_claim'
       );
     return true;
   });
@@ -44,23 +47,38 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
   const badgeForType = (type: TransactionType) => {
     switch (type) {
       case 'win':
+      case 'rakeback_claim':
         return {
-          icon: <Trophy className="h-4 w-4 text-[#10B981]" />,
+          icon:
+            type === 'rakeback_claim' ? (
+              <Sparkles className="h-4 w-4 text-[#10B981]" />
+            ) : (
+              <Trophy className="h-4 w-4 text-[#10B981]" />
+            ),
           bg: 'bg-[#10B981]/12',
           amountClass: 'text-[#10B981]',
         };
       case 'free_refill':
       case 'level_up':
       case 'reward':
+      case 'vault_withdraw':
         return {
           icon:
             type === 'reward' ? (
               <Sparkles className="h-4 w-4 text-[#E5B84B]" />
+            ) : type === 'vault_withdraw' ? (
+              <ArrowDownLeft className="h-4 w-4 text-[#E5B84B]" />
             ) : (
               <Gift className="h-4 w-4 text-[#E5B84B]" />
             ),
           bg: 'bg-[#E5B84B]/12',
           amountClass: 'text-[#E5B84B]',
+        };
+      case 'vault_deposit':
+        return {
+          icon: <ArrowUpRight className="h-4 w-4 text-[#00E5FF]" />,
+          bg: 'bg-[#00E5FF]/12',
+          amountClass: 'text-[#00E5FF]',
         };
       case 'diamond_spend':
         return {

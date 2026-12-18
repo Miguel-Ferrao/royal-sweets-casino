@@ -43,11 +43,15 @@ export interface WalletOperationResult {
   reason?:
     | 'INVALID_AMOUNT'
     | 'INSUFFICIENT_FUNDS'
+    | 'INSUFFICIENT_VAULT_FUNDS'
     | 'INSUFFICIENT_DIAMONDS'
+    | 'NO_RAKEBACK_AVAILABLE'
     | 'REFILL_COOLDOWN';
   txId?: string;
   balanceAfter: number;
   diamondsAfter: number;
+  vaultBalanceAfter?: number;
+  rakebackBalanceAfter?: number;
   coinsAwarded?: number;
   cooldownRemainingMs?: number;
 }
@@ -66,10 +70,16 @@ export interface RefillAvailability {
 export interface IWalletService {
   getBalance(): number;
   getDiamonds(): number;
+  getVaultBalance(): number;
+  getRakebackBalance(): number;
   debitBet(req: DebitBetRequest): WalletOperationResult;
   creditWin(req: CreditWinRequest): WalletOperationResult;
   creditReward(req: CreditRewardRequest): WalletOperationResult;
   spendDiamonds(req: SpendDiamondsRequest): WalletOperationResult;
+  depositToVault(amount: number): WalletOperationResult;
+  withdrawFromVault(amount: number): WalletOperationResult;
+  accrueRakeback(wagerAmount: number, rakebackRate: number): number;
+  claimRakeback(destination: 'balance' | 'vault'): WalletOperationResult;
   getRefillStatus(now?: number): RefillAvailability;
   freeRefill(opts?: {
     now?: number;
@@ -93,6 +103,14 @@ class LocalWalletService implements IWalletService {
 
   public getDiamonds(): number {
     return useWalletStore.getState().diamonds;
+  }
+
+  public getVaultBalance(): number {
+    return useWalletStore.getState().vaultBalance;
+  }
+
+  public getRakebackBalance(): number {
+    return useWalletStore.getState().rakebackBalance;
   }
 
   public debitBet(req: DebitBetRequest): WalletOperationResult {
@@ -282,9 +300,184 @@ class LocalWalletService implements IWalletService {
     };
   }
 
+  public depositToVault(rawAmount: number): WalletOperationResult {
+    const amount = roundCoins(rawAmount);
+    const store = useWalletStore.getState();
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return {
+        ok: false,
+        reason: 'INVALID_AMOUNT',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+        vaultBalanceAfter: store.vaultBalance,
+      };
+    }
+    if (store.balance < amount) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_FUNDS',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+        vaultBalanceAfter: store.vaultBalance,
+      };
+    }
+
+    const txId = makeTxId();
+    const balanceAfter = roundCoins(store.balance - amount);
+    const vaultBalanceAfter = roundCoins(store.vaultBalance + amount);
+
+    const tx: WalletTransaction = {
+      id: txId,
+      timestamp: Date.now(),
+      type: 'vault_deposit',
+      amount: -amount,
+      balanceAfter,
+      gameId: 'casino-core',
+      gameTitle: 'Cofre VIP',
+      label: 'Depósito no Cofre VIP',
+    };
+
+    store._applyState((s) => ({
+      balance: balanceAfter,
+      vaultBalance: vaultBalanceAfter,
+      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+    }));
+
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter: store.diamonds,
+      vaultBalanceAfter,
+      coinsAwarded: amount,
+    };
+  }
+
+  public withdrawFromVault(rawAmount: number): WalletOperationResult {
+    const amount = roundCoins(rawAmount);
+    const store = useWalletStore.getState();
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      return {
+        ok: false,
+        reason: 'INVALID_AMOUNT',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+        vaultBalanceAfter: store.vaultBalance,
+      };
+    }
+    if (store.vaultBalance < amount) {
+      return {
+        ok: false,
+        reason: 'INSUFFICIENT_VAULT_FUNDS',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+        vaultBalanceAfter: store.vaultBalance,
+      };
+    }
+
+    const txId = makeTxId();
+    const balanceAfter = roundCoins(store.balance + amount);
+    const vaultBalanceAfter = roundCoins(store.vaultBalance - amount);
+
+    const tx: WalletTransaction = {
+      id: txId,
+      timestamp: Date.now(),
+      type: 'vault_withdraw',
+      amount,
+      balanceAfter,
+      gameId: 'casino-core',
+      gameTitle: 'Cofre VIP',
+      label: 'Levantamento do Cofre VIP',
+    };
+
+    store._applyState((s) => ({
+      balance: balanceAfter,
+      vaultBalance: vaultBalanceAfter,
+      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+    }));
+
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter: store.diamonds,
+      vaultBalanceAfter,
+      coinsAwarded: amount,
+    };
+  }
+
+  public accrueRakeback(wagerAmount: number, rakebackRate: number): number {
+    if (!Number.isFinite(wagerAmount) || wagerAmount <= 0) return 0;
+    if (!Number.isFinite(rakebackRate) || rakebackRate <= 0) return 0;
+    const delta = roundCoins(wagerAmount * rakebackRate);
+    if (delta <= 0) return 0;
+
+    const store = useWalletStore.getState();
+    store._applyState((s) => ({
+      rakebackBalance: roundCoins((Number.isFinite(s.rakebackBalance) ? s.rakebackBalance : 0) + delta),
+    }));
+    return delta;
+  }
+
+  public claimRakeback(destination: 'balance' | 'vault'): WalletOperationResult {
+    const store = useWalletStore.getState();
+    const available = roundCoins(Math.max(0, store.rakebackBalance));
+
+    if (available <= 0) {
+      return {
+        ok: false,
+        reason: 'NO_RAKEBACK_AVAILABLE',
+        balanceAfter: store.balance,
+        diamondsAfter: store.diamonds,
+        vaultBalanceAfter: store.vaultBalance,
+        rakebackBalanceAfter: 0,
+      };
+    }
+
+    const txId = makeTxId();
+    const toVault = destination === 'vault';
+    const balanceAfter = toVault ? store.balance : roundCoins(store.balance + available);
+    const vaultBalanceAfter = toVault
+      ? roundCoins(store.vaultBalance + available)
+      : store.vaultBalance;
+
+    const tx: WalletTransaction = {
+      id: txId,
+      timestamp: Date.now(),
+      type: 'rakeback_claim',
+      amount: available,
+      balanceAfter,
+      gameId: 'casino-core',
+      gameTitle: 'Rakeback VIP',
+      label: toVault ? 'Rakeback VIP → Cofre' : 'Rakeback VIP → Saldo Ativo',
+    };
+
+    store._applyState((s) => ({
+      balance: balanceAfter,
+      vaultBalance: vaultBalanceAfter,
+      rakebackBalance: 0,
+      totalRakebackClaimed: roundCoins(
+        (Number.isFinite(s.totalRakebackClaimed) ? s.totalRakebackClaimed : 0) + available
+      ),
+      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+    }));
+
+    return {
+      ok: true,
+      txId,
+      balanceAfter,
+      diamondsAfter: store.diamonds,
+      vaultBalanceAfter,
+      rakebackBalanceAfter: 0,
+      coinsAwarded: available,
+    };
+  }
+
   public getRefillStatus(now = Date.now()): RefillAvailability {
-    const { balance, lastRefillAt } = useWalletStore.getState();
-    const isEmergency = balance < EMERGENCY_REFILL_THRESHOLD;
+    const { balance, vaultBalance, lastRefillAt } = useWalletStore.getState();
+    const isEmergency = balance + vaultBalance < EMERGENCY_REFILL_THRESHOLD;
 
     if (isEmergency) {
       return {

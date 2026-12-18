@@ -13,6 +13,7 @@ import { HistoryModal } from './lobby/components/HistoryModal';
 import { ImportLocalModal } from './lobby/components/ImportLocalModal';
 import { LevelUpModal } from './lobby/components/LevelUpModal';
 import { RefillModal } from './lobby/components/RefillModal';
+import { VipVaultModal, type VipVaultModalTab } from './lobby/components/VipVaultModal';
 import { LobbyView, type LobbyTab } from './lobby/LobbyView';
 
 // Register global progression Event Bus listeners once before any slot emits events
@@ -26,7 +27,14 @@ export function App() {
   const [refillOpen, setRefillOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [vaultOpen, setVaultOpen] = useState(false);
+  const [vaultTab, setVaultTab] = useState<VipVaultModalTab>('vault');
   const [slotBusy, setSlotBusy] = useState(false);
+
+  const handleOpenVault = (tab: VipVaultModalTab = 'vault') => {
+    setVaultTab(tab);
+    setVaultOpen(true);
+  };
 
   // Evita trocar o estado a meio de uma rodada quando outro dispositivo atualiza a conta
   useEffect(() => {
@@ -96,6 +104,7 @@ export function App() {
           onOpenRefill={() => setRefillOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
           onOpenAccount={() => setAccountOpen(true)}
+          onOpenVault={handleOpenVault}
         />
       )}
 
@@ -110,6 +119,16 @@ export function App() {
       />
       <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} />
+      <VipVaultModal
+        open={vaultOpen}
+        initialTab={vaultTab}
+        onClose={() => setVaultOpen(false)}
+        onOpenVipPage={() => {
+          setSlotBusy(false);
+          setActiveGame(null);
+          setLobbyTab('vip');
+        }}
+      />
       <ImportLocalModal />
       <LevelUpModal suppress={slotBusy} />
     </>

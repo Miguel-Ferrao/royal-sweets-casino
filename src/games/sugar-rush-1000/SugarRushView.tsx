@@ -107,6 +107,8 @@ export function SugarRushView({
   const tourPoints = useProgressionStore((s) => s.tourPoints);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const topChromeRef = useRef<HTMLDivElement | null>(null);
+  const bottomChromeRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
@@ -191,7 +193,12 @@ export function SugarRushView({
     stage
       .init(initialGrid)
       .then(() => {
-        if (mountedRef.current) setStageReady(true);
+        if (mountedRef.current) {
+          setStageReady(true);
+          const topH = topChromeRef.current?.getBoundingClientRect().height ?? 52;
+          const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 92;
+          stage.setSafeInsets(topH, botH);
+        }
       })
       .catch((err) => {
         console.error('SugarRush PixiStage init error:', err);
@@ -209,6 +216,20 @@ export function SugarRushView({
       stageRef.current = null;
     };
   }, []);
+
+  // Keep full-screen WebGL stage centered between translucent glass top & bottom HUD chrome
+  useEffect(() => {
+    const syncInsets = () => {
+      const topH = topChromeRef.current?.getBoundingClientRect().height ?? 52;
+      const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 92;
+      stageRef.current?.setSafeInsets(topH, botH);
+    };
+    syncInsets();
+    const ro = new ResizeObserver(syncInsets);
+    if (topChromeRef.current) ro.observe(topChromeRef.current);
+    if (bottomChromeRef.current) ro.observe(bottomChromeRef.current);
+    return () => ro.disconnect();
+  }, [stageReady, freeSpinMode, anticipationActive]);
 
   const animateWinCounter = useCallback((target: number) => {
     winCountTweenRef.current?.kill();
@@ -745,255 +766,261 @@ export function SugarRushView({
         : 'BIG WIN!';
 
   return (
-    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0B0E14] text-[#F8FAFC] select-none">
-      {/* Sleek VIP Top Slot Header */}
-      <header className="z-30 flex h-12 shrink-0 items-center justify-between gap-1.5 border-b border-white/[0.08] bg-[#111622]/96 px-2.5 backdrop-blur-md sm:h-13 sm:gap-2 sm:px-5">
-        <div className="flex min-w-0 items-center gap-2">
-          <button
-            id="sr-back-lobby-btn"
-            type="button"
-            disabled={isSpinning || Boolean(freeSpinMode)}
-            onClick={() => {
-              audioManager.play('click');
-              onExitToLobby();
-            }}
-            className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold disabled:opacity-40 sm:px-2.5"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">Lobby</span>
-          </button>
+    <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#0B0E14] text-[#F8FAFC] select-none">
+      {/* Full-Screen WebGL 7x7 Candyland Stage (extends seamlessly behind translucent glass controls!) */}
+      <div
+        ref={canvasHostRef}
+        id="sugar-rush-webgl-stage"
+        className="absolute inset-0 z-0 h-full w-full"
+      />
 
-          <div className="flex min-w-0 items-center gap-1.5">
-            <h1 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
-              SUGAR RUSH{' '}
-              <span className="ml-1 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
-                1000
-              </span>
-            </h1>
-          </div>
-        </div>
+      {/* Foreground HUD & Interactive Overlays */}
+      <div className="pointer-events-none relative z-10 flex h-full w-full flex-col">
+        {/* Top Translucent Glass Chrome */}
+        <div ref={topChromeRef} className="pointer-events-auto z-30 shrink-0">
+          {/* Sleek VIP Top Slot Header */}
+          <header className="flex h-12 items-center justify-between gap-1.5 border-b border-white/[0.10] bg-[#111622]/74 px-2.5 backdrop-blur-md sm:h-13 sm:gap-2 sm:px-5">
+            <div className="flex min-w-0 items-center gap-2">
+              <button
+                id="sr-back-lobby-btn"
+                type="button"
+                disabled={isSpinning || Boolean(freeSpinMode)}
+                onClick={() => {
+                  audioManager.play('click');
+                  onExitToLobby();
+                }}
+                className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold disabled:opacity-40 sm:px-2.5"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Lobby</span>
+              </button>
 
-        {/* Center Free Spins / Live Status Pill (Desktop) */}
-        <div className="hidden items-center gap-2 md:flex">
-          {freeSpinMode ? (
-            <div className="tabular flex items-center gap-3 rounded-lg border border-[#E5B84B]/40 bg-[#161C2C] px-3.5 py-1 text-xs font-semibold text-white">
-              <span className="text-[#E5B84B]">
-                {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}
-              </span>
-              <span className="font-bold">
-                {freeSpinsLeft}/{freeSpinsTotalSpins}
-              </span>
-              <span className="h-3 w-px bg-white/[0.12]" />
-              <span className="text-[#8B95A5]">
-                Ganho:{' '}
-                <strong className="text-[#10B981]">
-                  {formatCoins(freeSpinsTotalWin)}
-                </strong>
-              </span>
-              {peakSpotMult >= 2 && (
-                <>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <h1 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
+                  SUGAR RUSH{' '}
+                  <span className="ml-1 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
+                    1000
+                  </span>
+                </h1>
+              </div>
+            </div>
+
+            {/* Center Free Spins / Live Status Pill (Desktop) */}
+            <div className="hidden items-center gap-2 md:flex">
+              {freeSpinMode ? (
+                <div className="tabular flex items-center gap-3 rounded-lg border border-[#E5B84B]/40 bg-[#161C2C]/85 px-3.5 py-1 text-xs font-semibold text-white">
+                  <span className="text-[#E5B84B]">
+                    {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}
+                  </span>
+                  <span className="font-bold">
+                    {freeSpinsLeft}/{freeSpinsTotalSpins}
+                  </span>
                   <span className="h-3 w-px bg-white/[0.12]" />
-                  <span className="font-bold text-[#E5B84B]">Pico {peakSpotMult}×</span>
-                </>
+                  <span className="text-[#8B95A5]">
+                    Ganho:{' '}
+                    <strong className="text-[#10B981]">
+                      {formatCoins(freeSpinsTotalWin)}
+                    </strong>
+                  </span>
+                  {peakSpotMult >= 2 && (
+                    <>
+                      <span className="h-3 w-px bg-white/[0.12]" />
+                      <span className="font-bold text-[#E5B84B]">Pico {peakSpotMult}×</span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div
+                  className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                    anticipationActive
+                      ? 'animate-pulse border-[#E5B84B]/50 bg-[#E5B84B]/15 text-[#E5B84B]'
+                      : 'border-white/[0.08] bg-[#0B0E14]/45 text-[#CBD5E1]'
+                  }`}
+                >
+                  {statusBanner}
+                </div>
               )}
             </div>
-          ) : (
-            <div
-              className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
-                anticipationActive
-                  ? 'animate-pulse border-[#E5B84B]/50 bg-[#E5B84B]/10 text-[#E5B84B]'
-                  : 'border-white/[0.06] bg-white/[0.03] text-[#8B95A5]'
-              }`}
-            >
-              {statusBanner}
-            </div>
-          )}
-        </div>
 
-        {/* Top Right Minimalist Ghost Controls */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          {xpBoostRem > 0 && (
-            <span className="tabular hidden items-center gap-1 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[10px] font-semibold text-[#E5B84B] lg:inline-flex">
-              <Zap className="h-3 w-3" />
-              2× {formatMiniTimer(xpBoostRem)}
-            </span>
-          )}
-          {coinBoostRem > 0 && (
-            <span className="tabular hidden items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#10B981] lg:inline-flex">
-              <Coins className="h-3 w-3" />
-              +50% {formatMiniTimer(coinBoostRem)}
-            </span>
-          )}
-
-          <div
-            className="tabular hidden h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5 text-xs font-semibold text-white sm:flex"
-            title="Diamantes"
-          >
-            <Gem className="h-3.5 w-3.5 text-[#E5B84B]" />
-            <span>{diamonds}</span>
-          </div>
-
-          <button
-            id="sr-missions-btn"
-            type="button"
-            onClick={() => {
-              audioManager.play('click');
-              setShowMissionsDrawer((v) => !v);
-            }}
-            className={`tabular relative flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition sm:px-2.5 ${
-              showMissionsDrawer
-                ? 'border-[#E5B84B]/45 bg-[#161C2C] text-[#E5B84B]'
-                : missionsReadyBadge > 0
-                  ? 'border-[#10B981]/45 bg-[#10B981]/10 text-[#10B981]'
-                  : 'btn-ghost-dark'
-            }`}
-            title="Missões Diárias & Slot Tour"
-          >
-            <Target className="h-3.5 w-3.5 shrink-0" />
-            <span className="text-[11px]">{completedMissionsCount}/3</span>
-            {missionsReadyBadge > 0 && (
-              <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-            )}
-          </button>
-
-          <button
-            id="sr-info-btn"
-            type="button"
-            onClick={() => {
-              audioManager.play('click');
-              setShowInfoModal(true);
-            }}
-            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
-            title="Tabela de Pagamentos & Regras"
-            aria-label="Tabela de Pagamentos"
-          >
-            <Info className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              audioManager.play('click');
-              onOpenHistory();
-            }}
-            className="btn-ghost-dark hidden h-8 w-8 items-center justify-center rounded-lg sm:flex"
-            title="Histórico de Prémios"
-            aria-label="Histórico"
-          >
-            <History className="h-3.5 w-3.5" />
-          </button>
-
-          <button
-            id="sr-audio-mute-btn"
-            type="button"
-            onClick={() => audioManager.toggleMute()}
-            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
-            title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
-            aria-label="Som"
-          >
-            {audioSettings.muted ? (
-              <VolumeX className="h-3.5 w-3.5 text-[#8B95A5]" />
-            ) : (
-              <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
-            )}
-          </button>
-
-          <button
-            id="sr-refill-btn"
-            type="button"
-            onClick={() => {
-              audioManager.play('click');
-              onOpenRefill();
-            }}
-            className={`tabular flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition sm:px-2.5 ${
-              refillStatus.canRefill
-                ? 'btn-vip-gold'
-                : 'btn-ghost-dark'
-            }`}
-            title={
-              refillStatus.canRefill
-                ? 'Bónus de Recarga Grátis Disponível'
-                : `Recarga disponível em ${formatMiniTimer(refillStatus.cooldownRemainingMs)}`
-            }
-          >
-            {refillStatus.canRefill ? (
-              <>
-                <Gift className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Bónus</span>
-              </>
-            ) : (
-              <>
-                <Clock className="h-3.5 w-3.5 text-[#E5B84B]" />
-                <span className="hidden text-[11px] sm:inline">
-                  {formatMiniTimer(refillStatus.cooldownRemainingMs)}
+            {/* Top Right Minimalist Ghost Controls */}
+            <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+              {xpBoostRem > 0 && (
+                <span className="tabular hidden items-center gap-1 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[10px] font-semibold text-[#E5B84B] lg:inline-flex">
+                  <Zap className="h-3 w-3" />
+                  2× {formatMiniTimer(xpBoostRem)}
                 </span>
-              </>
-            )}
-          </button>
-        </div>
-      </header>
-
-      {/* Compact Mobile Free Spins / Anticipation Strip (< md) */}
-      {(freeSpinMode || anticipationActive) && (
-        <div className="tabular z-20 flex shrink-0 items-center justify-center gap-3 border-b border-[#E5B84B]/25 bg-[#161C2C] px-3 py-1.5 text-[11px] font-semibold text-white md:hidden">
-          {freeSpinMode ? (
-            <>
-              <span className="text-[#E5B84B]">
-                {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}:{' '}
-                <strong className="text-white">
-                  {freeSpinsLeft}/{freeSpinsTotalSpins}
-                </strong>
-              </span>
-              <span className="h-3 w-px bg-white/[0.15]" />
-              <span className="text-[#8B95A5]">
-                Ganho:{' '}
-                <strong className="text-[#10B981]">
-                  {formatCoins(freeSpinsTotalWin)}
-                </strong>
-              </span>
-              {peakSpotMult >= 2 && (
-                <>
-                  <span className="h-3 w-px bg-white/[0.15]" />
-                  <span className="text-[#E5B84B]">{peakSpotMult}×</span>
-                </>
               )}
-            </>
-          ) : (
-            <span className="animate-pulse text-[#E5B84B]">{statusBanner}</span>
+              {coinBoostRem > 0 && (
+                <span className="tabular hidden items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#10B981] lg:inline-flex">
+                  <Coins className="h-3 w-3" />
+                  +50% {formatMiniTimer(coinBoostRem)}
+                </span>
+              )}
+
+              <div
+                className="tabular hidden h-8 items-center gap-1 rounded-lg border border-white/[0.08] bg-[#161C2C]/80 px-2.5 text-xs font-semibold text-white sm:flex"
+                title="Diamantes"
+              >
+                <Gem className="h-3.5 w-3.5 text-[#E5B84B]" />
+                <span>{diamonds}</span>
+              </div>
+
+              <button
+                id="sr-missions-btn"
+                type="button"
+                onClick={() => {
+                  audioManager.play('click');
+                  setShowMissionsDrawer((v) => !v);
+                }}
+                className={`tabular relative flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-semibold transition sm:px-2.5 ${
+                  showMissionsDrawer
+                    ? 'border-[#E5B84B]/45 bg-[#161C2C]/90 text-[#E5B84B]'
+                    : missionsReadyBadge > 0
+                      ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#10B981]'
+                      : 'btn-ghost-dark'
+                }`}
+                title="Missões Diárias & Slot Tour"
+              >
+                <Target className="h-3.5 w-3.5 shrink-0" />
+                <span className="text-[11px]">{completedMissionsCount}/3</span>
+                {missionsReadyBadge > 0 && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                )}
+              </button>
+
+              <button
+                id="sr-info-btn"
+                type="button"
+                onClick={() => {
+                  audioManager.play('click');
+                  setShowInfoModal(true);
+                }}
+                className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
+                title="Tabela de Pagamentos & Regras"
+                aria-label="Tabela de Pagamentos"
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.play('click');
+                  onOpenHistory();
+                }}
+                className="btn-ghost-dark hidden h-8 w-8 items-center justify-center rounded-lg sm:flex"
+                title="Histórico de Prémios"
+                aria-label="Histórico"
+              >
+                <History className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                id="sr-audio-mute-btn"
+                type="button"
+                onClick={() => audioManager.toggleMute()}
+                className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
+                title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
+                aria-label="Som"
+              >
+                {audioSettings.muted ? (
+                  <VolumeX className="h-3.5 w-3.5 text-[#8B95A5]" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
+                )}
+              </button>
+
+              <button
+                id="sr-refill-btn"
+                type="button"
+                onClick={() => {
+                  audioManager.play('click');
+                  onOpenRefill();
+                }}
+                className={`tabular flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold transition sm:px-2.5 ${
+                  refillStatus.canRefill
+                    ? 'btn-vip-gold'
+                    : 'btn-ghost-dark'
+                }`}
+                title={
+                  refillStatus.canRefill
+                    ? 'Bónus de Recarga Grátis Disponível'
+                    : `Recarga disponível em ${formatMiniTimer(refillStatus.cooldownRemainingMs)}`
+                }
+              >
+                {refillStatus.canRefill ? (
+                  <>
+                    <Gift className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Bónus</span>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-3.5 w-3.5 text-[#E5B84B]" />
+                    <span className="hidden text-[11px] sm:inline">
+                      {formatMiniTimer(refillStatus.cooldownRemainingMs)}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          </header>
+
+          {/* Compact Mobile Free Spins / Anticipation Strip (< md) */}
+          {(freeSpinMode || anticipationActive) && (
+            <div className="tabular flex items-center justify-center gap-3 border-b border-[#E5B84B]/25 bg-[#111622]/76 px-3 py-1 text-[11px] font-semibold text-white backdrop-blur-md md:hidden">
+              {freeSpinMode ? (
+                <>
+                  <span className="text-[#E5B84B]">
+                    {freeSpinMode === 'super_free_spin' ? 'SUPER BÓNUS' : 'RODADAS GRÁTIS'}:{' '}
+                    <strong className="text-white">
+                      {freeSpinsLeft}/{freeSpinsTotalSpins}
+                    </strong>
+                  </span>
+                  <span className="h-3 w-px bg-white/[0.15]" />
+                  <span className="text-[#8B95A5]">
+                    Ganho:{' '}
+                    <strong className="text-[#10B981]">
+                      {formatCoins(freeSpinsTotalWin)}
+                    </strong>
+                  </span>
+                  {peakSpotMult >= 2 && (
+                    <>
+                      <span className="h-3 w-px bg-white/[0.15]" />
+                      <span className="text-[#E5B84B]">{peakSpotMult}×</span>
+                    </>
+                  )}
+                </>
+              ) : (
+                <span className="animate-pulse text-[#E5B84B]">{statusBanner}</span>
+              )}
+            </div>
           )}
         </div>
-      )}
 
-      {/* Main WebGL 7x7 Play Area */}
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <div
-          ref={canvasHostRef}
-          id="sugar-rush-webgl-stage"
-          className="h-full w-full"
-        />
+        {/* Transparent Middle Overlay Layer over Full-Screen WebGL Stage */}
+        <div className="pointer-events-none relative flex min-h-0 flex-1 overflow-hidden">
+          {/* Loading Overlay */}
+          {!stageReady && !stageError && (
+            <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/90 backdrop-blur-sm">
+              <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/[0.1] border-t-[#E5B84B]" />
+              <p className="mt-3 text-xs font-medium text-[#8B95A5]">
+                A carregar Sugar Rush 1000 (WebGL 7×7)...
+              </p>
+            </div>
+          )}
 
-        {/* Loading Overlay */}
-        {!stageReady && !stageError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/92 backdrop-blur-sm">
-            <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/[0.1] border-t-[#E5B84B]" />
-            <p className="mt-3 text-xs font-medium text-[#8B95A5]">
-              A carregar Sugar Rush 1000 (WebGL 7×7)...
-            </p>
-          </div>
-        )}
-
-        {stageError && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/95 p-6 text-center">
-            <p className="text-sm font-semibold text-rose-400">{stageError}</p>
-            <button
-              type="button"
-              onClick={onExitToLobby}
-              className="btn-ghost-dark mt-4 rounded-lg px-4 py-2 text-xs font-semibold"
-            >
-              Voltar ao Lobby
-            </button>
-          </div>
-        )}
+          {stageError && (
+            <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/95 p-6 text-center">
+              <p className="text-sm font-semibold text-rose-400">{stageError}</p>
+              <button
+                type="button"
+                onClick={onExitToLobby}
+                className="btn-ghost-dark mt-4 rounded-lg px-4 py-2 text-xs font-semibold"
+              >
+                Voltar ao Lobby
+              </button>
+            </div>
+          )}
 
         {/* Left Side Bonus Buy Controls (Desktop xl+) — HIDDEN during Free Spins for maximum clean focus! */}
         {!freeSpinMode && (
@@ -1064,7 +1091,7 @@ export function SugarRushView({
         {missionToast && !showMissionsDrawer && (
           <div
             id="sr-mission-complete-toast"
-            className="absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-xl border border-[#10B981]/35 bg-[#111622]/96 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"
+            className="pointer-events-auto absolute right-3 top-3 z-30 flex max-w-[300px] items-center gap-2.5 rounded-xl border border-[#10B981]/35 bg-[#111622]/96 px-3.5 py-2.5 shadow-2xl backdrop-blur-md"
           >
             <CheckCircle2 className="h-4.5 w-4.5 shrink-0 text-[#10B981]" />
             <div className="min-w-0 flex-1">
@@ -1100,7 +1127,7 @@ export function SugarRushView({
         {showMissionsDrawer && (
           <div
             id="sr-missions-drawer"
-            className="absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/[0.1] bg-[#161C2C]/98 p-3.5 shadow-2xl backdrop-blur-xl"
+            className="pointer-events-auto absolute right-3 top-3 z-30 w-[300px] max-w-[calc(100vw-24px)] rounded-2xl border border-white/[0.1] bg-[#161C2C]/98 p-3.5 shadow-2xl backdrop-blur-xl"
           >
             <div className="mb-2.5 flex items-center justify-between">
               <div className="flex items-center gap-1.5">
@@ -1211,59 +1238,64 @@ export function SugarRushView({
         )}
       </div>
 
-      {/* Compact 2-Column Bonus Buy Bar on Tablet / Mobile (< xl) — HIDDEN during Free Spins! */}
-      {!freeSpinMode && (
-        <div className="z-20 grid shrink-0 grid-cols-2 gap-1.5 border-t border-white/[0.08] bg-[#111622] px-2.5 py-1.5 xl:hidden">
-          <button
-            id="sr-btn-buy-normal-mobile"
-            type="button"
-            disabled={isSpinning}
-            onClick={() => {
-              audioManager.play('click');
-              setShowBuyConfirm('normal');
-            }}
-            className="btn-vip-surface flex items-center justify-between rounded-lg px-2.5 py-1.5 transition disabled:opacity-45"
-          >
-            <span className="text-left leading-tight">
-              <span className="block text-[10px] font-semibold uppercase tracking-wide text-white">
-                Bónus 100×
-              </span>
-              <span className="block text-[9px] text-[#8B95A5]">Spots Fixos</span>
-            </span>
-            <span className="tabular text-xs font-bold text-white">
-              {formatCoins(buyNormalCost)}
-            </span>
-          </button>
+        {/* Bottom Translucent Glassmorphism Control Dock (Candyland glows cleanly behind it!) */}
+        <div
+          ref={bottomChromeRef}
+          className="pointer-events-auto z-30 shrink-0 border-t border-white/[0.12] bg-gradient-to-t from-[#0B0E14]/92 via-[#111622]/74 to-[#111622]/42 backdrop-blur-md"
+        >
+          {/* Compact 2-Column Bonus Buy Bar on Tablet / Mobile (< xl) — HIDDEN during Free Spins! */}
+          {!freeSpinMode && (
+            <div className="grid grid-cols-2 gap-1.5 border-b border-white/[0.08] px-2.5 py-1.5 xl:hidden">
+              <button
+                id="sr-btn-buy-normal-mobile"
+                type="button"
+                disabled={isSpinning}
+                onClick={() => {
+                  audioManager.play('click');
+                  setShowBuyConfirm('normal');
+                }}
+                className="flex items-center justify-between rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5 backdrop-blur-sm transition hover:bg-[#1d2438]/85 disabled:opacity-45"
+              >
+                <span className="text-left leading-tight">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wide text-white">
+                    Bónus 100×
+                  </span>
+                  <span className="block text-[9px] text-[#94A3B8]">Spots Fixos</span>
+                </span>
+                <span className="tabular text-xs font-bold text-white">
+                  {formatCoins(buyNormalCost)}
+                </span>
+              </button>
 
-          <button
-            id="sr-btn-buy-super-mobile"
-            type="button"
-            disabled={isSpinning}
-            onClick={() => {
-              audioManager.play('click');
-              setShowBuyConfirm('super');
-            }}
-            className="flex items-center justify-between rounded-lg border border-[#E5B84B]/40 bg-[#161C2C] px-2.5 py-1.5 transition hover:border-[#E5B84B]/70 disabled:opacity-45"
-          >
-            <span className="text-left leading-tight">
-              <span className="flex items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#E5B84B]">
-                <Flame className="h-2.5 w-2.5" />
-                Super 500×
-              </span>
-              <span className="block text-[9px] text-[#8B95A5]">49 Células 2×</span>
-            </span>
-            <span className="tabular text-xs font-bold text-[#E5B84B]">
-              {formatCoins(buySuperCost)}
-            </span>
-          </button>
-        </div>
-      )}
+              <button
+                id="sr-btn-buy-super-mobile"
+                type="button"
+                disabled={isSpinning}
+                onClick={() => {
+                  audioManager.play('click');
+                  setShowBuyConfirm('super');
+                }}
+                className="flex items-center justify-between rounded-lg border border-[#E5B84B]/45 bg-[#161C2C]/72 px-2.5 py-1.5 backdrop-blur-sm transition hover:border-[#E5B84B]/75 disabled:opacity-45"
+              >
+                <span className="text-left leading-tight">
+                  <span className="flex items-center gap-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#E5B84B]">
+                    <Flame className="h-2.5 w-2.5" />
+                    Super 500×
+                  </span>
+                  <span className="block text-[9px] text-[#94A3B8]">49 Células 2×</span>
+                </span>
+                <span className="tabular text-xs font-bold text-[#E5B84B]">
+                  {formatCoins(buySuperCost)}
+                </span>
+              </button>
+            </div>
+          )}
 
-      {/* Sleek Compact VIP Bottom HUD Console */}
-      <footer className="vip-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5">
-        {/* MOBILE 2-ROW COMPACT CONSOLE (< sm) */}
-        <div className="flex flex-col gap-1.5 sm:hidden">
-          <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5 py-1.5">
+          {/* Sleek Compact VIP Bottom HUD Console */}
+          <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5">
+            {/* MOBILE 2-ROW COMPACT CONSOLE (< sm) */}
+            <div className="flex flex-col gap-1.5 sm:hidden">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/68 px-2.5 py-1.5 backdrop-blur-sm">
             <div className="min-w-0">
               <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Saldo
@@ -1591,6 +1623,8 @@ export function SugarRushView({
           </div>
         </div>
       </footer>
+        </div>
+      </div>
 
       {/* Buy Bonus Confirmation Modal */}
       {showBuyConfirm && (

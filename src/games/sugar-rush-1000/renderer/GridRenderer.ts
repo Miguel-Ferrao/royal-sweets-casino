@@ -6,6 +6,7 @@ import {
   Sprite,
   Spritesheet,
   type Texture,
+  type Ticker,
 } from 'pixi.js';
 import { audioManager } from '../../../core/audio/audioManager';
 import { formatCoins } from '../../../core/types/game';
@@ -40,7 +41,16 @@ export interface SugarRushPlaybackCallbacks {
 interface CellSprite {
   symbolId: SugarRushSymbolId;
   sprite: Sprite;
+  baseScale: number;
 }
+
+const PREMIUM_SHINE_SET = new Set<SugarRushSymbolId>([
+  'round_pink',
+  'heart_orange',
+  'jelly_pink',
+  'star_green',
+  'scatter',
+]);
 
 function waitMs(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
@@ -48,8 +58,10 @@ function waitMs(ms: number): Promise<void> {
 
 export class GridRenderer {
   public readonly container: Container;
+  private readonly ticker: Ticker;
   private readonly maskGfx: Graphics;
   private readonly symbolLayer: Container;
+  private readonly shineLayer: Container;
   private readonly anticipationGfx: Graphics;
   private readonly spotsLayer: MultiplierSpotsLayer;
   private readonly effects: EffectsLayer;
@@ -61,25 +73,44 @@ export class GridRenderer {
   private boardX = 0;
   private boardY = 0;
   private cellSize = 64;
+  private isPlayingSpin = false;
+  private idleClock = 0;
+  private nextShineAt = 1.1;
   private destroyed = false;
+  private readonly tickFn: (t: Ticker) => void;
 
-  constructor(spotsLayer: MultiplierSpotsLayer, effects: EffectsLayer) {
+  constructor(
+    spotsLayer: MultiplierSpotsLayer,
+    effects: EffectsLayer,
+    ticker: Ticker
+  ) {
     this.spotsLayer = spotsLayer;
     this.effects = effects;
+    this.ticker = ticker;
 
     this.container = new Container();
     this.maskGfx = new Graphics();
     this.symbolLayer = new Container();
+    this.shineLayer = new Container();
     this.anticipationGfx = new Graphics();
     this.anticipationGfx.blendMode = 'add';
     this.anticipationGfx.visible = false;
 
     this.symbolLayer.mask = this.maskGfx;
-    this.container.addChild(this.maskGfx, this.anticipationGfx, this.symbolLayer);
+    this.shineLayer.mask = this.maskGfx;
+    this.container.addChild(
+      this.maskGfx,
+      this.anticipationGfx,
+      this.symbolLayer,
+      this.shineLayer
+    );
 
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
       this.cells.push(Array.from({ length: SUGAR_RUSH_GRID_ROWS }, () => null));
     }
+
+    this.tickFn = (t: Ticker) => this.updateIdleJuice(t.deltaMS * 0.001);
+    this.ticker.add(this.tickFn);
   }
 
   public async loadAssets(): Promise<void> {
@@ -97,7 +128,6 @@ export class GridRenderer {
         }
       }
     } catch {
-      // Fallback: load individual high-res WebP sprites directly
       const entries = Object.entries(SUGAR_RUSH_SPRITE_URLS) as [
         SugarRushSymbolId,
         string,
@@ -120,14 +150,13 @@ export class GridRenderer {
 
     this.container.position.set(boardX, boardY);
     this.maskGfx.clear();
-    this.maskGfx.roundRect(-2, -2, boardW + 4, boardH + 4, 14).fill({ color: 0xffffff });
+    this.maskGfx.roundRect(-2, -2, boardW + 4, boardH + 4, 12).fill({ color: 0xffffff });
 
-    // Reposition existing sprites cleanly on resize
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
       for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
         const node = this.cells[c][r];
         if (!node) continue;
-        this.applySpriteMetrics(node.sprite, node.symbolId);
+        node.baseScale = this.applySpriteMetrics(node.sprite, node.symbolId);
         node.sprite.position.set(this.cellCenterX(c), this.cellCenterY(r));
       }
     }
@@ -141,21 +170,119 @@ export class GridRenderer {
     return row * this.cellSize + this.cellSize * 0.5;
   }
 
-  private applySpriteMetrics(sprite: Sprite, symbolId: SugarRushSymbolId): void {
-    const scaleFactor = symbolId === 'scatter' ? 0.95 : 0.90;
+  private applySpriteMetrics(sprite: Sprite, symbolId: SugarRushSymbolId): number {
+    const scaleFactor = symbolId === 'scatter' ? 0.96 : 0.92;
     const target = this.cellSize * scaleFactor;
     const tex = sprite.texture;
     const maxDim = Math.max(tex.width || 512, tex.height || 512);
     const s = target / maxDim;
     sprite.scale.set(s);
+    return s;
   }
 
-  private createSymbolSprite(symbolId: SugarRushSymbolId): Sprite {
+  private createSymbolNode(symbolId: SugarRushSymbolId): CellSprite {
     const tex = this.textures[symbolId];
     const sp = new Sprite(tex);
     sp.anchor.set(0.5);
-    this.applySpriteMetrics(sp, symbolId);
-    return sp;
+    const baseScale = this.applySpriteMetrics(sp, symbolId);
+    return { symbolId, sprite: sp, baseScale };
+  }
+
+  /**
+   * Jelly / Gummy Squash & Stretch landing impulse:
+   * Flattens briefly (scaleX: 1.12, scaleY: 0.88 over ~80ms) and rebounds elastically to 1.0!
+   */
+  private triggerSquashStretch(node: CellSprite, speed: number): void {
+    const b = node.baseScale;
+    gsap.killTweensOf(node.sprite.scale);
+    const tl = gsap.timeline();
+    tl.to(node.sprite.scale, {
+      x: b * 1.13,
+      y: b * 0.87,
+      duration: Math.max(0.055, 0.08 * speed),
+      ease: 'power2.out',
+    }).to(node.sprite.scale, {
+      x: b,
+      y: b,
+      duration: Math.max(0.16, 0.24 * speed),
+      ease: 'elastic.out(1.1, 0.42)',
+    });
+  }
+
+  /**
+   * Living Idle Juice:
+   * - Scatters breathe gently in place so they immediately catch the eye.
+   * - Periodically sweeps a crisp diagonal specular glint across random premium candies & Scatters.
+   */
+  private updateIdleJuice(dt: number): void {
+    this.idleClock += dt;
+    if (this.isPlayingSpin || this.destroyed) return;
+
+    // Gentle living Scatter breathing pulse
+    for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+      for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
+        const node = this.cells[c][r];
+        if (!node || node.symbolId !== 'scatter') continue;
+        const pulse = 1 + 0.048 * Math.sin(this.idleClock * 3.4 + c * 0.9 + r * 0.7);
+        node.sprite.scale.set(node.baseScale * pulse);
+      }
+    }
+
+    // Periodic glossy diagonal shine sweep across premium candies & Scatters
+    if (this.idleClock >= this.nextShineAt) {
+      this.nextShineAt = this.idleClock + 1.35 + Math.random() * 1.1;
+      const candidates: { c: number; r: number; isScatter: boolean }[] = [];
+      for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+        for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
+          const node = this.cells[c][r];
+          if (node && PREMIUM_SHINE_SET.has(node.symbolId)) {
+            candidates.push({ c, r, isScatter: node.symbolId === 'scatter' });
+          }
+        }
+      }
+      if (candidates.length > 0) {
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        this.spawnSymbolShineGlint(pick.c, pick.r, pick.isScatter);
+      }
+    }
+  }
+
+  private spawnSymbolShineGlint(col: number, row: number, isScatter: boolean): void {
+    const cx = this.cellCenterX(col);
+    const cy = this.cellCenterY(row);
+    const r = this.cellSize * 0.36;
+
+    const glint = new Graphics();
+    glint.blendMode = 'add';
+    // Crisp 4-point candy star glint + diagonal specular streak
+    glint
+      .star(0, 0, 4, r * 0.52, r * 0.16)
+      .fill({ color: isScatter ? 0xfef08a : 0xffffff, alpha: 0.92 });
+    glint
+      .circle(0, 0, r * 0.24)
+      .fill({ color: isScatter ? 0xfbbf24 : 0xfff5fa, alpha: 0.55 });
+
+    glint.position.set(cx - r * 0.55, cy - r * 0.45);
+    glint.scale.set(0.2);
+    glint.alpha = 0;
+    this.shineLayer.addChild(glint);
+
+    const tl = gsap.timeline({
+      onComplete: () => {
+        glint.destroy();
+      },
+    });
+    tl.to(glint, {
+      x: cx + r * 0.5,
+      y: cy + r * 0.35,
+      rotation: Math.PI * 0.65,
+      duration: 0.52,
+      ease: 'power1.inOut',
+    }, 0)
+      .to(glint, { alpha: 0.95, duration: 0.18, ease: 'power2.out' }, 0)
+      .to(glint, { alpha: 0, duration: 0.26, ease: 'power2.in' }, 0.26)
+      .to(glint.scale, { x: 1.15, y: 1.15, duration: 0.22, ease: 'back.out(2)' }, 0)
+      .to(glint.scale, { x: 0.2, y: 0.2, duration: 0.28, ease: 'power2.in' }, 0.24);
   }
 
   public setGridImmediate(grid: SugarRushSymbolId[][]): void {
@@ -163,10 +290,10 @@ export class GridRenderer {
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
       for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
         const sym = grid[c][r];
-        const sp = this.createSymbolSprite(sym);
-        sp.position.set(this.cellCenterX(c), this.cellCenterY(r));
-        this.symbolLayer.addChild(sp);
-        this.cells[c][r] = { symbolId: sym, sprite: sp };
+        const node = this.createSymbolNode(sym);
+        node.sprite.position.set(this.cellCenterX(c), this.cellCenterY(r));
+        this.symbolLayer.addChild(node.sprite);
+        this.cells[c][r] = node;
       }
     }
   }
@@ -191,7 +318,7 @@ export class GridRenderer {
     this.anticipationGfx
       .roundRect(col * this.cellSize + 2, 0, this.cellSize - 4, h, 10)
       .fill({ color: 0xfbbf24, alpha: 0.24 })
-      .stroke({ color: 0xfef08a, width: 3, alpha: 0.9 });
+      .stroke({ color: 0xfef08a, width: 3, alpha: 0.92 });
     this.anticipationGfx.visible = true;
   }
 
@@ -201,11 +328,11 @@ export class GridRenderer {
   }
 
   /**
-   * Plays the complete deterministic spin timeline:
+   * Plays the complete deterministic spin timeline with commercial studio Game Feel:
    * 1) Old grid sweeps out smoothly
-   * 2) New 7x7 grid drops in column-by-column (with dramatic anticipation from 2+ Scatters)
-   * 3) Each winning cluster pulses, explodes with candy particles, upgrades/doubles spots,
-   *    drops surviving symbols by gravity, and refills new candies from top!
+   * 2) New 7x7 grid drops in with jelly Squash & Stretch on landing + Scatter pulse
+   * 3) Each winning cluster pops up (1.18x) with radiant glow, explodes with colorful candy droplets/stars,
+   *    triggers micro screen-shake on big combos or 16x+ multipliers, upgrades spots, and drops new candies with Squash & Stretch!
    */
   public async playTimeline(
     timeline: SugarRushTimeline,
@@ -213,373 +340,402 @@ export class GridRenderer {
     callbacks: SugarRushPlaybackCallbacks = {}
   ): Promise<void> {
     if (this.destroyed) return;
+    this.isPlayingSpin = true;
     const speed = turbo ? 0.55 : 1.0;
 
-    // 1) Sweep old symbols out downward
-    const oldPromises: Promise<void>[] = [];
-    const boardH = this.cellSize * SUGAR_RUSH_GRID_ROWS;
-    for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-      for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
-        const node = this.cells[c][r];
-        if (!node) continue;
-        const p = new Promise<void>((resolve) => {
-          gsap.to(node.sprite, {
-            y: node.sprite.y + boardH + this.cellSize * 1.4,
-            alpha: 0.35,
-            duration: 0.22 * speed,
-            delay: c * 0.018 * speed,
-            ease: 'power2.in',
-            onComplete: () => {
-              node.sprite.destroy();
-              resolve();
-            },
-          });
-        });
-        oldPromises.push(p);
-        this.cells[c][r] = null;
-      }
-    }
-    await Promise.all(oldPromises);
-    if (this.destroyed) return;
-
-    // Sync initial spots (zero in base game, sticky/pre-marked 2x in Free Spins)
-    this.spotsLayer.setAllSpots(timeline.initialSpots, false);
-
-    // 2) Drop in initial 7x7 grid column-by-column
-    const { hasAnticipation, anticipationStartCol } = timeline.scatterResult;
-    let anticipationOn = false;
-
-    const dropPromises: Promise<void>[] = [];
-    for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-      const isAnticipatedCol = hasAnticipation && c >= anticipationStartCol;
-
-      if (isAnticipatedCol && !anticipationOn) {
-        anticipationOn = true;
-        callbacks.onAnticipationChange?.(true);
-        audioManager.play('anticipation', { volumeScale: 0.78 });
-      }
-
-      if (isAnticipatedCol) {
-        this.showAnticipationColumn(c);
-        await waitMs(turbo ? 190 : 390);
-        if (this.destroyed) return;
-      }
-
-      let colHasScatter = false;
-      const colPromises: Promise<void>[] = [];
-      for (let r = SUGAR_RUSH_GRID_ROWS - 1; r >= 0; r--) {
-        const sym = timeline.initialGrid[c][r];
-        if (sym === 'scatter') colHasScatter = true;
-        const sp = this.createSymbolSprite(sym);
-        const targetX = this.cellCenterX(c);
-        const targetY = this.cellCenterY(r);
-        sp.position.set(targetX, targetY - boardH - this.cellSize * (1.2 + (6 - r) * 0.2));
-        this.symbolLayer.addChild(sp);
-        this.cells[c][r] = { symbolId: sym, sprite: sp };
-
-        const delaySec = isAnticipatedCol
-          ? (6 - r) * 0.018 * speed
-          : (c * 0.042 + (6 - r) * 0.014) * speed;
-
-        const dur = (isAnticipatedCol ? 0.34 : 0.30) * speed;
-        const dp = new Promise<void>((resolve) => {
-          gsap.to(sp, {
-            y: targetY,
-            duration: dur,
-            delay: delaySec,
-            ease: 'back.out(1.15)',
-            onComplete: resolve,
-          });
-        });
-        colPromises.push(dp);
-      }
-
-      if (isAnticipatedCol) {
-        await Promise.all(colPromises);
-        if (this.destroyed) return;
-        audioManager.playDrop(c);
-        if (colHasScatter) {
-          audioManager.play('scatter_land');
-          this.bounceScattersInColumn(c);
-        }
-      } else {
-        const colIdx = c;
-        const hasSc = colHasScatter;
-        const wrapped = Promise.all(colPromises).then(() => {
-          if (this.destroyed) return;
-          audioManager.playDrop(colIdx);
-          if (hasSc) {
-            audioManager.play('scatter_land');
-            this.bounceScattersInColumn(colIdx);
-          }
-        });
-        dropPromises.push(wrapped);
-      }
-    }
-
-    await Promise.all(dropPromises);
-    if (this.destroyed) return;
-
-    if (anticipationOn) {
-      this.hideAnticipation();
-      callbacks.onAnticipationChange?.(false);
-    }
-
-    // 3) Play cascading cluster wins & escalating multiplier spot upgrades
-    for (let stepIdx = 0; stepIdx < timeline.cascades.length; stepIdx++) {
-      if (this.destroyed) return;
-      const step = timeline.cascades[stepIdx];
-
-      const winningKeySet = new Set(step.removedCells.map((x) => `${x.col},${x.row}`));
-
-      // 3a) Spotlight effect: subtly dim non-winning symbols while brightly illuminating the winning cluster!
-      const highlightGfx = new Graphics();
-      for (const cell of step.removedCells) {
-        const cx = this.cellCenterX(cell.col);
-        const cy = this.cellCenterY(cell.row);
-        const hw = this.cellSize * 0.90;
-        highlightGfx
-          .roundRect(cx - hw / 2, cy - hw / 2, hw, hw, Math.max(8, this.cellSize * 0.16))
-          .fill({ color: 0xfef08a, alpha: 0.42 })
-          .stroke({ color: 0xf59e0b, width: 2.8, alpha: 0.96 });
-      }
-      this.symbolLayer.addChildAt(highlightGfx, 0);
-
+    try {
+      // 1) Sweep old symbols out downward
+      const oldPromises: Promise<void>[] = [];
+      const boardH = this.cellSize * SUGAR_RUSH_GRID_ROWS;
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
         for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
           const node = this.cells[c][r];
           if (!node) continue;
-          if (!winningKeySet.has(`${c},${r}`)) {
+          const p = new Promise<void>((resolve) => {
             gsap.to(node.sprite, {
-              alpha: 0.30,
-              duration: 0.14 * speed,
-              ease: 'power2.out',
+              y: node.sprite.y + boardH + this.cellSize * 1.4,
+              alpha: 0.35,
+              duration: 0.22 * speed,
+              delay: c * 0.018 * speed,
+              ease: 'power2.in',
+              onComplete: () => {
+                node.sprite.destroy();
+                resolve();
+              },
             });
-          } else {
-            node.sprite.alpha = 1;
-          }
+          });
+          oldPromises.push(p);
+          this.cells[c][r] = null;
         }
       }
-
-      const pulsePromises: Promise<void>[] = [];
-      for (const cell of step.removedCells) {
-        const node = this.cells[cell.col][cell.row];
-        if (!node) continue;
-        const baseScale = node.sprite.scale.x;
-        const p = new Promise<void>((resolve) => {
-          gsap.to(node.sprite.scale, {
-            x: baseScale * 1.22,
-            y: baseScale * 1.22,
-            duration: 0.18 * speed,
-            yoyo: true,
-            repeat: 1,
-            ease: 'power2.out',
-            onComplete: resolve,
-          });
-        });
-        pulsePromises.push(p);
-      }
-      await Promise.all(pulsePromises);
-      highlightGfx.destroy();
+      await Promise.all(oldPromises);
       if (this.destroyed) return;
 
-      // 3b) Audio pop (C Major Scale ascending!) + floating cluster win labels
-      audioManager.playCascade(stepIdx);
+      this.spotsLayer.setAllSpots(timeline.initialSpots, false);
 
-      let highestStepMult = 0;
-      for (const up of step.spotUpgrades) {
-        if (up.newMultiplier > highestStepMult) highestStepMult = up.newMultiplier;
-      }
+      // 2) Drop in initial 7x7 grid column-by-column with jelly Squash & Stretch on landing!
+      const { hasAnticipation, anticipationStartCol } = timeline.scatterResult;
+      let anticipationOn = false;
 
-      for (const cl of step.clusters) {
-        let sumX = 0;
-        let sumY = 0;
-        for (const cell of cl.cells) {
-          sumX += this.boardX + this.cellCenterX(cell.col);
-          sumY += this.boardY + this.cellCenterY(cell.row);
-        }
-        const cx = sumX / cl.cells.length;
-        const cy = sumY / cl.cells.length;
-        this.effects.spawnClusterWinText(
-          cx,
-          cy,
-          `+${formatCoins(cl.totalPayout)}`,
-          cl.multiplierSum
-        );
-      }
-
-      callbacks.onCascadeWin?.(
-        stepIdx,
-        step.stepWin,
-        step.cumulativeWin,
-        highestStepMult
-      );
-
-      // 3c) Explode winning candies with sugar bursts + upgrade/double multiplier spots!
-      const popPromises: Promise<void>[] = [];
-      for (const cell of step.removedCells) {
-        const node = this.cells[cell.col][cell.row];
-        if (!node) continue;
-        const wx = this.boardX + this.cellCenterX(cell.col);
-        const wy = this.boardY + this.cellCenterY(cell.row);
-        const accent = SUGAR_RUSH_SYMBOLS[node.symbolId].accentHex;
-        this.effects.spawnCandyBurst(wx, wy, accent, 10);
-
-        const p = new Promise<void>((resolve) => {
-          gsap.to(node.sprite.scale, {
-            x: 0.05,
-            y: 0.05,
-            duration: 0.17 * speed,
-            ease: 'back.in(2)',
-          });
-          gsap.to(node.sprite, {
-            alpha: 0,
-            duration: 0.17 * speed,
-            onComplete: () => {
-              node.sprite.destroy();
-              resolve();
-            },
-          });
-        });
-        popPromises.push(p);
-        this.cells[cell.col][cell.row] = null;
-      }
-
-      // Restore non-winning symbols smoothly to full brightness right as the cluster pops
+      const dropPromises: Promise<void>[] = [];
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-        for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
-          const node = this.cells[c][r];
-          if (node) {
-            gsap.to(node.sprite, {
-              alpha: 1,
-              duration: 0.16 * speed,
-              ease: 'power2.out',
-            });
-          }
+        const isAnticipatedCol = hasAnticipation && c >= anticipationStartCol;
+
+        if (isAnticipatedCol && !anticipationOn) {
+          anticipationOn = true;
+          callbacks.onAnticipationChange?.(true);
+          audioManager.play('anticipation', { volumeScale: 0.78 });
         }
-      }
 
-      // Upgrade multiplier spots simultaneously with satisfying charge chime & shockwave!
-      let hadCharge = false;
-      let hadMarkOnly = false;
-      for (const up of step.spotUpgrades) {
-        this.spotsLayer.upgradeCell(up.col, up.row, up.newHits);
-        if (up.newMultiplier >= 2) {
-          hadCharge = true;
-          const wx = this.boardX + this.cellCenterX(up.col);
-          const wy = this.boardY + this.cellCenterY(up.row);
-          this.effects.spawnSpotChargeRing(wx, wy, up.newMultiplier, this.cellSize);
-        } else {
-          hadMarkOnly = true;
+        if (isAnticipatedCol) {
+          this.showAnticipationColumn(c);
+          await waitMs(turbo ? 190 : 390);
+          if (this.destroyed) return;
         }
-      }
 
-      if (hadCharge) {
-        audioManager.playSpotCharge(highestStepMult);
-        if (highestStepMult >= 16) {
-          callbacks.onBigHitShake?.(highestStepMult >= 128 ? 9 : 4.5);
-        }
-      } else if (hadMarkOnly) {
-        audioManager.play('spot_mark');
-      }
-
-      await Promise.all(popPromises);
-      if (this.destroyed) return;
-
-      // 3d) Gravity drop for surviving symbols + new candies entering from top
-      const tumblePromises: Promise<void>[] = [];
-      for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-        // Collect surviving sprites bottom-to-top
-        const survivors: CellSprite[] = [];
+        let colHasScatter = false;
+        const colPromises: Promise<void>[] = [];
         for (let r = SUGAR_RUSH_GRID_ROWS - 1; r >= 0; r--) {
-          const node = this.cells[c][r];
-          if (node) {
-            survivors.push(node);
-            this.cells[c][r] = null;
+          const sym = timeline.initialGrid[c][r];
+          if (sym === 'scatter') colHasScatter = true;
+          const node = this.createSymbolNode(sym);
+          const targetX = this.cellCenterX(c);
+          const targetY = this.cellCenterY(r);
+          node.sprite.position.set(
+            targetX,
+            targetY - boardH - this.cellSize * (1.15 + (6 - r) * 0.18)
+          );
+          this.symbolLayer.addChild(node.sprite);
+          this.cells[c][r] = node;
+
+          const delaySec = isAnticipatedCol
+            ? (6 - r) * 0.018 * speed
+            : (c * 0.042 + (6 - r) * 0.014) * speed;
+
+          const dur = (isAnticipatedCol ? 0.30 : 0.27) * speed;
+          const dp = new Promise<void>((resolve) => {
+            gsap.to(node.sprite, {
+              y: targetY,
+              duration: dur,
+              delay: delaySec,
+              ease: 'power2.in',
+              onComplete: () => {
+                if (!this.destroyed) {
+                  this.triggerSquashStretch(node, speed);
+                }
+                resolve();
+              },
+            });
+          });
+          colPromises.push(dp);
+        }
+
+        if (isAnticipatedCol) {
+          await Promise.all(colPromises);
+          if (this.destroyed) return;
+          audioManager.playDrop(c);
+          if (colHasScatter) {
+            audioManager.play('scatter_land');
+            this.bounceScattersInColumn(c);
+          }
+        } else {
+          const colIdx = c;
+          const hasSc = colHasScatter;
+          const wrapped = Promise.all(colPromises).then(() => {
+            if (this.destroyed) return;
+            audioManager.playDrop(colIdx);
+            if (hasSc) {
+              audioManager.play('scatter_land');
+              this.bounceScattersInColumn(colIdx);
+            }
+          });
+          dropPromises.push(wrapped);
+        }
+      }
+
+      await Promise.all(dropPromises);
+      if (this.destroyed) return;
+      // Let landing squash-stretch settle briefly
+      await waitMs(turbo ? 75 : 130);
+      if (this.destroyed) return;
+
+      if (anticipationOn) {
+        this.hideAnticipation();
+        callbacks.onAnticipationChange?.(false);
+      }
+
+      // 3) Play cascading cluster wins with high-impact pop, particle bursts & micro screen-shake
+      for (let stepIdx = 0; stepIdx < timeline.cascades.length; stepIdx++) {
+        if (this.destroyed) return;
+        const step = timeline.cascades[stepIdx];
+        const winningKeySet = new Set(step.removedCells.map((x) => `${x.col},${x.row}`));
+
+        // 3a) Spotlight dimming + radiant flash highlight behind winning cluster cells
+        const highlightGfx = new Graphics();
+        for (const cell of step.removedCells) {
+          const cx = this.cellCenterX(cell.col);
+          const cy = this.cellCenterY(cell.row);
+          const hw = this.cellSize * 0.92;
+          highlightGfx
+            .roundRect(cx - hw / 2, cy - hw / 2, hw, hw, Math.max(8, this.cellSize * 0.16))
+            .fill({ color: 0xfef08a, alpha: 0.48 })
+            .stroke({ color: 0xf59e0b, width: 3.0, alpha: 0.98 });
+        }
+        this.symbolLayer.addChildAt(highlightGfx, 0);
+
+        for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+          for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
+            const node = this.cells[c][r];
+            if (!node) continue;
+            if (!winningKeySet.has(`${c},${r}`)) {
+              gsap.to(node.sprite, {
+                alpha: 0.32,
+                duration: 0.13 * speed,
+                ease: 'power2.out',
+              });
+            } else {
+              node.sprite.alpha = 1;
+            }
           }
         }
 
-        const nextColSymbols = step.gridAfter[c];
-        // Place survivors into lowest rows
-        let targetRow = SUGAR_RUSH_GRID_ROWS - 1;
-        for (const surv of survivors) {
-          this.cells[c][targetRow] = surv;
-          const destY = this.cellCenterY(targetRow);
-          if (Math.abs(surv.sprite.y - destY) > 1) {
+        // High-impact winning swell: grow swiftly to 1.18x with intense shine before bursting!
+        const pulsePromises: Promise<void>[] = [];
+        for (const cell of step.removedCells) {
+          const node = this.cells[cell.col][cell.row];
+          if (!node) continue;
+          const b = node.baseScale;
+          gsap.killTweensOf(node.sprite.scale);
+          this.spawnSymbolShineGlint(cell.col, cell.row, true);
+          const p = new Promise<void>((resolve) => {
+            gsap.to(node.sprite.scale, {
+              x: b * 1.18,
+              y: b * 1.18,
+              duration: 0.15 * speed,
+              ease: 'back.out(2.4)',
+              onComplete: resolve,
+            });
+          });
+          pulsePromises.push(p);
+        }
+        await Promise.all(pulsePromises);
+        highlightGfx.destroy();
+        if (this.destroyed) return;
+
+        // 3b) Ascending C Major scale pop + floating cluster win labels
+        audioManager.playCascade(stepIdx);
+
+        let highestStepMult = 0;
+        for (const up of step.spotUpgrades) {
+          if (up.newMultiplier > highestStepMult) highestStepMult = up.newMultiplier;
+        }
+
+        for (const cl of step.clusters) {
+          let sumX = 0;
+          let sumY = 0;
+          for (const cell of cl.cells) {
+            sumX += this.boardX + this.cellCenterX(cell.col);
+            sumY += this.boardY + this.cellCenterY(cell.row);
+          }
+          const cx = sumX / cl.cells.length;
+          const cy = sumY / cl.cells.length;
+          this.effects.spawnClusterWinText(
+            cx,
+            cy,
+            `+${formatCoins(cl.totalPayout)}`,
+            cl.multiplierSum
+          );
+        }
+
+        callbacks.onCascadeWin?.(
+          stepIdx,
+          step.stepWin,
+          step.cumulativeWin,
+          highestStepMult
+        );
+
+        // Micro screen-shake on big combos (3+ cascades or 9+ cluster cells) or 16x+ multipliers!
+        if (highestStepMult >= 16) {
+          callbacks.onBigHitShake?.(highestStepMult >= 128 ? 9 : 5.5);
+        } else if (step.removedCells.length >= 9 || stepIdx >= 2) {
+          callbacks.onBigHitShake?.(3.8);
+        }
+
+        // 3c) Burst winning candies into vibrant droplets & stars + upgrade multiplier spots!
+        const popPromises: Promise<void>[] = [];
+        for (const cell of step.removedCells) {
+          const node = this.cells[cell.col][cell.row];
+          if (!node) continue;
+          const wx = this.boardX + this.cellCenterX(cell.col);
+          const wy = this.boardY + this.cellCenterY(cell.row);
+          const accent = SUGAR_RUSH_SYMBOLS[node.symbolId].accentHex;
+          this.effects.spawnCandyBurst(wx, wy, accent, 12);
+
+          const p = new Promise<void>((resolve) => {
+            gsap.to(node.sprite.scale, {
+              x: 0.04,
+              y: 0.04,
+              duration: 0.16 * speed,
+              ease: 'back.in(2.2)',
+            });
+            gsap.to(node.sprite, {
+              alpha: 0,
+              duration: 0.16 * speed,
+              onComplete: () => {
+                node.sprite.destroy();
+                resolve();
+              },
+            });
+          });
+          popPromises.push(p);
+          this.cells[cell.col][cell.row] = null;
+        }
+
+        for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+          for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
+            const node = this.cells[c][r];
+            if (node) {
+              gsap.to(node.sprite, {
+                alpha: 1,
+                duration: 0.16 * speed,
+                ease: 'power2.out',
+              });
+            }
+          }
+        }
+
+        let hadCharge = false;
+        let hadMarkOnly = false;
+        for (const up of step.spotUpgrades) {
+          this.spotsLayer.upgradeCell(up.col, up.row, up.newHits);
+          if (up.newMultiplier >= 2) {
+            hadCharge = true;
+            const wx = this.boardX + this.cellCenterX(up.col);
+            const wy = this.boardY + this.cellCenterY(up.row);
+            this.effects.spawnSpotChargeRing(wx, wy, up.newMultiplier, this.cellSize);
+          } else {
+            hadMarkOnly = true;
+          }
+        }
+
+        if (hadCharge) {
+          audioManager.playSpotCharge(highestStepMult);
+        } else if (hadMarkOnly) {
+          audioManager.play('spot_mark');
+        }
+
+        await Promise.all(popPromises);
+        if (this.destroyed) return;
+
+        // 3d) Gravity drop for surviving candies + new candies refilling from top with Squash & Stretch!
+        const tumblePromises: Promise<void>[] = [];
+        for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
+          const survivors: CellSprite[] = [];
+          for (let r = SUGAR_RUSH_GRID_ROWS - 1; r >= 0; r--) {
+            const node = this.cells[c][r];
+            if (node) {
+              survivors.push(node);
+              this.cells[c][r] = null;
+            }
+          }
+
+          const nextColSymbols = step.gridAfter[c];
+          let targetRow = SUGAR_RUSH_GRID_ROWS - 1;
+          for (const surv of survivors) {
+            this.cells[c][targetRow] = surv;
+            const destY = this.cellCenterY(targetRow);
+            if (Math.abs(surv.sprite.y - destY) > 1) {
+              const p = new Promise<void>((resolve) => {
+                gsap.to(surv.sprite, {
+                  y: destY,
+                  duration: 0.21 * speed,
+                  ease: 'power2.in',
+                  onComplete: () => {
+                    if (!this.destroyed) {
+                      this.triggerSquashStretch(surv, speed);
+                    }
+                    resolve();
+                  },
+                });
+              });
+              tumblePromises.push(p);
+            }
+            targetRow--;
+          }
+
+          const numNew = targetRow + 1;
+          for (let r = targetRow; r >= 0; r--) {
+            const sym = nextColSymbols[r];
+            const node = this.createSymbolNode(sym);
+            const destX = this.cellCenterX(c);
+            const destY = this.cellCenterY(r);
+            node.sprite.position.set(destX, destY - (numNew + 1.15) * this.cellSize);
+            this.symbolLayer.addChild(node.sprite);
+            this.cells[c][r] = node;
+
             const p = new Promise<void>((resolve) => {
-              gsap.to(surv.sprite, {
+              gsap.to(node.sprite, {
                 y: destY,
-                duration: 0.24 * speed,
-                ease: 'bounce.out',
-                onComplete: resolve,
+                duration: 0.25 * speed,
+                delay: (targetRow - r) * 0.022 * speed,
+                ease: 'power2.in',
+                onComplete: () => {
+                  if (!this.destroyed) {
+                    this.triggerSquashStretch(node, speed);
+                    if (sym === 'scatter') {
+                      audioManager.play('scatter_land');
+                      this.spawnSymbolShineGlint(c, r, true);
+                    }
+                  }
+                  resolve();
+                },
               });
             });
             tumblePromises.push(p);
           }
-          targetRow--;
         }
 
-        // Spawn newly dropped symbols from top for remaining rows (targetRow down to 0)
-        const numNew = targetRow + 1;
-        for (let r = targetRow; r >= 0; r--) {
-          const sym = nextColSymbols[r];
-          const sp = this.createSymbolSprite(sym);
-          const destX = this.cellCenterX(c);
-          const destY = this.cellCenterY(r);
-          sp.position.set(destX, destY - (numNew + 1.2) * this.cellSize);
-          this.symbolLayer.addChild(sp);
-          this.cells[c][r] = { symbolId: sym, sprite: sp };
+        await Promise.all(tumblePromises);
+        if (this.destroyed) return;
+        audioManager.playDrop(2);
 
-          const p = new Promise<void>((resolve) => {
-            gsap.to(sp, {
-              y: destY,
-              duration: 0.28 * speed,
-              delay: (targetRow - r) * 0.025 * speed,
-              ease: 'back.out(1.2)',
-              onComplete: resolve,
-            });
-          });
-          tumblePromises.push(p);
+        await waitMs(turbo ? 115 : 210);
+      }
+
+      // 4) Celebrate Scatter Trigger / Retrigger rockets if 3+ Scatters on final grid!
+      if (
+        timeline.scatterResult.triggeredFreeSpins ||
+        timeline.scatterResult.retriggeredFreeSpins
+      ) {
+        audioManager.play('free_spins_trigger');
+        callbacks.onBigHitShake?.(6);
+        const scPromises: Promise<void>[] = [];
+        for (const pos of timeline.scatterResult.positions) {
+          const node = this.cells[pos.col][pos.row];
+          if (!node) continue;
+          const b = node.baseScale;
+          const wx = this.boardX + this.cellCenterX(pos.col);
+          const wy = this.boardY + this.cellCenterY(pos.row);
+          this.effects.spawnCandyBurst(wx, wy, 0xfbbf24, 18);
+
+          scPromises.push(
+            new Promise<void>((resolve) => {
+              gsap.to(node.sprite.scale, {
+                x: b * 1.26,
+                y: b * 1.26,
+                duration: 0.22,
+                yoyo: true,
+                repeat: 3,
+                ease: 'sine.inOut',
+                onComplete: resolve,
+              });
+            })
+          );
         }
+        await Promise.all(scPromises);
       }
-
-      await Promise.all(tumblePromises);
-      if (this.destroyed) return;
-      audioManager.playDrop(2);
-
-      await waitMs(turbo ? 110 : 210);
-    }
-
-    // 4) Celebrate Scatter Trigger / Retrigger rockets if 3+ Scatters on final grid!
-    if (
-      timeline.scatterResult.triggeredFreeSpins ||
-      timeline.scatterResult.retriggeredFreeSpins
-    ) {
-      audioManager.play('free_spins_trigger');
-      const scPromises: Promise<void>[] = [];
-      for (const pos of timeline.scatterResult.positions) {
-        const node = this.cells[pos.col][pos.row];
-        if (!node) continue;
-        const baseScale = node.sprite.scale.x;
-        const wx = this.boardX + this.cellCenterX(pos.col);
-        const wy = this.boardY + this.cellCenterY(pos.row);
-        this.effects.spawnCandyBurst(wx, wy, 0xfbbf24, 18);
-
-        scPromises.push(
-          new Promise<void>((resolve) => {
-            gsap.to(node.sprite.scale, {
-              x: baseScale * 1.26,
-              y: baseScale * 1.26,
-              duration: 0.22,
-              yoyo: true,
-              repeat: 3,
-              ease: 'sine.inOut',
-              onComplete: resolve,
-            });
-          })
-        );
-      }
-      await Promise.all(scPromises);
+    } finally {
+      this.isPlayingSpin = false;
     }
   }
 
@@ -587,18 +743,25 @@ export class GridRenderer {
     for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
       const node = this.cells[col][r];
       if (!node || node.symbolId !== 'scatter') continue;
-      const base = node.sprite.scale.x;
+      const b = node.baseScale;
+      const wx = this.boardX + this.cellCenterX(col);
+      const wy = this.boardY + this.cellCenterY(r);
+      this.effects.spawnCandyBurst(wx, wy, 0xfde047, 10);
+      this.spawnSymbolShineGlint(col, r, true);
+      gsap.killTweensOf(node.sprite.scale);
       gsap.fromTo(
         node.sprite.scale,
-        { x: base * 1.24, y: base * 1.24 },
-        { x: base, y: base, duration: 0.38, ease: 'elastic.out(1, 0.45)' }
+        { x: b * 1.26, y: b * 1.26 },
+        { x: b, y: b, duration: 0.42, ease: 'elastic.out(1, 0.42)' }
       );
     }
   }
 
   public destroy(): void {
     this.destroyed = true;
+    this.ticker.remove(this.tickFn);
     this.clearSymbols();
+    this.shineLayer.destroy({ children: true });
     this.spritesheet?.destroy(false);
     this.container.destroy({ children: true });
   }

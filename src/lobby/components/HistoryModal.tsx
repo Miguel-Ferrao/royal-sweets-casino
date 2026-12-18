@@ -85,13 +85,14 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050C]/80 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161C2C] shadow-2xl"
+        className="glass-panel relative flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00E5FF]/60 to-transparent" />
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-2">
             <Trophy className="h-4 w-4 text-[#E5B84B]" />
@@ -109,8 +110,8 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
           </button>
         </div>
 
-        <div className="grid grid-cols-3 gap-3 border-b border-white/[0.08] bg-[#111622] px-5 py-4">
-          <div className="rounded-xl border border-white/[0.07] bg-[#161C2C] p-3">
+        <div className="grid grid-cols-3 gap-3 border-b border-white/[0.08] bg-[#060913]/70 px-5 py-4">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0B1224]/80 p-3">
             <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Rodadas
             </div>
@@ -118,7 +119,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               {totalSpins}
             </div>
           </div>
-          <div className="rounded-xl border border-white/[0.07] bg-[#161C2C] p-3">
+          <div className="rounded-xl border border-[#10B981]/20 bg-[#0B1224]/80 p-3">
             <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Maior Prémio
             </div>
@@ -126,7 +127,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               {formatCoins(biggestWin)}
             </div>
           </div>
-          <div className="rounded-xl border border-white/[0.07] bg-[#161C2C] p-3">
+          <div className="rounded-xl border border-[#E5B84B]/22 bg-[#0B1224]/80 p-3">
             <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Melhor Mult.
             </div>
@@ -150,7 +151,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               onClick={() => setTab(key)}
               className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 tab === key
-                  ? 'bg-[#E5B84B] text-[#0B0E14]'
+                  ? 'border border-[#00E5FF]/45 bg-[#00E5FF]/15 text-[#00E5FF]'
                   : 'bg-white/[0.04] text-[#8B95A5] hover:bg-white/[0.08] hover:text-white'
               }`}
             >

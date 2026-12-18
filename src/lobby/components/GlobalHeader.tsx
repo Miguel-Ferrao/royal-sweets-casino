@@ -79,8 +79,8 @@ export function GlobalHeader({
   const hasAnyBooster = xpBoostRem > 0 || coinBoostRem > 0;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#111622]/95 backdrop-blur-xl">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[60px] sm:gap-3 sm:px-6">
+    <header className="sticky top-0 z-40 border-b border-[#00E5FF]/15 bg-[#060913]/82 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[62px] sm:gap-3 sm:px-6">
         {/* Left: Brand + VIP/XP Progress */}
         <div className="flex min-w-0 items-center gap-3">
           <button
@@ -90,22 +90,22 @@ export function GlobalHeader({
               audioManager.play('click');
               onGoHome?.();
             }}
-            className="flex shrink-0 items-center gap-2.5 text-left transition hover:opacity-90"
+            className="group flex shrink-0 items-center gap-2.5 text-left transition hover:opacity-95"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E5B84B]/35 bg-[#161C2C] text-[#E5B84B] sm:h-9 sm:w-9">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[#00E5FF]/35 bg-gradient-to-br from-[#0D1730] to-[#060913] text-[#E5B84B] shadow-[0_0_16px_rgba(0,229,255,0.16)] transition group-hover:border-[#00E5FF]/60 sm:h-9 sm:w-9">
               <Crown className="h-4 w-4 sm:h-[18px] sm:w-[18px]" strokeWidth={2.2} />
             </div>
             <div className="hidden sm:block">
-              <div className="text-sm font-bold leading-none tracking-tight text-white">
-                ROYAL SWEETS
+              <div className="text-sm font-extrabold leading-none tracking-tight text-white">
+                ROYAL <span className="text-[#E5B84B]">SWEETS</span>
               </div>
-              <div className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.14em] text-[#8B95A5]">
-                VIP Social Casino
+              <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-[0.18em] text-[#00E5FF]/80">
+                Neo-Tech VIP
               </div>
             </div>
           </button>
 
-          {/* Desktop Level + VIP + XP Bar */}
+          {/* Desktop Level + VIP + Energetic Glowing XP Bar */}
           <button
             id="header-vip-progress-btn"
             type="button"
@@ -113,25 +113,25 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenVip?.();
             }}
-            className="hidden items-center gap-2.5 rounded-lg border border-white/[0.08] bg-[#161C2C] px-3 py-1.5 text-left transition hover:border-white/[0.16] lg:flex"
+            className="hidden items-center gap-2.5 rounded-xl border border-[#00E5FF]/18 bg-[#0B1224]/75 px-3 py-1.5 text-left backdrop-blur-md transition hover:border-[#00E5FF]/42 hover:bg-[#0F1A33]/85 lg:flex"
             title="Abrir Perfil & VIP"
           >
-            <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#E5B84B]/12 text-xs font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
+            <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#00E5FF]/40 bg-[#00E5FF]/12 text-xs font-extrabold text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.22)]">
               {level}
             </div>
-            <div className="w-36">
+            <div className="w-40">
               <div className="mb-1 flex items-center justify-between gap-1 text-[10px]">
-                <span className="font-semibold uppercase tracking-wider text-[#E5B84B]">
+                <span className="font-bold uppercase tracking-wider text-[#E5B84B]">
                   VIP {vip.name}
                 </span>
-                <span className="tabular font-medium text-[#8B95A5]">
+                <span className="tabular font-medium text-[#94A3B8]">
                   {xp}/{xpNeeded} XP
                 </span>
               </div>
-              <div className="h-1 overflow-hidden rounded-full bg-white/[0.08]">
+              <div className="neo-xp-track h-1.5 overflow-hidden rounded-full">
                 <div
-                  className="h-full rounded-full bg-[#E5B84B] transition-all duration-500"
-                  style={{ width: `${xpPct}%` }}
+                  className="neo-xp-fill h-full rounded-full transition-all duration-500"
+                  style={{ width: `${Math.max(4, xpPct)}%` }}
                 />
               </div>
             </div>
@@ -141,13 +141,13 @@ export function GlobalHeader({
           {hasAnyBooster && (
             <div className="hidden items-center gap-1.5 xl:flex">
               {xpBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-1 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/10 px-2 py-1 text-[11px] font-semibold text-[#E5B84B]">
+                <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.12)]">
                   <Zap className="h-3 w-3" />
                   XP 2× {formatShortTimer(xpBoostRem)}
                 </span>
               )}
               {coinBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1 text-[11px] font-semibold text-[#10B981]">
+                <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-semibold text-[#10B981]">
                   <Coins className="h-3 w-3" />
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
@@ -158,13 +158,13 @@ export function GlobalHeader({
 
         {/* Right: Dual-Currency Wallet + History + Audio */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {/* Unified Wallet Pill */}
-          <div className="flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#0B0E14] py-1 pl-2.5 pr-1 sm:gap-2 sm:pl-3">
+          {/* Unified Obsidian Glass Wallet Pill */}
+          <div className="flex items-center gap-1.5 rounded-xl border border-[#E5B84B]/22 bg-[#0A1020]/90 py-1 pl-2.5 pr-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:gap-2 sm:pl-3">
             <Coins className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
             <div className="pr-0.5">
               <div
                 id="header-balance-value"
-                className="tabular text-xs font-semibold leading-none text-white sm:text-sm"
+                className="tabular text-xs font-bold leading-none text-white sm:text-sm"
               >
                 {formatCoins(balance)}
               </div>
@@ -176,10 +176,10 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenRefill();
               }}
-              className={`tabular flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-semibold transition ${
+              className={`tabular flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold transition ${
                 refillStatus.canRefill
                   ? 'btn-vip-gold'
-                  : 'border border-white/[0.08] bg-[#161C2C] text-[#8B95A5] hover:text-white'
+                  : 'border border-white/[0.08] bg-white/[0.04] text-[#94A3B8] hover:border-[#00E5FF]/30 hover:text-white'
               }`}
               title={
                 refillStatus.canRefill
@@ -205,16 +205,16 @@ export function GlobalHeader({
             </button>
           </div>
 
-          {/* Diamonds Pill */}
+          {/* Electric Cyan Diamonds Pill */}
           <div
             id="header-diamonds-pill"
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#161C2C] px-2.5"
+            className="flex h-9 items-center gap-1.5 rounded-xl border border-[#00E5FF]/24 bg-[#0A1224]/85 px-2.5 shadow-[inset_0_1px_0_rgba(0,229,255,0.08)]"
             title="Diamantes"
           >
-            <Gem className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
+            <Gem className="h-3.5 w-3.5 shrink-0 text-[#00E5FF]" />
             <span
               id="header-diamonds-value"
-              className="tabular text-xs font-semibold text-white sm:text-sm"
+              className="tabular text-xs font-bold text-white sm:text-sm"
             >
               {diamonds}
             </span>
@@ -338,8 +338,8 @@ export function GlobalHeader({
         </div>
       </div>
 
-      {/* Compact Mobile VIP + XP + Active Booster Sub-Strip (< lg) */}
-      <div className="border-t border-white/[0.06] bg-[#0B0E14]/90 px-3 py-1.5 lg:hidden">
+      {/* Compact Mobile VIP + Energetic XP + Active Booster Sub-Strip (< lg) */}
+      <div className="border-t border-[#00E5FF]/12 bg-[#060913]/92 px-3 py-1.5 lg:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
@@ -349,16 +349,16 @@ export function GlobalHeader({
             }}
             className="flex min-w-0 flex-1 items-center gap-2 text-left"
           >
-            <span className="tabular rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B]">
+            <span className="tabular rounded-md border border-[#00E5FF]/35 bg-[#00E5FF]/12 px-1.5 py-0.5 text-[10px] font-bold text-[#00E5FF]">
               Nv.{level}
             </span>
-            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+            <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#E5B84B]">
               VIP {vip.name}
             </span>
-            <div className="h-1 flex-1 overflow-hidden rounded-full bg-white/[0.08]">
+            <div className="neo-xp-track h-1.5 flex-1 overflow-hidden rounded-full">
               <div
-                className="h-full rounded-full bg-[#E5B84B]"
-                style={{ width: `${xpPct}%` }}
+                className="neo-xp-fill h-full rounded-full"
+                style={{ width: `${Math.max(4, xpPct)}%` }}
               />
             </div>
           </button>
@@ -366,13 +366,13 @@ export function GlobalHeader({
           {hasAnyBooster && (
             <div className="flex shrink-0 items-center gap-1">
               {xpBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-0.5 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#E5B84B]">
+                <span className="tabular inline-flex items-center gap-0.5 rounded-md border border-[#00E5FF]/30 bg-[#00E5FF]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#00E5FF]">
                   <Zap className="h-2.5 w-2.5" />
                   {formatShortTimer(xpBoostRem)}
                 </span>
               )}
               {coinBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-0.5 rounded bg-[#10B981]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
+                <span className="tabular inline-flex items-center gap-0.5 rounded-md border border-[#10B981]/30 bg-[#10B981]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
               )}

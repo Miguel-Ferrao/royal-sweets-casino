@@ -103,7 +103,8 @@ export function LobbyView({
 
   const handleLaunch = (game: SlotGameMeta) => {
     if (game.status !== 'playable') return;
-    audioManager.unlockAndStartMusic();
+    const track = game.id === 'sugar-rush-1000' ? 'sugar-rush' : 'sweet-bonanza';
+    audioManager.enterSlotAudio(track);
     audioManager.play('click');
     onSelectGame(game);
   };
@@ -141,7 +142,7 @@ export function LobbyView({
   ];
 
   return (
-    <div className="min-h-screen bg-[#0B0E14] text-[#F8FAFC]">
+    <div className="neo-backdrop min-h-screen text-[#F8FAFC]">
       <GlobalHeader
         onOpenRefill={onOpenRefill}
         onOpenHistory={onOpenHistory}
@@ -149,10 +150,10 @@ export function LobbyView({
         onOpenVip={() => onChangeTab('vip')}
       />
 
-      {/* Minimalist VIP Navigation Strip */}
+      {/* Futuristic Luxury Glass Navigation Strip */}
       <nav
         aria-label="Navegação do Casino"
-        className="sticky top-[87px] z-30 border-b border-white/[0.08] bg-[#111622]/94 backdrop-blur-lg lg:top-[60px]"
+        className="sticky top-[87px] z-30 border-b border-white/[0.08] bg-[#060913]/78 backdrop-blur-xl lg:top-[62px]"
       >
         <div className="mx-auto grid max-w-7xl grid-cols-5 gap-1 px-2 py-2 sm:flex sm:items-center sm:gap-1.5 sm:px-6">
           {navItems.map((item) => {
@@ -167,19 +168,19 @@ export function LobbyView({
                   audioManager.play('click');
                   onChangeTab(item.id);
                 }}
-                className={`relative flex flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[10px] font-semibold transition sm:flex-row sm:gap-2 sm:px-3.5 sm:py-2 sm:text-xs ${
+                className={`relative flex flex-col items-center justify-center gap-1 rounded-xl px-1 py-1.5 text-[10px] font-semibold transition sm:flex-row sm:gap-2 sm:px-4 sm:py-2 sm:text-xs ${
                   active
-                    ? 'bg-[#161C2C] text-white ring-1 ring-[#E5B84B]/45'
-                    : 'text-[#8B95A5] hover:bg-white/[0.04] hover:text-white'
+                    ? 'border border-[#00E5FF]/40 bg-[#0D1730]/85 text-white shadow-[0_0_20px_rgba(0,229,255,0.14)]'
+                    : 'border border-transparent text-[#8B95A5] hover:border-white/[0.08] hover:bg-white/[0.03] hover:text-white'
                 }`}
               >
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${active ? 'text-[#E5B84B]' : 'text-[#8B95A5]'}`}
+                  className={`h-4 w-4 shrink-0 ${active ? 'text-[#00E5FF]' : 'text-[#8B95A5]'}`}
                 />
                 <span className="hidden sm:inline">{item.label}</span>
                 <span className="truncate sm:hidden">{item.shortLabel}</span>
                 {item.badge && item.badge > 0 ? (
-                  <span className="tabular absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E5B84B] px-1 text-[9px] font-bold text-[#0B0E14] sm:static">
+                  <span className="tabular absolute right-1 top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#E5B84B] px-1 text-[9px] font-bold text-[#060913] shadow-[0_0_10px_rgba(229,184,75,0.45)] sm:static">
                     {item.badge}
                   </span>
                 ) : null}
@@ -194,7 +195,7 @@ export function LobbyView({
         {missionToast && (
           <div
             id="lobby-mission-toast"
-            className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#10B981]/35 bg-[#161C2C] px-4 py-3"
+            className="neo-glass mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border-[#10B981]/40 px-4 py-3"
           >
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-[#10B981]" />
@@ -230,7 +231,7 @@ export function LobbyView({
         {/* TAB 1: SLOTS CATALOG */}
         {activeTab === 'slots' && (
           <div className="space-y-7">
-            {/* Compact VIP Retention Strip */}
+            {/* Neo-Tech VIP Retention Strip */}
             <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
               <button
                 type="button"
@@ -238,11 +239,11 @@ export function LobbyView({
                   audioManager.play('click');
                   onChangeTab('missions');
                 }}
-                className="vip-card group flex items-center justify-between gap-3 rounded-xl p-4 text-left transition hover:border-white/[0.16]"
+                className="neo-glass group flex items-center justify-between gap-3 rounded-2xl p-4 text-left transition hover:border-[#00E5FF]/35 hover:shadow-[0_12px_32px_rgba(0,229,255,0.08)]"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                    <Target className="h-3.5 w-3.5 text-[#E5B84B]" />
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#00E5FF]/85">
+                    <Target className="h-3.5 w-3.5 text-[#00E5FF]" />
                     <span>Missões Diárias</span>
                   </div>
                   <div className="tabular mt-1 text-base font-bold text-white">
@@ -254,7 +255,7 @@ export function LobbyView({
                       : 'Completa as 3 para abrir o Baú Diário'}
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#8B95A5] transition group-hover:translate-x-0.5 group-hover:text-white" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#8B95A5] transition group-hover:translate-x-0.5 group-hover:text-[#00E5FF]" />
               </button>
 
               <button
@@ -263,24 +264,24 @@ export function LobbyView({
                   audioManager.play('click');
                   onChangeTab('tour');
                 }}
-                className="vip-card group flex items-center justify-between gap-3 rounded-xl p-4 text-left transition hover:border-white/[0.16]"
+                className="neo-glass group flex items-center justify-between gap-3 rounded-2xl p-4 text-left transition hover:border-[#8B5CF6]/40 hover:shadow-[0_12px_32px_rgba(139,92,246,0.09)]"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                    <Map className="h-3.5 w-3.5 text-[#E5B84B]" />
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#A78BFA]">
+                    <Map className="h-3.5 w-3.5 text-[#8B5CF6]" />
                     <span>Slot Tour • Temporada {tourSeason}</span>
                   </div>
                   <div className="tabular mt-1 text-base font-bold text-white">
                     {tourPct}% completo
                   </div>
-                  <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+                  <div className="neo-xp-track mt-2 h-1.5 overflow-hidden rounded-full">
                     <div
-                      className="h-full rounded-full bg-[#E5B84B]"
-                      style={{ width: `${tourPct}%` }}
+                      className="neo-xp-fill h-full rounded-full"
+                      style={{ width: `${Math.max(4, tourPct)}%` }}
                     />
                   </div>
                 </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-[#8B95A5] transition group-hover:translate-x-0.5 group-hover:text-white" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-[#8B95A5] transition group-hover:translate-x-0.5 group-hover:text-[#A78BFA]" />
               </button>
 
               <button
@@ -289,10 +290,10 @@ export function LobbyView({
                   audioManager.play('click');
                   onChangeTab('wheel');
                 }}
-                className="vip-card group flex items-center justify-between gap-3 rounded-xl p-4 text-left transition hover:border-[#E5B84B]/35"
+                className="neo-glass group flex items-center justify-between gap-3 rounded-2xl p-4 text-left transition hover:border-[#E5B84B]/42 hover:shadow-[0_12px_32px_rgba(229,184,75,0.09)]"
               >
                 <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
+                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E5B84B]">
                     <Gift className="h-3.5 w-3.5 text-[#E5B84B]" />
                     <span>Roda & Streak Diário</span>
                   </div>
@@ -308,8 +309,8 @@ export function LobbyView({
                 <span
                   className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
                     wheelBadge > 0
-                      ? 'bg-[#E5B84B]/15 text-[#E5B84B] ring-1 ring-[#E5B84B]/35'
-                      : 'bg-white/[0.05] text-[#CBD5E1]'
+                      ? 'bg-[#E5B84B]/15 text-[#E5B84B] ring-1 ring-[#E5B84B]/40'
+                      : 'border border-white/[0.08] bg-white/[0.04] text-[#CBD5E1]'
                   }`}
                 >
                   Abrir
@@ -317,21 +318,22 @@ export function LobbyView({
               </button>
             </section>
 
-            {/* Editorial Featured Slot Hero */}
-            <section className="vip-card overflow-hidden rounded-2xl">
+            {/* Futuristic Luxury Editorial Featured Slot Hero */}
+            <section className="neo-glass-cyan relative overflow-hidden rounded-2xl">
+              <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00E5FF]/65 to-transparent" />
               <div className="grid items-stretch lg:grid-cols-12">
-                <div className="relative min-h-[220px] overflow-hidden bg-[#0B0E14] lg:col-span-7 lg:min-h-[340px]">
+                <div className="relative min-h-[220px] overflow-hidden bg-[#060913] lg:col-span-7 lg:min-h-[340px]">
                   <img
                     src={featured.thumbnail}
                     alt={featured.title}
                     className="h-full w-full object-cover transition duration-700 hover:scale-[1.03]"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#161C2C] via-[#161C2C]/20 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-[#161C2C]/35 lg:to-[#161C2C]" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#090E1C] via-[#090E1C]/20 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-[#090E1C]/35 lg:to-[#090E1C]" />
                   <div className="absolute left-4 top-4 flex items-center gap-2">
-                    <span className="rounded-md border border-[#E5B84B]/40 bg-[#0B0E14]/85 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-widest text-[#E5B84B] backdrop-blur">
+                    <span className="rounded-lg border border-[#E5B84B]/45 bg-[#060913]/82 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-[#E5B84B] backdrop-blur-md">
                       Destaque
                     </span>
-                    <span className="rounded-md border border-white/[0.1] bg-[#0B0E14]/80 px-2.5 py-1 text-[10px] font-medium text-[#CBD5E1] backdrop-blur">
+                    <span className="rounded-lg border border-[#00E5FF]/30 bg-[#060913]/78 px-2.5 py-1 text-[10px] font-semibold text-[#00E5FF] backdrop-blur-md">
                       {featured.gridLabel}
                     </span>
                   </div>
@@ -340,7 +342,7 @@ export function LobbyView({
                 <div className="flex flex-col justify-between p-5 sm:p-7 lg:col-span-5">
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5B84B]">
+                      <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#00E5FF]">
                         {featured.provider}
                       </span>
                       <button
@@ -352,7 +354,7 @@ export function LobbyView({
                         className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${
                           favoriteGameIds.includes(featured.id)
                             ? 'border-[#E5B84B]/45 bg-[#E5B84B]/12 text-[#E5B84B]'
-                            : 'border-white/[0.08] bg-white/[0.03] text-[#8B95A5] hover:text-white'
+                            : 'border-white/[0.1] bg-white/[0.03] text-[#8B95A5] hover:border-[#00E5FF]/35 hover:text-white'
                         }`}
                         aria-label="Alternar Favorito"
                       >
@@ -364,25 +366,25 @@ export function LobbyView({
                       </button>
                     </div>
 
-                    <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">
+                    <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
                       {featured.title}
                     </h1>
-                    <p className="mt-2 text-sm leading-relaxed text-[#8B95A5]">
+                    <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
                       Grelha 7×7 Cluster Pays em WebGL com células multiplicadoras que
                       duplicam até <span className="font-semibold text-white">1.024×</span>,
                       Rodadas Grátis fixas e Super Bónus com as 49 células pré-marcadas.
                     </p>
 
                     <div className="mt-5 grid grid-cols-3 gap-2">
-                      <div className="rounded-lg border border-white/[0.07] bg-[#111622] px-3 py-2.5">
+                      <div className="rounded-xl border border-[#00E5FF]/16 bg-[#060913]/75 px-3 py-2.5">
                         <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                           RTP
                         </div>
-                        <div className="tabular mt-0.5 text-sm font-bold text-white">
+                        <div className="tabular mt-0.5 text-sm font-bold text-[#00E5FF]">
                           {featured.rtp.toFixed(2)}%
                         </div>
                       </div>
-                      <div className="rounded-lg border border-white/[0.07] bg-[#111622] px-3 py-2.5">
+                      <div className="rounded-xl border border-[#E5B84B]/22 bg-[#060913]/75 px-3 py-2.5">
                         <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                           Prémio Máx.
                         </div>
@@ -390,7 +392,7 @@ export function LobbyView({
                           {featured.maxWinMultiplier.toLocaleString('pt-PT')}×
                         </div>
                       </div>
-                      <div className="rounded-lg border border-white/[0.07] bg-[#111622] px-3 py-2.5">
+                      <div className="rounded-xl border border-white/[0.08] bg-[#060913]/75 px-3 py-2.5">
                         <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                           Volatilidade
                         </div>
@@ -415,7 +417,7 @@ export function LobbyView({
                       id="hero-play-sweet-bonanza-btn"
                       type="button"
                       onClick={() => handleLaunch(CASINO_GAMES[0])}
-                      className="btn-ghost-dark rounded-xl px-4 py-3 text-xs font-semibold"
+                      className="btn-vip-surface rounded-xl px-4 py-3 text-xs font-semibold"
                     >
                       Sweet Bonanza
                     </button>
@@ -424,7 +426,7 @@ export function LobbyView({
               </div>
             </section>
 
-            {/* Editorial Streaming Slot Catalog */}
+            {/* Futuristic Luxury Slot Catalog */}
             <section>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -433,18 +435,18 @@ export function LobbyView({
                   </h2>
                   <p className="tabular mt-0.5 text-xs text-[#8B95A5]">
                     {totalSpins} rodadas • Maior prémio:{' '}
-                    <span className="font-semibold text-white">{formatCoins(biggestWin)}</span>
+                    <span className="font-semibold text-[#E5B84B]">{formatCoins(biggestWin)}</span>
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111622] p-1">
+                <div className="flex items-center gap-1 rounded-xl border border-white/[0.09] bg-[#0A1020]/85 p-1 backdrop-blur-md">
                   <button
                     id="filter-slots-all"
                     type="button"
                     onClick={() => setSlotFilter('all')}
-                    className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
+                    className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
                       slotFilter === 'all'
-                        ? 'bg-[#161C2C] text-white ring-1 ring-white/[0.12]'
+                        ? 'border border-[#00E5FF]/35 bg-[#0D1730] text-white'
                         : 'text-[#8B95A5] hover:text-white'
                     }`}
                   >
@@ -454,9 +456,9 @@ export function LobbyView({
                     id="filter-slots-favorites"
                     type="button"
                     onClick={() => setSlotFilter('favorites')}
-                    className={`flex items-center gap-1 rounded-md px-3 py-1 text-xs font-semibold transition ${
+                    className={`flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-semibold transition ${
                       slotFilter === 'favorites'
-                        ? 'bg-[#161C2C] text-[#E5B84B] ring-1 ring-[#E5B84B]/35'
+                        ? 'border border-[#E5B84B]/40 bg-[#1B1710] text-[#E5B84B]'
                         : 'text-[#8B95A5] hover:text-white'
                     }`}
                   >
@@ -467,7 +469,7 @@ export function LobbyView({
               </div>
 
               {visibleGames.length === 0 ? (
-                <div className="vip-card rounded-2xl p-10 text-center">
+                <div className="neo-glass rounded-2xl p-10 text-center">
                   <Heart className="mx-auto h-7 w-7 text-[#8B95A5]" />
                   <p className="mt-2 text-sm text-[#8B95A5]">
                     Ainda não tens jogos nos favoritos.
@@ -481,22 +483,22 @@ export function LobbyView({
                     return (
                       <article
                         key={game.id}
-                        className={`group flex flex-col overflow-hidden rounded-xl border bg-[#161C2C] transition duration-200 ${
+                        className={`group flex flex-col overflow-hidden rounded-2xl ${
                           isPlayable
-                            ? 'border-white/[0.08] hover:-translate-y-1 hover:border-[#E5B84B]/45 hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
-                            : 'border-white/[0.06] opacity-75'
+                            ? 'neo-slot-card'
+                            : 'neo-glass opacity-70'
                         }`}
                       >
-                        <div className="relative aspect-[16/10] overflow-hidden bg-[#0B0E14]">
+                        <div className="relative aspect-[16/10] overflow-hidden bg-[#060913]">
                           <img
                             src={game.thumbnail}
                             alt={game.title}
                             className={`h-full w-full object-cover transition duration-500 ${
-                              isPlayable ? 'group-hover:scale-[1.04]' : 'grayscale-[45%]'
+                              isPlayable ? 'group-hover:scale-[1.05]' : 'grayscale-[45%]'
                             }`}
                           />
-                          {/* Subtle dark scrim ONLY at base */}
-                          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#0B0E14]/90 via-[#0B0E14]/35 to-transparent" />
+                          {/* Clean obsidian bottom scrim */}
+                          <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-[#060913]/95 via-[#060913]/40 to-transparent" />
 
                           {/* Top-right Minimalist Favorite Toggle */}
                           <button
@@ -508,8 +510,8 @@ export function LobbyView({
                             }}
                             className={`absolute right-2.5 top-2.5 flex h-7 w-7 items-center justify-center rounded-lg border backdrop-blur-md transition ${
                               isFav
-                                ? 'border-[#E5B84B]/50 bg-[#0B0E14]/80 text-[#E5B84B]'
-                                : 'border-white/[0.12] bg-[#0B0E14]/60 text-[#CBD5E1] opacity-80 hover:opacity-100'
+                                ? 'border-[#E5B84B]/55 bg-[#060913]/80 text-[#E5B84B]'
+                                : 'border-white/[0.14] bg-[#060913]/65 text-[#CBD5E1] opacity-85 hover:border-[#00E5FF]/40 hover:opacity-100'
                             }`}
                             aria-label={`Favorito ${game.title}`}
                           >
@@ -517,7 +519,7 @@ export function LobbyView({
                           </button>
 
                           {!isPlayable && (
-                            <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#0B0E14]/80 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5] backdrop-blur">
+                            <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-md border border-white/[0.12] bg-[#060913]/82 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8] backdrop-blur">
                               <Lock className="h-2.5 w-2.5" />
                               Em Breve
                             </span>
@@ -528,7 +530,7 @@ export function LobbyView({
                             <span className="text-[#CBD5E1]">
                               Vol. {VOLATILITY_LABELS[game.volatility]}
                             </span>
-                            <span className="tabular font-semibold text-[#E5B84B]">
+                            <span className="tabular font-semibold text-[#00E5FF]">
                               RTP {game.rtp.toFixed(2)}%
                             </span>
                           </div>
@@ -538,11 +540,11 @@ export function LobbyView({
                           <div>
                             <div className="flex items-center justify-between gap-2">
                               <h3 className="text-sm font-bold text-white">{game.title}</h3>
-                              <span className="tabular text-[11px] font-semibold text-[#8B95A5]">
+                              <span className="tabular rounded-md border border-[#E5B84B]/25 bg-[#E5B84B]/10 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B]">
                                 {game.maxWinMultiplier.toLocaleString('pt-PT')}×
                               </span>
                             </div>
-                            <p className="mt-1 text-xs leading-relaxed text-[#8B95A5]">
+                            <p className="mt-1.5 text-xs leading-relaxed text-[#8B95A5]">
                               {game.subtitle}
                             </p>
                           </div>
@@ -553,7 +555,7 @@ export function LobbyView({
                                 id={`lobby-card-play-${game.id}`}
                                 type="button"
                                 onClick={() => handleLaunch(game)}
-                                className="btn-primary-emerald flex w-full items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold"
+                                className="btn-primary-emerald flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold"
                               >
                                 <Play className="h-3.5 w-3.5 fill-current" />
                                 <span>Jogar</span>
@@ -562,7 +564,7 @@ export function LobbyView({
                               <button
                                 type="button"
                                 disabled
-                                className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] py-2.5 text-xs font-medium text-[#8B95A5]"
+                                className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl border border-white/[0.06] bg-white/[0.02] py-2.5 text-xs font-medium text-[#8B95A5]"
                               >
                                 <Lock className="h-3 w-3" />
                                 <span>Em Desenvolvimento</span>

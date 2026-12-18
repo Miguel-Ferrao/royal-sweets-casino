@@ -79,13 +79,14 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050C]/80 p-4 backdrop-blur-md"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.1] bg-[#161C2C] shadow-2xl"
+        className="glass-panel relative w-full max-w-md overflow-hidden rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00E5FF]/60 to-transparent" />
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-2">
             <Gift className="h-4 w-4 text-[#E5B84B]" />
@@ -102,7 +103,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
         </div>
 
         <div className="space-y-4 p-5">
-          <div className="rounded-xl border border-white/[0.08] bg-[#111622] p-5 text-center">
+          <div className="rounded-xl border border-[#00E5FF]/16 bg-[#060913]/80 p-5 text-center">
             <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
               <Coins className="h-5 w-5" />
             </div>

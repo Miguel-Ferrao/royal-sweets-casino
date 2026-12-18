@@ -7,11 +7,15 @@
 
 :root {
   color-scheme: dark;
-  --bg-base: #0B0E14;
-  --bg-elevated: #111622;
-  --bg-card: #161C2C;
-  --border-subtle: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
+  --bg-base: #060913;
+  --bg-elevated: #0B1120;
+  --bg-card: rgba(13, 19, 36, 0.74);
+  --border-subtle: rgba(148, 163, 184, 0.12);
+  --border-cyan: rgba(0, 229, 255, 0.24);
+  --border-violet: rgba(139, 92, 246, 0.24);
+  --border-gold: rgba(229, 184, 75, 0.34);
+  --accent-cyan: #00E5FF;
+  --accent-violet: #8B5CF6;
   --accent-gold: #E5B84B;
   --accent-emerald: #10B981;
   --text-primary: #F8FAFC;
@@ -51,23 +55,39 @@ body {
 }
 
 /* ============================================================================
-   VIP DARK CASINO BUTTON & SURFACE SYSTEM (Stake-inspired clean precision)
+   FUTURISTIC LUXURY / NEO-TECH CASINO DESIGN SYSTEM
+   Deep Obsidian (#060913), Frosted Glassmorphism, Thin 1px Luminous Borders
+   Electric Cyan (#00E5FF) • Subtle Violet (#8B5CF6) • Metallic Gold (#E5B84B)
    ============================================================================ */
 
-/* Primary Action ONLY (Spin / Play Now) — Clean Emerald #10B981 */
+/* Ambient Obsidian Backdrop with subtle radial Cyan & Violet lighting */
+.neo-backdrop {
+  background-color: #060913;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 14% -6%, rgba(0, 229, 255, 0.085), transparent 62%),
+    radial-gradient(ellipse 58% 44% at 88% 2%, rgba(139, 92, 246, 0.09), transparent 64%),
+    radial-gradient(ellipse 50% 36% at 50% 104%, rgba(229, 184, 75, 0.045), transparent 65%);
+  background-attachment: fixed;
+}
+
+/* Primary Action ONLY (Spin / Play Now) — Precision Emerald #10B981 */
 .btn-primary-emerald,
 .btn-candy-spin {
-  background-color: #10B981;
-  color: #04150E;
-  border: 1px solid rgba(52, 211, 153, 0.45);
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.24);
-  transition: background-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+  background: linear-gradient(180deg, #14C88B 0%, #0EA674 100%);
+  color: #03150E;
+  border: 1px solid rgba(52, 211, 153, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.25),
+    0 4px 18px rgba(16, 185, 129, 0.28);
+  transition: filter 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
 }
 
 .btn-primary-emerald:hover:not(:disabled),
 .btn-candy-spin:hover:not(:disabled) {
-  background-color: #14C88B;
-  box-shadow: 0 6px 20px rgba(16, 185, 129, 0.34);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 6px 24px rgba(16, 185, 129, 0.42);
   transform: translateY(-1px);
 }
 
@@ -76,20 +96,24 @@ body {
   transform: translateY(1px) scale(0.985);
 }
 
-/* VIP / Reward / Super Bonus Action — Subtle Brushed Gold #E5B84B */
+/* VIP / Reward / Super Bonus Action — Brushed Metallic Gold #E5B84B */
 .btn-vip-gold,
 .btn-candy-gold {
-  background-color: #E5B84B;
-  color: #0B0E14;
-  border: 1px solid rgba(245, 215, 127, 0.45);
-  box-shadow: 0 4px 14px rgba(229, 184, 75, 0.18);
-  transition: background-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+  background: linear-gradient(180deg, #F0CA68 0%, #D9A735 100%);
+  color: #060913;
+  border: 1px solid rgba(250, 224, 145, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 4px 16px rgba(229, 184, 75, 0.22);
+  transition: filter 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
 }
 
 .btn-vip-gold:hover:not(:disabled),
 .btn-candy-gold:hover:not(:disabled) {
-  background-color: #EFC660;
-  box-shadow: 0 6px 18px rgba(229, 184, 75, 0.28);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 6px 22px rgba(229, 184, 75, 0.34);
   transform: translateY(-1px);
 }
 
@@ -98,20 +122,27 @@ body {
   transform: translateY(1px) scale(0.985);
 }
 
-/* Secondary Elevated Action (Standard Bonus Buy, Secondary CTAs) — Clean Dark Slate */
+/* Secondary Elevated Action — Frosted Obsidian Slate with luminous edge */
 .btn-vip-surface,
 .btn-candy-rose {
-  background-color: #161C2C;
+  background-color: rgba(14, 21, 38, 0.82);
   color: #F8FAFC;
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
-  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 4px 14px rgba(0, 0, 0, 0.32);
+  transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
 }
 
 .btn-vip-surface:hover:not(:disabled),
 .btn-candy-rose:hover:not(:disabled) {
-  background-color: #1D2539;
-  border-color: rgba(229, 184, 75, 0.35);
+  background-color: rgba(20, 30, 52, 0.92);
+  border-color: rgba(0, 229, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 6px 20px rgba(0, 229, 255, 0.12);
   transform: translateY(-1px);
 }
 
@@ -120,51 +151,139 @@ body {
   transform: translateY(1px) scale(0.985);
 }
 
-/* Minimalist Ghost/Glass Control (Turbo, Auto, Info, Audio, History) */
+/* Minimalist Ghost/Glass Control */
 .btn-ghost-dark {
-  background-color: rgba(255, 255, 255, 0.04);
+  background-color: rgba(255, 255, 255, 0.035);
   color: #CBD5E1;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
 }
 
 .btn-ghost-dark:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.15);
+  background-color: rgba(0, 229, 255, 0.08);
+  border-color: rgba(0, 229, 255, 0.30);
   color: #FFFFFF;
 }
 
+/* Frosted Neo-Tech Glass Surface (Cards, Panels, Modals) */
+.neo-glass,
 .vip-card {
-  background-color: #161C2C;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: linear-gradient(
+    180deg,
+    rgba(15, 22, 41, 0.78) 0%,
+    rgba(9, 14, 28, 0.84) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 32px rgba(0, 0, 0, 0.36);
+}
+
+.neo-glass-cyan {
+  background: linear-gradient(
+    180deg,
+    rgba(13, 22, 42, 0.82) 0%,
+    rgba(8, 13, 27, 0.88) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(0, 229, 255, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 229, 255, 0.12),
+    0 12px 36px rgba(0, 0, 0, 0.42);
 }
 
 .glass-panel {
-  background-color: rgba(17, 22, 34, 0.96);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(13, 20, 38, 0.92) 0%,
+    rgba(7, 11, 23, 0.96) 100%
+  );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(0, 229, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 24px 56px rgba(0, 0, 0, 0.65);
 }
 
 .candy-hud-bar,
 .vip-hud-bar {
-  background-color: rgba(17, 22, 34, 0.97);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.42);
+  background-color: rgba(6, 9, 19, 0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid rgba(0, 229, 255, 0.14);
+  box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.48);
+}
+
+/* Fluid Energetic XP Progress Bar */
+@keyframes neo-xp-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+.neo-xp-track {
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.neo-xp-fill {
+  background: linear-gradient(
+    90deg,
+    #00E5FF 0%,
+    #8B5CF6 48%,
+    #E5B84B 82%,
+    #00E5FF 100%
+  );
+  background-size: 200% 100%;
+  animation: neo-xp-shimmer 4.5s linear infinite;
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+}
+
+/* Futuristic Luxury Slot Card Hover */
+.neo-slot-card {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 22, 41, 0.82) 0%,
+    rgba(9, 13, 26, 0.90) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 28px rgba(0, 0, 0, 0.34);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
+}
+
+.neo-slot-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(0, 229, 255, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(0, 229, 255, 0.16),
+    0 16px 40px rgba(0, 0, 0, 0.52),
+    0 0 24px rgba(0, 229, 255, 0.10);
 }
 
 .text-stroke-gold {
-  text-shadow: 0 2px 14px rgba(229, 184, 75, 0.35);
+  text-shadow: 0 2px 16px rgba(229, 184, 75, 0.42);
+}
+
+.text-stroke-cyan {
+  text-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
 }
 
 .text-stroke-dark {
   text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
 }
 
-/* Subtle dark scrollbars */
+/* Subtle Obsidian Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -173,9 +292,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(0, 229, 255, 0.18);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(0, 229, 255, 0.34);
 }

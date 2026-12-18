@@ -119,21 +119,47 @@ export function xpRequiredForLevel(level: number): number {
 }
 
 /**
- * Progressive maximum bet unlocked by player level.
+ * SpinArena-style progressive maximum bet unlocked by player level across ALL slots:
+ * - Level 1–4:   1.000
+ * - Level 5–9:   2.500
+ * - Level 10–14: 10.000
+ * - Level 15–19: 25.000
+ * - Level 20–29: 50.000
+ * - Level 30–39: 100.000
+ * - Level 40–49: 250.000
+ * - Level 50+:   500.000
  */
 export function maxBetForLevel(level: number): number {
-  if (level >= 15) return 2_500;
-  if (level >= 10) return 1_000;
-  if (level >= 6) return 500;
-  if (level >= 4) return 300;
-  if (level >= 2) return 200;
-  return 100;
+  if (level >= 50) return 500_000;
+  if (level >= 40) return 250_000;
+  if (level >= 30) return 100_000;
+  if (level >= 20) return 50_000;
+  if (level >= 15) return 25_000;
+  if (level >= 10) return 10_000;
+  if (level >= 5) return 2_500;
+  return 1_000;
+}
+
+export function nextBetTierInfo(level: number): { unlockLevel: number; maxBet: number } | null {
+  const tiers = [
+    { unlockLevel: 5, maxBet: 2_500 },
+    { unlockLevel: 10, maxBet: 10_000 },
+    { unlockLevel: 15, maxBet: 25_000 },
+    { unlockLevel: 20, maxBet: 50_000 },
+    { unlockLevel: 30, maxBet: 100_000 },
+    { unlockLevel: 40, maxBet: 250_000 },
+    { unlockLevel: 50, maxBet: 500_000 },
+  ];
+  for (const t of tiers) {
+    if (level < t.unlockLevel) return t;
+  }
+  return null;
 }
 
 export function levelUpCoinRewardBase(level: number): number {
-  return Math.min(35_000, 400 + level * 220);
+  return Math.min(120_000, 600 + level * 420);
 }
 
 export function levelUpDiamondRewardBase(level: number): number {
-  return Math.min(40, 5 + Math.floor(level * 1.4));
+  return Math.min(50, 5 + Math.floor(level * 1.5));
 }

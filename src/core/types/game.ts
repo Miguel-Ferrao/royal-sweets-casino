@@ -55,6 +55,33 @@ export interface SlotViewProps {
 }
 
 /**
+ * Global SpinArena-style bet ladder shared across all current & future slots.
+ * Unlocked progressively by player level via `maxBetForLevel(level)`.
+ */
+export const GLOBAL_BET_STEPS: number[] = [
+  2,
+  5,
+  10,
+  20,
+  40,
+  60,
+  100,
+  200,
+  500,
+  1_000,
+  2_500,
+  5_000,
+  7_500,
+  10_000,
+  15_000,
+  25_000,
+  50_000,
+  100_000,
+  250_000,
+  500_000,
+];
+
+/**
  * Shared modular slot catalog.
  * Live WebGL slots: Sweet Bonanza 2500 & Sugar Rush 1000.
  */
@@ -69,8 +96,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 2500,
-    betSteps: [2, 5, 10, 20, 40, 60, 100, 200, 300, 500, 1000, 2500],
+    maxBet: 500_000,
+    betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['WebGL PixiJS', 'Compra de Bónus', 'Bombas 2500×'],
     accentColor: '#f43f5e',
@@ -86,8 +113,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 2500,
-    betSteps: [2, 5, 10, 20, 40, 60, 100, 200, 300, 500, 1000, 2500],
+    maxBet: 500_000,
+    betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['7×7 Cluster', 'Spots 1024×', 'Super 500×'],
     accentColor: '#ec4899',
@@ -103,8 +130,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: 2,
-    maxBet: 1000,
-    betSteps: [2, 5, 10, 20, 50, 100, 250, 500, 1000],
+    maxBet: 500_000,
+    betSteps: GLOBAL_BET_STEPS,
     status: 'coming_soon',
     tags: ['Megaways', 'Wild 40×'],
     accentColor: '#f59e0b',
@@ -120,8 +147,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 15000,
     volatility: 'high',
     minBet: 5,
-    maxBet: 1000,
-    betSteps: [5, 10, 25, 50, 100, 250, 500, 1000],
+    maxBet: 500_000,
+    betSteps: GLOBAL_BET_STEPS.filter((v) => v >= 5),
     status: 'coming_soon',
     tags: ['Hold & Spin', 'Jackpot'],
     accentColor: '#ec4899',

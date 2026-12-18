@@ -106,6 +106,8 @@ export class PixiStage {
   private stageH = 720;
   private safeTopInset = 52;
   private safeBottomInset = 92;
+  private safeLeftInset = 0;
+  private safeRightInset = 0;
   private winBayW = 240;
   private winBayH = 38;
   private cabinetWidth = 600;
@@ -202,15 +204,30 @@ export class PixiStage {
   }
 
   /**
-   * Called by SugarRushView whenever header or bottom HUD heights change
-   * (including when Free Spins hides the mobile Bonus Buy bar).
+   * Called by SugarRushView whenever header, bottom HUD, or Mobile Landscape right-dock dimensions change.
    */
-  public setSafeInsets(topPx: number, bottomPx: number): void {
+  public setSafeInsets(
+    topPx: number,
+    bottomPx: number,
+    leftPx = 0,
+    rightPx = 0
+  ): void {
     const nextTop = Math.max(0, Math.round(topPx));
     const nextBottom = Math.max(0, Math.round(bottomPx));
-    if (nextTop === this.safeTopInset && nextBottom === this.safeBottomInset) return;
+    const nextLeft = Math.max(0, Math.round(leftPx));
+    const nextRight = Math.max(0, Math.round(rightPx));
+    if (
+      nextTop === this.safeTopInset &&
+      nextBottom === this.safeBottomInset &&
+      nextLeft === this.safeLeftInset &&
+      nextRight === this.safeRightInset
+    ) {
+      return;
+    }
     this.safeTopInset = nextTop;
     this.safeBottomInset = nextBottom;
+    this.safeLeftInset = nextLeft;
+    this.safeRightInset = nextRight;
     this.handleResize();
   }
 
@@ -400,10 +417,11 @@ export class PixiStage {
     if (!this.app || !this.spotsLayer || !this.gridRenderer || !this.effectsLayer) return;
 
     const w = Math.max(320, this.app.renderer.width);
-    const h = Math.max(320, this.app.renderer.height);
+    const h = Math.max(260, this.app.renderer.height);
     this.stageW = w;
     this.stageH = h;
-    const isNarrow = w < 640;
+    const isMobilePortrait = w < 640 && h >= w;
+    const isMobileLandscape = w > h && h <= 520;
 
     // Cover-fit ultra-vibrant sunlit Candyland across the ENTIRE full-screen viewport
     if (this.bgSprite) {
@@ -417,20 +435,22 @@ export class PixiStage {
     this.drawMoodOverlay(w, h);
     this.effectsLayer.setStageSize(w, h);
 
-    // Clear playable zone strictly between top header and bottom glassmorphic HUD
+    // Clear playable zone strictly inside safe HUD insets (top/bottom in portrait/desktop, left/right in mobile landscape)
+    const playLeft = this.safeLeftInset;
+    const playW = Math.max(240, w - this.safeLeftInset - this.safeRightInset);
     const playTop = this.safeTopInset;
-    const playBottom = Math.max(playTop + 260, h - this.safeBottomInset);
+    const playBottom = Math.max(playTop + 220, h - this.safeBottomInset);
     const playH = playBottom - playTop;
 
-    if (isNarrow) {
+    if (isMobilePortrait) {
       this.layoutMobileEdgeToEdge(w, playTop, playH);
     } else {
-      this.layoutDesktopCabinet(w, playTop, playH);
+      this.layoutDesktopCabinet(playLeft, playW, playTop, playH, isMobileLandscape);
     }
   }
 
   /**
-   * MOBILE EDGE-TO-EDGE LAYOUT (< 640px):
+   * MOBILE EDGE-TO-EDGE LAYOUT (< 640px portrait):
    * Ultra-slim 10px sculpted 3D side bezel (~94% screen width for huge 7x7 candies!)
    * + compact sliced 3D dripping icing & "Sugar Rush 1000" canopy on top
    * + integrated mechanical base Win Display right underneath row 6.
@@ -482,7 +502,6 @@ export class PixiStage {
     this.mobileFrameGfx.clear();
     const totalBoxY = boardY - 9;
 
-    // Outer metallic gold 3D bevel shell (hollowed via drawing side/top/bottom rails around window)
     // Top bar
     this.mobileFrameGfx
       .roundRect(frameX, totalBoxY, frameW, 10, 6)
@@ -534,7 +553,6 @@ export class PixiStage {
       const texH = this.mobileCanopySprite.texture.height || 223;
       const scale = Math.min((frameW * 0.72) / texW, (canopyTargetH * 1.12) / texH);
       this.mobileCanopySprite.scale.set(scale);
-      // Anchor is (0.5, 1) so bottom of canopy meets top golden rim smoothly!
       this.mobileCanopySprite.position.set(w * 0.5, boardY + 1);
     }
 
@@ -554,10 +572,17 @@ export class PixiStage {
   }
 
   /**
-   * DESKTOP FULL PHYSICAL 3D CABINET LAYOUT (>= 640px):
-   * Full high-res 3D Candy Dispenser PNG framing the 7x7 frosted cream board.
+   * DESKTOP & MOBILE LANDSCAPE FULL PHYSICAL 3D CABINET LAYOUT:
+   * Full high-res 3D Candy Dispenser PNG framing the 7x7 frosted cream board,
+   * centered cleanly inside the available safe play zone (80–85% width x ~100% height in Mobile Landscape).
    */
-  private layoutDesktopCabinet(w: number, playTop: number, playH: number): void {
+  private layoutDesktopCabinet(
+    playLeft: number,
+    playW: number,
+    playTop: number,
+    playH: number,
+    isMobileLandscape: boolean
+  ): void {
     if (!this.spotsLayer || !this.gridRenderer) return;
 
     if (this.cabinetSprite) this.cabinetSprite.visible = true;
@@ -566,12 +591,12 @@ export class PixiStage {
 
     const cabAspect =
       SUGAR_RUSH_CABINET_METRICS.width / SUGAR_RUSH_CABINET_METRICS.height;
-    const padX = w >= 1280 ? 196 : 24;
-    const padTop = 6;
-    const padBottom = 6;
+    const padX = isMobileLandscape ? 8 : this.stageW >= 1280 ? 196 : 24;
+    const padTop = isMobileLandscape ? 4 : 6;
+    const padBottom = isMobileLandscape ? 4 : 6;
 
-    const maxCabW = Math.max(300, w - padX * 2);
-    const maxCabH = Math.max(300, playH - padTop - padBottom);
+    const maxCabW = Math.max(240, playW - padX * 2);
+    const maxCabH = Math.max(220, playH - padTop - padBottom);
 
     let cabH = maxCabH;
     let cabW = cabH * cabAspect;
@@ -580,7 +605,7 @@ export class PixiStage {
       cabH = cabW / cabAspect;
     }
 
-    const cabX = Math.round((w - cabW) * 0.5);
+    const cabX = Math.round(playLeft + (playW - cabW) * 0.5);
     const cabY = Math.round(playTop + padTop + (maxCabH - cabH) * 0.5);
     this.cabinetWidth = cabW;
 
@@ -615,8 +640,8 @@ export class PixiStage {
     const bayM = SUGAR_RUSH_CABINET_METRICS.winBay;
     const bayX = cabX + (bayM.x + bayM.w * 0.5) * cabW;
     const bayY = cabY + (bayM.y + bayM.h * 0.5) * cabH;
-    this.winBayW = Math.max(120, bayM.w * cabW - 4);
-    this.winBayH = Math.max(22, bayM.h * cabH - 4);
+    this.winBayW = Math.max(110, bayM.w * cabW - 4);
+    this.winBayH = Math.max(18, bayM.h * cabH - 4);
     this.winDisplayContainer.position.set(bayX, bayY);
     this.redrawWinDisplay();
 

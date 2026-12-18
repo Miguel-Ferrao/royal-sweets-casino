@@ -26,12 +26,14 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { casinoEvents } from '../../core/progression/casinoEvents';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
-import { maxBetForLevel } from '../../core/progression/vipConfig';
+import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
+  formatCompactCoins,
   formatWholeCoins,
   type SlotViewProps,
   type WinTier,
@@ -96,7 +98,10 @@ export function SweetBonanzaView({
   const tourPoints = useProgressionStore((s) => s.tourPoints);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const rightDockRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
+
+  const { isMobileLandscape } = useViewportMode();
 
   // Audio state
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
@@ -180,6 +185,14 @@ export function SweetBonanzaView({
   // Subscribe to audio manager
   useEffect(() => audioManager.subscribe(setAudioSettings), []);
 
+  // Strict single-channel slot BGM lifecycle: enter on mount, immediately stop & unload on exit
+  useEffect(() => {
+    audioManager.enterSlotAudio('sweet-bonanza');
+    return () => {
+      audioManager.leaveSlotAudio();
+    };
+  }, []);
+
   // Initialize PixiJS v8 WebGL Stage
   useEffect(() => {
     mountedRef.current = true;
@@ -195,6 +208,8 @@ export function SweetBonanzaView({
       .then(() => {
         if (mountedRef.current) {
           setStageReady(true);
+          const rightW = rightDockRef.current?.getBoundingClientRect().width ?? 0;
+          stage.setSafeInsets(0, 0, 0, rightW);
         }
       })
       .catch((err) => {
@@ -213,6 +228,22 @@ export function SweetBonanzaView({
       stageRef.current = null;
     };
   }, []);
+
+  // Sync landscape left-rail & right-dock safe insets instantaneously on orientation change
+  useEffect(() => {
+    const syncInsets = () => {
+      if (isMobileLandscape) {
+        const rightW = rightDockRef.current?.getBoundingClientRect().width ?? 166;
+        stageRef.current?.setSafeInsets(0, 0, 54, rightW);
+      } else {
+        stageRef.current?.setSafeInsets(0, 0, 0, 0);
+      }
+    };
+    syncInsets();
+    const ro = new ResizeObserver(syncInsets);
+    if (rightDockRef.current) ro.observe(rightDockRef.current);
+    return () => ro.disconnect();
+  }, [stageReady, isMobileLandscape]);
 
   // Animated GSAP roll-up for bottom win box
   const animateWinCounter = useCallback((target: number) => {
@@ -462,7 +493,7 @@ export function SweetBonanzaView({
       if (spinningRef.current || !stageReady || !stageRef.current) return;
       if (buyMode && anteBet) return;
 
-      audioManager.unlockAndStartMusic();
+      audioManager.unlockAndStartMusic('sweet-bonanza');
 
       const cost =
         buyMode === 'super'
@@ -659,13 +690,22 @@ export function SweetBonanzaView({
     if (isSpinning || freeSpinMode) return;
     const next = safeBetIndex + delta;
     if (next > maxAllowedBetIndex && maxAllowedBetIndex < game.betSteps.length - 1) {
+      const nextTier = nextBetTierInfo(playerLevel);
       showTempToast(
-        `Limite atual: ${formatCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
+        nextTier
+          ? `Limite atual: ${formatWholeCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatWholeCoins(nextTier.maxBet)}!`
+          : `Limite atual: ${formatCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
       );
       return;
     }
     audioManager.play('click');
     setBetIndex(Math.max(0, Math.min(maxAllowedBetIndex, next)));
+  };
+
+  const handleExitToLobby = () => {
+    audioManager.play('click');
+    audioManager.leaveSlotAudio();
+    onExitToLobby();
   };
 
   const refillStatus = walletService.getRefillStatus(nowTick);
@@ -695,18 +735,105 @@ export function SweetBonanzaView({
         : 'BIG WIN!';
 
   return (
-    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#0B0E14] text-white select-none">
-      {/* Compact Top Slot Header */}
+    <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#060913] text-white select-none">
+      {/* MOBILE LANDSCAPE: Sleek vertical floating left utility rail (zero overlap with top marquee!) */}
+      {isMobileLandscape && (
+        <div
+          id="sb-landscape-top-pill"
+          className="pointer-events-auto absolute top-1/2 left-[max(0.4rem,env(safe-area-inset-left))] z-30 flex -translate-y-1/2 flex-col items-center gap-1.5 rounded-2xl border border-[#00E5FF]/20 bg-[#060913]/80 p-1.5 shadow-xl backdrop-blur-md"
+        >
+          <button
+            id="slot-back-lobby-btn"
+            type="button"
+            disabled={isSpinning || Boolean(freeSpinMode)}
+            onClick={handleExitToLobby}
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg disabled:opacity-45"
+            title="Voltar ao Lobby"
+            aria-label="Lobby"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            id="slot-missions-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              setShowMissionsDrawer((v) => !v);
+            }}
+            className={`tabular relative flex h-8 w-8 flex-col items-center justify-center rounded-lg border text-[8px] font-bold transition ${
+              showMissionsDrawer
+                ? 'border-[#E5B84B]/50 bg-[#E5B84B]/15 text-[#E5B84B]'
+                : missionsReadyBadge > 0
+                  ? 'border-[#10B981]/45 bg-[#10B981]/12 text-[#10B981]'
+                  : 'btn-ghost-dark'
+            }`}
+            title="Missões Diárias"
+          >
+            <Target className="h-3 w-3 shrink-0" />
+            <span>{completedMissionsCount}/3</span>
+          </button>
+
+          <button
+            id="slot-info-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              setShowInfoModal(true);
+            }}
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
+            title="Tabela de Pagamentos"
+            aria-label="Info"
+          >
+            <Info className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            id="slot-audio-mute-btn"
+            type="button"
+            onClick={() => audioManager.toggleMute()}
+            className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
+            title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
+            aria-label="Som"
+          >
+            {audioSettings.muted ? (
+              <VolumeX className="h-3.5 w-3.5 text-[#8B95A5]" />
+            ) : (
+              <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
+            )}
+          </button>
+
+          <button
+            id="slot-refill-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenRefill();
+            }}
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${
+              refillStatus.canRefill ? 'btn-vip-gold' : 'btn-ghost-dark'
+            }`}
+            title="Bónus de Recarga"
+            aria-label="Recarga"
+          >
+            {refillStatus.canRefill ? (
+              <Gift className="h-3.5 w-3.5" />
+            ) : (
+              <Clock className="h-3.5 w-3.5 text-[#E5B84B]" />
+            )}
+          </button>
+        </div>
+      )}
+
+      {/* Compact Top Slot Header (Desktop & Mobile Portrait only) */}
+      {!isMobileLandscape && (
       <header className="z-30 flex shrink-0 items-center justify-between gap-1.5 border-b border-white/[0.08] bg-[#111622]/96 px-2.5 py-1.5 backdrop-blur-md sm:gap-2 sm:px-5 sm:py-2">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <button
             id="slot-back-lobby-btn"
             type="button"
             disabled={isSpinning || Boolean(freeSpinMode)}
-            onClick={() => {
-              audioManager.play('click');
-              onExitToLobby();
-            }}
+            onClick={handleExitToLobby}
             className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium disabled:opacity-45 sm:h-9 sm:px-3"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -879,9 +1006,10 @@ export function SweetBonanzaView({
           </button>
         </div>
       </header>
+      )}
 
-      {/* Mobile Free Spins / Anticipation Status Strip (< md) */}
-      {(freeSpinMode || anticipationActive) && (
+      {/* Mobile Free Spins / Anticipation Status Strip (< md, portrait only) */}
+      {!isMobileLandscape && (freeSpinMode || anticipationActive) && (
         <div className="tabular z-20 flex shrink-0 items-center justify-center gap-3 border-b border-[#E5B84B]/25 bg-[#161C2C] px-3 py-1 text-[11px] font-semibold text-white md:hidden">
           {freeSpinMode ? (
             <>
@@ -1223,8 +1351,8 @@ export function SweetBonanzaView({
         )}
       </div>
 
-      {/* Compact 3-Column Bonus & Ante Row on Tablet / Mobile (< xl) — HIDDEN during Free Spins! */}
-      {!freeSpinMode && (
+      {/* Compact 3-Column Bonus & Ante Row on Tablet / Mobile (< xl, portrait only) — HIDDEN during Free Spins! */}
+      {!isMobileLandscape && !freeSpinMode && (
         <div className="z-20 grid shrink-0 grid-cols-3 gap-1.5 border-t border-white/[0.08] bg-[#111622] px-2.5 py-1.5 xl:hidden">
           <button
             id="btn-buy-free-spins-mobile"
@@ -1246,7 +1374,7 @@ export function SweetBonanzaView({
               <span>{anteBet ? 'Bloqueado' : 'Bónus 100×'}</span>
             </span>
             <span className="tabular mt-0.5 text-[11px] font-bold text-white">
-              {formatCoins(buyStandardCost)}
+              {formatCompactCoins(buyStandardCost)}
             </span>
           </button>
 
@@ -1282,7 +1410,7 @@ export function SweetBonanzaView({
                 anteBet ? 'text-[#8B95A5]' : 'text-[#E5B84B]'
               }`}
             >
-              {formatCoins(buySuperCost)}
+              {formatCompactCoins(buySuperCost)}
             </span>
           </button>
 
@@ -1315,7 +1443,8 @@ export function SweetBonanzaView({
         </div>
       )}
 
-      {/* Bottom Casino HUD Bar */}
+      {/* Bottom Casino HUD Bar (Desktop & Mobile Portrait only) */}
+      {!isMobileLandscape && (
       <footer className="vip-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-2.5">
         {/* MOBILE 2-ROW CONSOLE (< sm) */}
         <div className="flex flex-col gap-2 sm:hidden">
@@ -1655,6 +1784,254 @@ export function SweetBonanzaView({
           </div>
         </div>
       </footer>
+      )}
+
+      {/* MOBILE LANDSCAPE: Pragmatic Play style sleek translucent Right Control Dock */}
+      {isMobileLandscape && (
+        <aside
+          ref={rightDockRef}
+          id="sb-landscape-dock"
+          className="pointer-events-auto absolute top-0 right-0 bottom-0 z-30 flex w-[166px] flex-col justify-between border-l border-[#00E5FF]/20 bg-[#060913]/82 py-2 pr-[max(0.5rem,env(safe-area-inset-right))] pl-2.5 shadow-2xl backdrop-blur-md"
+        >
+          {/* Top Readout: Saldo & Prémio */}
+          <div className="space-y-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5">
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                Saldo
+              </span>
+              <span
+                id="sb-hud-balance-landscape"
+                className="tabular truncate text-[11px] font-bold text-white"
+              >
+                {formatCompactCoins(balance)}
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-1 border-t border-white/[0.06] pt-1">
+              <span className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                Prémio
+              </span>
+              <span
+                className={`tabular truncate text-[11px] font-bold ${
+                  displayWin > 0 ? 'text-[#E5B84B]' : 'text-[#8B95A5]'
+                }`}
+              >
+                {formatCompactCoins(displayWin)}
+              </span>
+            </div>
+          </div>
+
+          {/* Compact Bonus Buy & Ante +25% Row (hidden during Free Spins) */}
+          {!freeSpinMode && (
+            <div className="space-y-1">
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  id="btn-buy-free-spins-landscape"
+                  type="button"
+                  disabled={isSpinning || anteBet}
+                  onClick={() => {
+                    if (anteBet) return;
+                    audioManager.play('click');
+                    setShowBuyConfirm('standard');
+                  }}
+                  className={`flex flex-col items-center justify-center rounded-lg border px-1 py-1 text-center transition ${
+                    anteBet
+                      ? 'cursor-not-allowed border-white/[0.06] bg-[#111827]/50 opacity-45'
+                      : 'border-white/[0.12] bg-[#111827]/80 hover:border-[#00E5FF]/40 disabled:opacity-45'
+                  }`}
+                >
+                  <span className="flex items-center gap-0.5 text-[8px] font-bold uppercase tracking-wide text-[#94A3B8]">
+                    {anteBet && <Lock className="h-2 w-2" />}
+                    {anteBet ? 'Bloq.' : '100×'}
+                  </span>
+                  <span className="tabular text-[10px] font-bold text-white">
+                    {formatCompactCoins(buyStandardCost)}
+                  </span>
+                </button>
+                <button
+                  id="btn-buy-super-spins-landscape"
+                  type="button"
+                  disabled={isSpinning || anteBet}
+                  onClick={() => {
+                    if (anteBet) return;
+                    audioManager.play('click');
+                    setShowBuyConfirm('super');
+                  }}
+                  className={`flex flex-col items-center justify-center rounded-lg border px-1 py-1 text-center transition ${
+                    anteBet
+                      ? 'cursor-not-allowed border-white/[0.06] bg-[#111827]/50 opacity-45'
+                      : 'border-[#E5B84B]/45 bg-[#111827]/80 hover:border-[#E5B84B]/80 disabled:opacity-45'
+                  }`}
+                >
+                  <span
+                    className={`flex items-center gap-0.5 text-[8px] font-bold uppercase tracking-wide ${
+                      anteBet ? 'text-[#8B95A5]' : 'text-[#E5B84B]'
+                    }`}
+                  >
+                    {anteBet ? <Lock className="h-2 w-2" /> : <Flame className="h-2.5 w-2.5" />}
+                    {anteBet ? 'Bloq.' : '500×'}
+                  </span>
+                  <span
+                    className={`tabular text-[10px] font-bold ${
+                      anteBet ? 'text-[#8B95A5]' : 'text-[#E5B84B]'
+                    }`}
+                  >
+                    {formatCompactCoins(buySuperCost)}
+                  </span>
+                </button>
+              </div>
+              <button
+                id="btn-ante-bet-landscape"
+                type="button"
+                disabled={isSpinning}
+                onClick={() => {
+                  audioManager.play('click');
+                  setShowBuyConfirm(null);
+                  setAnteBet((v) => !v);
+                }}
+                className={`flex w-full items-center justify-between rounded-lg border px-2 py-0.5 text-[9px] font-bold transition disabled:opacity-45 ${
+                  anteBet
+                    ? 'border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]'
+                    : 'border-white/[0.08] bg-[#111827]/70 text-[#94A3B8]'
+                }`}
+              >
+                <span>ANTE +25% (2×)</span>
+                <span>{anteBet ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+          )}
+
+          {/* Hero Spin Button */}
+          <button
+            id="slot-spin-btn-landscape"
+            type="button"
+            disabled={!stageReady || isSpinning || Boolean(freeSpinMode)}
+            onClick={() => executeSpin()}
+            className="btn-primary-emerald flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-2xl text-sm font-extrabold shadow-[0_0_24px_rgba(16,185,129,0.35)] disabled:cursor-not-allowed disabled:opacity-45"
+          >
+            <RotateCw className={`h-4.5 w-4.5 ${isSpinning ? 'animate-spin' : ''}`} />
+            <span className="tabular text-[10px] tracking-wide">
+              {freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}
+            </span>
+          </button>
+
+          {/* Compact Bet Stepper & Turbo/Auto Row */}
+          <div className="space-y-1">
+            <div className="flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5">
+              <button
+                type="button"
+                disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
+                onClick={() => adjustBet(-1)}
+                className="btn-ghost-dark flex h-6 w-6 shrink-0 items-center justify-center rounded-md disabled:opacity-35"
+                aria-label="Diminuir aposta"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <div className="min-w-0 text-center">
+                <div className="text-[8px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                  Aposta {anteBet ? 'Ante' : ''}
+                </div>
+                <div className="tabular truncate text-[11px] font-bold text-white">
+                  {formatCompactCoins(effectiveStake)}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={
+                  isSpinning ||
+                  Boolean(freeSpinMode) ||
+                  safeBetIndex >= game.betSteps.length - 1
+                }
+                onClick={() => adjustBet(1)}
+                className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border disabled:opacity-35 ${
+                  safeBetIndex >= maxAllowedBetIndex &&
+                  maxAllowedBetIndex < game.betSteps.length - 1
+                    ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
+                    : 'btn-ghost-dark'
+                }`}
+                aria-label="Aumentar aposta"
+              >
+                {safeBetIndex >= maxAllowedBetIndex &&
+                maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                  <Lock className="h-2.5 w-2.5" />
+                ) : (
+                  <Plus className="h-3 w-3" />
+                )}
+              </button>
+            </div>
+
+            <div className="relative grid grid-cols-2 gap-1">
+              <button
+                id="slot-turbo-btn-landscape"
+                type="button"
+                onClick={() => {
+                  audioManager.play('click');
+                  setTurbo((t) => !t);
+                }}
+                className={`flex h-7 items-center justify-center gap-1 rounded-lg border text-[10px] font-semibold transition ${
+                  turbo
+                    ? 'border-[#00E5FF]/55 bg-[#00E5FF]/15 text-[#00E5FF]'
+                    : 'btn-ghost-dark'
+                }`}
+              >
+                <Zap className="h-3 w-3" />
+                <span>Turbo</span>
+              </button>
+
+              {autoSpinsLeft > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    setAutoSpinsLeft(0);
+                  }}
+                  className="tabular flex h-7 items-center justify-center gap-1 rounded-lg border border-rose-500/45 bg-rose-600/90 text-[10px] font-bold text-white"
+                >
+                  <Square className="h-2.5 w-2.5 fill-white" />
+                  <span>{autoSpinsLeft}</span>
+                </button>
+              ) : (
+                <button
+                  id="slot-auto-btn-landscape"
+                  type="button"
+                  disabled={Boolean(freeSpinMode)}
+                  onClick={() => {
+                    audioManager.play('click');
+                    setShowAutoMenu((s) => !s);
+                  }}
+                  className="btn-ghost-dark flex h-7 items-center justify-center gap-1 rounded-lg text-[10px] font-semibold disabled:opacity-40"
+                >
+                  <Repeat className="h-3 w-3" />
+                  <span>Auto</span>
+                </button>
+              )}
+
+              {showAutoMenu && (
+                <div className="glass-panel absolute right-[172px] bottom-0 z-40 w-40 rounded-xl p-2">
+                  <div className="px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    Auto Spins
+                  </div>
+                  <div className="mt-1 grid grid-cols-2 gap-1">
+                    {[10, 25, 50, 100].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        onClick={() => {
+                          audioManager.play('click');
+                          setShowAutoMenu(false);
+                          setAutoSpinsLeft(count);
+                        }}
+                        className="tabular rounded-lg bg-white/[0.06] py-1 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E]"
+                      >
+                        {count}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </aside>
+      )}
 
       {/* Buy Bonus Confirmation Modal */}
       {showBuyConfirm && (

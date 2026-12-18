@@ -1,6 +1,8 @@
 import { Howl, Howler } from 'howler';
 import anticipationWav from './sfx/anticipation.wav';
 import bgmWav from './sfx/bgm.wav';
+import bgmSugarRushWav from './sfx/bgm_sugar_rush.wav';
+import bgmSugarRushFsWav from './sfx/bgm_sugar_rush_fs.wav';
 import bigWinWav from './sfx/big_win.wav';
 import bombExplodeWav from './sfx/bomb_explode.wav';
 import bombLandWav from './sfx/bomb_land.wav';
@@ -33,6 +35,8 @@ export type SfxKey =
   | 'sensational_win'
   | 'coin_tick';
 
+export type BgmTrackId = 'sweet-bonanza' | 'sugar-rush' | 'sugar-rush-fs';
+
 export interface AudioSettings {
   muted: boolean;
   masterVolume: number;
@@ -46,7 +50,7 @@ const STORAGE_KEY = 'royal-sweets-audio-settings-v2';
 const DEFAULT_SETTINGS: AudioSettings = {
   muted: false,
   masterVolume: 0.72,
-  musicVolume: 0.22,
+  musicVolume: 0.24,
   sfxVolume: 0.82,
   musicEnabled: true,
 };
@@ -83,14 +87,37 @@ const SFX_PATHS: Record<SfxKey, { src: string; baseVolume: number }> = {
   coin_tick: { src: coinTickWav, baseVolume: 0.28 },
 };
 
+const BGM_TRACK_SRCS: Record<BgmTrackId, { src: string; gainScale: number }> = {
+  'sweet-bonanza': { src: bgmWav, gainScale: 1.0 },
+  'sugar-rush': { src: bgmSugarRushWav, gainScale: 1.05 },
+  'sugar-rush-fs': { src: bgmSugarRushFsWav, gainScale: 1.15 },
+};
+
+const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [
+  'anticipation',
+  'free_spins_trigger',
+  'big_win',
+  'mega_win',
+  'sensational_win',
+];
+
 type AudioListener = (settings: AudioSettings) => void;
 
+/**
+ * Centralized Casino Audio Manager with STRICT single-channel BGM lifecycle.
+ * Guarantees:
+ * - At most ONE BGM track can ever exist/play at any moment.
+ * - Exiting any slot to the Lobby immediately stops & destroys the active BGM node & timers.
+ * - Switching slots or toggling Free Spins cleanly tears down the prior track before starting the next.
+ */
 class AudioManager {
   private settings: AudioSettings;
   private sfxMap = new Map<SfxKey, Howl>();
-  private bgm: Howl | null = null;
+  private activeBgmHowl: Howl | null = null;
+  private activeBgmTrack: BgmTrackId | null = null;
+  private desiredBgmTrack: BgmTrackId | null = null;
   private bgmPlaying = false;
-  private initialized = false;
+  private sfxInitialized = false;
   private listeners = new Set<AudioListener>();
 
   constructor() {
@@ -135,8 +162,8 @@ class AudioManager {
   }
 
   public init(): void {
-    if (this.initialized) return;
-    this.initialized = true;
+    if (this.sfxInitialized) return;
+    this.sfxInitialized = true;
 
     (Object.keys(SFX_PATHS) as SfxKey[]).forEach((key) => {
       const { src, baseVolume } = SFX_PATHS[key];
@@ -150,38 +177,123 @@ class AudioManager {
         })
       );
     });
-
-    this.bgm = new Howl({
-      src: [bgmWav],
-      format: ['wav'],
-      loop: true,
-      volume: this.settings.musicVolume,
-      preload: true,
-    });
   }
 
   /**
-   * Safe unlock called on first user gesture to satisfy browser autoplay rules.
+   * Immediately stops and destroys the current active BGM Howl instance.
+   * Ensures ZERO overlapping music channels or leaked audio nodes.
    */
-  public unlockAndStartMusic(): void {
+  private destroyActiveBgmNode(): void {
+    if (this.activeBgmHowl) {
+      try {
+        this.activeBgmHowl.stop();
+        this.activeBgmHowl.unload();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.activeBgmHowl = null;
+    }
+    this.activeBgmTrack = null;
+    this.bgmPlaying = false;
+  }
+
+  private startTrackInternal(trackId: BgmTrackId): void {
     this.init();
-    if (this.settings.musicEnabled && !this.settings.muted && !this.bgmPlaying) {
-      this.startBgm();
+    if (!this.settings.musicEnabled || this.settings.muted) {
+      this.destroyActiveBgmNode();
+      return;
+    }
+
+    // Already playing this exact track on the single active channel
+    if (this.activeBgmTrack === trackId && this.activeBgmHowl && this.bgmPlaying) {
+      const { gainScale } = BGM_TRACK_SRCS[trackId];
+      this.activeBgmHowl.volume(Math.min(1, this.settings.musicVolume * gainScale));
+      return;
+    }
+
+    // Strictly tear down any prior BGM track before instantiating the new one
+    this.destroyActiveBgmNode();
+
+    const { src, gainScale } = BGM_TRACK_SRCS[trackId];
+    const targetVol = Math.min(1, this.settings.musicVolume * gainScale);
+    const howl = new Howl({
+      src: [src],
+      format: ['wav'],
+      loop: true,
+      volume: targetVol,
+      preload: true,
+    });
+
+    this.activeBgmHowl = howl;
+    this.activeBgmTrack = trackId;
+    this.bgmPlaying = true;
+    howl.play();
+  }
+
+  /**
+   * Called when entering a slot game. Registers the slot's active BGM track
+   * and immediately destroys any previous slot's audio.
+   */
+  public enterSlotAudio(trackId: BgmTrackId): void {
+    this.desiredBgmTrack = trackId;
+    if (this.activeBgmTrack !== trackId) {
+      this.destroyActiveBgmNode();
+    }
+    if (this.settings.musicEnabled && !this.settings.muted) {
+      this.startTrackInternal(trackId);
+    }
+  }
+
+  /**
+   * Seamlessly switches the single active BGM channel (e.g., Base Game <-> Free Spins).
+   */
+  public switchBgmTrack(trackId: BgmTrackId): void {
+    this.desiredBgmTrack = trackId;
+    if (this.settings.musicEnabled && !this.settings.muted) {
+      this.startTrackInternal(trackId);
+    } else {
+      this.destroyActiveBgmNode();
+    }
+  }
+
+  /**
+   * Safe unlock called on first user gesture inside a slot.
+   * NEVER starts BGM when in the Lobby (`desiredBgmTrack === null`).
+   */
+  public unlockAndStartMusic(trackId?: BgmTrackId): void {
+    this.init();
+    if (trackId) {
+      this.desiredBgmTrack = trackId;
+    }
+    if (
+      this.desiredBgmTrack &&
+      this.settings.musicEnabled &&
+      !this.settings.muted &&
+      (!this.bgmPlaying || this.activeBgmTrack !== this.desiredBgmTrack)
+    ) {
+      this.startTrackInternal(this.desiredBgmTrack);
     }
   }
 
   public startBgm(): void {
-    this.init();
-    if (!this.bgm || this.bgmPlaying || !this.settings.musicEnabled) return;
-    this.bgm.volume(this.settings.musicVolume);
-    this.bgm.play();
-    this.bgmPlaying = true;
+    if (!this.desiredBgmTrack) return;
+    this.startTrackInternal(this.desiredBgmTrack);
   }
 
   public stopBgm(): void {
-    if (!this.bgm) return;
-    this.bgm.stop();
-    this.bgmPlaying = false;
+    this.destroyActiveBgmNode();
+  }
+
+  /**
+   * Called when leaving ANY slot to return to the Lobby or switching games.
+   * Immediately stops and destroys BGM AND halts any lingering long SFX.
+   */
+  public leaveSlotAudio(): void {
+    this.desiredBgmTrack = null;
+    this.destroyActiveBgmNode();
+    for (const key of LONG_SFX_TO_STOP_ON_EXIT) {
+      this.sfxMap.get(key)?.stop();
+    }
   }
 
   public play(key: SfxKey, opts?: { rate?: number; volumeScale?: number }): number | undefined {
@@ -200,18 +312,11 @@ class AudioManager {
     return id;
   }
 
-  /**
-   * Plays a soft candy bubble pop + warm musical note rising up the C Major Scale
-   * on each consecutive tumble combo.
-   */
   public playCascade(cascadeIndex: number): void {
     const idx = Math.max(0, Math.min(cascadeIndex, MAJOR_SCALE_RATIOS.length - 1));
     this.play('cascade', { rate: MAJOR_SCALE_RATIOS[idx] });
   }
 
-  /**
-   * Plays a crisp ascending candy charge chime when a multiplier spot activates or doubles (2x..1024x).
-   */
   public playSpotCharge(multiplier: number): void {
     const tier = Math.max(0, Math.min(9, Math.round(Math.log2(Math.max(2, multiplier))) - 1));
     const rate = 0.94 + tier * 0.065;
@@ -235,8 +340,10 @@ class AudioManager {
   public toggleMute(): void {
     this.settings.muted = !this.settings.muted;
     Howler.mute(this.settings.muted);
-    if (!this.settings.muted && this.settings.musicEnabled && !this.bgmPlaying && this.initialized) {
-      this.startBgm();
+    if (this.settings.muted) {
+      this.destroyActiveBgmNode();
+    } else if (this.settings.musicEnabled && this.desiredBgmTrack) {
+      this.startTrackInternal(this.desiredBgmTrack);
     }
     this.saveSettings();
     this.emit();
@@ -244,10 +351,10 @@ class AudioManager {
 
   public toggleMusic(): void {
     this.settings.musicEnabled = !this.settings.musicEnabled;
-    if (this.settings.musicEnabled) {
-      this.startBgm();
+    if (this.settings.musicEnabled && !this.settings.muted && this.desiredBgmTrack) {
+      this.startTrackInternal(this.desiredBgmTrack);
     } else {
-      this.stopBgm();
+      this.destroyActiveBgmNode();
     }
     this.saveSettings();
     this.emit();
@@ -262,8 +369,9 @@ class AudioManager {
 
   public setMusicVolume(v: number): void {
     this.settings.musicVolume = Math.max(0, Math.min(1, v));
-    if (this.bgm) {
-      this.bgm.volume(this.settings.musicVolume);
+    if (this.activeBgmHowl && this.activeBgmTrack) {
+      const { gainScale } = BGM_TRACK_SRCS[this.activeBgmTrack];
+      this.activeBgmHowl.volume(Math.min(1, this.settings.musicVolume * gainScale));
     }
     this.saveSettings();
     this.emit();

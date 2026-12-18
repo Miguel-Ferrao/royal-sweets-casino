@@ -1,8 +1,8 @@
-import { Coins, Crown, Gem, TrendingUp } from 'lucide-react';
+import { ArrowRight, Coins, Crown, Gem, Sparkles, TrendingUp } from 'lucide-react';
 import { useEffect } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { formatCoins, formatWholeCoins } from '../../core/types/game';
+import { formatWholeCoins } from '../../core/types/game';
 
 interface LevelUpModalProps {
   suppress?: boolean;
@@ -23,33 +23,35 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
   return (
     <div
       id="level-up-modal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050a]/80 p-4 backdrop-blur-md"
       onClick={dismissLevelUp}
     >
       <div
-        className="w-full max-w-md overflow-hidden rounded-2xl border border-[#E5B84B]/40 bg-[#161C2C] p-6 text-center shadow-2xl"
+        className="neo-glass relative w-full max-w-md overflow-hidden rounded-2xl border border-[#00E5FF]/35 p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]">
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-44 w-64 -translate-x-1/2 rounded-full bg-[#00E5FF]/15 blur-3xl" />
+
+        <div className="relative mx-auto flex h-14 w-14 items-center justify-center rounded-xl border border-[#E5B84B]/45 bg-[#E5B84B]/12 text-[#E5B84B] shadow-[0_0_24px_rgba(229,184,75,0.2)]">
           <Crown className="h-7 w-7" strokeWidth={2.2} />
         </div>
 
-        <div className="mt-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#E5B84B]">
+        <div className="relative mt-3 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#00E5FF]">
           Subida de Nível
         </div>
 
-        <h2 className="tabular mt-1 text-3xl font-bold tracking-tight text-white">
+        <h2 className="tabular relative mt-1 text-3xl font-bold tracking-tight text-white">
           Nível {pendingLevelUp.newLevel}
         </h2>
 
         {pendingLevelUp.vipUpgraded && (
-          <div className="mt-3 rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/10 px-3 py-2 text-xs font-semibold text-[#E5B84B]">
+          <div className="relative mt-3 rounded-xl border border-[#E5B84B]/40 bg-[#E5B84B]/10 px-3 py-2 text-xs font-semibold text-[#E5B84B]">
             Novo Escalão VIP Desbloqueado: VIP {pendingLevelUp.vipTierName}
           </div>
         )}
 
-        <div className="mt-5 grid grid-cols-2 gap-3">
-          <div className="rounded-xl border border-white/[0.08] bg-[#111622] p-3.5">
+        <div className="relative mt-5 grid grid-cols-2 gap-3">
+          <div className="rounded-xl border border-white/[0.08] bg-[#0B1020]/85 p-3.5">
             <Coins className="mx-auto h-4 w-4 text-[#E5B84B]" />
             <div className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Moedas
@@ -59,8 +61,8 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#111622] p-3.5">
-            <Gem className="mx-auto h-4 w-4 text-[#E5B84B]" />
+          <div className="rounded-xl border border-white/[0.08] bg-[#0B1020]/85 p-3.5">
+            <Gem className="mx-auto h-4 w-4 text-[#00E5FF]" />
             <div className="mt-1.5 text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               Diamantes
             </div>
@@ -70,15 +72,36 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
           </div>
         </div>
 
-        <div className="mt-3 flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#111622] px-4 py-3 text-xs">
-          <span className="flex items-center gap-1.5 text-[#8B95A5]">
-            <TrendingUp className="h-3.5 w-3.5 text-[#10B981]" />
-            Limite de Aposta Máxima
-          </span>
-          <span className="tabular font-bold text-white">
-            {formatCoins(pendingLevelUp.newMaxBet)}
-          </span>
-        </div>
+        {pendingLevelUp.maxBetUnlocked ? (
+          <div
+            id="level-up-max-bet-unlocked"
+            className="relative mt-3 overflow-hidden rounded-xl border border-[#00E5FF]/45 bg-gradient-to-r from-[#00E5FF]/12 via-[#8B5CF6]/12 to-[#E5B84B]/12 px-4 py-3 text-left"
+          >
+            <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#00E5FF]">
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Novo Limite de Aposta Desbloqueado!</span>
+            </div>
+            <div className="tabular mt-1.5 flex items-center justify-between text-xs">
+              <span className="text-[#8B95A5] line-through">
+                {formatWholeCoins(pendingLevelUp.previousMaxBet)}
+              </span>
+              <ArrowRight className="h-3.5 w-3.5 text-[#00E5FF]" />
+              <span className="text-base font-extrabold text-[#E5B84B]">
+                {formatWholeCoins(pendingLevelUp.newMaxBet)}
+              </span>
+            </div>
+          </div>
+        ) : (
+          <div className="relative mt-3 flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#0B1020]/85 px-4 py-3 text-xs">
+            <span className="flex items-center gap-1.5 text-[#8B95A5]">
+              <TrendingUp className="h-3.5 w-3.5 text-[#00E5FF]" />
+              Limite de Aposta Máxima
+            </span>
+            <span className="tabular font-bold text-white">
+              {formatWholeCoins(pendingLevelUp.newMaxBet)}
+            </span>
+          </div>
+        )}
 
         <button
           id="level-up-continue-btn"
@@ -87,7 +110,7 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
             audioManager.play('click');
             dismissLevelUp();
           }}
-          className="btn-primary-emerald mt-5 w-full rounded-xl py-3 text-sm font-bold"
+          className="btn-primary-emerald relative mt-5 w-full rounded-xl py-3 text-sm font-bold"
         >
           Continuar
         </button>

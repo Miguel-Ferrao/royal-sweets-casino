@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { audioManager } from './core/audio/audioManager';
 import { initProgressionEventBus } from './core/progression/progressionStore';
 import type { SlotGameMeta } from './core/types/game';
 import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
@@ -18,7 +19,15 @@ export function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [slotBusy, setSlotBusy] = useState(false);
 
+  // Centralized safeguard: Lobby NEVER plays slot BGM
+  useEffect(() => {
+    if (!activeGame) {
+      audioManager.leaveSlotAudio();
+    }
+  }, [activeGame]);
+
   const handleExitToLobby = () => {
+    audioManager.leaveSlotAudio();
     setSlotBusy(false);
     setActiveGame(null);
   };

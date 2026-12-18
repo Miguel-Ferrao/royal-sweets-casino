@@ -253,19 +253,72 @@ export class PixiStage {
     tl.to(this.boardContainer, { x: 0, y: 0, duration: 0.06 });
   }
 
+  private safeTopInset = 0;
+  private safeBottomInset = 0;
+  private safeLeftInset = 0;
+  private safeRightInset = 0;
+
+  public setSafeInsets(
+    topPx: number,
+    bottomPx: number,
+    leftPx = 0,
+    rightPx = 0
+  ): void {
+    const nt = Math.max(0, Math.round(topPx));
+    const nb = Math.max(0, Math.round(bottomPx));
+    const nl = Math.max(0, Math.round(leftPx));
+    const nr = Math.max(0, Math.round(rightPx));
+    if (
+      nt === this.safeTopInset &&
+      nb === this.safeBottomInset &&
+      nl === this.safeLeftInset &&
+      nr === this.safeRightInset
+    ) {
+      return;
+    }
+    this.safeTopInset = nt;
+    this.safeBottomInset = nb;
+    this.safeLeftInset = nl;
+    this.safeRightInset = nr;
+    this.layoutAll();
+  }
+
   private computeMetrics(): BoardMetrics {
     const w = Math.max(300, this.app?.screen.width ?? this.hostElement.clientWidth);
-    const h = Math.max(240, this.app?.screen.height ?? this.hostElement.clientHeight);
+    const h = Math.max(220, this.app?.screen.height ?? this.hostElement.clientHeight);
 
-    const isMobile = w < 640;
-    const horizontalMargin = isMobile ? 10 : w >= 1280 ? 188 : 24;
-    // Generous vertical clearance so illuminated marquee crest never clips at top
-    // and floating tumble win badge sits cleanly at bottom without covering title
-    const topMargin = isMobile ? 54 : h < 540 ? 64 : 84;
-    const bottomMargin = isMobile ? 22 : h < 540 ? 28 : 42;
+    const isMobileLandscape = w > h && h <= 520;
+    const isMobilePortrait = w < 640 && !isMobileLandscape;
 
-    const availW = Math.max(240, w - horizontalMargin * 2);
-    const availH = Math.max(170, h - topMargin - bottomMargin);
+    const playLeft = this.safeLeftInset;
+    const playW = Math.max(220, w - this.safeLeftInset - this.safeRightInset);
+    const playTop = this.safeTopInset;
+    const playH = Math.max(180, h - this.safeTopInset - this.safeBottomInset);
+
+    const horizontalMargin = isMobileLandscape
+      ? 10
+      : isMobilePortrait
+        ? 10
+        : w >= 1280
+          ? 188
+          : 24;
+    const topMargin = isMobileLandscape
+      ? 42
+      : isMobilePortrait
+        ? 54
+        : playH < 520
+          ? 64
+          : 82;
+    const bottomMargin = isMobileLandscape
+      ? 10
+      : isMobilePortrait
+        ? 22
+        : playH < 520
+          ? 24
+          : 40;
+
+    const availW = Math.max(200, playW - horizontalMargin * 2);
+    const availH = Math.max(140, playH - topMargin - bottomMargin);
 
     const aspect = 6.2 / 5.0;
     let boardW = availW;
@@ -276,13 +329,13 @@ export class PixiStage {
       boardW = boardH * aspect;
     }
 
-    const padding = Math.max(8, Math.round(boardW * 0.018));
+    const padding = Math.max(6, Math.round(boardW * 0.018));
     const cellWidth = (boardW - padding * 2) / GRID_COLS;
     const cellHeight = (boardH - padding * 2) / GRID_ROWS;
 
     return {
-      x: Math.round((w - boardW) / 2),
-      y: Math.round(topMargin + (availH - boardH) / 2),
+      x: Math.round(playLeft + (playW - boardW) / 2),
+      y: Math.round(playTop + topMargin + (availH - boardH) / 2),
       width: Math.round(boardW),
       height: Math.round(boardH),
       cellWidth,

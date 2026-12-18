@@ -29,7 +29,9 @@ export interface LevelUpCelebration {
   newLevel: number;
   coinsAwarded: number;
   diamondsAwarded: number;
+  previousMaxBet: number;
   newMaxBet: number;
+  maxBetUnlocked: boolean;
   vipTierName: string;
   vipTierId: VipTierId;
   vipUpgraded: boolean;
@@ -674,6 +676,8 @@ export function initProgressionEventBus(): void {
 
     let pendingLevelUp = st.pendingLevelUp;
     if (nextLevel > st.level) {
+      const prevMaxBet = maxBetForLevel(st.level);
+      const nextMaxBet = maxBetForLevel(nextLevel);
       walletService.creditReward({
         coins: totalCoinsBonus,
         diamonds: totalDiamondsBonus,
@@ -685,7 +689,9 @@ export function initProgressionEventBus(): void {
         newLevel: nextLevel,
         coinsAwarded: totalCoinsBonus,
         diamondsAwarded: totalDiamondsBonus,
-        newMaxBet: maxBetForLevel(nextLevel),
+        previousMaxBet: prevMaxBet,
+        newMaxBet: nextMaxBet,
+        maxBetUnlocked: nextMaxBet > prevMaxBet,
         vipTierName: nextVip.name,
         vipTierId: nextVip.id,
         vipUpgraded: nextVip.id !== prevVip.id,

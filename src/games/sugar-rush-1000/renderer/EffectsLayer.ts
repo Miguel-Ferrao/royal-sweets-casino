@@ -124,8 +124,38 @@ export class EffectsLayer {
       },
     });
 
-    if (multiplier >= 8) {
-      this.spawnCandyBurst(x, y, color, multiplier >= 64 ? 18 : 10);
+    // Golden & rose-pink sparkle explosion EVERY time a multiplier activates or doubles (2x -> 1024x)!
+    const sparkCount =
+      multiplier >= 128 ? 22 : multiplier >= 32 ? 16 : multiplier >= 8 ? 12 : 8;
+    const sparkColors = [0xfde047, 0xf472b6, 0xfbbf24, 0xffffff, color];
+    for (let i = 0; i < sparkCount; i++) {
+      const sp = new Graphics();
+      const isStar = i % 2 === 0;
+      const colHex = sparkColors[i % sparkColors.length];
+      const r = isStar
+        ? (multiplier >= 32 ? 6.5 : 4.8) + Math.random() * 2.5
+        : 2.8 + Math.random() * 2.6;
+      if (isStar) {
+        sp.star(0, 0, 4, r, r * 0.38).fill({ color: colHex, alpha: 0.98 });
+      } else {
+        sp.circle(0, 0, r).fill({ color: colHex, alpha: 0.95 });
+      }
+      sp.blendMode = 'add';
+      sp.position.set(x, y);
+      this.particleLayer.addChild(sp);
+
+      const angle = (Math.PI * 2 * i) / sparkCount + (Math.random() - 0.5) * 0.45;
+      const spd = (multiplier >= 32 ? 125 : 85) + Math.random() * 145;
+      this.particles.push({
+        gfx: sp,
+        vx: Math.cos(angle) * spd,
+        vy: Math.sin(angle) * spd - 45,
+        gravity: 260,
+        life: 0,
+        maxLife: 0.38 + Math.random() * 0.24,
+        rotSpeed: (Math.random() - 0.5) * 14,
+        scale0: 0.85 + Math.random() * 0.55,
+      });
     }
   }
 

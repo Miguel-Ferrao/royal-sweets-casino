@@ -127,8 +127,6 @@ export function SugarRushView({
 
   // Live spin telemetry
   const [displayWin, setDisplayWin] = useState(0);
-  const [tumbleWin, setTumbleWin] = useState(0);
-  const [cascadeCombo, setCascadeCombo] = useState(0);
   const [peakSpotMult, setPeakSpotMult] = useState(0);
   const [anticipationActive, setAnticipationActive] = useState(false);
   const [statusBanner, setStatusBanner] = useState<string>(
@@ -359,6 +357,8 @@ export function SugarRushView({
       if (!mountedRef.current) return;
 
       stageRef.current?.setFreeSpinMode(true);
+      stageRef.current?.setFreeSpinBanner(true, mode, remaining, totalSpinsPlayed);
+      stageRef.current?.setMachineWin(0, 0, false);
       stageRef.current?.setSpotsMatrix(stickySpots, mode === 'super_free_spin');
       if (mode === 'super_free_spin') {
         audioManager.playSpotCharge(2);
@@ -367,10 +367,20 @@ export function SugarRushView({
       }
 
       while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
+        const spinDisplayIndex = remaining;
+        stageRef.current?.setFreeSpinBanner(
+          true,
+          mode,
+          spinDisplayIndex,
+          totalSpinsPlayed
+        );
         remaining -= 1;
         setFreeSpinsLeft(remaining);
-        setTumbleWin(0);
-        setCascadeCombo(0);
+        if (accumulatedWin > 0) {
+          stageRef.current?.setMachineWin(accumulatedWin, 0, false, 'GANHO BÓNUS');
+        } else {
+          stageRef.current?.setMachineWin(0, 0, false);
+        }
         setStatusBanner(
           mode === 'super_free_spin'
             ? 'SUPER BÓNUS • Todas as 49 células ativas & fixas até 1024×!'
@@ -395,11 +405,10 @@ export function SugarRushView({
 
         await stageRef.current?.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin, highestMult) => {
-            setCascadeCombo(idx + 1);
-            setTumbleWin(cumWin);
             if (highestMult > 0) {
               setPeakSpotMult((prev) => Math.max(prev, highestMult));
             }
+            stageRef.current?.setMachineWin(cumWin, highestMult, true);
             setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
           },
           onAnticipationChange: (active) => setAnticipationActive(active),
@@ -428,6 +437,7 @@ export function SugarRushView({
           accumulatedWin = Math.round((accumulatedWin + timeline.totalWin) * 100) / 100;
           setFreeSpinsTotalWin(accumulatedWin);
           animateWinCounter(timeline.totalWin);
+          stageRef.current?.setMachineWin(timeline.totalWin, highestOnBoard, false);
 
           walletService.creditWin({
             amount: timeline.totalWin,
@@ -461,6 +471,7 @@ export function SugarRushView({
           totalSpinsPlayed += timeline.scatterResult.awardedSpins;
           setFreeSpinsLeft(remaining);
           setFreeSpinsTotalSpins(totalSpinsPlayed);
+          stageRef.current?.setFreeSpinBanner(true, mode, remaining, totalSpinsPlayed);
           showTempToast(
             `RETRIGGER! +${timeline.scatterResult.awardedSpins} Rodadas Grátis adicionadas!`
           );
@@ -475,7 +486,9 @@ export function SugarRushView({
       audioManager.play('big_win');
       await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
 
+      stageRef.current?.setFreeSpinBanner(false);
       stageRef.current?.setFreeSpinMode(false);
+      stageRef.current?.setMachineWin(accumulatedWin, 0, false);
       stageRef.current?.clearSpots(true);
       setFreeSpinMode(null);
       setFreeSpinsLeft(0);
@@ -540,9 +553,8 @@ export function SugarRushView({
       setShowBuyConfirm(null);
       setShowAutoMenu(false);
       setDisplayWin(0);
-      setTumbleWin(0);
-      setCascadeCombo(0);
       setPeakSpotMult(0);
+      stageRef.current.setMachineWin(0, 0, false);
       setStatusBanner(
         buyMode
           ? 'A lançar Foguetes Scatter de Bónus...'
@@ -561,11 +573,10 @@ export function SugarRushView({
       try {
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin, highestMult) => {
-            setCascadeCombo(idx + 1);
-            setTumbleWin(cumWin);
             if (highestMult > 0) {
               setPeakSpotMult((prev) => Math.max(prev, highestMult));
             }
+            stageRef.current?.setMachineWin(cumWin, highestMult, true);
             setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
           },
           onAnticipationChange: (active) => {
@@ -587,6 +598,7 @@ export function SugarRushView({
 
         if (timeline.totalWin > 0) {
           animateWinCounter(timeline.totalWin);
+          stageRef.current?.setMachineWin(timeline.totalWin, 0, false);
           walletService.creditWin({
             amount: timeline.totalWin,
             betAmount: baseBet,
@@ -1046,30 +1058,6 @@ export function SugarRushView({
               </div>
             </div>
           </aside>
-        )}
-
-        {/* Bottom-Center Live Tumble Ticker */}
-        {tumbleWin > 0 && (
-          <div
-            id="sr-tumble-ticker"
-            className="pointer-events-none absolute bottom-2 left-1/2 z-20 -translate-x-1/2"
-          >
-            <div className="flex items-center gap-2.5 rounded-xl border border-[#E5B84B]/40 bg-[#111622]/94 px-4 py-1.5 shadow-xl backdrop-blur-md">
-              <div className="text-center">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                  {cascadeCombo > 1 ? `Cascata ×${cascadeCombo}` : 'Ganho'}
-                </div>
-                <div className="tabular text-base font-bold leading-tight text-white sm:text-lg">
-                  {formatCoins(tumbleWin)}
-                </div>
-              </div>
-              {peakSpotMult >= 2 && (
-                <div className="tabular rounded-md bg-[#E5B84B]/15 px-2 py-0.5 text-xs font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/35">
-                  {peakSpotMult}×
-                </div>
-              )}
-            </div>
-          </div>
         )}
 
         {/* Floating Non-Intrusive Mission Completed Toast */}

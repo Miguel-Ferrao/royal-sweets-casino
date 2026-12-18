@@ -353,7 +353,7 @@ export class MultiplierSpotsLayer {
         .fill({ color: style.glow, alpha: style.glowAlpha * 0.55 });
     }
 
-    // Translucent tinted tile
+    // Translucent glossy candy-wrapper foil tile
     node.tileGfx
       .roundRect(-w / 2, -w / 2, w, w, r)
       .fill({ color: style.fill, alpha: style.fillAlpha })
@@ -363,12 +363,36 @@ export class MultiplierSpotsLayer {
         width: style.borderWidth,
       });
 
-    if (node.hits === 1) {
-      // Subtle marked corner indicator dot (zero symbol obstruction)
-      const dotR = Math.max(2.5, size * 0.055);
+    // Diagonal candy-wrapper glossy sheen reflection across upper-left facet
+    const hw = w * 0.5;
+    const sheenAlpha = node.hits === 1 ? 0.22 : node.hits >= 5 ? 0.34 : 0.26;
+    node.tileGfx
+      .moveTo(-hw + r * 0.7, -hw + 1.5)
+      .lineTo(hw * 0.32, -hw + 1.5)
+      .lineTo(-hw + 1.5, hw * 0.32)
+      .lineTo(-hw + 1.5, -hw + r * 0.7)
+      .closePath()
+      .fill({ color: 0xffffff, alpha: sheenAlpha });
+
+    // Subtle candy-wrapper corner star glints on active multiplier cells
+    if (node.hits >= 2) {
+      const starR = Math.max(2.4, size * 0.055);
       node.tileGfx
-        .circle(w * 0.5 - dotR * 2.1, w * 0.5 - dotR * 2.1, dotR)
-        .fill({ color: 0xf9a8d4, alpha: 0.72 });
+        .star(-hw + starR * 1.9, -hw + starR * 1.9, 4, starR, starR * 0.38)
+        .fill({ color: 0xffffff, alpha: node.hits >= 5 ? 0.92 : 0.65 });
+      if (node.hits >= 4) {
+        node.tileGfx
+          .star(hw - starR * 1.9, -hw + starR * 1.9, 4, starR * 0.85, starR * 0.34)
+          .fill({ color: 0xfef08a, alpha: 0.88 });
+      }
+    }
+
+    if (node.hits === 1) {
+      // Subtle marked candy-wrapper sparkle dot (zero symbol obstruction)
+      const dotR = Math.max(2.6, size * 0.058);
+      node.tileGfx
+        .star(w * 0.5 - dotR * 2.1, w * 0.5 - dotR * 2.1, 4, dotR * 1.35, dotR * 0.5)
+        .fill({ color: 0xec4899, alpha: 0.82 });
       node.label.visible = false;
       node.overlayNode.visible = false;
       return;

@@ -7,6 +7,7 @@ import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
 import { LeBanditView } from './games/le-bandit/LeBanditView';
 import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
+import { ZeusVsHadesView } from './games/zeus-vs-hades/ZeusVsHadesView';
 import { AccountModal } from './lobby/components/AccountModal';
 import { HistoryModal } from './lobby/components/HistoryModal';
 import { ImportLocalModal } from './lobby/components/ImportLocalModal';
@@ -73,6 +74,14 @@ export function App() {
         />
       ) : activeGame && activeGame.id === 'le-bandit' ? (
         <LeBanditView
+          game={activeGame}
+          onExitToLobby={handleExitToLobby}
+          onOpenRefill={() => setRefillOpen(true)}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onBusyChange={setSlotBusy}
+        />
+      ) : activeGame && activeGame.id === 'zeus-vs-hades' ? (
+        <ZeusVsHadesView
           game={activeGame}
           onExitToLobby={handleExitToLobby}
           onOpenRefill={() => setRefillOpen(true)}

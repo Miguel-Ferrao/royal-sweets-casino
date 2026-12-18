@@ -3,6 +3,7 @@ import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
 import leBanditThumb from '../../lobby/assets/le-bandit.webp';
 import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
 import sweetBonanzaThumb from '../../lobby/assets/sweet-bonanza-2500.webp';
+import zeusVsHadesThumb from '../../lobby/assets/zeus-vs-hades.webp';
 
 export type VolatilityLevel = 'low' | 'medium' | 'high' | 'extreme';
 
@@ -154,6 +155,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['6×5 Cluster', 'Quadrados Ouro', '3 Modos FS'],
     accentColor: '#f59e0b',
     gridLabel: '6×5 Super Cascade',
+  },
+  {
+    id: 'zeus-vs-hades',
+    title: 'Zeus vs Hades – Gods of War',
+    subtitle: '5×5 • 15 Linhas • Wilds Expansíveis até 100× • Olympus & Hades',
+    provider: 'Royal Sweets Studio',
+    thumbnail: zeusVsHadesThumb,
+    rtp: 96.32,
+    maxWinMultiplier: 15000,
+    volatility: 'extreme',
+    minBet: 2,
+    maxBet: 500_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['Olympus & Hades', 'Wilds 100×', 'Sticky FS'],
+    accentColor: '#38bdf8',
+    gridLabel: '5×5 • 15 Linhas',
   },
   {
     id: 'candy-bomb-blitz',

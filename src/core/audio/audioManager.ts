@@ -47,7 +47,11 @@ export type BgmTrackId =
   | 'five-lions'
   | 'five-lions-fs'
   | 'le-bandit'
-  | 'le-bandit-fs';
+  | 'le-bandit-fs'
+  | 'zeus-olympus'
+  | 'zeus-olympus-fs'
+  | 'zeus-hades'
+  | 'zeus-hades-fs';
 
 export interface AudioSettings {
   muted: boolean;
@@ -116,6 +120,10 @@ const BGM_TRACK_CONFIG: Record<BgmTrackId, { baseName: string; gainScale: number
   'five-lions-fs': { baseName: 'bgm_five_lions_fs', gainScale: 1.15 },
   'le-bandit': { baseName: 'bgm_le_bandit', gainScale: 1.05 },
   'le-bandit-fs': { baseName: 'bgm_le_bandit_fs', gainScale: 1.15 },
+  'zeus-olympus': { baseName: 'bgm_zeus_olympus', gainScale: 1.05 },
+  'zeus-olympus-fs': { baseName: 'bgm_zeus_olympus_fs', gainScale: 1.15 },
+  'zeus-hades': { baseName: 'bgm_zeus_hades', gainScale: 1.05 },
+  'zeus-hades-fs': { baseName: 'bgm_zeus_hades_fs', gainScale: 1.15 },
 };
 
 const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [

@@ -1,24 +1,35 @@
 import { useEffect, useState } from 'react';
+import { cloudSync } from './core/api/cloudSyncService';
 import { audioManager } from './core/audio/audioManager';
 import { initProgressionEventBus } from './core/progression/progressionStore';
 import type { SlotGameMeta } from './core/types/game';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
 import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
+import { AccountModal } from './lobby/components/AccountModal';
 import { HistoryModal } from './lobby/components/HistoryModal';
+import { ImportLocalModal } from './lobby/components/ImportLocalModal';
 import { LevelUpModal } from './lobby/components/LevelUpModal';
 import { RefillModal } from './lobby/components/RefillModal';
 import { LobbyView, type LobbyTab } from './lobby/LobbyView';
 
 // Register global progression Event Bus listeners once before any slot emits events
 initProgressionEventBus();
+// Sincronização cloud opcional (só ativa se existir sessão guardada)
+cloudSync.init();
 
 export function App() {
   const [activeGame, setActiveGame] = useState<SlotGameMeta | null>(null);
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('slots');
   const [refillOpen, setRefillOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [slotBusy, setSlotBusy] = useState(false);
+
+  // Evita trocar o estado a meio de uma rodada quando outro dispositivo atualiza a conta
+  useEffect(() => {
+    cloudSync.setBusy(slotBusy);
+  }, [slotBusy]);
 
   // Centralized safeguard: Lobby NEVER plays slot BGM
   useEffect(() => {
@@ -66,6 +77,7 @@ export function App() {
           onSelectGame={(game) => setActiveGame(game)}
           onOpenRefill={() => setRefillOpen(true)}
           onOpenHistory={() => setHistoryOpen(true)}
+          onOpenAccount={() => setAccountOpen(true)}
         />
       )}
 
@@ -79,6 +91,8 @@ export function App() {
         }}
       />
       <HistoryModal open={historyOpen} onClose={() => setHistoryOpen(false)} />
+      <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} />
+      <ImportLocalModal />
       <LevelUpModal suppress={slotBusy} />
     </>
   );

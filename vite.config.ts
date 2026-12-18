@@ -11,6 +11,13 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: true,
     cors: true,
+    // Só desenvolvimento: encaminha /api para o PHP local (php -S 127.0.0.1:8080 -t <pasta com api/>)
+    proxy: {
+      '/api': {
+        target: process.env.DEV_API_TARGET ?? 'http://127.0.0.1:8080',
+        changeOrigin: true,
+      },
+    },
   },
   preview: {
     host: true,

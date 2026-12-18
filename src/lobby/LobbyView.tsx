@@ -36,6 +36,7 @@ interface LobbyViewProps {
   onSelectGame: (game: SlotGameMeta) => void;
   onOpenRefill: () => void;
   onOpenHistory: () => void;
+  onOpenAccount?: () => void;
 }
 
 const VOLATILITY_LABELS: Record<SlotGameMeta['volatility'], string> = {
@@ -51,6 +52,7 @@ export function LobbyView({
   onSelectGame,
   onOpenRefill,
   onOpenHistory,
+  onOpenAccount,
 }: LobbyViewProps) {
   const biggestWin = useWalletStore((s) => s.biggestWin);
   const totalSpins = useWalletStore((s) => s.totalSpins);
@@ -151,6 +153,7 @@ export function LobbyView({
       <GlobalHeader
         onOpenRefill={onOpenRefill}
         onOpenHistory={onOpenHistory}
+        onOpenAccount={onOpenAccount}
         onGoHome={() => onChangeTab('slots')}
         onOpenVip={() => onChangeTab('vip')}
       />

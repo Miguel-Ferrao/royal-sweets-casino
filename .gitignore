@@ -18,3 +18,9 @@ dist-singlefile/
 .gitconfig
 .DS_Store
 *.log
+
+# Cloud sync (cPanel)
+server/api/config.php
+!.env.example
+cpanel-upload/
+royal-sweets-cpanel-upload.zip

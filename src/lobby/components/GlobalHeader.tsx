@@ -1,15 +1,19 @@
 import {
   Clock,
+  Cloud,
+  CloudOff,
   Coins,
   Crown,
   Gem,
   Gift,
   History,
+  UserRound,
   Volume2,
   VolumeX,
   Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useCloudStore } from '../../core/api/cloudStore';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import {
@@ -25,6 +29,7 @@ interface GlobalHeaderProps {
   onOpenHistory: () => void;
   onGoHome?: () => void;
   onOpenVip?: () => void;
+  onOpenAccount?: () => void;
 }
 
 function formatShortTimer(ms: number): string {
@@ -41,7 +46,10 @@ export function GlobalHeader({
   onOpenHistory,
   onGoHome,
   onOpenVip,
+  onOpenAccount,
 }: GlobalHeaderProps) {
+  const cloudUser = useCloudStore((s) => s.user);
+  const cloudStatus = useCloudStore((s) => s.status);
   const balance = useWalletStore((s) => s.balance);
   const diamonds = useWalletStore((s) => s.diamonds);
 
@@ -219,6 +227,36 @@ export function GlobalHeader({
               {diamonds}
             </span>
           </div>
+
+          {/* Account / Cloud Sync */}
+          <button
+            id="header-account-btn"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenAccount?.();
+            }}
+            className="btn-ghost-dark relative flex h-9 w-9 items-center justify-center rounded-lg"
+            title={cloudUser ? `Conta: ${cloudUser.username}` : 'Entrar / Criar conta'}
+            aria-label={cloudUser ? 'Abrir conta' : 'Entrar ou criar conta'}
+          >
+            <UserRound
+              className={`h-4 w-4 ${cloudUser ? 'text-[#E5B84B]' : 'text-[#8B95A5]'}`}
+            />
+            {cloudUser && (
+              <span
+                className={`absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-[#060913] ${
+                  cloudStatus === 'offline' ? 'bg-[#F59E0B]' : 'bg-[#10B981]'
+                }`}
+              >
+                {cloudStatus === 'offline' ? (
+                  <CloudOff className="h-2 w-2 text-[#060913]" />
+                ) : (
+                  <Cloud className="h-2 w-2 text-[#060913]" />
+                )}
+              </span>
+            )}
+          </button>
 
           {/* History */}
           <button

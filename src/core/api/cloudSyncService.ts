@@ -1,0 +1,916 @@
+/**
+ * Royal Sweets — serviço de sincronização cloud (cPanel / PHP + MySQL).
+ *
+ * - O jogo funciona SEMPRE localmente (localStorage). A conta cloud é opcional.
+ * - Com sessão iniciada: carrega o estado do servidor ao abrir, e sincroniza (debounce) após
+ *   cada alteração relevante da carteira / progressão (rodadas, prémios, missões, recargas…).
+ * - Proteção de conflitos entre dispositivos por timestamp (`base_updated_at` -> HTTP 409).
+ * - NUNCA apaga progresso local sem antes guardar uma cópia de segurança em localStorage.
+ */
+
+import { useProgressionStore } from '../progression/progressionStore';
+import { getVipTierForXp } from '../progression/vipConfig';
+import type { WalletTransaction } from '../types/game';
+import {
+  INITIAL_BALANCE,
+  INITIAL_DIAMONDS,
+  MAX_HISTORY_ITEMS,
+  useWalletStore,
+} from '../wallet/walletStore';
+import { useCloudStore, type CloudUser } from './cloudStore';
+
+// ---------------------------------------------------------------------------
+// Configuração
+// ---------------------------------------------------------------------------
+/** Base da API. Configurável via `VITE_API_URL` (ex.: `/api` ou `https://dominio.pt/api`). */
+export const API_BASE: string = (
+  (import.meta.env.VITE_API_URL as string | undefined) ?? '/api'
+).replace(/\/+$/, '');
+
+const TOKEN_KEY = 'royal-sweets-cloud-token';
+const META_KEY = 'royal-sweets-cloud-meta';
+const BACKUP_KEY = 'royal-sweets-local-backup-v1';
+
+const REQUEST_TIMEOUT_MS = 12_000;
+const SAVE_DEBOUNCE_MS = 1_500;
+const SAVE_MAX_WAIT_MS = 6_000;
+const POLL_INTERVAL_MS = 30_000;
+const RETRY_MIN_MS = 5_000;
+const RETRY_MAX_MS = 60_000;
+const KEEPALIVE_MAX_BYTES = 60_000;
+
+// ---------------------------------------------------------------------------
+// Tipos
+// ---------------------------------------------------------------------------
+interface WinDto {
+  tx_id: string;
+  game_id: string;
+  bet: number;
+  win: number;
+  multiplier: number;
+  created_at?: number;
+  ts?: number;
+}
+
+interface PlayerDto {
+  coins: number;
+  diamonds: number;
+  level: number;
+  xp: number;
+  vip_tier: string;
+  state: Record<string, unknown>;
+  updated_at: number;
+}
+
+interface StateResponse {
+  ok: true;
+  token?: string;
+  user?: CloudUser;
+  is_fresh: boolean;
+  player: PlayerDto;
+  history: WinDto[];
+}
+
+interface Snapshot {
+  coins: number;
+  diamonds: number;
+  level: number;
+  xp: number;
+  vip_tier: string;
+  state: Record<string, unknown>;
+}
+
+interface CloudMeta {
+  user: CloudUser | null;
+  baseUpdatedAt: number;
+  dirty: boolean;
+  lastWinTs: number;
+}
+
+export interface CloudResult {
+  ok: boolean;
+  message?: string;
+  field?: string;
+}
+
+class ApiError extends Error {
+  status: number;
+  code: string;
+  data: Record<string, unknown>;
+
+  constructor(status: number, code: string, message: string, data: Record<string, unknown> = {}) {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.data = data;
+  }
+
+  get isNetwork(): boolean {
+    return this.status === 0;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Armazenamento local (token + metadados)
+// ---------------------------------------------------------------------------
+function lsGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function lsSet(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* quota / modo privado */
+  }
+}
+function lsDel(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* ignore */
+  }
+}
+
+function defaultMeta(): CloudMeta {
+  return { user: null, baseUpdatedAt: 0, dirty: false, lastWinTs: 0 };
+}
+
+function loadMeta(): CloudMeta {
+  try {
+    const raw = lsGet(META_KEY);
+    if (!raw) return defaultMeta();
+    const parsed = JSON.parse(raw) as Partial<CloudMeta>;
+    return {
+      user: parsed.user ?? null,
+      baseUpdatedAt: Number(parsed.baseUpdatedAt) || 0,
+      dirty: Boolean(parsed.dirty),
+      lastWinTs: Number(parsed.lastWinTs) || 0,
+    };
+  } catch {
+    return defaultMeta();
+  }
+}
+
+let meta: CloudMeta = loadMeta();
+
+function saveMeta(): void {
+  lsSet(META_KEY, JSON.stringify(meta));
+}
+
+function getToken(): string | null {
+  const t = lsGet(TOKEN_KEY);
+  return t && /^[a-f0-9]{64}$/i.test(t) ? t : null;
+}
+
+// ---------------------------------------------------------------------------
+// Cliente HTTP
+// ---------------------------------------------------------------------------
+async function request<T>(
+  method: 'GET' | 'POST',
+  path: string,
+  opts: { body?: unknown; token?: string | null; keepalive?: boolean } = {}
+): Promise<T> {
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  let body: string | undefined;
+  if (opts.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    body = JSON.stringify(opts.body);
+  }
+  if (opts.token) {
+    headers.Authorization = `Bearer ${opts.token}`;
+    // Alternativa para alojamentos que removem o cabeçalho Authorization
+    headers['X-Auth-Token'] = opts.token;
+  }
+
+  const keepalive =
+    opts.keepalive === true && (body?.length ?? 0) < KEEPALIVE_MAX_BYTES ? true : undefined;
+
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body,
+      signal: controller.signal,
+      keepalive,
+      cache: 'no-store',
+    });
+  } catch {
+    throw new ApiError(0, 'network', 'Sem ligação ao servidor.');
+  } finally {
+    window.clearTimeout(timer);
+  }
+
+  let data: Record<string, unknown> | null = null;
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = null;
+  }
+  if (!data || typeof data !== 'object' || !('ok' in data)) {
+    // Resposta que não é da nossa API (ex.: GitHub Pages sem PHP -> HTML 404)
+    throw new ApiError(0, 'unavailable', 'Servidor da conta indisponível neste alojamento.');
+  }
+  if (data.ok !== true) {
+    throw new ApiError(
+      res.status,
+      String(data.error ?? 'error'),
+      String(data.message ?? 'Erro desconhecido.'),
+      data
+    );
+  }
+  return data as T;
+}
+
+// ---------------------------------------------------------------------------
+// Snapshot local <-> estado cloud
+// ---------------------------------------------------------------------------
+const PROGRESSION_SYNC_KEYS = [
+  'totalXp',
+  'inventory',
+  'activeBoosters',
+  'missionsDate',
+  'missions',
+  'dailyChestClaimed',
+  'streakDay',
+  'lastDailyClaimDate',
+  'lastFreeWheelDate',
+  'tourSeason',
+  'tourPoints',
+  'claimedTourStages',
+  'tourFinalChestClaimed',
+  'favoriteGameIds',
+] as const;
+
+const WALLET_SYNC_KEYS = [
+  'totalSpins',
+  'totalWagered',
+  'totalWon',
+  'biggestWin',
+  'biggestMultiplier',
+  'lastRefillAt',
+] as const;
+
+function buildSnapshot(): Snapshot {
+  const w = useWalletStore.getState() as unknown as Record<string, unknown>;
+  const p = useProgressionStore.getState() as unknown as Record<string, unknown>;
+
+  const wallet: Record<string, unknown> = {};
+  for (const k of WALLET_SYNC_KEYS) wallet[k] = w[k];
+  wallet.history = (w.history as WalletTransaction[]).slice(0, MAX_HISTORY_ITEMS);
+
+  const progression: Record<string, unknown> = {};
+  for (const k of PROGRESSION_SYNC_KEYS) progression[k] = p[k];
+
+  const totalXp = Number(p.totalXp) || 0;
+  return {
+    coins: Number(w.balance) || 0,
+    diamonds: Math.max(0, Math.floor(Number(w.diamonds) || 0)),
+    level: Math.max(1, Math.floor(Number(p.level) || 1)),
+    xp: Math.max(0, Math.floor(Number(p.xp) || 0)),
+    vip_tier: getVipTierForXp(totalXp).id,
+    state: { v: 1, wallet, progression },
+  };
+}
+
+function fingerprint(snap: Snapshot): string {
+  return JSON.stringify(snap);
+}
+
+function hasLocalProgress(): boolean {
+  const w = useWalletStore.getState();
+  const p = useProgressionStore.getState();
+  return (
+    w.totalSpins > 0 ||
+    w.history.length > 0 ||
+    Math.abs(w.balance - INITIAL_BALANCE) > 0.005 ||
+    w.diamonds !== INITIAL_DIAMONDS ||
+    p.level > 1 ||
+    p.totalXp > 0
+  );
+}
+
+function collectWins(sinceTs: number): WinDto[] {
+  const history = useWalletStore.getState().history;
+  const wins: WinDto[] = [];
+  for (const tx of history) {
+    if (tx.type !== 'win' || tx.timestamp <= sinceTs) continue;
+    const mult = tx.multiplier && tx.multiplier > 0 ? tx.multiplier : 0;
+    wins.push({
+      tx_id: tx.id,
+      game_id: tx.gameId,
+      bet: mult > 0 ? Math.round((tx.amount / mult) * 100) / 100 : 0,
+      win: tx.amount,
+      multiplier: mult,
+      ts: tx.timestamp,
+    });
+  }
+  wins.sort((a, b) => (a.ts ?? 0) - (b.ts ?? 0));
+  return wins.slice(-200);
+}
+
+function maxWinTs(wins: WinDto[], fallback: number): number {
+  return wins.reduce((m, w) => Math.max(m, w.ts ?? 0), fallback);
+}
+
+function matchesType(initial: unknown, value: unknown): boolean {
+  if (Array.isArray(initial)) return Array.isArray(value);
+  if (initial === null) return value === null || typeof value === 'string' || typeof value === 'number';
+  if (typeof initial === 'object') return typeof value === 'object' && value !== null && !Array.isArray(value);
+  return typeof value === typeof initial;
+}
+
+/** Usa o valor do servidor se o tipo for compatível; caso contrário o valor inicial da store. */
+function pickTyped(
+  source: Record<string, unknown>,
+  initial: Record<string, unknown>,
+  keys: readonly string[]
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of keys) {
+    const init = initial[k];
+    const v = source[k];
+    if (v !== undefined && matchesType(init, v)) {
+      out[k] =
+        init && typeof init === 'object' && !Array.isArray(init)
+          ? { ...(init as Record<string, unknown>), ...(v as Record<string, unknown>) }
+          : v;
+    } else {
+      out[k] = init;
+    }
+  }
+  return out;
+}
+
+function winsToTransactions(wins: WinDto[]): WalletTransaction[] {
+  return wins.map((w) => ({
+    id: w.tx_id,
+    timestamp: w.created_at ?? Date.now(),
+    type: 'win' as const,
+    amount: w.win,
+    balanceAfter: 0,
+    gameId: w.game_id,
+    gameTitle: w.game_id,
+    label: 'Prémio de Rodada',
+    multiplier: w.multiplier > 0 ? w.multiplier : undefined,
+  }));
+}
+
+function applyPlayerToStores(data: StateResponse): void {
+  const player = data.player;
+  const state = (player.state && typeof player.state === 'object' ? player.state : {}) as Record<string, unknown>;
+  const w = (state.wallet && typeof state.wallet === 'object' ? state.wallet : {}) as Record<string, unknown>;
+  const p = (state.progression && typeof state.progression === 'object' ? state.progression : {}) as Record<string, unknown>;
+
+  const walletInit = useWalletStore.getInitialState() as unknown as Record<string, unknown>;
+  const progInit = useProgressionStore.getInitialState() as unknown as Record<string, unknown>;
+
+  const history = Array.isArray(w.history)
+    ? (w.history as WalletTransaction[]).slice(0, MAX_HISTORY_ITEMS)
+    : winsToTransactions(data.history ?? []).slice(0, MAX_HISTORY_ITEMS);
+
+  useWalletStore.setState({
+    ...(pickTyped(w, walletInit, WALLET_SYNC_KEYS) as object),
+    balance: player.coins,
+    diamonds: player.diamonds,
+    history,
+  });
+
+  useProgressionStore.setState({
+    ...(pickTyped(p, progInit, PROGRESSION_SYNC_KEYS) as object),
+    level: player.level,
+    xp: player.xp,
+  });
+
+  try {
+    useProgressionStore.getState().ensureDailyReset();
+  } catch {
+    /* ignore */
+  }
+}
+
+function backupLocal(): void {
+  lsSet(BACKUP_KEY, JSON.stringify({ savedAt: Date.now(), snapshot: buildSnapshot() }));
+}
+
+function localDiffersFrom(player: PlayerDto): boolean {
+  const snap = buildSnapshot();
+  const serverWallet = (player.state?.wallet ?? {}) as Record<string, unknown>;
+  const serverProg = (player.state?.progression ?? {}) as Record<string, unknown>;
+  const localWallet = snap.state.wallet as Record<string, unknown>;
+  const localProg = snap.state.progression as Record<string, unknown>;
+  return (
+    Math.abs(snap.coins - player.coins) > 0.005 ||
+    snap.diamonds !== player.diamonds ||
+    snap.level !== player.level ||
+    Number(localProg.totalXp) !== Number(serverProg.totalXp ?? 0) ||
+    Number(localWallet.totalSpins) !== Number(serverWallet.totalSpins ?? 0)
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Motor de sincronização
+// ---------------------------------------------------------------------------
+let initialized = false;
+let subscribed = false;
+let syncEnabled = false;
+let applyingRemote = false;
+let saving = false;
+let savePending = false;
+let busy = false;
+let deferredRemote: StateResponse | null = null;
+let pendingFresh: StateResponse | null = null;
+let lastSavedFp = '';
+let firstDirtyAt = 0;
+let saveTimer: number | null = null;
+let retryTimer: number | null = null;
+let retryDelay = RETRY_MIN_MS;
+
+const cloud = () => useCloudStore.getState();
+
+function clearTimers(): void {
+  if (saveTimer !== null) window.clearTimeout(saveTimer);
+  if (retryTimer !== null) window.clearTimeout(retryTimer);
+  saveTimer = null;
+  retryTimer = null;
+}
+
+function scheduleSave(delay = SAVE_DEBOUNCE_MS): void {
+  if (!syncEnabled) return;
+  if (saveTimer !== null) window.clearTimeout(saveTimer);
+  const now = Date.now();
+  if (!firstDirtyAt) firstDirtyAt = now;
+  const remaining = Math.max(0, firstDirtyAt + SAVE_MAX_WAIT_MS - now);
+  saveTimer = window.setTimeout(() => {
+    saveTimer = null;
+    void saveNow();
+  }, Math.min(delay, remaining));
+}
+
+function scheduleRetry(fn: () => void): void {
+  if (retryTimer !== null) window.clearTimeout(retryTimer);
+  retryTimer = window.setTimeout(() => {
+    retryTimer = null;
+    fn();
+  }, retryDelay);
+  retryDelay = Math.min(RETRY_MAX_MS, retryDelay * 2);
+}
+
+function onLocalChange(): void {
+  if (!syncEnabled || applyingRemote) return;
+  if (fingerprint(buildSnapshot()) === lastSavedFp) return;
+  if (!meta.dirty) {
+    meta.dirty = true;
+    saveMeta();
+  }
+  scheduleSave();
+}
+
+function ensureSubscribed(): void {
+  if (subscribed) return;
+  subscribed = true;
+  useWalletStore.subscribe(onLocalChange);
+  useProgressionStore.subscribe(onLocalChange);
+}
+
+function startSync(): void {
+  syncEnabled = true;
+  ensureSubscribed();
+  lastSavedFp = fingerprint(buildSnapshot());
+  retryDelay = RETRY_MIN_MS;
+  cloud()._set({ status: 'synced', lastSyncAt: Date.now() });
+}
+
+function stopSync(): void {
+  syncEnabled = false;
+  clearTimers();
+  firstDirtyAt = 0;
+  savePending = false;
+  deferredRemote = null;
+}
+
+/** Substitui o estado local pelo do servidor (guarda cópia de segurança se houver diferenças). */
+function adoptRemote(data: StateResponse, opts: { backup: boolean; notice?: string }): void {
+  let backedUp = false;
+  if (opts.backup && hasLocalProgress() && localDiffersFrom(data.player)) {
+    backupLocal();
+    backedUp = true;
+  }
+  applyingRemote = true;
+  try {
+    applyPlayerToStores(data);
+  } finally {
+    applyingRemote = false;
+  }
+  meta.baseUpdatedAt = data.player.updated_at;
+  meta.dirty = false;
+  firstDirtyAt = 0;
+  const remoteWins = Array.isArray(
+    (data.player.state?.wallet as Record<string, unknown> | undefined)?.history
+  )
+    ? ((data.player.state.wallet as Record<string, unknown>).history as WalletTransaction[])
+    : [];
+  meta.lastWinTs = remoteWins.reduce(
+    (m, tx) => (tx.type === 'win' ? Math.max(m, tx.timestamp) : m),
+    meta.lastWinTs
+  );
+  saveMeta();
+  lastSavedFp = fingerprint(buildSnapshot());
+  const parts = [opts.notice, backedUp ? 'Guardámos uma cópia de segurança do progresso local deste dispositivo.' : null].filter(Boolean);
+  cloud()._set({
+    status: 'synced',
+    lastSyncAt: Date.now(),
+    notice: parts.length ? parts.join(' ') : null,
+  });
+}
+
+async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
+  const token = getToken();
+  if (!syncEnabled || !token) return;
+  if (saving) {
+    savePending = true;
+    return;
+  }
+  if (saveTimer !== null) {
+    window.clearTimeout(saveTimer);
+    saveTimer = null;
+  }
+
+  const snap = buildSnapshot();
+  const fp = fingerprint(snap);
+  const wins = collectWins(meta.lastWinTs);
+  if (fp === lastSavedFp && wins.length === 0) {
+    meta.dirty = false;
+    firstDirtyAt = 0;
+    saveMeta();
+    return;
+  }
+
+  saving = true;
+  cloud()._set({ status: 'syncing' });
+  try {
+    const res = await request<{ updated_at: number }>('POST', '/state/save.php', {
+      token,
+      keepalive: opts.keepalive,
+      body: { base_updated_at: meta.baseUpdatedAt, ...snap, wins },
+    });
+    meta.baseUpdatedAt = res.updated_at;
+    meta.lastWinTs = maxWinTs(wins, meta.lastWinTs);
+    lastSavedFp = fp;
+    meta.dirty = fingerprint(buildSnapshot()) !== fp;
+    firstDirtyAt = meta.dirty ? firstDirtyAt : 0;
+    saveMeta();
+    retryDelay = RETRY_MIN_MS;
+    cloud()._set({ status: 'synced', lastSyncAt: Date.now() });
+  } catch (err) {
+    const e = err as ApiError;
+    if (e.status === 409 && e.code === 'conflict') {
+      handleConflict(e.data as unknown as StateResponse);
+    } else if (e.status === 401) {
+      handleUnauthorized();
+    } else {
+      cloud()._set({
+        status: 'offline',
+        notice: e.isNetwork ? null : e.message,
+      });
+      scheduleRetry(() => void saveNow());
+    }
+  } finally {
+    saving = false;
+    if (savePending && syncEnabled) {
+      savePending = false;
+      scheduleSave(0);
+    } else if (meta.dirty && syncEnabled && !retryTimer) {
+      scheduleSave();
+    }
+  }
+}
+
+function handleConflict(data: StateResponse): void {
+  if (busy) {
+    deferredRemote = data;
+    return;
+  }
+  adoptRemote(data, {
+    backup: true,
+    notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
+  });
+}
+
+function handleUnauthorized(): void {
+  stopSync();
+  lsDel(TOKEN_KEY);
+  meta = defaultMeta();
+  saveMeta();
+  cloud()._set({
+    status: 'anonymous',
+    user: null,
+    pendingImport: null,
+    notice: 'A sessão expirou. Inicia sessão novamente — o teu progresso local foi mantido.',
+  });
+}
+
+/** Compara estado local com o servidor depois do login / ao abrir a app. */
+function reconcile(res: StateResponse): void {
+  if (res.is_fresh) {
+    if (hasLocalProgress()) {
+      pendingFresh = res;
+      meta.baseUpdatedAt = res.player.updated_at;
+      saveMeta();
+      stopSync();
+      const w = useWalletStore.getState();
+      cloud()._set({
+        status: 'awaiting_import',
+        pendingImport: {
+          coins: w.balance,
+          diamonds: w.diamonds,
+          level: useProgressionStore.getState().level,
+        },
+      });
+      return;
+    }
+    adoptRemote(res, { backup: false });
+  } else {
+    adoptRemote(res, { backup: true, notice: 'Progresso carregado da tua conta.' });
+  }
+  pendingFresh = null;
+  cloud()._set({ pendingImport: null });
+  startSync();
+}
+
+async function restoreSession(): Promise<void> {
+  const token = getToken();
+  if (!token) return;
+  meta = loadMeta();
+  cloud()._set({ status: 'connecting', user: meta.user });
+  try {
+    const res = await request<StateResponse>('GET', '/state/get.php', { token });
+    cloud()._set({ user: res.user ?? meta.user });
+    if (res.user) {
+      meta.user = res.user;
+      saveMeta();
+    }
+    if (res.is_fresh) {
+      reconcile(res);
+      return;
+    }
+    if (meta.dirty && res.player.updated_at <= meta.baseUpdatedAt) {
+      // Alterações locais por enviar (ex.: jogou offline) e o servidor não mudou.
+      startSync();
+      void saveNow();
+    } else if (meta.dirty) {
+      adoptRemote(res, {
+        backup: true,
+        notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
+      });
+      startSync();
+    } else {
+      if (res.player.updated_at !== meta.baseUpdatedAt) {
+        adoptRemote(res, { backup: false });
+      }
+      startSync();
+    }
+  } catch (err) {
+    const e = err as ApiError;
+    if (e.status === 401) {
+      handleUnauthorized();
+    } else {
+      // Sem ligação: continua em modo local com sincronização pendente.
+      syncEnabled = true;
+      ensureSubscribed();
+      lastSavedFp = meta.dirty ? '' : fingerprint(buildSnapshot());
+      cloud()._set({ status: 'offline', user: meta.user });
+      scheduleRetry(() => void restoreSession());
+    }
+  }
+}
+
+async function pollRemote(): Promise<void> {
+  const token = getToken();
+  if (!token || !syncEnabled || saving || busy) return;
+  if (meta.dirty) {
+    void saveNow();
+    return;
+  }
+  try {
+    const me = await request<{ updated_at: number }>('GET', '/auth/me.php', { token });
+    if (me.updated_at > meta.baseUpdatedAt) {
+      const res = await request<StateResponse>('GET', '/state/get.php', { token });
+      if (busy || meta.dirty) {
+        deferredRemote = busy ? res : null;
+        return;
+      }
+      adoptRemote(res, {
+        backup: false,
+        notice: 'Progresso atualizado a partir de outro dispositivo.',
+      });
+    } else if (cloud().status === 'offline') {
+      cloud()._set({ status: 'synced', lastSyncAt: Date.now() });
+    }
+  } catch (err) {
+    const e = err as ApiError;
+    if (e.status === 401) handleUnauthorized();
+    else cloud()._set({ status: 'offline' });
+  }
+}
+
+function attachGlobalListeners(): void {
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      if (syncEnabled && meta.dirty) void saveNow({ keepalive: true });
+    } else {
+      void pollRemote();
+    }
+  });
+  window.addEventListener('pagehide', () => {
+    if (syncEnabled && meta.dirty) void saveNow({ keepalive: true });
+  });
+  window.addEventListener('online', () => {
+    if (!getToken()) return;
+    if (cloud().status === 'connecting' || (!syncEnabled && cloud().status === 'offline')) {
+      void restoreSession();
+    } else {
+      void pollRemote();
+    }
+  });
+  window.setInterval(() => {
+    if (document.visibilityState === 'visible') void pollRemote();
+  }, POLL_INTERVAL_MS);
+}
+
+// ---------------------------------------------------------------------------
+// API pública
+// ---------------------------------------------------------------------------
+async function authenticate(
+  mode: 'login' | 'register',
+  creds: { email: string; password: string; username?: string }
+): Promise<CloudResult> {
+  try {
+    const res = await request<StateResponse & { token: string; user: CloudUser }>(
+      'POST',
+      mode === 'login' ? '/auth/login.php' : '/auth/register.php',
+      { body: creds }
+    );
+    stopSync();
+    lsSet(TOKEN_KEY, res.token);
+    meta = { user: res.user, baseUpdatedAt: res.player.updated_at, dirty: false, lastWinTs: 0 };
+    saveMeta();
+    cloud()._set({ user: res.user, notice: null });
+    reconcile(res);
+    return { ok: true };
+  } catch (err) {
+    const e = err as ApiError;
+    return {
+      ok: false,
+      message: e.isNetwork
+        ? e.code === 'unavailable'
+          ? 'O servidor da conta não está disponível neste alojamento. O jogo continua guardado localmente.'
+          : 'Sem ligação ao servidor. Verifica a internet e tenta novamente.'
+        : e.message,
+      field: typeof e.data?.field === 'string' ? e.data.field : undefined,
+    };
+  }
+}
+
+async function confirmImport(): Promise<CloudResult> {
+  const token = getToken();
+  if (!token) return { ok: false, message: 'Sessão em falta.' };
+  const snap = buildSnapshot();
+  const wins = collectWins(0);
+  try {
+    const res = await request<{ updated_at: number }>('POST', '/state/import-local.php', {
+      token,
+      body: { ...snap, wins },
+    });
+    meta.baseUpdatedAt = res.updated_at;
+    meta.lastWinTs = maxWinTs(wins, 0);
+    meta.dirty = false;
+    saveMeta();
+    pendingFresh = null;
+    startSync();
+    lastSavedFp = fingerprint(snap);
+    cloud()._set({
+      pendingImport: null,
+      status: 'synced',
+      lastSyncAt: Date.now(),
+      notice: 'Progresso local importado para a tua conta.',
+    });
+    return { ok: true };
+  } catch (err) {
+    const e = err as ApiError;
+    if (e.status === 409 && e.code === 'not_fresh') {
+      adoptRemote(e.data as unknown as StateResponse, {
+        backup: true,
+        notice: 'A conta já tinha progresso na cloud — foi carregado esse progresso.',
+      });
+      pendingFresh = null;
+      cloud()._set({ pendingImport: null });
+      startSync();
+      return { ok: true };
+    }
+    if (e.status === 401) {
+      handleUnauthorized();
+      return { ok: false, message: 'A sessão expirou. Inicia sessão novamente.' };
+    }
+    return {
+      ok: false,
+      message: e.isNetwork
+        ? 'Sem ligação ao servidor. O teu progresso local continua intacto — tenta novamente.'
+        : e.message,
+    };
+  }
+}
+
+/** "Não importar": guarda cópia de segurança local e começa com a conta cloud nova. */
+function declineImport(): void {
+  const fresh = pendingFresh;
+  if (!fresh) {
+    cloud()._set({ pendingImport: null });
+    return;
+  }
+  backupLocal();
+  adoptRemote(fresh, {
+    backup: false,
+    notice: 'Cópia de segurança do progresso local guardada neste dispositivo.',
+  });
+  pendingFresh = null;
+  cloud()._set({ pendingImport: null });
+  startSync();
+}
+
+async function logout(): Promise<void> {
+  const token = getToken();
+  if (token && syncEnabled && meta.dirty) {
+    try {
+      await saveNow();
+    } catch {
+      /* best effort */
+    }
+  }
+  stopSync();
+  if (token) {
+    try {
+      await request('POST', '/auth/logout.php', { token });
+    } catch {
+      /* best effort */
+    }
+  }
+  lsDel(TOKEN_KEY);
+  meta = defaultMeta();
+  saveMeta();
+  pendingFresh = null;
+  cloud()._set({
+    status: 'anonymous',
+    user: null,
+    pendingImport: null,
+    lastSyncAt: null,
+    notice: null,
+  });
+}
+
+/** Indica se uma slot está a meio de uma rodada (evita trocar o estado a meio da animação). */
+function setBusy(value: boolean): void {
+  busy = value;
+  if (!busy && deferredRemote && syncEnabled) {
+    const data = deferredRemote;
+    deferredRemote = null;
+    adoptRemote(data, {
+      backup: true,
+      notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
+    });
+  }
+}
+
+function init(): void {
+  if (initialized) return;
+  initialized = true;
+  attachGlobalListeners();
+  if (getToken()) {
+    meta = loadMeta();
+    cloud()._set({ status: 'connecting', user: meta.user });
+    void restoreSession();
+  }
+}
+
+function clearNotice(): void {
+  cloud()._set({ notice: null });
+}
+
+export const cloudSync = {
+  init,
+  login: (email: string, password: string) => authenticate('login', { email, password }),
+  register: (email: string, username: string, password: string) =>
+    authenticate('register', { email, username, password }),
+  logout,
+  confirmImport,
+  declineImport,
+  setBusy,
+  clearNotice,
+  syncNow: () => saveNow(),
+};

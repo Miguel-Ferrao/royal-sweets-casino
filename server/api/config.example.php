@@ -1,0 +1,38 @@
+<?php
+/**
+ * Royal Sweets Casino Social — configuração da API.
+ *
+ * 1. Copia este ficheiro para `config.php` (na mesma pasta).
+ * 2. Preenche as credenciais MySQL criadas no cPanel.
+ * 3. NUNCA publiques o `config.php` (está no .gitignore).
+ */
+
+declare(strict_types=1);
+
+return [
+    // --- Base de dados (cPanel > Bases de Dados MySQL) ---
+    'DB_HOST' => 'localhost',
+    'DB_NAME' => 'cpaneluser_royalsweets',
+    'DB_USER' => 'cpaneluser_royal',
+    'DB_PASS' => 'altera-esta-password',
+
+    // --- CORS ---
+    // Se o frontend e a API estão no MESMO domínio (recomendado), podes deixar vazio.
+    // Só é necessário se o frontend estiver noutro domínio (ex.: GitHub Pages).
+    'ALLOWED_ORIGINS' => [
+        // 'https://o-teu-dominio.pt',
+        // 'https://www.o-teu-dominio.pt',
+        // 'https://miguel-ferrao.github.io',
+    ],
+
+    // --- Sessões ---
+    'SESSION_TTL_DAYS' => 30,
+
+    // --- Limites de segurança (valores máximos aceites no estado sincronizado) ---
+    'MAX_COINS'    => 1000000000000.0, // 1 bilião
+    'MAX_DIAMONDS' => 100000000,
+    'MAX_LEVEL'    => 1000,
+
+    // Define true apenas para depurar (mostra mensagens de erro SQL na resposta).
+    'DEBUG' => false,
+];

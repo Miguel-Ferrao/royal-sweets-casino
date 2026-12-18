@@ -509,7 +509,8 @@ export class EffectsLayer {
     fromY: number,
     toX: number,
     toY: number,
-    value: number
+    value: number,
+    speed = 1.0
   ): Promise<void> {
     return new Promise((resolve) => {
       if (this.destroyed) {
@@ -583,15 +584,18 @@ export class EffectsLayer {
         },
       });
 
-      tl.to(badge.scale, { x: 1.4, y: 1.4, duration: 0.18, ease: 'back.out(2)' })
+      const popDur = 0.22 * speed;
+      const flyDur = 0.54 * speed;
+      const landDur = 0.2 * speed;
+      tl.to(badge.scale, { x: 1.44, y: 1.44, duration: popDur, ease: 'back.out(2)' })
         .to(badge, {
           x: toX,
           y: toY,
-          duration: 0.48,
+          duration: flyDur,
           ease: 'power3.inOut',
           onUpdate: dropTrail,
         })
-        .to(badge.scale, { x: 0.65, y: 0.65, duration: 0.2, ease: 'power2.in' }, '-=0.2');
+        .to(badge.scale, { x: 0.65, y: 0.65, duration: landDur, ease: 'power2.in' }, `-=${landDur}`);
     });
   }
 

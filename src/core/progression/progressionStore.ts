@@ -18,17 +18,21 @@ import {
 import { SLOT_TOUR_FINAL_CHEST, SLOT_TOUR_STAGES } from './slotTourConfig';
 import {
   getVipTierForXp,
+  levelUpBoosterReward,
   levelUpCoinRewardBase,
   levelUpDiamondRewardBase,
   maxBetForLevel,
+  recalibrateLegacyProgression,
+  xpFromSpinBet,
   xpRequiredForLevel,
   type VipTierId,
-} from './vipConfig';
+} from './progressionConfig';
 
 export interface LevelUpCelebration {
   newLevel: number;
   coinsAwarded: number;
   diamondsAwarded: number;
+  boostersAwarded?: BoosterType[];
   previousMaxBet: number;
   newMaxBet: number;
   maxBetUnlocked: boolean;
@@ -578,6 +582,22 @@ export const useProgressionStore = create<ProgressionState>()(
     }),
     {
       name: 'royal-sweets-progression-v1',
+      version: 3,
+      migrate: (persistedState: unknown, version: number) => {
+        const state = (persistedState ?? {}) as Record<string, unknown>;
+        if (version < 3) {
+          const oldLevel = typeof state.level === 'number' ? state.level : 1;
+          const oldTotalXp = typeof state.totalXp === 'number' ? state.totalXp : 0;
+          const recalibrated = recalibrateLegacyProgression(oldLevel, oldTotalXp);
+          return {
+            ...state,
+            level: recalibrated.level,
+            xp: recalibrated.xp,
+            totalXp: recalibrated.totalXp,
+          };
+        }
+        return state;
+      },
       partialize: (s) => ({
         level: s.level,
         xp: s.xp,
@@ -641,14 +661,12 @@ export function initProgressionEventBus(): void {
     }));
   };
 
-  // 1) SPIN_PLACED -> XP, Level-Up, VIP, Missions (spins, total_bet), Slot Tour points
+  // 1) SPIN_PLACED -> XP (diminishing returns), Level-Up, VIP, Boosters, Missions, Slot Tour
   casinoEvents.on('SPIN_PLACED', ({ bet, isFreeSpin, isBonusBuy }) => {
     const st = useProgressionStore.getState();
     const now = Date.now();
     const xpMult = st.isBoosterActive('xp_2x', now) ? 2 : 1;
-    const rawXp = isFreeSpin
-      ? 12
-      : Math.max(8, Math.round(bet * (isBonusBuy ? 0.35 : 1.35)));
+    const rawXp = xpFromSpinBet(bet, { isFreeSpin, isBonusBuy });
     const xpGain = rawXp * xpMult;
 
     const prevVip = getVipTierForXp(st.totalXp);
@@ -659,6 +677,7 @@ export function initProgressionEventBus(): void {
     let nextLevel = st.level;
     let totalCoinsBonus = 0;
     let totalDiamondsBonus = 0;
+    const boostersAwarded: BoosterType[] = [];
 
     const coinBoost = st.getActiveCoinMultiplier(now);
 
@@ -672,12 +691,20 @@ export function initProgressionEventBus(): void {
         levelUpDiamondRewardBase(nextLevel) + nextVip.levelUpDiamondBonus;
       totalCoinsBonus += lvlCoins;
       totalDiamondsBonus += lvlDiamonds;
+      const lvlBooster = levelUpBoosterReward(nextLevel);
+      if (lvlBooster) {
+        boostersAwarded.push(lvlBooster);
+      }
     }
 
     let pendingLevelUp = st.pendingLevelUp;
+    const nextInventory = { ...st.inventory };
     if (nextLevel > st.level) {
       const prevMaxBet = maxBetForLevel(st.level);
       const nextMaxBet = maxBetForLevel(nextLevel);
+      for (const b of boostersAwarded) {
+        nextInventory[b] = (nextInventory[b] ?? 0) + 1;
+      }
       walletService.creditReward({
         coins: totalCoinsBonus,
         diamonds: totalDiamondsBonus,
@@ -689,6 +716,7 @@ export function initProgressionEventBus(): void {
         newLevel: nextLevel,
         coinsAwarded: totalCoinsBonus,
         diamondsAwarded: totalDiamondsBonus,
+        boostersAwarded: boostersAwarded.length > 0 ? boostersAwarded : undefined,
         previousMaxBet: prevMaxBet,
         newMaxBet: nextMaxBet,
         maxBetUnlocked: nextMaxBet > prevMaxBet,
@@ -698,14 +726,17 @@ export function initProgressionEventBus(): void {
       };
     }
 
-    // Slot Tour progress per spin
-    const tourGain = isFreeSpin ? 8 : Math.max(10, Math.round(6 + bet * 0.45));
+    // Slot Tour progress per spin (sublinear so high stakes scale cleanly)
+    const tourGain = isFreeSpin
+      ? 8
+      : Math.max(10, Math.round(8 + 2.4 * Math.pow(Math.max(1, bet), 0.42)));
     const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
 
     useProgressionStore.setState({
       level: nextLevel,
       xp: nextXp,
       totalXp: nextTotalXp,
+      inventory: nextInventory,
       pendingLevelUp,
       tourPoints: Math.min(maxTourPts, st.tourPoints + tourGain),
     });

@@ -234,7 +234,8 @@ export function FiveLionsView({
           } else {
             const topH = topChromeRef.current?.getBoundingClientRect().height ?? 48;
             const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 92;
-            stage.setSafeInsets(topH, botH, 0, 0);
+            const leftW = window.innerWidth >= 1280 ? 186 : 0;
+            stage.setSafeInsets(topH, botH, leftW, 0);
           }
         }
       })
@@ -264,15 +265,20 @@ export function FiveLionsView({
       } else {
         const topH = topChromeRef.current?.getBoundingClientRect().height ?? 48;
         const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 92;
-        stageRef.current?.setSafeInsets(topH, botH, 0, 0);
+        const leftW = window.innerWidth >= 1280 ? 186 : 0;
+        stageRef.current?.setSafeInsets(topH, botH, leftW, 0);
       }
     };
     syncInsets();
+    window.addEventListener('resize', syncInsets);
     const ro = new ResizeObserver(syncInsets);
     if (topChromeRef.current) ro.observe(topChromeRef.current);
     if (bottomChromeRef.current) ro.observe(bottomChromeRef.current);
     if (rightDockRef.current) ro.observe(rightDockRef.current);
-    return () => ro.disconnect();
+    return () => {
+      window.removeEventListener('resize', syncInsets);
+      ro.disconnect();
+    };
   }, [stageReady, isMobileLandscape, inFreeSpins, anticipationActive]);
 
   const animateWinCounter = useCallback((target: number) => {
@@ -313,23 +319,51 @@ export function FiveLionsView({
         stageRef.current?.startCelebrationShower();
         setCelebrationDisplay(0);
 
-        const done = () => {
+        const isTurbo = turboRef.current;
+        const openedAt = performance.now();
+        let finishedCounting = false;
+        let autoCloseTimer: number | null = null;
+        let closed = false;
+
+        const closeOverlay = () => {
+          if (closed) return;
+          closed = true;
+          if (autoCloseTimer !== null) {
+            window.clearTimeout(autoCloseTimer);
+            autoCloseTimer = null;
+          }
           celebrationTweenRef.current?.kill();
           stageRef.current?.stopCelebrationShower();
           setCelebration(null);
           resolve();
         };
 
+        const handleOverlayClick = () => {
+          if (performance.now() - openedAt < 350) return;
+          if (!finishedCounting) {
+            finishedCounting = true;
+            celebrationTweenRef.current?.kill();
+            setCelebrationDisplay(targetAmount);
+            if (autoCloseTimer !== null) window.clearTimeout(autoCloseTimer);
+            autoCloseTimer = window.setTimeout(() => {
+              if (mountedRef.current) closeOverlay();
+            }, isTurbo ? 950 : 1800);
+            return;
+          }
+          closeOverlay();
+        };
+
         setCelebration({
           tier,
           targetAmount,
           multiplier: betForMult > 0 ? targetAmount / betForMult : 0,
-          resolveWait: done,
+          resolveWait: handleOverlayClick,
         });
 
         const counter = { val: 0 };
         let lastTick = 0;
-        const duration = tier === 'sensational' ? 3.2 : tier === 'mega' ? 2.4 : 1.8;
+        const baseDuration = tier === 'sensational' ? 4.1 : tier === 'mega' ? 3.2 : 2.5;
+        const duration = isTurbo ? baseDuration * 0.45 : baseDuration;
 
         celebrationTweenRef.current = gsap.to(counter, {
           val: targetAmount,
@@ -344,10 +378,11 @@ export function FiveLionsView({
             }
           },
           onComplete: () => {
+            finishedCounting = true;
             setCelebrationDisplay(targetAmount);
-            window.setTimeout(() => {
-              if (mountedRef.current) done();
-            }, 1300);
+            autoCloseTimer = window.setTimeout(() => {
+              if (mountedRef.current) closeOverlay();
+            }, isTurbo ? 850 : 1650);
           },
         });
       });
@@ -382,22 +417,54 @@ export function FiveLionsView({
           resolve();
           return;
         }
+        const isTurbo = turboRef.current;
+        let summaryTween: gsap.core.Tween | null = null;
+        let finishedCounting = false;
+        let closed = false;
+
+        const closeSummary = () => {
+          if (closed) return;
+          closed = true;
+          summaryTween?.kill();
+          setFsSummary(null);
+          resolve();
+        };
+
+        const handleAction = () => {
+          if (!finishedCounting) {
+            finishedCounting = true;
+            summaryTween?.kill();
+            setFsSummaryDisplay(totalWin);
+            return;
+          }
+          closeSummary();
+        };
+
         setFsSummaryDisplay(0);
         setFsSummary({
           spinsPlayed,
           totalWin,
           multipliers,
-          resolveWait: () => {
-            setFsSummary(null);
-            resolve();
-          },
+          resolveWait: handleAction,
         });
         const obj = { val: 0 };
-        gsap.to(obj, {
+        let lastTick = 0;
+        summaryTween = gsap.to(obj, {
           val: totalWin,
-          duration: 1.4,
+          duration: isTurbo ? 1.0 : 2.3,
           ease: 'power2.out',
-          onUpdate: () => setFsSummaryDisplay(obj.val),
+          onUpdate: () => {
+            setFsSummaryDisplay(obj.val);
+            const now = performance.now();
+            if (totalWin > 0 && now - lastTick > 100) {
+              lastTick = now;
+              audioManager.play('coin_tick', { volumeScale: 0.55 });
+            }
+          },
+          onComplete: () => {
+            finishedCounting = true;
+            setFsSummaryDisplay(totalWin);
+          },
         });
       });
     },
@@ -523,7 +590,7 @@ export function FiveLionsView({
         }
 
         if (timeline.maxWinCapped) break;
-        await new Promise((r) => window.setTimeout(r, turboRef.current ? 280 : 540));
+        await new Promise((r) => window.setTimeout(r, turboRef.current ? 310 : 760));
       }
 
       if (!mountedRef.current) return;

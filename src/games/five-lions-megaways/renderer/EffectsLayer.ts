@@ -165,7 +165,7 @@ export class EffectsLayer {
       orb.scale.set(0.4);
       this.flightLayer.addChild(orb);
 
-      const flyDur = turbo ? 0.32 : 0.56;
+      const flyDur = turbo ? 0.26 : 0.62;
       const ctrlX = (fromX + toX) * 0.5 + (fromX < toX ? -40 : 40);
       const ctrlY = Math.min(fromY, toY) - 70;
 
@@ -173,8 +173,8 @@ export class EffectsLayer {
       let trailTick = 0;
 
       gsap.to(orb.scale, {
-        x: 1.38,
-        y: 1.38,
+        x: 1.4,
+        y: 1.4,
         duration: flyDur * 0.65,
         ease: 'back.out(2)',
       });
@@ -202,12 +202,12 @@ export class EffectsLayer {
           gsap.to(orb.scale, {
             x: 1.9,
             y: 1.9,
-            duration: turbo ? 0.18 : 0.28,
+            duration: turbo ? 0.14 : 0.3,
             ease: 'power2.out',
           });
           gsap.to(orb, {
             alpha: 0,
-            duration: turbo ? 0.18 : 0.28,
+            duration: turbo ? 0.14 : 0.3,
             ease: 'power2.out',
             onComplete: () => {
               orb.destroy({ children: true });

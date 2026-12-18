@@ -424,7 +424,8 @@ export class GridRenderer {
     turbo: boolean,
     callbacks?: TimelineCallbacks
   ): Promise<void> {
-    const speed = turbo ? 0.55 : 1.0;
+    // Normal = 1.0 (enjoyable, readable cadence); Turbo = 0.42 (~58% faster)
+    const speed = turbo ? 0.42 : 1.0;
 
     // 1) Drop existing symbols out bottom of the board
     if (this.cells.size > 0) {
@@ -437,8 +438,8 @@ export class GridRenderer {
           new Promise((resolve) => {
             gsap.to(visual.container, {
               y: visual.container.y + dropDistance,
-              duration: 0.24 * speed,
-              delay: visual.col * 0.025 * speed,
+              duration: 0.28 * speed,
+              delay: visual.col * 0.032 * speed,
               ease: 'power2.in',
               onComplete: resolve,
             });
@@ -451,7 +452,7 @@ export class GridRenderer {
 
     if (this.destroyed) return;
 
-    // 2) Drop new 6x5 grid column-by-column with dramatic Scatter anticipation
+    // 2) Drop new 6x5 grid column-by-column (~640ms Normal / ~270ms Turbo) with Scatter anticipation
     let landedScatters = 0;
     const anticipationStart = timeline.anticipationFromCol;
 
@@ -464,7 +465,7 @@ export class GridRenderer {
         this.showAnticipationOnColumn(col);
         callbacks?.onAnticipationChange?.(true);
         audioManager.play('anticipation', { volumeScale: 0.9 });
-        await this.wait(420);
+        await this.wait(460);
       }
 
       const colPromises: Promise<void>[] = [];
@@ -482,8 +483,8 @@ export class GridRenderer {
           this.metrics.y - this.metrics.cellHeight * (GRID_ROWS - row + 0.6);
         visual.container.position.set(dest.x, startY);
 
-        const rowDelay = (GRID_ROWS - 1 - row) * (inAnticipation ? 0.05 : 0.028) * speed;
-        const duration = (inAnticipation ? 0.56 : 0.34) * speed;
+        const rowDelay = (GRID_ROWS - 1 - row) * (inAnticipation ? 0.056 : 0.032) * speed;
+        const duration = (inAnticipation ? 0.62 : 0.42) * speed;
 
         colPromises.push(
           new Promise((resolve) => {
@@ -495,8 +496,8 @@ export class GridRenderer {
               onComplete: () => {
                 gsap.fromTo(
                   visual.container.scale,
-                  { x: 1.15, y: 0.85 },
-                  { x: 1, y: 1, duration: 0.18 * speed, ease: 'elastic.out(1.2, 0.45)' }
+                  { x: 1.14, y: 0.86 },
+                  { x: 1, y: 1, duration: 0.19 * speed, ease: 'elastic.out(1.15, 0.45)' }
                 );
                 resolve();
               },
@@ -508,10 +509,10 @@ export class GridRenderer {
       if (inAnticipation) {
         await Promise.all(colPromises);
       } else {
-        await this.wait(58 * speed);
+        await this.wait(Math.round(78 * speed));
         window.setTimeout(() => {
           if (!this.destroyed) audioManager.playDrop(col);
-        }, Math.round(180 * speed));
+        }, Math.round(210 * speed));
       }
 
       if (colHasScatter) {
@@ -521,12 +522,12 @@ export class GridRenderer {
             audioManager.play('scatter_land', { rate: 1 + (landedScatters - 1) * 0.08 });
             callbacks?.onScatterCount?.(landedScatters);
           }
-        }, Math.round((inAnticipation ? 0 : 210) * speed));
+        }, Math.round((inAnticipation ? 0 : 230) * speed));
       }
       if (colHasBomb) {
         window.setTimeout(() => {
           if (!this.destroyed) audioManager.play('bomb_land');
-        }, Math.round(230 * speed));
+        }, Math.round(250 * speed));
       }
 
       if (col === GRID_COLS - 1 && !inAnticipation) {
@@ -536,9 +537,10 @@ export class GridRenderer {
 
     this.stopAnticipation();
     callbacks?.onAnticipationChange?.(false);
-    await this.wait(110 * speed);
+    // Natural beat so the player clearly sees the landed board before wins evaluate
+    await this.wait(Math.round(180 * speed));
 
-    // 3) Cascading tumbles
+    // 3) Cascading tumbles with clear win reading pause & tumble cascade rhythm
     let cumulativeTumbleWin = 0;
 
     for (const step of timeline.cascades) {
@@ -548,44 +550,42 @@ export class GridRenderer {
       audioManager.playCascade(step.cascadeIndex);
       callbacks?.onCascadeWin?.(step.cascadeIndex, step.stepWin, cumulativeTumbleWin);
 
+      const winnerUids = new Set(step.removed.map((r) => r.uid));
+
+      // Dim non-winning symbols subtly so winning symbols stand out unmistakably
+      this.cells.forEach((visual) => {
+        if (!winnerUids.has(visual.uid)) {
+          gsap.to(visual.container, { alpha: 0.34, duration: 0.16 * speed, ease: 'power1.out' });
+        }
+      });
+
       for (const cl of step.clusters) {
-        this.flashWinningTiles(cl.positions, SYMBOLS[cl.symbolId].particleColor, 0.52 * speed);
+        this.flashWinningTiles(cl.positions, SYMBOLS[cl.symbolId].particleColor, 0.72 * speed);
       }
       if (step.removed.length >= 10) {
         this.onBoardShake?.(6);
       }
 
-      const pulsePromises: Promise<void>[] = [];
+      // Highlight & swell winning symbols for clear reading
       for (const rem of step.removed) {
         const visual = this.cells.get(rem.uid);
         if (!visual) continue;
         visual.idleTweens.forEach((t) => t.kill());
-
-        pulsePromises.push(
-          new Promise((resolve) => {
-            gsap
-              .timeline({ onComplete: resolve })
-              .to(visual.container.scale, {
-                x: 1.26,
-                y: 1.26,
-                duration: 0.16 * speed,
-                ease: 'back.out(2.4)',
-              })
-              .to(visual.container, {
-                rotation: 0.12,
-                duration: 0.07 * speed,
-                yoyo: true,
-                repeat: 3,
-                ease: 'sine.inOut',
-              })
-              .to(visual.container.scale, {
-                x: 0.05,
-                y: 0.05,
-                duration: 0.14 * speed,
-                ease: 'back.in(1.8)',
-              });
+        gsap
+          .timeline()
+          .to(visual.container.scale, {
+            x: 1.24,
+            y: 1.24,
+            duration: 0.18 * speed,
+            ease: 'back.out(2.2)',
           })
-        );
+          .to(visual.container, {
+            rotation: 0.1,
+            duration: 0.08 * speed,
+            yoyo: true,
+            repeat: 3,
+            ease: 'sine.inOut',
+          });
       }
 
       const mainCluster = step.clusters[0];
@@ -607,10 +607,32 @@ export class GridRenderer {
           color: '#fef08a',
           strokeColor: '#881337',
           fontSize: step.cascadeIndex >= 2 ? 32 : 28,
+          duration: Math.max(0.75, 1.25 * speed),
         });
       }
 
-      await Promise.all(pulsePromises);
+      // Pausa de leitura (~520ms Normal / ~220ms Turbo) before exploding winners
+      await this.wait(Math.round(520 * speed));
+      if (this.destroyed) return;
+
+      // Pop & shrink winners cleanly
+      const popPromises: Promise<void>[] = [];
+      for (const rem of step.removed) {
+        const visual = this.cells.get(rem.uid);
+        if (!visual) continue;
+        popPromises.push(
+          new Promise((resolve) => {
+            gsap.to(visual.container.scale, {
+              x: 0.05,
+              y: 0.05,
+              duration: 0.15 * speed,
+              ease: 'back.in(1.8)',
+              onComplete: resolve,
+            });
+          })
+        );
+      }
+      await Promise.all(popPromises);
 
       for (const rem of step.removed) {
         const visual = this.cells.get(rem.uid);
@@ -624,6 +646,15 @@ export class GridRenderer {
         this.cells.delete(rem.uid);
       }
 
+      // Restore non-winning symbols brightness before gravity drop
+      this.cells.forEach((visual) => {
+        gsap.to(visual.container, { alpha: 1, duration: 0.14 * speed, ease: 'power1.out' });
+      });
+
+      if (this.destroyed) return;
+
+      // Tumble cascade pause (~300ms Normal / ~125ms Turbo) between explosion and new fall
+      await this.wait(Math.round(300 * speed));
       if (this.destroyed) return;
 
       const gravityPromises: Promise<void>[] = [];
@@ -638,7 +669,7 @@ export class GridRenderer {
           new Promise((resolve) => {
             gsap.to(visual.container, {
               y: dest.y,
-              duration: (0.2 + distRows * 0.055) * speed,
+              duration: (0.26 + distRows * 0.058) * speed,
               ease: 'bounce.out',
               onComplete: resolve,
             });
@@ -670,8 +701,8 @@ export class GridRenderer {
           new Promise((resolve) => {
             gsap.to(visual.container, {
               y: dest.y,
-              duration: (0.28 + Math.abs(spawn.spawnRow) * 0.045) * speed,
-              delay: spawn.col * 0.018 * speed,
+              duration: (0.33 + Math.abs(spawn.spawnRow) * 0.048) * speed,
+              delay: spawn.col * 0.022 * speed,
               ease: 'back.out(1.2)',
               onComplete: resolve,
             });
@@ -684,14 +715,16 @@ export class GridRenderer {
       if (spawnedBomb) {
         audioManager.play('bomb_land');
       }
-      await this.wait(110 * speed);
+      await this.wait(Math.round(220 * speed));
     }
 
-    // 4) Detonate Multiplier Bombs with smoke, bloom, light-trail beam & shake
+    // 4) Detonate Multiplier Bombs (~600-700ms per bomb Normal / ~260ms Turbo)
     if (timeline.tumbleWin > 0 && timeline.bombs.length > 0 && !this.destroyed) {
       const targetX = this.metrics.x + this.metrics.width / 2;
       const targetY = this.metrics.y + this.metrics.height + 6;
       let runningMult = 0;
+
+      await this.wait(Math.round(180 * speed));
 
       for (const bomb of timeline.bombs) {
         if (this.destroyed) return;
@@ -704,13 +737,13 @@ export class GridRenderer {
             gsap
               .timeline({ onComplete: resolve })
               .to(visual.container.scale, {
-                x: 1.44,
-                y: 1.44,
-                duration: 0.22 * speed,
+                x: 1.48,
+                y: 1.48,
+                duration: 0.25 * speed,
                 ease: 'back.out(2.6)',
               })
-              .to(visual.container.scale, { x: 0.9, y: 0.9, duration: 0.1 * speed })
-              .to(visual.container.scale, { x: 1.18, y: 1.18, duration: 0.12 * speed });
+              .to(visual.container.scale, { x: 0.9, y: 0.9, duration: 0.11 * speed })
+              .to(visual.container.scale, { x: 1.2, y: 1.2, duration: 0.14 * speed });
           });
         }
 
@@ -725,11 +758,13 @@ export class GridRenderer {
           pos.y,
           targetX,
           targetY,
-          bomb.value
+          bomb.value,
+          speed
         );
 
         runningMult += bomb.value;
         callbacks?.onBombApplied?.(bomb.value, runningMult);
+        await this.wait(Math.round(180 * speed));
       }
 
       if (timeline.totalMultiplier > 1) {
@@ -741,10 +776,10 @@ export class GridRenderer {
             color: '#fef08a',
             strokeColor: '#7f1d1d',
             fontSize: 34,
-            duration: 1.45,
+            duration: Math.max(0.95, 1.65 * speed),
           }
         );
-        await this.wait(450 * speed);
+        await this.wait(Math.round(720 * speed));
       }
     }
 
@@ -770,10 +805,10 @@ export class GridRenderer {
           color: '#ffffff',
           strokeColor: '#9d174d',
           fontSize: 32,
-          duration: 1.5,
+          duration: 1.6,
         }
       );
-      await this.wait(650);
+      await this.wait(Math.round(850 * (turbo ? 0.55 : 1.0)));
     }
   }
 

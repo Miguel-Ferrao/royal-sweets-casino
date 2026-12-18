@@ -291,10 +291,10 @@ export class MegawaysGridRenderer {
       if (isAnticipatedReel) {
         const colRect = this.getReelColumnRect(col);
         this.effects.setAnticipationColumn(true, colRect.x, colRect.y, colRect.w, colRect.h);
-        await this.wait(420);
+        await this.wait(460);
       }
 
-      const dropDur = isAnticipatedReel ? 0.34 : turbo ? 0.16 : 0.25;
+      const dropDur = isAnticipatedReel ? 0.42 : turbo ? 0.14 : 0.34;
       const colPromises: Promise<void>[] = [];
       let landedScatter = false;
 
@@ -313,7 +313,7 @@ export class MegawaysGridRenderer {
               gsap.to(tile.wrap, {
                 y: finalPos.y,
                 duration: dropDur,
-                delay: (rows - 1 - row) * (turbo ? 0.01 : 0.018),
+                delay: (rows - 1 - row) * (turbo ? 0.008 : 0.02),
                 ease: 'power2.in',
                 onComplete: () => {
                   // Tactile weighted squash & elastic settle
@@ -324,7 +324,7 @@ export class MegawaysGridRenderer {
                       {
                         x: tile.baseScale,
                         y: tile.baseScale,
-                        duration: turbo ? 0.1 : 0.16,
+                        duration: turbo ? 0.09 : 0.18,
                         ease: 'elastic.out(1, 0.5)',
                       }
                     )
@@ -345,8 +345,8 @@ export class MegawaysGridRenderer {
           this.pulseScattersInColumn(col);
         }
       } else {
-        // Stagger reels crisply without blocking each full reel on non-anticipated drops
-        const staggerWait = turbo ? 36 : 68;
+        // Stagger reels naturally (~640ms total in Normal; ~260ms in Turbo)
+        const staggerWait = turbo ? 34 : 84;
         void Promise.all(colPromises).then(() => {
           audioManager.play('megaways_reel', { rate: 0.95 + col * 0.03 });
           if (landedScatter) {
@@ -358,13 +358,13 @@ export class MegawaysGridRenderer {
       }
     }
 
-    await this.wait(turbo ? 170 : 280);
+    await this.wait(turbo ? 120 : 250);
     if (anticipationTriggered) {
       this.effects.setAnticipationColumn(false);
       callbacks?.onAnticipationChange?.(false);
     }
 
-    // 3. Play each Tumble Cascade step
+    // 3. Play each Tumble Cascade step with clear reading pause & cascade rhythm
     for (const step of timeline.cascades) {
       const removedSet = new Set(step.removedCells.map((c) => `${c.col}:${c.row}`));
 
@@ -377,20 +377,20 @@ export class MegawaysGridRenderer {
           if (isWin) {
             tile.winGlow.visible = true;
             tile.wrap.alpha = 1;
-            const boost = tile.symbol === 'wild' ? 1.2 : 1.12;
+            const boost = tile.symbol === 'wild' ? 1.22 : 1.14;
             this.trackTween(
               gsap.to(tile.sprite.scale, {
                 x: tile.baseScale * boost,
                 y: tile.baseScale * boost,
-                duration: turbo ? 0.16 : 0.26,
+                duration: turbo ? 0.12 : 0.24,
                 ease: 'back.out(2.2)',
               })
             );
           } else {
             this.trackTween(
               gsap.to(tile.wrap, {
-                alpha: 0.42,
-                duration: 0.16,
+                alpha: 0.36,
+                duration: turbo ? 0.1 : 0.18,
               })
             );
           }
@@ -402,8 +402,10 @@ export class MegawaysGridRenderer {
       const centerX = this.board.x + this.board.width * 0.5;
       const centerY = this.board.y + this.board.height * 0.48;
 
-      // Signature Golden Lion Wild Multiplier roar & orb flight!
+      // Signature Golden Lion Wild Multiplier roar & orb flight, or dedicated reading pause!
       if (step.wildMultiplier > 0 && step.winningWildCells.length > 0) {
+        // Brief beat so player spots the glowing Golden Lion & winning Ways first
+        await this.wait(turbo ? 115 : 280);
         audioManager.play('lion_roar', {
           volumeScale: step.wildMultiplier >= 10 ? 1.0 : 0.85,
         });
@@ -422,7 +424,8 @@ export class MegawaysGridRenderer {
           turbo
         );
       } else {
-        await this.wait(turbo ? 200 : 350);
+        // Pausa de leitura (~540ms Normal / ~220ms Turbo) before bursting winning Ways
+        await this.wait(turbo ? 220 : 540);
       }
 
       // Show floating gold win payout & notify HUD
@@ -458,13 +461,16 @@ export class MegawaysGridRenderer {
         }
       }
 
+      // Tumble cascade pause (~300ms Normal / ~125ms Turbo) between explosion and gravity refill
+      await this.wait(turbo ? 125 : 300);
+
       // Apply gravity drops & spawn new symbols matching each reel's locked row count
       const nextTiles: (MegawaysTile | null)[][] = Array.from(
         { length: FIVE_LIONS_REELS },
         (_, c) => new Array<MegawaysTile | null>(this.reelHeights[c]).fill(null)
       );
       const dropPromises: Promise<void>[] = [];
-      const gravDur = turbo ? 0.16 : 0.28;
+      const gravDur = turbo ? 0.14 : 0.3;
 
       for (let col = 0; col < FIVE_LIONS_REELS; col++) {
         const rows = this.reelHeights[col];
@@ -512,8 +518,8 @@ export class MegawaysGridRenderer {
               this.trackTween(
                 gsap.to(tile.wrap, {
                   y: target.y,
-                  duration: gravDur + 0.04,
-                  delay: col * 0.015,
+                  duration: gravDur + (turbo ? 0.02 : 0.05),
+                  delay: col * (turbo ? 0.008 : 0.02),
                   ease: 'power2.in',
                   onComplete: () => {
                     this.trackTween(
@@ -523,7 +529,7 @@ export class MegawaysGridRenderer {
                         {
                           x: tile.baseScale,
                           y: tile.baseScale,
-                          duration: 0.14,
+                          duration: turbo ? 0.08 : 0.16,
                           ease: 'elastic.out(1, 0.5)',
                         }
                       )
@@ -542,7 +548,7 @@ export class MegawaysGridRenderer {
         await Promise.all(dropPromises);
         audioManager.play('megaways_reel', { volumeScale: 0.65 });
       }
-      await this.wait(turbo ? 120 : 210);
+      await this.wait(turbo ? 115 : 240);
     }
 
     // 4. Celebrate 3+ Yin-Yang Scatters with deep Temple Gong!
@@ -567,7 +573,7 @@ export class MegawaysGridRenderer {
           )
         );
       }
-      await this.wait(turbo ? 380 : 650);
+      await this.wait(turbo ? 380 : 780);
     }
   }
 

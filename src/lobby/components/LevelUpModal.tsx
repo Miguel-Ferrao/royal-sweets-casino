@@ -1,6 +1,7 @@
-import { ArrowRight, Coins, Crown, Gem, Sparkles, TrendingUp } from 'lucide-react';
+import { ArrowRight, Coins, Crown, Gem, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { useEffect } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
+import { BOOSTERS } from '../../core/progression/missionsConfig';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { formatWholeCoins } from '../../core/types/game';
 
@@ -19,6 +20,8 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
   }, [pendingLevelUp, suppress]);
 
   if (!pendingLevelUp || suppress) return null;
+
+  const boostersAwarded = pendingLevelUp.boostersAwarded ?? [];
 
   return (
     <div
@@ -71,6 +74,19 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
             </div>
           </div>
         </div>
+
+        {boostersAwarded.length > 0 && (
+          <div
+            id="level-up-booster-awarded"
+            className="relative mt-3 flex flex-wrap items-center justify-center gap-2 rounded-xl border border-violet-400/35 bg-violet-500/12 px-3.5 py-2.5 text-xs font-semibold text-violet-200"
+          >
+            <Zap className="h-3.5 w-3.5 text-[#00E5FF]" />
+            <span>
+              Booster Oferecido:{' '}
+              {boostersAwarded.map((b) => BOOSTERS[b]?.name ?? b).join(', ')}
+            </span>
+          </div>
+        )}
 
         {pendingLevelUp.maxBetUnlocked ? (
           <div

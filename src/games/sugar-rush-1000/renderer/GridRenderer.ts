@@ -341,7 +341,8 @@ export class GridRenderer {
   ): Promise<void> {
     if (this.destroyed) return;
     this.isPlayingSpin = true;
-    const speed = turbo ? 0.55 : 1.0;
+    // Normal = 1.0 (readable, juicy cadence); Turbo = 0.42 (~58% faster)
+    const speed = turbo ? 0.42 : 1.0;
 
     try {
       // 1) Sweep old symbols out downward
@@ -355,8 +356,8 @@ export class GridRenderer {
             gsap.to(node.sprite, {
               y: node.sprite.y + boardH + this.cellSize * 1.4,
               alpha: 0.35,
-              duration: 0.22 * speed,
-              delay: c * 0.018 * speed,
+              duration: 0.26 * speed,
+              delay: c * 0.022 * speed,
               ease: 'power2.in',
               onComplete: () => {
                 node.sprite.destroy();
@@ -373,13 +374,13 @@ export class GridRenderer {
 
       this.spotsLayer.setAllSpots(timeline.initialSpots, false);
 
-      // 2) Drop in initial 7x7 grid column-by-column with jelly Squash & Stretch on landing!
+      // 2) Drop in initial 7x7 grid column-by-column (~650ms Normal / ~270ms Turbo) with Squash & Stretch!
       const { hasAnticipation, anticipationStartCol } = timeline.scatterResult;
       let anticipationOn = false;
 
       const dropPromises: Promise<void>[] = [];
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-        const isAnticipatedCol = hasAnticipation && c >= anticipationStartCol;
+        const isAnticipatedCol = hasAnticipation && c >= anticipationStartCol && !turbo;
 
         if (isAnticipatedCol && !anticipationOn) {
           anticipationOn = true;
@@ -389,7 +390,7 @@ export class GridRenderer {
 
         if (isAnticipatedCol) {
           this.showAnticipationColumn(c);
-          await waitMs(turbo ? 190 : 390);
+          await waitMs(440);
           if (this.destroyed) return;
         }
 
@@ -409,10 +410,10 @@ export class GridRenderer {
           this.cells[c][r] = node;
 
           const delaySec = isAnticipatedCol
-            ? (6 - r) * 0.018 * speed
-            : (c * 0.042 + (6 - r) * 0.014) * speed;
+            ? (6 - r) * 0.022 * speed
+            : (c * 0.052 + (6 - r) * 0.018) * speed;
 
-          const dur = (isAnticipatedCol ? 0.30 : 0.27) * speed;
+          const dur = (isAnticipatedCol ? 0.42 : 0.36) * speed;
           const dp = new Promise<void>((resolve) => {
             gsap.to(node.sprite, {
               y: targetY,
@@ -455,8 +456,8 @@ export class GridRenderer {
 
       await Promise.all(dropPromises);
       if (this.destroyed) return;
-      // Let landing squash-stretch settle briefly
-      await waitMs(turbo ? 75 : 130);
+      // Let landing squash-stretch settle cleanly before evaluating clusters
+      await waitMs(Math.round(190 * speed));
       if (this.destroyed) return;
 
       if (anticipationOn) {
@@ -464,7 +465,7 @@ export class GridRenderer {
         callbacks.onAnticipationChange?.(false);
       }
 
-      // 3) Play cascading cluster wins with high-impact pop, particle bursts & micro screen-shake
+      // 3) Play cascading cluster wins with clear reading pause, high-impact pop, spot upgrades & tumble cadence
       for (let stepIdx = 0; stepIdx < timeline.cascades.length; stepIdx++) {
         if (this.destroyed) return;
         const step = timeline.cascades[stepIdx];
@@ -490,7 +491,7 @@ export class GridRenderer {
             if (!winningKeySet.has(`${c},${r}`)) {
               gsap.to(node.sprite, {
                 alpha: 0.32,
-                duration: 0.13 * speed,
+                duration: 0.15 * speed,
                 ease: 'power2.out',
               });
             } else {
@@ -499,7 +500,7 @@ export class GridRenderer {
           }
         }
 
-        // High-impact winning swell: grow swiftly to 1.18x with intense shine before bursting!
+        // High-impact winning swell: grow swiftly to 1.18x with intense shine before holding for reading!
         const pulsePromises: Promise<void>[] = [];
         for (const cell of step.removedCells) {
           const node = this.cells[cell.col][cell.row];
@@ -511,18 +512,15 @@ export class GridRenderer {
             gsap.to(node.sprite.scale, {
               x: b * 1.18,
               y: b * 1.18,
-              duration: 0.15 * speed,
+              duration: 0.17 * speed,
               ease: 'back.out(2.4)',
               onComplete: resolve,
             });
           });
           pulsePromises.push(p);
         }
-        await Promise.all(pulsePromises);
-        highlightGfx.destroy();
-        if (this.destroyed) return;
 
-        // 3b) Ascending C Major scale pop + floating cluster win labels
+        // Ascending C Major scale pop + floating cluster win labels shown during reading beat
         audioManager.playCascade(stepIdx);
 
         let highestStepMult = 0;
@@ -553,6 +551,17 @@ export class GridRenderer {
           step.cumulativeWin,
           highestStepMult
         );
+
+        await Promise.all(pulsePromises);
+        if (this.destroyed) {
+          highlightGfx.destroy();
+          return;
+        }
+
+        // Pausa de leitura (~500ms Normal / ~210ms Turbo) so player clearly sees the winning cluster!
+        await waitMs(Math.round(500 * speed));
+        highlightGfx.destroy();
+        if (this.destroyed) return;
 
         // Micro screen-shake on big combos (3+ cascades or 9+ cluster cells) or 16x+ multipliers!
         if (highestStepMult >= 16) {
@@ -627,6 +636,10 @@ export class GridRenderer {
         await Promise.all(popPromises);
         if (this.destroyed) return;
 
+        // Tumble cascade & multiplier-charge pause (~300ms Normal, ~420ms when multiplier doubles!)
+        await waitMs(Math.round((hadCharge ? 420 : 300) * speed));
+        if (this.destroyed) return;
+
         // 3d) Gravity drop for surviving candies + new candies refilling from top with Squash & Stretch!
         const tumblePromises: Promise<void>[] = [];
         for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
@@ -648,7 +661,7 @@ export class GridRenderer {
               const p = new Promise<void>((resolve) => {
                 gsap.to(surv.sprite, {
                   y: destY,
-                  duration: 0.21 * speed,
+                  duration: 0.25 * speed,
                   ease: 'power2.in',
                   onComplete: () => {
                     if (!this.destroyed) {
@@ -676,8 +689,8 @@ export class GridRenderer {
             const p = new Promise<void>((resolve) => {
               gsap.to(node.sprite, {
                 y: destY,
-                duration: 0.25 * speed,
-                delay: (targetRow - r) * 0.022 * speed,
+                duration: 0.3 * speed,
+                delay: (targetRow - r) * 0.026 * speed,
                 ease: 'power2.in',
                 onComplete: () => {
                   if (!this.destroyed) {
@@ -699,7 +712,7 @@ export class GridRenderer {
         if (this.destroyed) return;
         audioManager.playDrop(2);
 
-        await waitMs(turbo ? 115 : 210);
+        await waitMs(Math.round(240 * speed));
       }
 
       // 4) Celebrate Scatter Trigger / Retrigger rockets if 3+ Scatters on final grid!

@@ -261,7 +261,7 @@ export function SweetBonanzaView({
     });
   }, []);
 
-  // Animated GSAP celebration overlay for Big / Mega / Sensational Wins
+  // Animated GSAP celebration overlay for Big / Mega / Sensational Wins (2.5s–4.2s Normal, ~55% faster Turbo)
   const showCelebrationOverlay = useCallback(
     (tier: Exclude<WinTier, 'none' | 'normal'>, targetAmount: number, betForMult: number) => {
       return new Promise<void>((resolve) => {
@@ -273,23 +273,52 @@ export function SweetBonanzaView({
         stageRef.current?.startCelebrationShower();
         setCelebrationDisplay(0);
 
-        const done = () => {
+        const isTurbo = turboRef.current;
+        const openedAt = performance.now();
+        let finishedCounting = false;
+        let autoCloseTimer: number | null = null;
+        let closed = false;
+
+        const closeOverlay = () => {
+          if (closed) return;
+          closed = true;
+          if (autoCloseTimer !== null) {
+            window.clearTimeout(autoCloseTimer);
+            autoCloseTimer = null;
+          }
           celebrationTweenRef.current?.kill();
           stageRef.current?.stopCelebrationShower();
           setCelebration(null);
           resolve();
         };
 
+        const handleOverlayClick = () => {
+          // Protect against accidental click right as overlay appears
+          if (performance.now() - openedAt < 350) return;
+          if (!finishedCounting) {
+            finishedCounting = true;
+            celebrationTweenRef.current?.kill();
+            setCelebrationDisplay(targetAmount);
+            if (autoCloseTimer !== null) window.clearTimeout(autoCloseTimer);
+            autoCloseTimer = window.setTimeout(() => {
+              if (mountedRef.current) closeOverlay();
+            }, isTurbo ? 950 : 1800);
+            return;
+          }
+          closeOverlay();
+        };
+
         setCelebration({
           tier,
           targetAmount,
           multiplier: betForMult > 0 ? targetAmount / betForMult : 0,
-          resolveWait: done,
+          resolveWait: handleOverlayClick,
         });
 
         const counter = { val: 0 };
         let lastTick = 0;
-        const duration = tier === 'sensational' ? 3.2 : tier === 'mega' ? 2.5 : 1.9;
+        const baseDuration = tier === 'sensational' ? 4.1 : tier === 'mega' ? 3.2 : 2.5;
+        const duration = isTurbo ? baseDuration * 0.45 : baseDuration;
 
         celebrationTweenRef.current = gsap.to(counter, {
           val: targetAmount,
@@ -304,10 +333,11 @@ export function SweetBonanzaView({
             }
           },
           onComplete: () => {
+            finishedCounting = true;
             setCelebrationDisplay(targetAmount);
-            window.setTimeout(() => {
-              if (mountedRef.current) done();
-            }, 1300);
+            autoCloseTimer = window.setTimeout(() => {
+              if (mountedRef.current) closeOverlay();
+            }, isTurbo ? 850 : 1650);
           },
         });
       });
@@ -315,7 +345,7 @@ export function SweetBonanzaView({
     []
   );
 
-  // Show Free Spins Intro or Summary modal
+  // Show Free Spins Intro or Summary modal (interactive; Summary rolls up smoothly and skips on 1st click)
   const openFreeSpinsModal = useCallback(
     (kind: 'intro' | 'summary', mode: 'free_spin' | 'super_free_spin', spinsCount: number, totalWin: number) => {
       return new Promise<void>((resolve) => {
@@ -323,25 +353,57 @@ export function SweetBonanzaView({
           resolve();
           return;
         }
+        const isTurbo = turboRef.current;
+        let summaryTween: gsap.core.Tween | null = null;
+        let finishedCounting = kind === 'intro';
+        let closed = false;
+
+        const closeModal = () => {
+          if (closed) return;
+          closed = true;
+          summaryTween?.kill();
+          setFsModal(null);
+          resolve();
+        };
+
+        const handleAction = () => {
+          if (kind === 'summary' && !finishedCounting) {
+            finishedCounting = true;
+            summaryTween?.kill();
+            setFsSummaryDisplay(totalWin);
+            return;
+          }
+          closeModal();
+        };
+
         setFsModal({
           kind,
           mode,
           spinsCount,
           totalWin,
-          resolveWait: () => {
-            setFsModal(null);
-            resolve();
-          },
+          resolveWait: handleAction,
         });
 
         if (kind === 'summary') {
           setFsSummaryDisplay(0);
           const obj = { val: 0 };
-          gsap.to(obj, {
+          let lastTick = 0;
+          summaryTween = gsap.to(obj, {
             val: totalWin,
-            duration: 1.5,
+            duration: isTurbo ? 1.0 : 2.3,
             ease: 'power2.out',
-            onUpdate: () => setFsSummaryDisplay(obj.val),
+            onUpdate: () => {
+              setFsSummaryDisplay(obj.val);
+              const now = performance.now();
+              if (totalWin > 0 && now - lastTick > 100) {
+                lastTick = now;
+                audioManager.play('coin_tick', { volumeScale: 0.55 });
+              }
+            },
+            onComplete: () => {
+              finishedCounting = true;
+              setFsSummaryDisplay(totalWin);
+            },
           });
         }
       });
@@ -468,7 +530,7 @@ export function SweetBonanzaView({
           setFreeSpinsTotalSpins(totalSpinsPlayed);
         }
 
-        await new Promise((r) => window.setTimeout(r, turboRef.current ? 320 : 620));
+        await new Promise((r) => window.setTimeout(r, turboRef.current ? 320 : 780));
       }
 
       if (!mountedRef.current) return;
@@ -2107,8 +2169,8 @@ export function SweetBonanzaView({
             </div>
             <h2 className="tabular mt-1 text-2xl font-bold text-white sm:text-3xl">
               {fsModal.kind === 'intro'
-                ? `${fsModal.spinsCount} Rodadas Grátis`
-                : 'Bónus Concluído'}
+                ? `Conseguiste ${fsModal.spinsCount} Rodadas Grátis!`
+                : 'Ganho Total do Bónus'}
             </h2>
 
             {fsModal.kind === 'intro' ? (
@@ -2120,7 +2182,7 @@ export function SweetBonanzaView({
             ) : (
               <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#111622] py-4">
                 <div className="text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                  Prémio Total em {fsModal.spinsCount} Rodadas
+                  Ganho Total em {fsModal.spinsCount} Rodadas
                 </div>
                 <div className="tabular mt-1 text-3xl font-extrabold text-[#E5B84B] sm:text-4xl">
                   {formatCoins(fsSummaryDisplay)}
@@ -2139,7 +2201,7 @@ export function SweetBonanzaView({
             >
               <Play className="h-4 w-4 fill-current" />
               <span>
-                {fsModal.kind === 'intro' ? 'Iniciar Bónus' : 'Recolher Prémio'}
+                {fsModal.kind === 'intro' ? 'Começar' : 'Recolher Prémio'}
               </span>
             </button>
           </div>

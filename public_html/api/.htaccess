@@ -1,0 +1,26 @@
+# Royal Sweets API — proteção e compatibilidade cPanel/Apache
+
+# Nunca servir ficheiros internos via web
+<FilesMatch "^(_bootstrap\.php|config\.php|config\.example\.php)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+Options -Indexes
+
+# Algumas configurações CGI/FastCGI removem o cabeçalho Authorization — repõe-no.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+# A API nunca deve ser guardada em cache
+<IfModule mod_headers.c>
+  Header set Cache-Control "no-store"
+</IfModule>

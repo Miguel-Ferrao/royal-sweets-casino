@@ -1,5 +1,5 @@
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
-import fruitPartyThumb from '../../lobby/assets/fruit-party-x500.webp';
+import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
 import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
 import sweetBonanzaThumb from '../../lobby/assets/sweet-bonanza-2500.webp';
 
@@ -123,19 +123,19 @@ export const CASINO_GAMES: SlotGameMeta[] = [
   {
     id: '5-lions-megaways',
     title: '5 Lions Megaways',
-    subtitle: '117.649 Formas de Ganhar • Wilds Multiplicadores até 40×',
+    subtitle: 'Até 200.704 Megaways • Leão Wild até 40× • 7 Opções FS',
     provider: 'Royal Sweets Studio',
-    thumbnail: fruitPartyThumb,
-    rtp: 96.5,
+    thumbnail: fiveLionsThumb,
+    rtp: 96.54,
     maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: 2,
     maxBet: 500_000,
     betSteps: GLOBAL_BET_STEPS,
-    status: 'coming_soon',
-    tags: ['Megaways', 'Wild 40×'],
-    accentColor: '#f59e0b',
-    gridLabel: '6 Rolos Megaways',
+    status: 'playable',
+    tags: ['200.704 Ways', 'Wild 40×', '7 Opções FS'],
+    accentColor: '#E5B84B',
+    gridLabel: '200.704 Megaways',
   },
   {
     id: 'candy-bomb-blitz',

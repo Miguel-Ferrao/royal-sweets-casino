@@ -1,6 +1,8 @@
 import { Howl, Howler } from 'howler';
 import anticipationWav from './sfx/anticipation.wav';
 import bgmWav from './sfx/bgm.wav';
+import bgmFiveLionsWav from './sfx/bgm_five_lions.wav';
+import bgmFiveLionsFsWav from './sfx/bgm_five_lions_fs.wav';
 import bgmSugarRushWav from './sfx/bgm_sugar_rush.wav';
 import bgmSugarRushFsWav from './sfx/bgm_sugar_rush_fs.wav';
 import bigWinWav from './sfx/big_win.wav';
@@ -11,12 +13,16 @@ import clickWav from './sfx/click.wav';
 import coinTickWav from './sfx/coin_tick.wav';
 import dropWav from './sfx/drop.wav';
 import freeSpinsTriggerWav from './sfx/free_spins_trigger.wav';
+import gongWav from './sfx/gong.wav';
+import lionRoarWav from './sfx/lion_roar.wav';
 import megaWinWav from './sfx/mega_win.wav';
+import megawaysReelWav from './sfx/megaways_reel.wav';
 import scatterLandWav from './sfx/scatter_land.wav';
 import sensationalWinWav from './sfx/sensational_win.wav';
 import spinStartWav from './sfx/spin_start.wav';
 import spotChargeWav from './sfx/spot_charge.wav';
 import spotMarkWav from './sfx/spot_mark.wav';
+import taikoAnticipationWav from './sfx/taiko_anticipation.wav';
 
 export type SfxKey =
   | 'click'
@@ -29,13 +35,22 @@ export type SfxKey =
   | 'bomb_explode'
   | 'spot_mark'
   | 'spot_charge'
+  | 'gong'
+  | 'lion_roar'
+  | 'megaways_reel'
+  | 'taiko_anticipation'
   | 'free_spins_trigger'
   | 'big_win'
   | 'mega_win'
   | 'sensational_win'
   | 'coin_tick';
 
-export type BgmTrackId = 'sweet-bonanza' | 'sugar-rush' | 'sugar-rush-fs';
+export type BgmTrackId =
+  | 'sweet-bonanza'
+  | 'sugar-rush'
+  | 'sugar-rush-fs'
+  | 'five-lions'
+  | 'five-lions-fs';
 
 export interface AudioSettings {
   muted: boolean;
@@ -80,6 +95,10 @@ const SFX_PATHS: Record<SfxKey, { src: string; baseVolume: number }> = {
   bomb_explode: { src: bombExplodeWav, baseVolume: 0.78 },
   spot_mark: { src: spotMarkWav, baseVolume: 0.48 },
   spot_charge: { src: spotChargeWav, baseVolume: 0.66 },
+  gong: { src: gongWav, baseVolume: 0.84 },
+  lion_roar: { src: lionRoarWav, baseVolume: 0.76 },
+  megaways_reel: { src: megawaysReelWav, baseVolume: 0.56 },
+  taiko_anticipation: { src: taikoAnticipationWav, baseVolume: 0.68 },
   free_spins_trigger: { src: freeSpinsTriggerWav, baseVolume: 0.8 },
   big_win: { src: bigWinWav, baseVolume: 0.8 },
   mega_win: { src: megaWinWav, baseVolume: 0.85 },
@@ -91,10 +110,14 @@ const BGM_TRACK_SRCS: Record<BgmTrackId, { src: string; gainScale: number }> = {
   'sweet-bonanza': { src: bgmWav, gainScale: 1.0 },
   'sugar-rush': { src: bgmSugarRushWav, gainScale: 1.05 },
   'sugar-rush-fs': { src: bgmSugarRushFsWav, gainScale: 1.15 },
+  'five-lions': { src: bgmFiveLionsWav, gainScale: 1.05 },
+  'five-lions-fs': { src: bgmFiveLionsFsWav, gainScale: 1.15 },
 };
 
 const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [
   'anticipation',
+  'taiko_anticipation',
+  'gong',
   'free_spins_trigger',
   'big_win',
   'mega_win',

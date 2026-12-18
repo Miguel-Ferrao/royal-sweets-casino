@@ -72,8 +72,8 @@ export function LobbyView({
 
   const [slotFilter, setSlotFilter] = useState<'all' | 'favorites'>('all');
 
-  // Highlight our newest flagship Sugar Rush 1000 in the editorial hero, with Sweet Bonanza 2500 right alongside in the catalog
-  const featured = CASINO_GAMES[1] ?? CASINO_GAMES[0];
+  // Highlight our newest flagship 5 Lions Megaways in the editorial hero, alongside Sugar Rush 1000 & Sweet Bonanza 2500
+  const featured = CASINO_GAMES[2] ?? CASINO_GAMES[0];
 
   const unclaimedMissions = missions.filter((m) => m.completed && !m.claimed).length;
   const allMissionsClaimed =
@@ -103,7 +103,12 @@ export function LobbyView({
 
   const handleLaunch = (game: SlotGameMeta) => {
     if (game.status !== 'playable') return;
-    const track = game.id === 'sugar-rush-1000' ? 'sugar-rush' : 'sweet-bonanza';
+    const track =
+      game.id === '5-lions-megaways'
+        ? 'five-lions'
+        : game.id === 'sugar-rush-1000'
+          ? 'sugar-rush'
+          : 'sweet-bonanza';
     audioManager.enterSlotAudio(track);
     audioManager.play('click');
     onSelectGame(game);
@@ -370,9 +375,11 @@ export function LobbyView({
                       {featured.title}
                     </h1>
                     <p className="mt-2 text-sm leading-relaxed text-[#94A3B8]">
-                      Grelha 7×7 Cluster Pays em WebGL com células multiplicadoras que
-                      duplicam até <span className="font-semibold text-white">1.024×</span>,
-                      Rodadas Grátis fixas e Super Bónus com as 49 células pré-marcadas.
+                      Até <span className="font-semibold text-white">200.704 Megaways</span>{' '}
+                      em 6 rolos dinâmicos com cascatas Tumble,{' '}
+                      <span className="font-semibold text-[#E5B84B]">Leão Wild até 40×</span>{' '}
+                      e ecrã cinematográfico de{' '}
+                      <span className="font-semibold text-white">7 Opções de Rodadas Grátis</span>.
                     </p>
 
                     <div className="mt-5 grid grid-cols-3 gap-2">
@@ -414,12 +421,12 @@ export function LobbyView({
                       <span>Jogar Agora</span>
                     </button>
                     <button
-                      id="hero-play-sweet-bonanza-btn"
+                      id="hero-play-sugar-rush-btn"
                       type="button"
-                      onClick={() => handleLaunch(CASINO_GAMES[0])}
+                      onClick={() => handleLaunch(CASINO_GAMES[1])}
                       className="btn-vip-surface rounded-xl px-4 py-3 text-xs font-semibold"
                     >
-                      Sweet Bonanza
+                      Sugar Rush 1000
                     </button>
                   </div>
                 </div>

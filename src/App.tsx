@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { audioManager } from './core/audio/audioManager';
 import { initProgressionEventBus } from './core/progression/progressionStore';
 import type { SlotGameMeta } from './core/types/game';
+import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
 import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
 import { HistoryModal } from './lobby/components/HistoryModal';
@@ -44,6 +45,14 @@ export function App() {
         />
       ) : activeGame && activeGame.id === 'sugar-rush-1000' ? (
         <SugarRushView
+          game={activeGame}
+          onExitToLobby={handleExitToLobby}
+          onOpenRefill={() => setRefillOpen(true)}
+          onOpenHistory={() => setHistoryOpen(true)}
+          onBusyChange={setSlotBusy}
+        />
+      ) : activeGame && activeGame.id === '5-lions-megaways' ? (
+        <FiveLionsView
           game={activeGame}
           onExitToLobby={handleExitToLobby}
           onOpenRefill={() => setRefillOpen(true)}

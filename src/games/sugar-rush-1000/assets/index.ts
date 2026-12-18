@@ -1,4 +1,5 @@
 import type { SugarRushSymbolId } from '../config/symbols';
+import cabinetMetricsDesktop from './cabinet-metrics-desktop.json';
 import cabinetMetrics from './cabinet-metrics.json';
 import gummyOrangeUrl from './sprites/gummy_orange.webp';
 import gummyPurpleUrl from './sprites/gummy_purple.webp';
@@ -9,6 +10,7 @@ import roundPinkUrl from './sprites/round_pink.webp';
 import scatterUrl from './sprites/scatter.webp';
 import starGreenUrl from './sprites/star_green.webp';
 import sugarFactoryBgUrl from './sugar-factory-bg.webp';
+import sugarMachineCabinetDesktopUrl from './sugar-machine-cabinet-desktop.webp';
 import sugarMachineCabinetUrl from './sugar-machine-cabinet.webp';
 import sugarMachineCanopyMobileUrl from './sugar-machine-canopy-mobile.webp';
 import sugarRushLogoUrl from './sugar-rush-logo.webp';
@@ -17,8 +19,10 @@ import symbolsAtlasUrl from './symbols-atlas.webp';
 
 export const SUGAR_RUSH_BG_URL = sugarFactoryBgUrl;
 export const SUGAR_RUSH_CABINET_URL = sugarMachineCabinetUrl;
+export const SUGAR_RUSH_DESKTOP_CABINET_URL = sugarMachineCabinetDesktopUrl;
 export const SUGAR_RUSH_MOBILE_CANOPY_URL = sugarMachineCanopyMobileUrl;
 export const SUGAR_RUSH_CABINET_METRICS = cabinetMetrics;
+export const SUGAR_RUSH_DESKTOP_CABINET_METRICS = cabinetMetricsDesktop;
 export const SUGAR_RUSH_LOGO_URL = sugarRushLogoUrl;
 export const SUGAR_RUSH_ATLAS_URL = symbolsAtlasUrl;
 export const SUGAR_RUSH_ATLAS_DATA = symbolsAtlasData;

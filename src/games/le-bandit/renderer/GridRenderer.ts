@@ -403,7 +403,7 @@ export class GridRenderer {
     this.clearReveals();
 
     // 1. Sweep previous tiles out cleanly
-    const exitDur = turbo ? 0.12 : 0.2;
+    const exitDur = turbo ? 0.11 : 0.23;
     const exitPromises: Promise<void>[] = [];
     for (let c = 0; c < this.tiles.length; c++) {
       for (let r = 0; r < this.tiles[c].length; r++) {
@@ -416,7 +416,7 @@ export class GridRenderer {
                 y: this.board.y + this.board.height + 90,
                 alpha: 0.25,
                 duration: exitDur,
-                delay: c * (turbo ? 0.012 : 0.022),
+                delay: c * (turbo ? 0.01 : 0.026),
                 ease: 'power2.in',
                 onComplete: () => res(),
               })
@@ -428,7 +428,7 @@ export class GridRenderer {
     if (exitPromises.length > 0) await Promise.all(exitPromises);
     this.clearTiles();
 
-    // 2. Drop new 6x5 grid with 2-Scatter anticipation!
+    // 2. Drop new 6x5 grid with clear Hacksaw cadence & 2-Scatter anticipation!
     this.tiles = Array.from({ length: LE_BANDIT_COLS }, () =>
       new Array<GridTile | null>(LE_BANDIT_ROWS).fill(null)
     );
@@ -455,10 +455,10 @@ export class GridRenderer {
           colW,
           this.board.height
         );
-        await this.wait(380);
+        await this.wait(440);
       }
 
-      const dropDur = isAnticipated ? 0.28 : turbo ? 0.14 : 0.30;
+      const dropDur = isAnticipated ? 0.34 : turbo ? 0.13 : 0.36;
       const colPromises: Promise<void>[] = [];
       for (let r = 0; r < LE_BANDIT_ROWS; r++) {
         const sym = result.initialGrid[c][r];
@@ -473,7 +473,7 @@ export class GridRenderer {
             tile,
             pos.y,
             dropDur,
-            (LE_BANDIT_ROWS - 1 - r) * (turbo ? 0.008 : 0.018),
+            (LE_BANDIT_ROWS - 1 - r) * (turbo ? 0.008 : 0.024),
             turbo
           )
         );
@@ -497,19 +497,19 @@ export class GridRenderer {
         onColLanded();
       } else {
         void Promise.all(colPromises).then(onColLanded);
-        await this.wait(turbo ? 32 : 76);
+        await this.wait(turbo ? 30 : 94);
       }
 
       if (colHasScatter) scattersSeen += 1;
     }
 
-    await this.wait(turbo ? 120 : 240);
+    await this.wait(turbo ? 110 : 300);
     if (anticipationActive) {
       this.effects.setAnticipationColumn(false);
       callbacks?.onAnticipationChange?.(false);
     }
 
-    // 3. Super Cascade Loop!
+    // 3. Super Cascade Loop — deliberate Hacksaw highlight & reading beat before bursting!
     for (const step of result.cascades) {
       const clusterSet = new Set(step.clusterCells.map((p) => `${p.col}:${p.row}`));
       const removedSet = new Set(step.removedCells.map((p) => `${p.col}:${p.row}`));
@@ -524,23 +524,36 @@ export class GridRenderer {
           if (removedSet.has(k)) {
             tile.winOutline.visible = clusterSet.has(k);
             tile.wrap.alpha = 1;
-            const peak = tile.baseScale * (clusterSet.has(k) ? 1.16 : 1.08);
+            const peak = tile.baseScale * (clusterSet.has(k) ? 1.16 : 1.09);
             this.trackTween(
               gsap.to(tile.sprite.scale, {
                 x: peak,
                 y: peak,
-                duration: turbo ? 0.1 : 0.2,
+                duration: turbo ? 0.1 : 0.24,
                 ease: 'back.out(2.1)',
               })
             );
+            if (!turbo && clusterSet.has(k)) {
+              // Subtle tactile tremor while holding winning cluster so it reads unmistakably
+              this.trackTween(
+                gsap.to(tile.sprite, {
+                  rotation: 0.05,
+                  duration: 0.075,
+                  yoyo: true,
+                  repeat: 3,
+                  ease: 'sine.inOut',
+                })
+              );
+            }
           } else {
-            this.trackTween(gsap.to(tile.wrap, { alpha: 0.36, duration: turbo ? 0.08 : 0.16 }));
+            this.trackTween(gsap.to(tile.wrap, { alpha: 0.32, duration: turbo ? 0.08 : 0.18 }));
           }
         }
       }
 
       audioManager.playCascade(step.stepIndex);
-      await this.wait(turbo ? 200 : 480);
+      // 240ms pop-in + ~300ms visible reading pause in Normal mode (total 540ms before burst!)
+      await this.wait(turbo ? 180 : 540);
 
       // Illuminate new Golden Squares behind winning cluster cells!
       this.setGoldenSquares(step.goldenAfter, true);
@@ -569,14 +582,14 @@ export class GridRenderer {
         }
       }
 
-      await this.wait(turbo ? 105 : 250);
+      await this.wait(turbo ? 95 : 290);
 
-      // Gravity fall & top refill
+      // Gravity fall & top refill with clear cadence
       const nextTiles: (GridTile | null)[][] = Array.from({ length: LE_BANDIT_COLS }, () =>
         new Array<GridTile | null>(LE_BANDIT_ROWS).fill(null)
       );
       const dropPromises: Promise<void>[] = [];
-      const gravDur = turbo ? 0.13 : 0.26;
+      const gravDur = turbo ? 0.13 : 0.34;
 
       for (let c = 0; c < LE_BANDIT_COLS; c++) {
         const survivors: GridTile[] = [];
@@ -592,7 +605,9 @@ export class GridRenderer {
           nextTiles[c][toRow] = t;
           const target = this.getCellCenter(c, toRow);
           if (Math.abs(t.wrap.y - target.y) > 2) {
-            dropPromises.push(this.animateLanding(t, target.y, gravDur, 0, turbo));
+            dropPromises.push(
+              this.animateLanding(t, target.y, gravDur, c * (turbo ? 0.005 : 0.016), turbo)
+            );
           }
         }
 
@@ -607,7 +622,7 @@ export class GridRenderer {
           this.tilesLayer.addChild(tile.wrap);
           nextTiles[c][r] = tile;
           dropPromises.push(
-            this.animateLanding(tile, target.y, gravDur + 0.02, c * (turbo ? 0.008 : 0.016), turbo)
+            this.animateLanding(tile, target.y, gravDur + 0.03, c * (turbo ? 0.008 : 0.026), turbo)
           );
         }
       }
@@ -617,7 +632,7 @@ export class GridRenderer {
         await Promise.all(dropPromises);
         audioManager.playDrop(2);
       }
-      await this.wait(turbo ? 100 : 210);
+      await this.wait(turbo ? 95 : 280);
     }
 
     // 4. Rainbow Activation & Golden Squares Feature!
@@ -642,12 +657,12 @@ export class GridRenderer {
         this.trackTween(
           gsap.fromTo(
             t.sprite.scale,
-            { x: t.baseScale * 1.28, y: t.baseScale * 1.28 },
-            { x: t.baseScale, y: t.baseScale, duration: 0.55, ease: 'elastic.out(1, 0.45)' }
+            { x: t.baseScale * 1.3, y: t.baseScale * 1.3 },
+            { x: t.baseScale, y: t.baseScale, duration: 0.62, ease: 'elastic.out(1, 0.45)' }
           )
         );
       }
-      await this.wait(turbo ? 380 : 760);
+      await this.wait(turbo ? 380 : 920);
     }
   }
 
@@ -663,59 +678,92 @@ export class GridRenderer {
     const rbTile = this.tiles[feature.rainbowPos.col]?.[feature.rainbowPos.row];
     const rbCenter = this.getCellCenter(feature.rainbowPos.col, feature.rainbowPos.row);
 
-    // Pulse Rainbow dramatically before firing beams!
+    // Pulse Rainbow dramatically with a ~420ms dramatic hold before firing beams!
     if (rbTile) {
       rbTile.winOutline.visible = true;
       this.trackTween(
         gsap.fromTo(
           rbTile.sprite.scale,
-          { x: rbTile.baseScale * 1.35, y: rbTile.baseScale * 1.35 },
-          { x: rbTile.baseScale * 1.1, y: rbTile.baseScale * 1.1, duration: 0.4, ease: 'back.out(2)' }
+          { x: rbTile.baseScale * 1.38, y: rbTile.baseScale * 1.38 },
+          {
+            x: rbTile.baseScale * 1.12,
+            y: rbTile.baseScale * 1.12,
+            duration: turbo ? 0.16 : 0.42,
+            ease: 'back.out(2)',
+          }
         )
       );
     }
-    await this.wait(turbo ? 160 : 340);
+    await this.wait(turbo ? 140 : 420);
 
     // Dim regular symbols sitting on Golden Squares so revealed coins/clovers/pots pop with 100% clarity
     for (const gc of feature.goldenCells) {
       const t = this.tiles[gc.col]?.[gc.row];
       if (t) {
-        this.trackTween(gsap.to(t.wrap, { alpha: 0.14, duration: turbo ? 0.12 : 0.24 }));
+        this.trackTween(gsap.to(t.wrap, { alpha: 0.12, duration: turbo ? 0.1 : 0.28 }));
       }
     }
 
-    // Fire Rainbow beams sequentially across Golden Squares (capped speed for crisp excitement)
+    // Fire Rainbow beams in crisp waves across Golden Squares
+    const sortedGolden = [...feature.goldenCells].sort((a, b) => a.row - b.row || a.col - b.col);
     const beamBatch: Promise<void>[] = [];
-    for (let i = 0; i < feature.goldenCells.length; i++) {
-      const gc = feature.goldenCells[i];
+    for (let i = 0; i < sortedGolden.length; i++) {
+      const gc = sortedGolden[i];
       const target = this.getCellCenter(gc.col, gc.row);
       beamBatch.push(this.effects.fireRainbowBeam(rbCenter.x, rbCenter.y, target.x, target.y, turbo));
-      if (i % 3 === 2) {
+      if (turbo ? i % 3 === 2 : i % 2 === 1) {
         audioManager.play('spot_charge', { rate: 1.0 + Math.min(0.6, i * 0.04), volumeScale: 0.55 });
-        await this.wait(turbo ? 24 : 52);
+        await this.wait(turbo ? 20 : 62);
       }
     }
     await Promise.all(beamBatch);
+    await this.wait(turbo ? 90 : 240);
 
     // Execute every Golden Square cycle in exact Hacksaw Gaming order!
     for (const cycle of feature.cycles) {
-      // Step 1: Flip & reveal Coins, Clovers, Pots on open Golden Squares
-      for (const item of cycle.reveals) {
+      // Step 1: Flip & reveal Coins, Clovers, Pots SEQUENTIALLY (reading order) so player can read every value!
+      const sortedReveals = [...cycle.reveals].sort((a, b) => a.row - b.row || a.col - b.col);
+      const revealStagger = turbo
+        ? Math.min(18, Math.round(140 / Math.max(1, sortedReveals.length)))
+        : Math.max(55, Math.min(105, Math.round(860 / Math.max(1, sortedReveals.length))));
+
+      for (let i = 0; i < sortedReveals.length; i++) {
+        const item = sortedReveals[i];
         const rt = this.createRevealTile(item.col, item.row, item.type, item.value);
         rt.wrap.scale.set(0.05, 1);
         this.trackTween(
           gsap.to(rt.wrap.scale, {
             x: 1,
             y: 1,
-            duration: turbo ? 0.12 : 0.24,
+            duration: turbo ? 0.11 : 0.26,
             ease: 'back.out(2.2)',
           })
         );
+        if (!turbo || i % 2 === 0) {
+          const isSpecial =
+            item.type === 'coin_gold' || item.type === 'clover' || item.type === 'pot';
+          audioManager.play('coin_tick', {
+            rate: 0.94 + Math.min(0.55, i * 0.035),
+            volumeScale: isSpecial ? 0.95 : 0.68,
+          });
+          if (isSpecial && !turbo) {
+            const p = this.getCellCenter(item.col, item.row);
+            this.effects.spawnCascadeBurst(
+              p.x,
+              p.y,
+              item.type === 'clover' ? 0x22c55e : 0xfacc15,
+              7
+            );
+          }
+        }
+        if (i < sortedReveals.length - 1) {
+          await this.wait(revealStagger);
+        }
       }
-      audioManager.play('coin_tick', { rate: 1.05, volumeScale: 0.9 });
-      await this.wait(turbo ? 200 : 460);
+      // Pause cleanly after the last coin flips so all revealed values are comfortably readable
+      await this.wait(turbo ? 170 : 500);
 
-      // Step 2: Activate Clovers (green beams to all 8 adjacent Coins & Pots!)
+      // Step 2: Activate Clovers ONE BY ONE (~450–520ms each in Normal) with emerald green beams & value updates!
       for (const clv of cycle.clovers) {
         const cPos = this.getCellCenter(clv.col, clv.row);
         const clvKey = `${clv.col}:${clv.row}`;
@@ -724,13 +772,14 @@ export class GridRenderer {
         if (clvTile) {
           this.trackTween(
             gsap.to(clvTile.wrap.scale, {
-              x: 1.32,
-              y: 1.32,
-              duration: turbo ? 0.12 : 0.24,
+              x: 1.36,
+              y: 1.36,
+              duration: turbo ? 0.1 : 0.2,
               ease: 'back.out(2.4)',
             })
           );
         }
+        await this.wait(turbo ? 45 : 120);
 
         if (clv.targets.length > 0) {
           audioManager.playSpotCharge(clv.multiplier);
@@ -747,16 +796,16 @@ export class GridRenderer {
               this.trackTween(
                 gsap.fromTo(
                   rt.wrap.scale,
-                  { x: 1.35, y: 1.35 },
-                  { x: 1, y: 1, duration: turbo ? 0.14 : 0.3, ease: 'elastic.out(1, 0.45)' }
+                  { x: 1.42, y: 1.42 },
+                  { x: 1, y: 1, duration: turbo ? 0.14 : 0.34, ease: 'elastic.out(1, 0.45)' }
                 )
               );
             }
           }
-          await this.wait(turbo ? 120 : 260);
+          await this.wait(turbo ? 105 : 290);
         }
 
-        // Fade out spent Clover
+        // Fade out spent Clover cleanly before moving to the next one
         if (clvTile) {
           this.trackTween(
             gsap.to(clvTile.wrap, {
@@ -769,16 +818,29 @@ export class GridRenderer {
             })
           );
         }
+        await this.wait(turbo ? 40 : 110);
       }
 
-      // Step 3: Activate newly revealed Pots of Gold (top-to-bottom, left-to-right)!
+      // Step 3: Activate newly revealed Pots of Gold ONE BY ONE (~600ms+ each in Normal) with climbing counter!
       for (const potAct of cycle.pots) {
         const potPos = this.getCellCenter(potAct.col, potAct.row);
         const potKey = `${potAct.col}:${potAct.row}`;
         const potTile = this.revealTiles.get(potKey);
 
+        if (potTile) {
+          this.trackTween(
+            gsap.to(potTile.wrap.scale, {
+              x: 1.24,
+              y: 1.24,
+              duration: turbo ? 0.08 : 0.18,
+              ease: 'back.out(2.2)',
+            })
+          );
+        }
+        await this.wait(turbo ? 45 : 130);
+
         if (potAct.sources.length > 0) {
-          audioManager.play('bomb_explode', { rate: 1.15, volumeScale: 0.85 });
+          audioManager.play('bomb_explode', { rate: 1.15, volumeScale: 0.82 });
           const flySources = potAct.sources.map((src) => {
             const p = this.getCellCenter(src.col, src.row);
             const colHex =
@@ -790,30 +852,51 @@ export class GridRenderer {
             return { x: p.x, y: p.y, color: colHex };
           });
 
-          // Clear/zero source tiles as coins fly into the Pot
-          for (const src of potAct.sources) {
-            const sk = `${src.col}:${src.row}`;
-            const srt = this.revealTiles.get(sk);
-            if (!srt) continue;
-            if (src.type === 'pot') {
-              srt.value = 0;
-              srt.label.text = '';
-              srt.wrap.alpha = 0.55;
-            } else {
-              this.trackTween(
-                gsap.to(srt.wrap, {
-                  alpha: 0,
-                  duration: turbo ? 0.1 : 0.18,
-                  onComplete: () => {
-                    srt.wrap.destroy({ children: true });
-                    this.revealTiles.delete(sk);
-                  },
-                })
-              );
-            }
-          }
+          let runningTotal = potTile ? potTile.value : 0;
 
-          await this.effects.flyCoinsIntoPot(flySources, potPos.x, potPos.y, turbo);
+          await this.effects.flyCoinsIntoPot(flySources, potPos.x, potPos.y, turbo, {
+            onCoinLaunch: (idx) => {
+              const src = potAct.sources[idx];
+              if (!src) return;
+              const sk = `${src.col}:${src.row}`;
+              const srt = this.revealTiles.get(sk);
+              if (!srt) return;
+              if (src.type === 'pot') {
+                srt.value = 0;
+                srt.label.text = '';
+                srt.wrap.alpha = 0.55;
+              } else {
+                this.trackTween(
+                  gsap.to(srt.wrap, {
+                    alpha: 0,
+                    duration: turbo ? 0.09 : 0.18,
+                    onComplete: () => {
+                      srt.wrap.destroy({ children: true });
+                      this.revealTiles.delete(sk);
+                    },
+                  })
+                );
+              }
+            },
+            onCoinArrive: (idx) => {
+              const src = potAct.sources[idx];
+              if (!src || !potTile) return;
+              runningTotal = Math.round((runningTotal + src.value) * 100) / 100;
+              potTile.value = runningTotal;
+              potTile.label.text = formatMultBadge(runningTotal);
+              audioManager.play('coin_tick', {
+                rate: 1.0 + Math.min(0.6, idx * 0.04),
+                volumeScale: 0.65,
+              });
+              this.trackTween(
+                gsap.fromTo(
+                  potTile.wrap.scale,
+                  { x: 1.26, y: 1.26 },
+                  { x: 1.06, y: 1.06, duration: turbo ? 0.08 : 0.16, ease: 'power2.out' }
+                )
+              );
+            },
+          });
         }
 
         if (potTile) {
@@ -822,22 +905,23 @@ export class GridRenderer {
           this.trackTween(
             gsap.fromTo(
               potTile.wrap.scale,
-              { x: 1.38, y: 1.38 },
-              { x: 1, y: 1, duration: turbo ? 0.16 : 0.34, ease: 'elastic.out(1, 0.45)' }
+              { x: 1.4, y: 1.4 },
+              { x: 1, y: 1, duration: turbo ? 0.16 : 0.36, ease: 'elastic.out(1, 0.45)' }
             )
           );
         }
-        await this.wait(turbo ? 140 : 300);
+        await this.wait(turbo ? 140 : 380);
       }
 
-      // Step 4: If re-spinning, pulse non-Pot Golden Squares for another juicy cycle!
+      // Step 4: Pause ~420ms in Normal mode before reactivating remaining Golden Squares for the next cycle!
       if (cycle.willRespin) {
         audioManager.play('spot_mark', { rate: 1.25 });
-        await this.wait(turbo ? 150 : 320);
+        await this.wait(turbo ? 160 : 420);
       }
     }
 
-    // Step 5: Grand Golden Squares Total Tally!
+    // Step 5: Grand Golden Squares Total Tally with readable hold!
+    await this.wait(turbo ? 80 : 280);
     const centerX = this.board.x + this.board.width * 0.5;
     const centerY = this.board.y + this.board.height * 0.48;
     if (feature.totalWin > 0) {
@@ -851,7 +935,7 @@ export class GridRenderer {
       );
       callbacks?.onGoldenFeatureWin?.(feature.totalWin, priorClusterWin + feature.totalWin);
       callbacks?.onMascotMood?.(feature.totalMultiplier >= 15 ? 'big_win' : 'win');
-      await this.wait(turbo ? 420 : 880);
+      await this.wait(turbo ? 420 : 1050);
     }
 
     // Cleanly fade out reveal overlay & restore underlying symbols

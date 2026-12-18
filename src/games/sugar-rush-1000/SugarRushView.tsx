@@ -214,7 +214,8 @@ export function SugarRushView({
           } else {
             const topH = topChromeRef.current?.getBoundingClientRect().height ?? 52;
             const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 92;
-            stage.setSafeInsets(topH, botH, 0, 0);
+            const leftW = window.innerWidth >= 1280 ? 200 : 0;
+            stage.setSafeInsets(topH, botH, leftW, 0);
           }
         }
       })
@@ -244,15 +245,20 @@ export function SugarRushView({
       } else {
         const topH = topChromeRef.current?.getBoundingClientRect().height ?? 52;
         const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 92;
-        stageRef.current?.setSafeInsets(topH, botH, 0, 0);
+        const leftW = window.innerWidth >= 1280 && !freeSpinMode ? 200 : 0;
+        stageRef.current?.setSafeInsets(topH, botH, leftW, 0);
       }
     };
     syncInsets();
+    window.addEventListener('resize', syncInsets);
     const ro = new ResizeObserver(syncInsets);
     if (topChromeRef.current) ro.observe(topChromeRef.current);
     if (bottomChromeRef.current) ro.observe(bottomChromeRef.current);
     if (rightDockRef.current) ro.observe(rightDockRef.current);
-    return () => ro.disconnect();
+    return () => {
+      window.removeEventListener('resize', syncInsets);
+      ro.disconnect();
+    };
   }, [stageReady, isMobileLandscape, freeSpinMode, anticipationActive]);
 
   const animateWinCounter = useCallback((target: number) => {

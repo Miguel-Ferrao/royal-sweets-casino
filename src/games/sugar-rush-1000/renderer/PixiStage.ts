@@ -15,6 +15,8 @@ import {
   SUGAR_RUSH_BG_URL,
   SUGAR_RUSH_CABINET_METRICS,
   SUGAR_RUSH_CABINET_URL,
+  SUGAR_RUSH_DESKTOP_CABINET_METRICS,
+  SUGAR_RUSH_DESKTOP_CABINET_URL,
   SUGAR_RUSH_MOBILE_CANOPY_URL,
 } from '../assets';
 import {
@@ -75,6 +77,7 @@ export class PixiStage {
 
   private windowBackingGfx = new Graphics();
   private cabinetSprite: Sprite | null = null;
+  private desktopCabinetSprite: Sprite | null = null;
   private mobileFrameGfx = new Graphics();
   private mobileCanopySprite: Sprite | null = null;
 
@@ -143,10 +146,11 @@ export class PixiStage {
     app.canvas.style.height = '100%';
     this.hostEl.appendChild(app.canvas);
 
-    // Load Vibrant Candyland background + Desktop 3D Cabinet + Compact Mobile 3D Canopy in parallel
-    const [bgTex, cabTex, mobileCanopyTex] = await Promise.all([
+    // Load Vibrant Candyland background + Desktop wide 3D Cabinet + Mobile Landscape Cabinet + Mobile Canopy in parallel
+    const [bgTex, cabTex, desktopCabTex, mobileCanopyTex] = await Promise.all([
       Assets.load<Texture>(SUGAR_RUSH_BG_URL),
       Assets.load<Texture>(SUGAR_RUSH_CABINET_URL),
+      Assets.load<Texture>(SUGAR_RUSH_DESKTOP_CABINET_URL),
       Assets.load<Texture>(SUGAR_RUSH_MOBILE_CANOPY_URL),
     ]);
     if (this.destroyed) return;
@@ -156,6 +160,10 @@ export class PixiStage {
 
     this.cabinetSprite = new Sprite(cabTex);
     this.cabinetSprite.anchor.set(0, 0);
+
+    this.desktopCabinetSprite = new Sprite(desktopCabTex);
+    this.desktopCabinetSprite.anchor.set(0, 0);
+    this.desktopCabinetSprite.visible = false;
 
     this.mobileCanopySprite = new Sprite(mobileCanopyTex);
     this.mobileCanopySprite.anchor.set(0.5, 1);
@@ -179,6 +187,7 @@ export class PixiStage {
       this.gridRenderer.container,
       this.spotsLayer.overlayContainer,
       this.cabinetSprite,
+      this.desktopCabinetSprite,
       this.mobileCanopySprite,
       this.winDisplayContainer,
       this.fsBannerContainer,
@@ -416,8 +425,8 @@ export class PixiStage {
   private handleResize(): void {
     if (!this.app || !this.spotsLayer || !this.gridRenderer || !this.effectsLayer) return;
 
-    const w = Math.max(320, this.app.renderer.width);
-    const h = Math.max(260, this.app.renderer.height);
+    const w = Math.max(320, this.app.screen.width);
+    const h = Math.max(260, this.app.screen.height);
     this.stageW = w;
     this.stageH = h;
     const isMobilePortrait = w < 640 && h >= w;
@@ -459,6 +468,7 @@ export class PixiStage {
     if (!this.spotsLayer || !this.gridRenderer) return;
 
     if (this.cabinetSprite) this.cabinetSprite.visible = false;
+    if (this.desktopCabinetSprite) this.desktopCabinetSprite.visible = false;
     this.mobileFrameGfx.visible = true;
     if (this.mobileCanopySprite) this.mobileCanopySprite.visible = true;
 
@@ -573,8 +583,10 @@ export class PixiStage {
 
   /**
    * DESKTOP & MOBILE LANDSCAPE FULL PHYSICAL 3D CABINET LAYOUT:
-   * Full high-res 3D Candy Dispenser PNG framing the 7x7 frosted cream board,
-   * centered cleanly inside the available safe play zone (80–85% width x ~100% height in Mobile Landscape).
+   *  - Desktop (!isMobileLandscape): Wide-window 3D Candy Dispenser (`sugar-machine-cabinet-desktop.webp`)
+   *    filling ~86–88% of usable vertical height between top & bottom HUD bars with a huge, razor-sharp 7x7 grid
+   *    and guaranteed clearance from the left side Bonus Buy panel.
+   *  - Mobile Landscape: Preserves the original compact full-height 3D cabinet intact!
    */
   private layoutDesktopCabinet(
     playLeft: number,
@@ -585,37 +597,72 @@ export class PixiStage {
   ): void {
     if (!this.spotsLayer || !this.gridRenderer) return;
 
-    if (this.cabinetSprite) this.cabinetSprite.visible = true;
     this.mobileFrameGfx.visible = false;
     if (this.mobileCanopySprite) this.mobileCanopySprite.visible = false;
 
-    const cabAspect =
-      SUGAR_RUSH_CABINET_METRICS.width / SUGAR_RUSH_CABINET_METRICS.height;
-    const padX = isMobileLandscape ? 8 : this.stageW >= 1280 ? 196 : 24;
-    const padTop = isMobileLandscape ? 4 : 6;
-    const padBottom = isMobileLandscape ? 4 : 6;
+    const useWideDesktop = !isMobileLandscape && Boolean(this.desktopCabinetSprite);
+    const activeSprite = useWideDesktop ? this.desktopCabinetSprite : this.cabinetSprite;
+    const metrics = useWideDesktop
+      ? SUGAR_RUSH_DESKTOP_CABINET_METRICS
+      : SUGAR_RUSH_CABINET_METRICS;
 
-    const maxCabW = Math.max(240, playW - padX * 2);
-    const maxCabH = Math.max(220, playH - padTop - padBottom);
+    if (this.cabinetSprite) this.cabinetSprite.visible = !useWideDesktop;
+    if (this.desktopCabinetSprite) this.desktopCabinetSprite.visible = useWideDesktop;
 
-    let cabH = maxCabH;
-    let cabW = cabH * cabAspect;
-    if (cabW > maxCabW) {
-      cabW = maxCabW;
-      cabH = cabW / cabAspect;
+    const cabAspect = metrics.width / metrics.height;
+
+    let cabH: number;
+    let cabW: number;
+    let cabX: number;
+    let cabY: number;
+
+    if (useWideDesktop) {
+      // Desktop: target ~87% of usable vertical height (comfortably within 82%–88%), matching 5 Lions & Le Bandit!
+      const sideMargin = 16;
+      const maxCabW = Math.max(260, playW - sideMargin * 2);
+      const targetCabH = Math.max(240, Math.round(playH * 0.875));
+
+      cabH = targetCabH;
+      cabW = cabH * cabAspect;
+      if (cabW > maxCabW) {
+        cabW = maxCabW;
+        cabH = cabW / cabAspect;
+      }
+
+      // Prefer visual viewport centering when clear of the left side panel; shift gently right only if needed
+      const idealCenterX = this.stageW * 0.5 - cabW * 0.5;
+      const minLeftX = playLeft + sideMargin;
+      const maxRightX = playLeft + playW - cabW - sideMargin;
+      cabX = Math.round(Math.max(minLeftX, Math.min(maxRightX, idealCenterX)));
+      cabY = Math.round(playTop + (playH - cabH) * 0.5);
+    } else {
+      // Mobile Landscape: preserve exact original layout untouched
+      const padX = 8;
+      const padTop = 4;
+      const padBottom = 4;
+      const maxCabW = Math.max(240, playW - padX * 2);
+      const maxCabH = Math.max(220, playH - padTop - padBottom);
+
+      cabH = maxCabH;
+      cabW = cabH * cabAspect;
+      if (cabW > maxCabW) {
+        cabW = maxCabW;
+        cabH = cabW / cabAspect;
+      }
+
+      cabX = Math.round(playLeft + (playW - cabW) * 0.5);
+      cabY = Math.round(playTop + padTop + (maxCabH - cabH) * 0.5);
     }
 
-    const cabX = Math.round(playLeft + (playW - cabW) * 0.5);
-    const cabY = Math.round(playTop + padTop + (maxCabH - cabH) * 0.5);
     this.cabinetWidth = cabW;
 
-    if (this.cabinetSprite) {
-      this.cabinetSprite.position.set(cabX, cabY);
-      this.cabinetSprite.width = cabW;
-      this.cabinetSprite.height = cabH;
+    if (activeSprite) {
+      activeSprite.position.set(cabX, cabY);
+      activeSprite.width = cabW;
+      activeSprite.height = cabH;
     }
 
-    const winM = SUGAR_RUSH_CABINET_METRICS.window;
+    const winM = metrics.window;
     const winX = cabX + winM.x * cabW;
     const winY = cabY + winM.y * cabH;
     const winW = winM.w * cabW;
@@ -637,7 +684,7 @@ export class PixiStage {
     this.spotsLayer.layout(boardX, boardY, cellSize);
     this.gridRenderer.layout(boardX, boardY, cellSize);
 
-    const bayM = SUGAR_RUSH_CABINET_METRICS.winBay;
+    const bayM = metrics.winBay;
     const bayX = cabX + (bayM.x + bayM.w * 0.5) * cabW;
     const bayY = cabY + (bayM.y + bayM.h * 0.5) * cabH;
     this.winBayW = Math.max(110, bayM.w * cabW - 4);
@@ -669,15 +716,17 @@ export class PixiStage {
   ): void {
     this.windowBackingGfx.clear();
 
+    const shadowTop = Math.max(cabY + cabH * 0.12, winY - 12);
+    const shadowBottom = cabY + cabH * 0.98;
     this.windowBackingGfx
       .roundRect(
-        cabX + cabW * 0.07,
-        cabY + cabH * 0.12,
-        cabW * 0.86,
-        cabH * 0.86,
-        28
+        cabX + cabW * 0.06,
+        shadowTop,
+        cabW * 0.88,
+        Math.max(40, shadowBottom - shadowTop),
+        22
       )
-      .fill({ color: 0x2d092b, alpha: 0.28 });
+      .fill({ color: 0x2d092b, alpha: 0.26 });
 
     const bleed = 6;
     this.windowBackingGfx

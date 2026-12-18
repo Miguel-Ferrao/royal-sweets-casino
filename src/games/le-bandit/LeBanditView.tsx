@@ -318,7 +318,7 @@ export function LeBanditView({
         };
 
         const handleOverlayClick = () => {
-          if (performance.now() - openedAt < 350) return;
+          if (performance.now() - openedAt < 500) return;
           if (!finishedCounting) {
             finishedCounting = true;
             celebrationTweenRef.current?.kill();
@@ -328,7 +328,7 @@ export function LeBanditView({
               () => {
                 if (mountedRef.current) closeOverlay();
               },
-              isTurbo ? 950 : 1800
+              isTurbo ? 950 : 2200
             );
             return;
           }
@@ -345,8 +345,8 @@ export function LeBanditView({
 
         const counter = { val: 0 };
         let lastTick = 0;
-        const baseDur = isMaxWin ? 4.5 : tier === 'sensational' ? 3.9 : tier === 'mega' ? 3.0 : 2.4;
-        const duration = isTurbo ? baseDur * 0.45 : baseDur;
+        const baseDur = isMaxWin ? 5.0 : tier === 'sensational' ? 4.3 : tier === 'mega' ? 3.5 : 2.8;
+        const duration = isTurbo ? baseDur * 0.44 : baseDur;
 
         celebrationTweenRef.current = gsap.to(counter, {
           val: targetAmount,
@@ -367,7 +367,7 @@ export function LeBanditView({
               () => {
                 if (mountedRef.current) closeOverlay();
               },
-              isTurbo ? 850 : 1600
+              isTurbo ? 950 : 2200
             );
           },
         });
@@ -382,15 +382,23 @@ export function LeBanditView({
         resolve();
         return;
       }
+      const openedAt = performance.now();
       let done = false;
       const finish = () => {
         if (done) return;
+        if (performance.now() - openedAt < 420) return;
         done = true;
         window.clearTimeout(autoTimer);
         setBonusIntro(null);
         resolve();
       };
-      const autoTimer = window.setTimeout(finish, turboRef.current ? 1500 : 2800);
+      const autoFinish = () => {
+        if (done) return;
+        done = true;
+        setBonusIntro(null);
+        resolve();
+      };
+      const autoTimer = window.setTimeout(autoFinish, turboRef.current ? 1800 : 4400);
       setBonusIntro({ mode, spins, resolveStart: finish });
     });
   }, []);
@@ -419,7 +427,7 @@ export function LeBanditView({
         };
 
         const handleClick = () => {
-          if (performance.now() - openedAt < 320) return;
+          if (performance.now() - openedAt < 550) return;
           if (!finished) {
             finished = true;
             celebrationTweenRef.current?.kill();
@@ -433,7 +441,7 @@ export function LeBanditView({
 
         if (totalWin <= 0) {
           finished = true;
-          autoTimer = window.setTimeout(close, isTurbo ? 1400 : 2500);
+          autoTimer = window.setTimeout(close, isTurbo ? 1500 : 3200);
           return;
         }
 
@@ -441,7 +449,7 @@ export function LeBanditView({
         let lastTick = 0;
         celebrationTweenRef.current = gsap.to(counter, {
           val: totalWin,
-          duration: isTurbo ? 1.1 : 2.3,
+          duration: isTurbo ? 1.15 : 2.8,
           ease: 'power2.out',
           onUpdate: () => {
             setFsSummaryDisplay(counter.val);
@@ -480,6 +488,10 @@ export function LeBanditView({
         awardedSpins: startSpins,
       });
 
+      // Brief theatrical breath before Free Spins Intro banner opens
+      await new Promise((r) => window.setTimeout(r, turboRef.current ? 140 : 420));
+      if (!mountedRef.current || !stageRef.current) return;
+
       await openBonusIntro(currentMode, startSpins);
       if (!mountedRef.current || !stageRef.current) return;
 
@@ -490,6 +502,8 @@ export function LeBanditView({
       stageRef.current.setFreeSpinMode(true);
       stageRef.current.setGoldenSquares(persistentGolden);
       audioManager.switchBgmTrack('le-bandit-fs');
+
+      await new Promise((r) => window.setTimeout(r, turboRef.current ? 140 : 380));
 
       while (remaining > 0 && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
         remaining -= 1;
@@ -566,7 +580,7 @@ export function LeBanditView({
         persistentGolden = result.outgoingGoldenSquares;
         stageRef.current.setGoldenSquares(persistentGolden);
 
-        // Retrigger & Luck -> Glitters upgrade!
+        // Retrigger & Luck -> Glitters upgrade with readable pause!
         if (result.retriggerSpins > 0) {
           remaining += result.retriggerSpins;
           totalAllocated += result.retriggerSpins;
@@ -579,12 +593,16 @@ export function LeBanditView({
           } else {
             showTempToast(`RETRIGGER! +${result.retriggerSpins} Rodadas Grátis!`);
           }
+          await new Promise((r) => window.setTimeout(r, turboRef.current ? 320 : 950));
         }
 
-        await new Promise((r) => window.setTimeout(r, turboRef.current ? 180 : 420));
+        await new Promise((r) => window.setTimeout(r, turboRef.current ? 200 : 580));
       }
 
       if (mountedRef.current) {
+        // Hold briefly on final Free Spin board before opening the Summary modal
+        await new Promise((r) => window.setTimeout(r, turboRef.current ? 220 : 650));
+        if (!mountedRef.current) return;
         audioManager.switchBgmTrack('le-bandit');
         stageRef.current?.setFreeSpinMode(false);
         stageRef.current?.setGoldenSquares(createEmptyGoldenMatrix());
@@ -718,7 +736,11 @@ export function LeBanditView({
           }
         }
 
-        // Clear Base Game Golden Squares cleanly after spin finishes
+        // Brief readable pause before clearing Base Game Golden Squares after a winning spin
+        if (finalWin > 0 && !result.triggeredBonus) {
+          await new Promise((r) => window.setTimeout(r, turboRef.current ? 100 : 320));
+          if (!mountedRef.current) return;
+        }
         stageRef.current?.setGoldenSquares(createEmptyGoldenMatrix());
 
         if (result.triggeredBonus) {

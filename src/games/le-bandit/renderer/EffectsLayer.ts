@@ -145,7 +145,7 @@ export class EffectsLayer {
       const nx = -dy / len;
       const ny = dx / len;
       const prog = { t: 0 };
-      const dur = turbo ? 0.08 : 0.14;
+      const dur = turbo ? 0.08 : 0.2;
 
       gsap.to(prog, {
         t: 1,
@@ -159,14 +159,14 @@ export class EffectsLayer {
             const off = (i - 2.5) * 2.2;
             g.moveTo(fromX + nx * off, fromY + ny * off)
               .lineTo(ex + nx * off, ey + ny * off)
-              .stroke({ width: 2.6, color: RAINBOW_COLORS[i], alpha: 0.88 });
+              .stroke({ width: 2.8, color: RAINBOW_COLORS[i], alpha: 0.92 });
           }
         },
         onComplete: () => {
           this.spawnCascadeBurst(toX, toY, 0xfacc15, 8);
           gsap.to(wrap, {
             alpha: 0,
-            duration: turbo ? 0.08 : 0.16,
+            duration: turbo ? 0.08 : 0.22,
             onComplete: () => {
               wrap.destroy({ children: true });
               resolve();
@@ -194,7 +194,7 @@ export class EffectsLayer {
       this.beamLayer.addChild(wrap);
 
       const prog = { t: 0 };
-      const dur = turbo ? 0.14 : 0.28;
+      const dur = turbo ? 0.12 : 0.28;
 
       gsap.to(prog, {
         t: 1,
@@ -207,20 +207,21 @@ export class EffectsLayer {
             const ey = fromY + (tg.y - fromY) * prog.t;
             g.moveTo(fromX, fromY)
               .lineTo(ex, ey)
-              .stroke({ width: 7, color: 0x22c55e, alpha: 0.42 });
+              .stroke({ width: 8, color: 0x22c55e, alpha: 0.45 });
             g.moveTo(fromX, fromY)
               .lineTo(ex, ey)
-              .stroke({ width: 3, color: 0xbbf7d0, alpha: 0.96 });
+              .stroke({ width: 3.4, color: 0xbbf7d0, alpha: 0.98 });
           }
         },
         onComplete: () => {
           for (const tg of targets) {
-            this.spawnCascadeBurst(tg.x, tg.y, 0x22c55e, 10);
+            this.spawnCascadeBurst(tg.x, tg.y, 0x22c55e, 11);
             this.spawnMiniBadge(tg.x, tg.y - 18, `×${multiplier}`, 0x86efac);
           }
           gsap.to(wrap, {
             alpha: 0,
-            duration: turbo ? 0.12 : 0.24,
+            delay: turbo ? 0.02 : 0.08,
+            duration: turbo ? 0.1 : 0.22,
             onComplete: () => {
               wrap.destroy({ children: true });
               resolve();
@@ -233,49 +234,63 @@ export class EffectsLayer {
 
   /**
    * Flies glowing coin/value orbs from all source cells straight into an active Pot of Gold!
+   * Supports optional launch & arrival hooks so the Pot counter visibly rolls up per coin.
    */
   public flyCoinsIntoPot(
     sources: { x: number; y: number; color: number }[],
     potX: number,
     potY: number,
-    turbo: boolean
+    turbo: boolean,
+    hooks?: {
+      onCoinLaunch?: (index: number) => void;
+      onCoinArrive?: (index: number) => void;
+    }
   ): Promise<void> {
     if (sources.length === 0) return Promise.resolve();
     return new Promise((resolve) => {
-      const dur = turbo ? 0.2 : 0.42;
+      const dur = turbo ? 0.19 : 0.44;
+      const perCoinStagger = turbo
+        ? Math.min(0.014, 0.12 / Math.max(1, sources.length))
+        : Math.min(0.055, 0.26 / Math.max(1, sources.length));
       let done = 0;
 
       sources.forEach((src, idx) => {
         const orb = new Graphics();
-        orb.circle(0, 0, 12).fill({ color: src.color, alpha: 0.96 }).stroke({
-          width: 2.5,
+        orb.circle(0, 0, 12.5).fill({ color: src.color, alpha: 0.97 }).stroke({
+          width: 2.6,
           color: 0xfef9c3,
         });
         orb.position.set(src.x, src.y);
+        orb.visible = false;
         this.flightLayer.addChild(orb);
 
-        const ctrlX = (src.x + potX) * 0.5 + (src.x < potX ? -28 : 28);
-        const ctrlY = Math.min(src.y, potY) - 48;
+        const ctrlX = (src.x + potX) * 0.5 + (src.x < potX ? -32 : 32);
+        const ctrlY = Math.min(src.y, potY) - 52;
         const prog = { t: 0 };
 
         gsap.to(prog, {
           t: 1,
           duration: dur,
-          delay: idx * (turbo ? 0.015 : 0.032),
+          delay: idx * perCoinStagger,
           ease: 'power2.in',
+          onStart: () => {
+            orb.visible = true;
+            hooks?.onCoinLaunch?.(idx);
+          },
           onUpdate: () => {
             const t = prog.t;
             const inv = 1 - t;
             orb.x = inv * inv * src.x + 2 * inv * t * ctrlX + t * t * potX;
             orb.y = inv * inv * src.y + 2 * inv * t * ctrlY + t * t * potY;
-            orb.scale.set(1.05 - t * 0.45);
+            orb.scale.set(1.08 - t * 0.44);
           },
           onComplete: () => {
             orb.destroy();
-            this.spawnCascadeBurst(potX, potY, 0xfacc15, 6);
+            this.spawnCascadeBurst(potX, potY, 0xfacc15, 7);
+            hooks?.onCoinArrive?.(idx);
             done += 1;
             if (done === sources.length) {
-              this.triggerShake(4.5);
+              this.triggerShake(4.8);
               resolve();
             }
           },

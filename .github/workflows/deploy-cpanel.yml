@@ -1,0 +1,89 @@
+name: Deploy para cPanel (Automático)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-cpanel
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    name: Build & FTP Deploy (cPanel)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependências (npm ci)
+        run: npm ci
+
+      - name: Build de produção para a raiz do domínio (/)
+        env:
+          VITE_BASE_PATH: /
+          VITE_API_URL: /api
+        run: npm run build
+
+      - name: Montar pacote final (dist + server/api + .htaccess)
+        run: |
+          set -euo pipefail
+          rm -rf deploy
+          mkdir -p deploy/api
+
+          # 1. Frontend compilado (inclui index.html, assets/, audio/, .htaccess)
+          cp -a dist/. deploy/
+
+          # 2. Garantir .htaccess da raiz com regras MIME para JS/MJS e CSS
+          cp .htaccess deploy/.htaccess
+          grep -q "AddType application/javascript .js .mjs" deploy/.htaccess
+          grep -q "AddType text/css .css" deploy/.htaccess
+
+          # 3. API PHP (cPanel)
+          cp -a server/api/. deploy/api/
+
+          # 4. Defesa em profundidade: remover localmente ficheiros protegidos do servidor
+          #    para nunca sobrescrever credenciais da BD, configs do cPanel nem músicas .mp3
+          rm -f \
+            deploy/api/config.php \
+            deploy/api/config.example.php \
+            deploy/.user.ini \
+            deploy/php.ini \
+            deploy/audio/*.mp3
+          rm -rf deploy/.well-known
+
+          echo "Pacote pronto em ./deploy/:"
+          ls -la deploy/
+          ls -la deploy/api/
+
+      - name: Deploy via FTP para cPanel (sincronização incremental segura)
+        uses: SamKirkland/FTP-Deploy-Action@v4.4.0
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          local-dir: ./deploy/
+          server-dir: ./
+          # Mantém ficheiros não geridos no servidor intactos e limpa automaticamente
+          # ficheiros obsoletos em assets/ (e restantes pastas geridas) entre deploys
+          # através do ficheiro de estado incremental.
+          dangerous-clean-slate: false
+          state-name: .ftp-deploy-sync-state.json
+          exclude: |
+            **/.git*
+            **/.git*/**
+            api/config.php
+            api/config.example.php
+            .well-known/**
+            .user.ini
+            php.ini
+            audio/*.mp3

@@ -2,6 +2,12 @@
 
 Options -Indexes
 
+# Tipos MIME explícitos para ES Modules e CSS em cPanel/Apache
+<IfModule mod_mime.c>
+  AddType application/javascript .js .mjs
+  AddType text/css .css
+</IfModule>
+
 <IfModule mod_rewrite.c>
   RewriteEngine On
 

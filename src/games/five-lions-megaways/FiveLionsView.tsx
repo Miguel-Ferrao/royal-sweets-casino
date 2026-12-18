@@ -317,6 +317,9 @@ export function FiveLionsView({
         audioManager.play('gong');
         audioManager.playWinFanfare(tier);
         stageRef.current?.startCelebrationShower();
+        stageRef.current?.triggerCelebrationShake(
+          tier === 'sensational' ? 11 : tier === 'mega' ? 8.5 : 6
+        );
         setCelebrationDisplay(0);
 
         const isTurbo = turboRef.current;

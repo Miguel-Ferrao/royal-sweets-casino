@@ -1,10 +1,12 @@
 import aceUrl from './ace.webp';
+import cabinetFrameUrl from './cabinet-frame.webp';
 import dragonUrl from './dragon.webp';
 import frogUrl from './frog.webp';
 import imperialTempleBgUrl from './imperial-temple-bg.webp';
 import jackUrl from './jack.webp';
 import kingUrl from './king.webp';
 import koiUrl from './koi.webp';
+import lanternUrl from './lantern.webp';
 import phoenixUrl from './phoenix.webp';
 import queenUrl from './queen.webp';
 import scatterUrl from './scatter.webp';
@@ -28,4 +30,4 @@ export const FIVE_LIONS_SPRITE_URLS: Record<FiveLionsSymbolId, string> = {
   scatter: scatterUrl,
 };
 
-export { imperialTempleBgUrl };
+export { cabinetFrameUrl, imperialTempleBgUrl, lanternUrl };

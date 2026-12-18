@@ -1,10 +1,5 @@
 import { Howl, Howler } from 'howler';
 import anticipationWav from './sfx/anticipation.wav';
-import bgmWav from './sfx/bgm.wav';
-import bgmFiveLionsWav from './sfx/bgm_five_lions.wav';
-import bgmFiveLionsFsWav from './sfx/bgm_five_lions_fs.wav';
-import bgmSugarRushWav from './sfx/bgm_sugar_rush.wav';
-import bgmSugarRushFsWav from './sfx/bgm_sugar_rush_fs.wav';
 import bigWinWav from './sfx/big_win.wav';
 import bombExplodeWav from './sfx/bomb_explode.wav';
 import bombLandWav from './sfx/bomb_land.wav';
@@ -61,6 +56,7 @@ export interface AudioSettings {
 }
 
 const STORAGE_KEY = 'royal-sweets-audio-settings-v2';
+const BGM_CROSSFADE_MS = 400;
 
 const DEFAULT_SETTINGS: AudioSettings = {
   muted: false,
@@ -106,12 +102,16 @@ const SFX_PATHS: Record<SfxKey, { src: string; baseVolume: number }> = {
   coin_tick: { src: coinTickWav, baseVolume: 0.28 },
 };
 
-const BGM_TRACK_SRCS: Record<BgmTrackId, { src: string; gainScale: number }> = {
-  'sweet-bonanza': { src: bgmWav, gainScale: 1.0 },
-  'sugar-rush': { src: bgmSugarRushWav, gainScale: 1.05 },
-  'sugar-rush-fs': { src: bgmSugarRushFsWav, gainScale: 1.15 },
-  'five-lions': { src: bgmFiveLionsWav, gainScale: 1.05 },
-  'five-lions-fs': { src: bgmFiveLionsFsWav, gainScale: 1.15 },
+/**
+ * All slot BGM tracks are loaded from `public/audio/<baseName>.mp3` with automatic fallback to `.wav`.
+ * To use custom real music tracks, simply place `<baseName>.mp3` inside `public/audio/`.
+ */
+const BGM_TRACK_CONFIG: Record<BgmTrackId, { baseName: string; gainScale: number }> = {
+  'sweet-bonanza': { baseName: 'bgm_sweet_bonanza', gainScale: 1.0 },
+  'sugar-rush': { baseName: 'bgm_sugar_rush', gainScale: 1.05 },
+  'sugar-rush-fs': { baseName: 'bgm_sugar_rush_fs', gainScale: 1.15 },
+  'five-lions': { baseName: 'bgm_five_lions', gainScale: 1.05 },
+  'five-lions-fs': { baseName: 'bgm_five_lions_fs', gainScale: 1.15 },
 };
 
 const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [
@@ -126,22 +126,32 @@ const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [
 
 type AudioListener = (settings: AudioSettings) => void;
 
+function resolvePublicAudioUrl(filename: string): string {
+  const base = (import.meta.env.BASE_URL || './').replace(/\/+$/, '');
+  return `${base}/audio/${filename}`;
+}
+
 /**
  * Centralized Casino Audio Manager with STRICT single-channel BGM lifecycle.
  * Guarantees:
- * - At most ONE BGM track can ever exist/play at any moment.
- * - Exiting any slot to the Lobby immediately stops & destroys the active BGM node & timers.
- * - Switching slots or toggling Free Spins cleanly tears down the prior track before starting the next.
+ * - Loads slot BGM tracks from `public/audio/` preferring `.mp3` with automatic `.wav` fallback.
+ * - Smooth 400ms crossfade when switching Base Game <-> Free Spins inside the same slot.
+ * - Immediately stops & destroys outgoing/active BGM nodes on Lobby exit, slot change, or mute.
+ * - Never overlaps two BGM tracks persistently or leaves audio playing in the Lobby.
  */
 class AudioManager {
   private settings: AudioSettings;
   private sfxMap = new Map<SfxKey, Howl>();
   private activeBgmHowl: Howl | null = null;
   private activeBgmTrack: BgmTrackId | null = null;
+  private fadingOutHowl: Howl | null = null;
+  private fadingOutTimer: number | null = null;
   private desiredBgmTrack: BgmTrackId | null = null;
   private bgmPlaying = false;
   private sfxInitialized = false;
   private listeners = new Set<AudioListener>();
+  /** Remembers tracks where `.mp3` failed to load so subsequent plays jump straight to `.wav`. */
+  private mp3FallbackSet = new Set<BgmTrackId>();
 
   constructor() {
     this.settings = this.loadSettings();
@@ -202,11 +212,33 @@ class AudioManager {
     });
   }
 
+  private getTargetBgmVolume(trackId: BgmTrackId): number {
+    const { gainScale } = BGM_TRACK_CONFIG[trackId];
+    return Math.min(1, Math.max(0, this.settings.musicVolume * gainScale));
+  }
+
+  private destroyFadingOutBgm(): void {
+    if (this.fadingOutTimer !== null) {
+      window.clearTimeout(this.fadingOutTimer);
+      this.fadingOutTimer = null;
+    }
+    if (this.fadingOutHowl) {
+      try {
+        this.fadingOutHowl.stop();
+        this.fadingOutHowl.unload();
+      } catch {
+        // Ignore teardown errors
+      }
+      this.fadingOutHowl = null;
+    }
+  }
+
   /**
-   * Immediately stops and destroys the current active BGM Howl instance.
+   * Immediately stops and destroys both the active BGM and any fading-out track.
    * Ensures ZERO overlapping music channels or leaked audio nodes.
    */
-  private destroyActiveBgmNode(): void {
+  private destroyAllBgmNodes(): void {
+    this.destroyFadingOutBgm();
     if (this.activeBgmHowl) {
       try {
         this.activeBgmHowl.stop();
@@ -220,33 +252,108 @@ class AudioManager {
     this.bgmPlaying = false;
   }
 
-  private startTrackInternal(trackId: BgmTrackId): void {
+  /**
+   * Creates a looping BGM Howl from `public/audio/<baseName>.mp3`, automatically falling back
+   * to `public/audio/<baseName>.wav` if the `.mp3` fails to load or decode.
+   */
+  private createBgmHowl(
+    trackId: BgmTrackId,
+    initialVolume: number,
+    fadeToTargetMs: number,
+    forceWav = false
+  ): Howl {
+    const { baseName } = BGM_TRACK_CONFIG[trackId];
+    const useWav = forceWav || this.mp3FallbackSet.has(trackId);
+    const ext = useWav ? 'wav' : 'mp3';
+    const url = resolvePublicAudioUrl(`${baseName}.${ext}`);
+    const targetVol = this.getTargetBgmVolume(trackId);
+
+    const howl = new Howl({
+      src: [url],
+      format: [ext],
+      loop: true,
+      volume: initialVolume,
+      preload: true,
+      onload: () => {
+        if (this.activeBgmHowl !== howl) return;
+        if (fadeToTargetMs > 0) {
+          howl.fade(initialVolume, this.getTargetBgmVolume(trackId), fadeToTargetMs);
+        } else {
+          howl.volume(this.getTargetBgmVolume(trackId));
+        }
+      },
+      onloaderror: () => {
+        // Automatic fallback from `.mp3` -> `.wav` if `.mp3` is absent/unplayable
+        if (!useWav && this.activeBgmHowl === howl) {
+          this.mp3FallbackSet.add(trackId);
+          try {
+            howl.stop();
+            howl.unload();
+          } catch {
+            // Ignore cleanup errors
+          }
+          if (!this.settings.musicEnabled || this.settings.muted || this.desiredBgmTrack !== trackId) {
+            this.activeBgmHowl = null;
+            this.activeBgmTrack = null;
+            this.bgmPlaying = false;
+            return;
+          }
+          const fallbackHowl = this.createBgmHowl(trackId, initialVolume, fadeToTargetMs, true);
+          this.activeBgmHowl = fallbackHowl;
+          this.activeBgmTrack = trackId;
+          this.bgmPlaying = true;
+          fallbackHowl.play();
+          if (fadeToTargetMs > 0 && fallbackHowl.state() === 'loaded') {
+            fallbackHowl.fade(initialVolume, targetVol, fadeToTargetMs);
+          }
+        }
+      },
+    });
+
+    return howl;
+  }
+
+  private startTrackInternal(trackId: BgmTrackId, crossfadeMs = 0): void {
     this.init();
     if (!this.settings.musicEnabled || this.settings.muted) {
-      this.destroyActiveBgmNode();
+      this.destroyAllBgmNodes();
       return;
     }
+
+    const targetVol = this.getTargetBgmVolume(trackId);
 
     // Already playing this exact track on the single active channel
     if (this.activeBgmTrack === trackId && this.activeBgmHowl && this.bgmPlaying) {
-      const { gainScale } = BGM_TRACK_SRCS[trackId];
-      this.activeBgmHowl.volume(Math.min(1, this.settings.musicVolume * gainScale));
+      this.activeBgmHowl.volume(targetVol);
       return;
     }
 
-    // Strictly tear down any prior BGM track before instantiating the new one
-    this.destroyActiveBgmNode();
+    if (crossfadeMs > 0 && this.activeBgmHowl && this.bgmPlaying) {
+      // Clear any previous fading-out node first so at most ONE transition happens
+      this.destroyFadingOutBgm();
+      const outgoing = this.activeBgmHowl;
+      this.fadingOutHowl = outgoing;
+      const fromVol = typeof outgoing.volume() === 'number' ? (outgoing.volume() as number) : targetVol;
+      outgoing.fade(fromVol, 0, crossfadeMs);
+      this.fadingOutTimer = window.setTimeout(() => {
+        this.destroyFadingOutBgm();
+      }, crossfadeMs + 30);
 
-    const { src, gainScale } = BGM_TRACK_SRCS[trackId];
-    const targetVol = Math.min(1, this.settings.musicVolume * gainScale);
-    const howl = new Howl({
-      src: [src],
-      format: ['wav'],
-      loop: true,
-      volume: targetVol,
-      preload: true,
-    });
+      const incoming = this.createBgmHowl(trackId, 0, crossfadeMs);
+      this.activeBgmHowl = incoming;
+      this.activeBgmTrack = trackId;
+      this.bgmPlaying = true;
+      incoming.play();
+      if (incoming.state() === 'loaded') {
+        incoming.fade(0, targetVol, crossfadeMs);
+      }
+      return;
+    }
 
+    // Hard switch: tear down all prior BGM tracks before instantiating the new one
+    this.destroyAllBgmNodes();
+
+    const howl = this.createBgmHowl(trackId, targetVol, 0);
     this.activeBgmHowl = howl;
     this.activeBgmTrack = trackId;
     this.bgmPlaying = true;
@@ -260,22 +367,23 @@ class AudioManager {
   public enterSlotAudio(trackId: BgmTrackId): void {
     this.desiredBgmTrack = trackId;
     if (this.activeBgmTrack !== trackId) {
-      this.destroyActiveBgmNode();
+      this.destroyAllBgmNodes();
     }
     if (this.settings.musicEnabled && !this.settings.muted) {
-      this.startTrackInternal(trackId);
+      this.startTrackInternal(trackId, 0);
     }
   }
 
   /**
-   * Seamlessly switches the single active BGM channel (e.g., Base Game <-> Free Spins).
+   * Smoothly crossfades (400ms) the active BGM channel (e.g., Base Game <-> Free Spins)
+   * while strictly destroying the outgoing track right after the crossfade completes.
    */
-  public switchBgmTrack(trackId: BgmTrackId): void {
+  public switchBgmTrack(trackId: BgmTrackId, crossfadeMs = BGM_CROSSFADE_MS): void {
     this.desiredBgmTrack = trackId;
     if (this.settings.musicEnabled && !this.settings.muted) {
-      this.startTrackInternal(trackId);
+      this.startTrackInternal(trackId, crossfadeMs);
     } else {
-      this.destroyActiveBgmNode();
+      this.destroyAllBgmNodes();
     }
   }
 
@@ -294,26 +402,26 @@ class AudioManager {
       !this.settings.muted &&
       (!this.bgmPlaying || this.activeBgmTrack !== this.desiredBgmTrack)
     ) {
-      this.startTrackInternal(this.desiredBgmTrack);
+      this.startTrackInternal(this.desiredBgmTrack, 0);
     }
   }
 
   public startBgm(): void {
     if (!this.desiredBgmTrack) return;
-    this.startTrackInternal(this.desiredBgmTrack);
+    this.startTrackInternal(this.desiredBgmTrack, 0);
   }
 
   public stopBgm(): void {
-    this.destroyActiveBgmNode();
+    this.destroyAllBgmNodes();
   }
 
   /**
    * Called when leaving ANY slot to return to the Lobby or switching games.
-   * Immediately stops and destroys BGM AND halts any lingering long SFX.
+   * Immediately stops and destroys BGM (including any mid-crossfade track) AND halts long SFX.
    */
   public leaveSlotAudio(): void {
     this.desiredBgmTrack = null;
-    this.destroyActiveBgmNode();
+    this.destroyAllBgmNodes();
     for (const key of LONG_SFX_TO_STOP_ON_EXIT) {
       this.sfxMap.get(key)?.stop();
     }
@@ -364,9 +472,9 @@ class AudioManager {
     this.settings.muted = !this.settings.muted;
     Howler.mute(this.settings.muted);
     if (this.settings.muted) {
-      this.destroyActiveBgmNode();
+      this.destroyAllBgmNodes();
     } else if (this.settings.musicEnabled && this.desiredBgmTrack) {
-      this.startTrackInternal(this.desiredBgmTrack);
+      this.startTrackInternal(this.desiredBgmTrack, 0);
     }
     this.saveSettings();
     this.emit();
@@ -375,9 +483,9 @@ class AudioManager {
   public toggleMusic(): void {
     this.settings.musicEnabled = !this.settings.musicEnabled;
     if (this.settings.musicEnabled && !this.settings.muted && this.desiredBgmTrack) {
-      this.startTrackInternal(this.desiredBgmTrack);
+      this.startTrackInternal(this.desiredBgmTrack, 0);
     } else {
-      this.destroyActiveBgmNode();
+      this.destroyAllBgmNodes();
     }
     this.saveSettings();
     this.emit();
@@ -393,8 +501,7 @@ class AudioManager {
   public setMusicVolume(v: number): void {
     this.settings.musicVolume = Math.max(0, Math.min(1, v));
     if (this.activeBgmHowl && this.activeBgmTrack) {
-      const { gainScale } = BGM_TRACK_SRCS[this.activeBgmTrack];
-      this.activeBgmHowl.volume(Math.min(1, this.settings.musicVolume * gainScale));
+      this.activeBgmHowl.volume(this.getTargetBgmVolume(this.activeBgmTrack));
     }
     this.saveSettings();
     this.emit();

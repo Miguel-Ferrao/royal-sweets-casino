@@ -29,15 +29,21 @@ interface MegawaysTile {
   symbol: FiveLionsSymbolId;
   wrap: Container;
   backplate: Graphics;
-  sprite: Sprite;
   winGlow: Graphics;
+  wildAura: Graphics;
+  sprite: Sprite;
   baseScale: number;
+  baseX: number;
+  baseY: number;
 }
 
 /**
  * Dynamic 6-Reel Megaways WebGL Renderer (2–7 outer reels, 2–8 inner reels = up to 200,704 Ways).
- * Dynamically divides each reel's height per spin, animates weighted drops, Taiko anticipation,
- * Golden Lion Wild roar + flying multiplier orb, golden flame explosions, and gravity tumbles.
+ * Pragmatic Play-style animations:
+ * - Gravitational drops with smooth acceleration + tactile elastic bounce settle
+ * - Yin-Yang Scatter smooth rotation + golden flash on land, 2-Scatter Taiko blazing anticipation
+ * - Winning cells: radiant golden contour + synchronized pulsation/tremor before golden/ruby explosion
+ * - Golden Lion Wild: zoom + energetic pulse + glowing eyes/mane aura + sparks + 3D multiplier badge flight
  */
 export class MegawaysGridRenderer {
   public readonly container: Container;
@@ -47,9 +53,10 @@ export class MegawaysGridRenderer {
   private readonly effects: EffectsLayer;
 
   private board: MegawaysBoardRect = { x: 0, y: 0, width: 720, height: 420 };
+  private winTarget: { x: number; y: number } | null = null;
   private reelHeights: number[] = [5, 6, 7, 7, 6, 5];
   private tiles: (MegawaysTile | null)[][] = [];
-  private activeTweens: gsap.core.Tween[] = [];
+  private activeTweens: (gsap.core.Tween | gsap.core.Timeline)[] = [];
   private idleTime = 0;
 
   constructor(
@@ -65,11 +72,15 @@ export class MegawaysGridRenderer {
     this.container.addChild(this.clipMask, this.tilesLayer);
   }
 
-  public setLayout(rect: MegawaysBoardRect): void {
+  public setLayout(rect: MegawaysBoardRect, winTarget?: { x: number; y: number }): void {
     this.board = rect;
+    this.winTarget = winTarget ?? {
+      x: rect.x + rect.width * 0.5,
+      y: rect.y + rect.height * 0.5,
+    };
     this.clipMask.clear();
     this.clipMask
-      .roundRect(rect.x, rect.y, rect.width, rect.height, 10)
+      .roundRect(rect.x, rect.y, rect.width, rect.height, 6)
       .fill({ color: 0xffffff });
     this.reflowExistingTiles();
   }
@@ -126,18 +137,24 @@ export class MegawaysGridRenderer {
     const winGlow = new Graphics();
     winGlow.visible = false;
 
+    const wildAura = new Graphics();
+    wildAura.visible = false;
+
     const sprite = new Sprite(this.textures[symbol]);
     sprite.anchor.set(0.5);
 
-    wrap.addChild(backplate, winGlow, sprite);
+    wrap.addChild(backplate, wildAura, winGlow, sprite);
 
     const tile: MegawaysTile = {
       symbol,
       wrap,
       backplate,
-      sprite,
       winGlow,
+      wildAura,
+      sprite,
       baseScale: 1,
+      baseX: 0,
+      baseY: 0,
     };
     this.applyTileGeometry(tile, col, row, rowsInCol, colW, rowH);
     return tile;
@@ -151,29 +168,42 @@ export class MegawaysGridRenderer {
     colW: number,
     rowH: number
   ): void {
-    const padX = Math.max(2, colW * 0.045);
-    const padY = Math.max(1.5, rowH * 0.035);
+    const padX = Math.max(2, colW * 0.042);
+    const padY = Math.max(1.5, rowH * 0.032);
     const innerW = Math.max(10, colW - padX * 2);
     const innerH = Math.max(10, rowH - padY * 2);
+    const radius = Math.min(8, innerH * 0.14);
 
-    // Subtle dark imperial lacquer tile cell divider
+    // Subtle dark imperial lacquer cell tile (high contrast for 3D gold & gemstone symbols)
     tile.backplate.clear();
     tile.backplate
-      .roundRect(-innerW * 0.5, -innerH * 0.5, innerW, innerH, Math.min(8, innerH * 0.14))
-      .fill({ color: 0x0a1533, alpha: 0.72 })
-      .stroke({ width: 1, color: 0xe5b84b, alpha: 0.22 });
+      .roundRect(-innerW * 0.5, -innerH * 0.5, innerW, innerH, radius)
+      .fill({ color: 0x08132e, alpha: 0.78 })
+      .stroke({ width: 1, color: 0xe5b84b, alpha: 0.18 });
 
-    // Golden winning border glow
+    // Radiant double-layered golden winning contour
     tile.winGlow.clear();
     tile.winGlow
-      .roundRect(-innerW * 0.5 - 1, -innerH * 0.5 - 1, innerW + 2, innerH + 2, Math.min(9, innerH * 0.16))
+      .roundRect(-innerW * 0.5 - 1, -innerH * 0.5 - 1, innerW + 2, innerH + 2, radius + 1)
       .fill({ color: 0xffc83d, alpha: 0.24 })
-      .stroke({ width: 2.5, color: 0xffe680, alpha: 0.98 });
+      .stroke({ width: 3, color: 0xfff0a8, alpha: 0.98 });
+    tile.winGlow
+      .roundRect(-innerW * 0.5 - 3.5, -innerH * 0.5 - 3.5, innerW + 7, innerH + 7, radius + 3)
+      .stroke({ width: 2, color: 0xf59e0b, alpha: 0.55 });
 
-    // Scale 512x512 sprite crisply inside the dynamic Megaways slot cell
+    // Golden radiant mane/eye aura (used when Golden Lion Wild activates)
+    const auraR = Math.min(innerW, innerH) * 0.56;
+    tile.wildAura.clear();
+    tile.wildAura
+      .circle(0, 0, auraR)
+      .fill({ color: 0xffd15c, alpha: 0.36 })
+      .circle(0, 0, auraR * 0.72)
+      .fill({ color: 0xfff5cc, alpha: 0.48 });
+
+    // Scale 512x512 3D sprite crisply inside the dynamic Megaways slot cell
     const isSpecial = tile.symbol === 'wild' || tile.symbol === 'scatter';
-    const maxW = innerW * (isSpecial ? 0.96 : 0.92);
-    const maxH = innerH * (isSpecial ? 0.96 : 0.92);
+    const maxW = innerW * (isSpecial ? 0.98 : 0.94);
+    const maxH = innerH * (isSpecial ? 0.98 : 0.94);
     const texW = Math.max(1, tile.sprite.texture.width);
     const texH = Math.max(1, tile.sprite.texture.height);
     const sc = Math.min(maxW / texW, maxH / texH);
@@ -181,6 +211,8 @@ export class MegawaysGridRenderer {
     tile.sprite.scale.set(sc);
 
     const pos = this.getCellCenter(col, row, rowsInCol);
+    tile.baseX = pos.x;
+    tile.baseY = pos.y;
     tile.wrap.position.set(pos.x, pos.y);
   }
 
@@ -217,17 +249,65 @@ export class MegawaysGridRenderer {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
   }
 
-  private trackTween(tw: gsap.core.Tween): gsap.core.Tween {
+  private trackTween<T extends gsap.core.Tween | gsap.core.Timeline>(tw: T): T {
     this.activeTweens.push(tw);
     return tw;
   }
 
   /**
+   * Gravitational drop + subtle elastic overshoot bounce & tactile squash-stretch settle.
+   */
+  private animateTileLanding(
+    tile: MegawaysTile,
+    targetY: number,
+    dropDur: number,
+    delay: number,
+    turbo: boolean
+  ): Promise<void> {
+    return new Promise((res) => {
+      const bounceOvershoot = turbo ? 3.5 : 7.5;
+      const tl = this.trackTween(
+        gsap.timeline({
+          delay,
+          onComplete: () => res(),
+        })
+      );
+      // Gravity-accelerated fall past rest point slightly
+      tl.to(tile.wrap, {
+        y: targetY + bounceOvershoot,
+        duration: dropDur,
+        ease: 'power2.in',
+      });
+      // Elastic settle back to exact cell center + subtle squash & stretch
+      tl.to(
+        tile.wrap,
+        {
+          y: targetY,
+          duration: turbo ? 0.09 : 0.19,
+          ease: 'elastic.out(1.05, 0.52)',
+        },
+        '>'
+      );
+      tl.fromTo(
+        tile.sprite.scale,
+        { x: tile.baseScale * 1.09, y: tile.baseScale * 0.91 },
+        {
+          x: tile.baseScale,
+          y: tile.baseScale,
+          duration: turbo ? 0.09 : 0.2,
+          ease: 'elastic.out(1, 0.5)',
+        },
+        '<'
+      );
+    });
+  }
+
+  /**
    * Plays a full 5 Lions Megaways spin timeline:
    * 1) Old symbols sweep down & clear
-   * 2) Dynamic 6-reel weighted drop-in with real-time Megaways reveal & Taiko 2-Scatter anticipation
-   * 3) Tumble loop: dim non-winners, ignite winning ways, Golden Lion roar + flying multiplier orb,
-   *    golden flame explosions, gravity drop + top refill preserving reel heights!
+   * 2) Dynamic 6-reel gravity drop-in with real-time Megaways reveal, Yin-Yang rotation flash & Taiko anticipation
+   * 3) Tumble loop: golden contours, synchronized win pulse + tremor, Golden Lion Wild roar + 3D multiplier flight,
+   *    golden/ruby flame explosion, gravitational drop + elastic bounce refill preserving locked reel heights!
    */
   public async playTimeline(
     timeline: FiveLionsTimeline,
@@ -236,7 +316,7 @@ export class MegawaysGridRenderer {
   ): Promise<void> {
     this.killTweens();
 
-    // 1. Sweep previous tiles downward quickly
+    // 1. Sweep previous tiles downward cleanly
     const exitPromises: Promise<void>[] = [];
     const exitDur = turbo ? 0.14 : 0.22;
     for (let col = 0; col < this.tiles.length; col++) {
@@ -249,9 +329,9 @@ export class MegawaysGridRenderer {
             this.trackTween(
               gsap.to(tile.wrap, {
                 y: targetY,
-                alpha: 0.3,
+                alpha: 0.25,
                 duration: exitDur,
-                delay: col * (turbo ? 0.015 : 0.025),
+                delay: col * (turbo ? 0.014 : 0.024),
                 ease: 'power2.in',
                 onComplete: () => res(),
               })
@@ -285,16 +365,16 @@ export class MegawaysGridRenderer {
       if (isAnticipatedReel && !anticipationTriggered) {
         anticipationTriggered = true;
         callbacks?.onAnticipationChange?.(true);
-        audioManager.play('taiko_anticipation', { volumeScale: 0.9 });
+        audioManager.play('taiko_anticipation', { volumeScale: 0.92 });
       }
 
       if (isAnticipatedReel) {
         const colRect = this.getReelColumnRect(col);
         this.effects.setAnticipationColumn(true, colRect.x, colRect.y, colRect.w, colRect.h);
-        await this.wait(460);
+        await this.wait(520);
       }
 
-      const dropDur = isAnticipatedReel ? 0.42 : turbo ? 0.14 : 0.34;
+      const dropDur = isAnticipatedReel ? 0.28 : turbo ? 0.14 : 0.32;
       const colPromises: Promise<void>[] = [];
       let landedScatter = false;
 
@@ -303,37 +383,20 @@ export class MegawaysGridRenderer {
         if (sym === 'scatter') landedScatter = true;
         const tile = this.createTile(sym, col, row, rows);
         const finalPos = this.getCellCenter(col, row, rows);
-        tile.wrap.position.set(finalPos.x, this.board.y - (rows - row) * 78 - 30);
+        tile.baseX = finalPos.x;
+        tile.baseY = finalPos.y;
+        tile.wrap.position.set(finalPos.x, this.board.y - (rows - row) * 82 - 36);
         this.tilesLayer.addChild(tile.wrap);
         this.tiles[col][row] = tile;
 
         colPromises.push(
-          new Promise((res) => {
-            this.trackTween(
-              gsap.to(tile.wrap, {
-                y: finalPos.y,
-                duration: dropDur,
-                delay: (rows - 1 - row) * (turbo ? 0.008 : 0.02),
-                ease: 'power2.in',
-                onComplete: () => {
-                  // Tactile weighted squash & elastic settle
-                  this.trackTween(
-                    gsap.fromTo(
-                      tile.sprite.scale,
-                      { x: tile.baseScale * 1.09, y: tile.baseScale * 0.91 },
-                      {
-                        x: tile.baseScale,
-                        y: tile.baseScale,
-                        duration: turbo ? 0.09 : 0.18,
-                        ease: 'elastic.out(1, 0.5)',
-                      }
-                    )
-                  );
-                  res();
-                },
-              })
-            );
-          })
+          this.animateTileLanding(
+            tile,
+            finalPos.y,
+            dropDur,
+            (rows - 1 - row) * (turbo ? 0.008 : 0.018),
+            turbo
+          )
         );
       }
 
@@ -342,16 +405,15 @@ export class MegawaysGridRenderer {
         audioManager.play('megaways_reel', { rate: 0.92 + col * 0.04 });
         if (landedScatter) {
           audioManager.play('scatter_land', { rate: 1.0 + col * 0.05 });
-          this.pulseScattersInColumn(col);
+          this.animateScattersInColumn(col);
         }
       } else {
-        // Stagger reels naturally (~640ms total in Normal; ~260ms in Turbo)
         const staggerWait = turbo ? 34 : 84;
         void Promise.all(colPromises).then(() => {
           audioManager.play('megaways_reel', { rate: 0.95 + col * 0.03 });
           if (landedScatter) {
             audioManager.play('scatter_land', { rate: 0.96 + col * 0.04 });
-            this.pulseScattersInColumn(col);
+            this.animateScattersInColumn(col);
           }
         });
         await this.wait(staggerWait);
@@ -364,11 +426,13 @@ export class MegawaysGridRenderer {
       callbacks?.onAnticipationChange?.(false);
     }
 
-    // 3. Play each Tumble Cascade step with clear reading pause & cascade rhythm
+    // 3. Play each Tumble Cascade step with golden contours, win tremor, Wild Lion roar & gravity bounce!
     for (const step of timeline.cascades) {
       const removedSet = new Set(step.removedCells.map((c) => `${c.col}:${c.row}`));
+      const winningTiles: MegawaysTile[] = [];
+      const winningWildTiles: MegawaysTile[] = [];
 
-      // Dim non-winning tiles & highlight winning Ways + roaring Golden Lion Wilds
+      // Dim non-winning tiles & illuminate all winning Ways with glowing golden contours
       for (let col = 0; col < FIVE_LIONS_REELS; col++) {
         for (let row = 0; row < this.tiles[col].length; row++) {
           const tile = this.tiles[col][row];
@@ -377,19 +441,14 @@ export class MegawaysGridRenderer {
           if (isWin) {
             tile.winGlow.visible = true;
             tile.wrap.alpha = 1;
-            const boost = tile.symbol === 'wild' ? 1.22 : 1.14;
-            this.trackTween(
-              gsap.to(tile.sprite.scale, {
-                x: tile.baseScale * boost,
-                y: tile.baseScale * boost,
-                duration: turbo ? 0.12 : 0.24,
-                ease: 'back.out(2.2)',
-              })
-            );
+            winningTiles.push(tile);
+            if (tile.symbol === 'wild') {
+              winningWildTiles.push(tile);
+            }
           } else {
             this.trackTween(
               gsap.to(tile.wrap, {
-                alpha: 0.36,
+                alpha: 0.34,
                 duration: turbo ? 0.1 : 0.18,
               })
             );
@@ -397,18 +456,99 @@ export class MegawaysGridRenderer {
         }
       }
 
+      // Synchronized pulsation + energetic tremor on all winning tiles
+      for (const tile of winningTiles) {
+        const isWild = tile.symbol === 'wild';
+        const peak = tile.baseScale * (isWild ? 1.26 : 1.15);
+        const mid = tile.baseScale * (isWild ? 1.14 : 1.07);
+
+        const pulseTl = this.trackTween(gsap.timeline());
+        pulseTl
+          .to(tile.sprite.scale, {
+            x: peak,
+            y: peak,
+            duration: turbo ? 0.09 : 0.18,
+            ease: 'back.out(2.2)',
+          })
+          .to(tile.sprite.scale, {
+            x: mid,
+            y: mid,
+            duration: turbo ? 0.07 : 0.14,
+            ease: 'sine.inOut',
+          })
+          .to(tile.sprite.scale, {
+            x: peak,
+            y: peak,
+            duration: turbo ? 0.07 : 0.14,
+            ease: 'sine.out',
+          });
+
+        // Synchronized micro-tremor (rotation + horizontal vibration)
+        const tremorTl = this.trackTween(gsap.timeline());
+        const amp = isWild ? 0.065 : 0.042;
+        const stepT = turbo ? 0.032 : 0.055;
+        tremorTl
+          .to(tile.sprite, { rotation: -amp, duration: stepT })
+          .to(tile.sprite, { rotation: amp, duration: stepT })
+          .to(tile.sprite, { rotation: -amp * 0.7, duration: stepT })
+          .to(tile.sprite, { rotation: amp * 0.7, duration: stepT })
+          .to(tile.sprite, { rotation: 0, duration: stepT });
+
+        // Shimmering golden contour pulse
+        this.trackTween(
+          gsap.fromTo(
+            tile.winGlow,
+            { alpha: 0.6 },
+            {
+              alpha: 1,
+              duration: turbo ? 0.1 : 0.18,
+              repeat: 2,
+              yoyo: true,
+              ease: 'sine.inOut',
+            }
+          )
+        );
+      }
+
       audioManager.playCascade(step.stepIndex);
 
       const centerX = this.board.x + this.board.width * 0.5;
       const centerY = this.board.y + this.board.height * 0.48;
+      const flyTarget = this.winTarget ?? { x: centerX, y: centerY };
 
-      // Signature Golden Lion Wild Multiplier roar & orb flight, or dedicated reading pause!
+      // Signature Golden Lion Wild activation: mane/eye glow, roar sparks & 3D Multiplier Badge flight!
       if (step.wildMultiplier > 0 && step.winningWildCells.length > 0) {
-        // Brief beat so player spots the glowing Golden Lion & winning Ways first
-        await this.wait(turbo ? 115 : 280);
+        // Activate radiant golden aura on ALL winning Golden Lion Wilds
+        for (const wt of winningWildTiles) {
+          wt.wildAura.visible = true;
+          this.trackTween(
+            gsap.fromTo(
+              wt.wildAura.scale,
+              { x: 0.75, y: 0.75 },
+              {
+                x: 1.32,
+                y: 1.32,
+                duration: turbo ? 0.14 : 0.28,
+                repeat: 1,
+                yoyo: true,
+                ease: 'sine.inOut',
+              }
+            )
+          );
+        }
+
+        // Brief beat so player enjoys the roaring Lions & golden contours
+        await this.wait(turbo ? 120 : 280);
         audioManager.play('lion_roar', {
-          volumeScale: step.wildMultiplier >= 10 ? 1.0 : 0.85,
+          volumeScale: step.wildMultiplier >= 10 ? 1.0 : 0.88,
         });
+
+        // Blast golden eye flares & sparks from every winning Wild Lion
+        for (const wc of step.winningWildCells) {
+          const wp = this.getCellCenter(wc.col, wc.row, this.reelHeights[wc.col]);
+          this.effects.spawnWildRoarBlast(wp.x, wp.y);
+        }
+
         const leadWild = step.winningWildCells[0];
         const wPos = this.getCellCenter(
           leadWild.col,
@@ -418,21 +558,22 @@ export class MegawaysGridRenderer {
         await this.effects.launchWildMultiplierFlight(
           wPos.x,
           wPos.y,
-          centerX,
-          centerY,
+          flyTarget.x,
+          flyTarget.y,
           step.wildMultiplier,
           turbo
         );
       } else {
-        // Pausa de leitura (~540ms Normal / ~220ms Turbo) before bursting winning Ways
+        // Clear reading pause (~540ms Normal / ~220ms Turbo) before exploding winning Ways
         await this.wait(turbo ? 220 : 540);
       }
 
-      // Show floating gold win payout & notify HUD
+      // Rolling floating gold win payout & notify HUD / bottom cabinet rolling counter
       this.effects.spawnFloatingWin(
         centerX,
         centerY,
-        formatCoins(step.stepTotalWin),
+        step.stepTotalWin,
+        formatCoins,
         step.wildMultiplier
       );
       callbacks?.onCascadeWin?.(
@@ -442,13 +583,13 @@ export class MegawaysGridRenderer {
         step.wildMultiplier
       );
 
-      // Explode winning tiles in golden flames!
+      // Explode winning tiles in golden & ruby flames!
       for (const cell of step.removedCells) {
         const tile = this.tiles[cell.col]?.[cell.row];
         if (!tile) continue;
         const pos = this.getCellCenter(cell.col, cell.row, this.reelHeights[cell.col]);
         const accent = FIVE_LIONS_SYMBOLS[tile.symbol]?.accentHex ?? 0xf59e0b;
-        this.effects.spawnGoldenFlameBurst(pos.x, pos.y, accent, 12);
+        this.effects.spawnGoldenFlameBurst(pos.x, pos.y, accent, 16);
         tile.wrap.destroy({ children: true });
         this.tiles[cell.col][cell.row] = null;
       }
@@ -461,8 +602,8 @@ export class MegawaysGridRenderer {
         }
       }
 
-      // Tumble cascade pause (~300ms Normal / ~125ms Turbo) between explosion and gravity refill
-      await this.wait(turbo ? 125 : 300);
+      // Tumble cascade pause (~290ms Normal / ~120ms Turbo) between explosion and gravity refill
+      await this.wait(turbo ? 120 : 290);
 
       // Apply gravity drops & spawn new symbols matching each reel's locked row count
       const nextTiles: (MegawaysTile | null)[][] = Array.from(
@@ -470,75 +611,54 @@ export class MegawaysGridRenderer {
         (_, c) => new Array<MegawaysTile | null>(this.reelHeights[c]).fill(null)
       );
       const dropPromises: Promise<void>[] = [];
-      const gravDur = turbo ? 0.14 : 0.3;
+      const gravDur = turbo ? 0.14 : 0.28;
 
       for (let col = 0; col < FIVE_LIONS_REELS; col++) {
         const rows = this.reelHeights[col];
-        // Collect surviving tiles top-to-bottom and place them at the bottom
         const survivors: MegawaysTile[] = [];
         for (let r = 0; r < rows; r++) {
           const t = this.tiles[col][r];
           if (t) survivors.push(t);
         }
         const missing = rows - survivors.length;
+
+        // Surviving symbols fall by gravity + elastic settle
         for (let i = 0; i < survivors.length; i++) {
           const toRow = missing + i;
           const tile = survivors[i];
           nextTiles[col][toRow] = tile;
           const target = this.getCellCenter(col, toRow, rows);
+          tile.baseX = target.x;
+          tile.baseY = target.y;
           if (Math.abs(tile.wrap.y - target.y) > 2) {
             dropPromises.push(
-              new Promise((res) => {
-                this.trackTween(
-                  gsap.to(tile.wrap, {
-                    y: target.y,
-                    duration: gravDur,
-                    ease: 'bounce.out',
-                    onComplete: () => res(),
-                  })
-                );
-              })
+              this.animateTileLanding(tile, target.y, gravDur, 0, turbo)
             );
           }
         }
 
-        // Spawn fresh symbols entering from above
+        // Fresh symbols accelerate in from above + elastic bounce on landing
         for (let row = 0; row < missing; row++) {
           const sym = step.gridAfter[col][row];
           const tile = this.createTile(sym, col, row, rows);
           const target = this.getCellCenter(col, row, rows);
+          tile.baseX = target.x;
+          tile.baseY = target.y;
           tile.wrap.position.set(
             target.x,
-            this.board.y - (missing - row) * (this.board.height / rows) - 24
+            this.board.y - (missing - row) * (this.board.height / rows) - 28
           );
           this.tilesLayer.addChild(tile.wrap);
           nextTiles[col][row] = tile;
+
           dropPromises.push(
-            new Promise((res) => {
-              this.trackTween(
-                gsap.to(tile.wrap, {
-                  y: target.y,
-                  duration: gravDur + (turbo ? 0.02 : 0.05),
-                  delay: col * (turbo ? 0.008 : 0.02),
-                  ease: 'power2.in',
-                  onComplete: () => {
-                    this.trackTween(
-                      gsap.fromTo(
-                        tile.sprite.scale,
-                        { x: tile.baseScale * 1.08, y: tile.baseScale * 0.92 },
-                        {
-                          x: tile.baseScale,
-                          y: tile.baseScale,
-                          duration: turbo ? 0.08 : 0.16,
-                          ease: 'elastic.out(1, 0.5)',
-                        }
-                      )
-                    );
-                    res();
-                  },
-                })
-              );
-            })
+            this.animateTileLanding(
+              tile,
+              target.y,
+              gravDur + (turbo ? 0.02 : 0.04),
+              col * (turbo ? 0.008 : 0.018),
+              turbo
+            )
           );
         }
       }
@@ -548,10 +668,10 @@ export class MegawaysGridRenderer {
         await Promise.all(dropPromises);
         audioManager.play('megaways_reel', { volumeScale: 0.65 });
       }
-      await this.wait(turbo ? 115 : 240);
+      await this.wait(turbo ? 115 : 230);
     }
 
-    // 4. Celebrate 3+ Yin-Yang Scatters with deep Temple Gong!
+    // 4. Celebrate 3+ Yin-Yang Scatters with smooth rotation, golden flash & deep Temple Gong!
     if (timeline.scatterResult.count >= 3) {
       audioManager.play('gong');
       for (const pos of timeline.scatterResult.positions) {
@@ -559,39 +679,73 @@ export class MegawaysGridRenderer {
         if (!tile) continue;
         tile.winGlow.visible = true;
         const cPos = this.getCellCenter(pos.col, pos.row, this.reelHeights[pos.col]);
+        this.effects.spawnScatterFlash(cPos.x, cPos.y);
         this.effects.spawnGoldenFlameBurst(cPos.x, cPos.y, 0xe5b84b, 18);
         this.trackTween(
           gsap.fromTo(
+            tile.sprite,
+            { rotation: 0 },
+            {
+              rotation: Math.PI * 2,
+              duration: 0.72,
+              ease: 'power2.inOut',
+              onComplete: () => {
+                tile.sprite.rotation = 0;
+              },
+            }
+          )
+        );
+        this.trackTween(
+          gsap.fromTo(
             tile.sprite.scale,
-            { x: tile.baseScale * 1.25, y: tile.baseScale * 1.25 },
+            { x: tile.baseScale * 1.28, y: tile.baseScale * 1.28 },
             {
               x: tile.baseScale,
               y: tile.baseScale,
-              duration: 0.55,
+              duration: 0.6,
               ease: 'elastic.out(1, 0.45)',
             }
           )
         );
       }
-      await this.wait(turbo ? 380 : 780);
+      await this.wait(turbo ? 380 : 800);
     }
   }
 
-  private pulseScattersInColumn(col: number): void {
+  /**
+   * Smooth Yin-Yang rotation + radiant golden flash when a Scatter lands on a reel.
+   */
+  private animateScattersInColumn(col: number): void {
     const colArr = this.tiles[col];
     if (!colArr) return;
     for (let r = 0; r < colArr.length; r++) {
       const tile = colArr[r];
       if (!tile || tile.symbol !== 'scatter') continue;
       tile.winGlow.visible = true;
+      const pos = this.getCellCenter(col, r, colArr.length);
+      this.effects.spawnScatterFlash(pos.x, pos.y);
+      this.trackTween(
+        gsap.fromTo(
+          tile.sprite,
+          { rotation: -Math.PI * 0.5 },
+          {
+            rotation: Math.PI * 2,
+            duration: 0.62,
+            ease: 'power2.out',
+            onComplete: () => {
+              tile.sprite.rotation = 0;
+            },
+          }
+        )
+      );
       this.trackTween(
         gsap.fromTo(
           tile.sprite.scale,
-          { x: tile.baseScale * 1.22, y: tile.baseScale * 1.22 },
+          { x: tile.baseScale * 1.24, y: tile.baseScale * 1.24 },
           {
             x: tile.baseScale,
             y: tile.baseScale,
-            duration: 0.42,
+            duration: 0.46,
             ease: 'elastic.out(1, 0.45)',
           }
         )

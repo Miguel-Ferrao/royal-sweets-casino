@@ -114,6 +114,7 @@ export function FiveLionsView({
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
   const tourPoints = useProgressionStore((s) => s.tourPoints);
+  const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const topChromeRef = useRef<HTMLDivElement | null>(null);
@@ -573,6 +574,7 @@ export function FiveLionsView({
             multiplier: sessionBet > 0 ? timeline.totalWin / sessionBet : 0,
             bet: sessionBet,
             gameId: game.id,
+            mode: 'free_spins',
           });
 
           if (
@@ -598,6 +600,16 @@ export function FiveLionsView({
 
       if (!mountedRef.current) return;
 
+      if (accumulatedWin > 0) {
+        casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+          gameId: game.id,
+          bet: sessionBet,
+          totalWin: accumulatedWin,
+          multiplier: sessionBet > 0 ? accumulatedWin / sessionBet : 0,
+          isSuper: false,
+        });
+      }
+
       audioManager.play('gong');
       await openFreeSpinsSummary(totalSpinsPlayed, accumulatedWin, choice.multipliers);
 
@@ -621,37 +633,45 @@ export function FiveLionsView({
   );
 
   /**
-   * Executes a base Megaways spin or 100x Bonus Buy.
+   * Executes a base Megaways spin or 100x Bonus Buy (supports Free Bonus Voucher).
    */
   const executeSpin = useCallback(
-    async (buyBonus = false) => {
+    async (buyBonus = false, useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
       if (buyBonus && anteBet) return;
 
       audioManager.unlockAndStartMusic('five-lions');
 
       const cost = buyBonus ? buyBonusCost : effectiveStake;
-      const debit = walletService.debitBet({
-        amount: cost,
-        gameId: game.id,
-        gameTitle: game.title,
-        isBonusBuy: buyBonus,
-        label: buyBonus
-          ? 'Compra Bónus 5 Lions (100×)'
-          : anteBet
-            ? 'Aposta (Ante +25%)'
-            : 'Aposta Megaways',
-      });
+      if (useVoucher && buyBonus) {
+        const consumed = useProgressionStore.getState().consumeBonusVoucher();
+        if (!consumed) {
+          showTempToast('Sem Voucher de Bónus Grátis disponível.');
+          return;
+        }
+      } else {
+        const debit = walletService.debitBet({
+          amount: cost,
+          gameId: game.id,
+          gameTitle: game.title,
+          isBonusBuy: buyBonus,
+          label: buyBonus
+            ? 'Compra Bónus 5 Lions (100×)'
+            : anteBet
+              ? 'Aposta (Ante +25%)'
+              : 'Aposta Megaways',
+        });
 
-      if (!debit.ok) {
-        setAutoSpinsLeft(0);
-        showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
-        onOpenRefill();
-        return;
+        if (!debit.ok) {
+          setAutoSpinsLeft(0);
+          showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
+          onOpenRefill();
+          return;
+        }
       }
 
       casinoEvents.emit('SPIN_PLACED', {
-        bet: cost,
+        bet: useVoucher ? 0 : cost,
         gameId: game.id,
         isFreeSpin: false,
         isBonusBuy: buyBonus,
@@ -2110,6 +2130,18 @@ export function FiveLionsView({
                 Confirmar Compra
               </button>
             </div>
+            {bonusVouchers > 0 && (
+              <button
+                id="fl-use-voucher-btn"
+                type="button"
+                onClick={() => executeSpin(true, true)}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00E5FF]/45 bg-[#00E5FF]/12 py-2.5 text-xs font-bold text-[#7DF9FF] transition hover:bg-[#00E5FF]/20"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Usar Voucher (Grátis • {bonusVouchers}{' '}
+                {bonusVouchers === 1 ? 'disponível' : 'disponíveis'})
+              </button>
+            )}
           </div>
         </div>
       )}

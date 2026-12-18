@@ -236,14 +236,130 @@ body {
 .neo-xp-fill {
   background: linear-gradient(
     90deg,
-    #00E5FF 0%,
-    #8B5CF6 48%,
-    #E5B84B 82%,
-    #00E5FF 100%
+    var(--xp-from, #00E5FF) 0%,
+    var(--xp-mid, #8B5CF6) 48%,
+    var(--xp-to, #E5B84B) 82%,
+    var(--xp-from, #00E5FF) 100%
   );
   background-size: 200% 100%;
   animation: neo-xp-shimmer 4.5s linear infinite;
-  box-shadow: 0 0 12px rgba(0, 229, 255, 0.5);
+  box-shadow: 0 0 12px var(--xp-glow, rgba(0, 229, 255, 0.5));
+}
+
+/* ============================================================================
+   VIP SHOP UNLOCKABLE CASINO THEMES (applied via <html data-theme="...">)
+   Affects Lobby, Header, Cards, Modals & HUD chrome cleanly without distorting slots.
+   ============================================================================ */
+
+/* 1) Obsidian Gold — Absolute black + vibrant brushed gold */
+:root[data-theme="obsidian-gold"] {
+  --bg-base: #040406;
+  --bg-elevated: #0B0A08;
+  --accent-cyan: #F5C451;
+  --accent-gold: #FACC15;
+  --xp-from: #FDE047;
+  --xp-mid: #D97706;
+  --xp-to: #F59E0B;
+  --xp-glow: rgba(245, 196, 81, 0.52);
+}
+
+:root[data-theme="obsidian-gold"] .neo-backdrop {
+  background-color: #040406;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 15% -6%, rgba(245, 196, 81, 0.13), transparent 62%),
+    radial-gradient(ellipse 58% 44% at 86% 4%, rgba(180, 128, 28, 0.11), transparent 64%),
+    radial-gradient(ellipse 50% 36% at 50% 104%, rgba(250, 204, 21, 0.08), transparent 65%);
+}
+
+:root[data-theme="obsidian-gold"] .neo-glass,
+:root[data-theme="obsidian-gold"] .vip-card,
+:root[data-theme="obsidian-gold"] .neo-glass-cyan,
+:root[data-theme="obsidian-gold"] .glass-panel {
+  background: linear-gradient(180deg, rgba(16, 13, 8, 0.88) 0%, rgba(7, 6, 4, 0.94) 100%);
+  border-color: rgba(245, 196, 81, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(254, 240, 138, 0.12),
+    0 16px 40px rgba(0, 0, 0, 0.62);
+}
+
+:root[data-theme="obsidian-gold"] .vip-hud-bar,
+:root[data-theme="obsidian-gold"] .candy-hud-bar {
+  background-color: rgba(6, 5, 4, 0.92);
+  border-top-color: rgba(245, 196, 81, 0.25);
+}
+
+/* 2) Emerald High Roller — Deep casino emerald + metallic gold */
+:root[data-theme="emerald-high-roller"] {
+  --bg-base: #04100C;
+  --bg-elevated: #071A14;
+  --accent-cyan: #34D399;
+  --accent-gold: #E5B84B;
+  --xp-from: #34D399;
+  --xp-mid: #10B981;
+  --xp-to: #E5B84B;
+  --xp-glow: rgba(16, 185, 129, 0.5);
+}
+
+:root[data-theme="emerald-high-roller"] .neo-backdrop {
+  background-color: #04100C;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 15% -6%, rgba(16, 185, 129, 0.14), transparent 62%),
+    radial-gradient(ellipse 58% 44% at 86% 4%, rgba(229, 184, 75, 0.10), transparent 64%),
+    radial-gradient(ellipse 50% 36% at 50% 104%, rgba(5, 150, 105, 0.10), transparent 65%);
+}
+
+:root[data-theme="emerald-high-roller"] .neo-glass,
+:root[data-theme="emerald-high-roller"] .vip-card,
+:root[data-theme="emerald-high-roller"] .neo-glass-cyan,
+:root[data-theme="emerald-high-roller"] .glass-panel {
+  background: linear-gradient(180deg, rgba(7, 25, 19, 0.86) 0%, rgba(4, 15, 11, 0.93) 100%);
+  border-color: rgba(52, 211, 153, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(52, 211, 153, 0.10),
+    0 16px 40px rgba(0, 0, 0, 0.56);
+}
+
+:root[data-theme="emerald-high-roller"] .vip-hud-bar,
+:root[data-theme="emerald-high-roller"] .candy-hud-bar {
+  background-color: rgba(4, 16, 12, 0.91);
+  border-top-color: rgba(52, 211, 153, 0.24);
+}
+
+/* 3) Crimson Underworld — Volcanic obsidian + crimson & amber embers */
+:root[data-theme="crimson-underworld"] {
+  --bg-base: #100508;
+  --bg-elevated: #1A090E;
+  --accent-cyan: #FB7185;
+  --accent-gold: #F59E0B;
+  --xp-from: #F43F5E;
+  --xp-mid: #EA580C;
+  --xp-to: #FACC15;
+  --xp-glow: rgba(244, 63, 94, 0.5);
+}
+
+:root[data-theme="crimson-underworld"] .neo-backdrop {
+  background-color: #100508;
+  background-image:
+    radial-gradient(ellipse 68% 42% at 15% -6%, rgba(239, 68, 68, 0.14), transparent 62%),
+    radial-gradient(ellipse 58% 44% at 86% 4%, rgba(245, 158, 11, 0.11), transparent 64%),
+    radial-gradient(ellipse 50% 36% at 50% 104%, rgba(190, 18, 60, 0.10), transparent 65%);
+}
+
+:root[data-theme="crimson-underworld"] .neo-glass,
+:root[data-theme="crimson-underworld"] .vip-card,
+:root[data-theme="crimson-underworld"] .neo-glass-cyan,
+:root[data-theme="crimson-underworld"] .glass-panel {
+  background: linear-gradient(180deg, rgba(28, 10, 15, 0.88) 0%, rgba(15, 5, 8, 0.94) 100%);
+  border-color: rgba(244, 63, 94, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(251, 113, 133, 0.11),
+    0 16px 40px rgba(0, 0, 0, 0.62);
+}
+
+:root[data-theme="crimson-underworld"] .vip-hud-bar,
+:root[data-theme="crimson-underworld"] .candy-hud-bar {
+  background-color: rgba(16, 5, 8, 0.92);
+  border-top-color: rgba(244, 63, 94, 0.26);
 }
 
 /* Futuristic Luxury Slot Card Hover */

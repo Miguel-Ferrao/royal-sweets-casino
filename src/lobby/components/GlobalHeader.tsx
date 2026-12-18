@@ -7,6 +7,7 @@ import {
   Gem,
   Gift,
   History,
+  Trophy,
   UserRound,
   Vault,
   Volume2,
@@ -21,9 +22,12 @@ import {
   getVipTierForXp,
   xpRequiredForLevel,
 } from '../../core/progression/vipConfig';
+import { ACHIEVEMENTS_CATALOG } from '../../core/progression/vipEconomyConfig';
 import { formatCoins, formatCompactCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import type { RecordsModalTab } from './RecordsAchievementsModal';
+import type { VipShopTab } from './VipShopModal';
 import type { VipVaultModalTab } from './VipVaultModal';
 
 interface GlobalHeaderProps {
@@ -33,6 +37,8 @@ interface GlobalHeaderProps {
   onOpenVip?: () => void;
   onOpenAccount?: () => void;
   onOpenVault?: (tab?: VipVaultModalTab) => void;
+  onOpenShop?: (tab?: VipShopTab) => void;
+  onOpenRecords?: (tab?: RecordsModalTab) => void;
 }
 
 function formatShortTimer(ms: number): string {
@@ -51,6 +57,8 @@ export function GlobalHeader({
   onOpenVip,
   onOpenAccount,
   onOpenVault,
+  onOpenShop,
+  onOpenRecords,
 }: GlobalHeaderProps) {
   const cloudUser = useCloudStore((s) => s.user);
   const cloudStatus = useCloudStore((s) => s.status);
@@ -63,6 +71,7 @@ export function GlobalHeader({
   const xp = useProgressionStore((s) => s.xp);
   const totalXp = useProgressionStore((s) => s.totalXp);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
+  const achievements = useProgressionStore((s) => s.achievements);
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
@@ -90,13 +99,22 @@ export function GlobalHeader({
     activeBoosters.coins_50 && activeBoosters.coins_50 > now
       ? activeBoosters.coins_50 - now
       : 0;
-  const hasAnyBooster = xpBoostRem > 0 || coinBoostRem > 0;
+  const rbBoostRem =
+    activeBoosters.rakeback_2pct && activeBoosters.rakeback_2pct > now
+      ? activeBoosters.rakeback_2pct - now
+      : 0;
+  const hasAnyBooster = xpBoostRem > 0 || coinBoostRem > 0 || rbBoostRem > 0;
+
+  const claimableAchievements = ACHIEVEMENTS_CATALOG.filter((def) => {
+    const st = achievements[def.id];
+    return Boolean(st && st.unlockedAt && !st.claimed);
+  }).length;
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#00E5FF]/15 bg-[#060913]/82 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
-      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-2 px-3 sm:h-[62px] sm:gap-3 sm:px-6">
+      <div className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-1.5 px-2.5 sm:h-[62px] sm:gap-3 sm:px-6">
         {/* Left: Brand + VIP/XP Progress */}
-        <div className="flex min-w-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             id="header-brand-btn"
             type="button"
@@ -133,7 +151,7 @@ export function GlobalHeader({
             <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[#00E5FF]/40 bg-[#00E5FF]/12 text-xs font-extrabold text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.22)]">
               {level}
             </div>
-            <div className="w-40">
+            <div className="w-36 xl:w-40">
               <div className="mb-1 flex items-center justify-between gap-1 text-[10px]">
                 <span className="font-bold uppercase tracking-wider text-[#E5B84B]">
                   VIP {vip.name}
@@ -151,17 +169,42 @@ export function GlobalHeader({
             </div>
           </button>
 
-          {/* Active Boosters (Desktop xl+) */}
+          {/* Active Boosters (Desktop lg+) */}
           {hasAnyBooster && (
-            <div className="hidden items-center gap-1.5 xl:flex">
+            <div
+              id="header-active-boosters"
+              className="hidden items-center gap-1.5 lg:flex"
+            >
               {xpBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2.5 py-1 text-[11px] font-semibold text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.12)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    onOpenShop?.('boosters');
+                  }}
+                  className="tabular inline-flex items-center gap-1 rounded-lg border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2 py-1 text-[11px] font-semibold text-[#00E5FF] shadow-[0_0_12px_rgba(0,229,255,0.12)] transition hover:bg-[#00E5FF]/18"
+                  title="Booster XP 2× ativo — clicar para gerir na Loja VIP"
+                >
                   <Zap className="h-3 w-3" />
                   XP 2× {formatShortTimer(xpBoostRem)}
-                </span>
+                </button>
+              )}
+              {rbBoostRem > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    onOpenShop?.('boosters');
+                  }}
+                  className="tabular inline-flex items-center gap-1 rounded-lg border border-[#10B981]/38 bg-[#10B981]/12 px-2 py-1 text-[11px] font-semibold text-[#6EE7B7] transition hover:bg-[#10B981]/20"
+                  title="Turbo Rakeback +2% ativo — clicar para gerir na Loja VIP"
+                >
+                  <Zap className="h-3 w-3 text-[#10B981]" />
+                  +2% RB {formatShortTimer(rbBoostRem)}
+                </button>
               )}
               {coinBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#10B981]/35 bg-[#10B981]/10 px-2.5 py-1 text-[11px] font-semibold text-[#10B981]">
+                <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/10 px-2 py-1 text-[11px] font-semibold text-[#FFE484]">
                   <Coins className="h-3 w-3" />
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
@@ -170,17 +213,21 @@ export function GlobalHeader({
           )}
         </div>
 
-        {/* Right: Dual-Currency Wallet + History + Audio */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        {/* Right: Dual-Currency Wallet + Records + History + Audio */}
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Unified Obsidian Glass Wallet Pill */}
-          <div className="flex items-center gap-1.5 rounded-xl border border-[#E5B84B]/22 bg-[#0A1020]/90 py-1 pl-2.5 pr-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:gap-2 sm:pl-3">
+          <div className="flex items-center gap-1 rounded-xl border border-[#E5B84B]/22 bg-[#0A1020]/90 py-0.5 pl-2 pr-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:gap-2 sm:py-1 sm:pl-3 sm:pr-1">
             <Coins className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
             <div className="pr-0.5">
               <div
                 id="header-balance-value"
                 className="tabular text-xs font-bold leading-none text-white sm:text-sm"
+                title={formatCoins(balance)}
               >
-                {formatCoins(balance)}
+                <span className="sm:hidden">
+                  {balance >= 10_000 ? formatCompactCoins(balance) : formatCoins(balance)}
+                </span>
+                <span className="hidden sm:inline">{formatCoins(balance)}</span>
               </div>
             </div>
             <button
@@ -190,7 +237,7 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenRefill();
               }}
-              className={`tabular flex h-7 items-center gap-1 rounded-lg px-2 text-[11px] font-bold transition ${
+              className={`tabular flex h-7 items-center gap-1 rounded-lg px-1.5 text-[10px] font-bold transition sm:px-2 sm:text-[11px] ${
                 refillStatus.canRefill
                   ? 'btn-vip-gold'
                   : 'border border-white/[0.08] bg-white/[0.04] text-[#94A3B8] hover:border-[#00E5FF]/30 hover:text-white'
@@ -211,7 +258,7 @@ export function GlobalHeader({
               ) : (
                 <>
                   <Clock className="h-3 w-3 text-[#E5B84B]" />
-                  <span className="text-[10px]">
+                  <span className="hidden text-[10px] min-[375px]:inline">
                     {formatShortTimer(refillStatus.cooldownRemainingMs)}
                   </span>
                 </>
@@ -228,7 +275,7 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenVault(rakebackBalance >= 0.01 && vaultBalance === 0 ? 'rakeback' : 'vault');
               }}
-              className="relative flex h-9 items-center gap-1.5 rounded-xl border border-[#E5B84B]/26 bg-[#0B1224]/88 px-2.5 text-xs font-bold text-[#E5B84B] shadow-[inset_0_1px_0_rgba(229,184,75,0.08)] transition hover:border-[#E5B84B]/55 hover:bg-[#131C33]"
+              className="relative flex h-8 w-8 items-center justify-center gap-1.5 rounded-xl border border-[#E5B84B]/26 bg-[#0B1224]/88 text-xs font-bold text-[#E5B84B] shadow-[inset_0_1px_0_rgba(229,184,75,0.08)] transition hover:border-[#E5B84B]/55 hover:bg-[#131C33] sm:h-9 sm:w-auto sm:px-2.5"
               title={`Cofre VIP: ${formatCoins(vaultBalance)} • Rakeback: ${formatCoins(rakebackBalance)}`}
               aria-label="Abrir Cofre VIP e Rakeback"
             >
@@ -245,11 +292,17 @@ export function GlobalHeader({
             </button>
           )}
 
-          {/* Electric Cyan Diamonds Pill */}
-          <div
+          {/* Electric Cyan Diamonds Pill -> Opens VIP Diamond Shop */}
+          <button
             id="header-diamonds-pill"
-            className="flex h-9 items-center gap-1.5 rounded-xl border border-[#00E5FF]/24 bg-[#0A1224]/85 px-2.5 shadow-[inset_0_1px_0_rgba(0,229,255,0.08)]"
-            title="Diamantes"
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenShop?.('boosters');
+            }}
+            className="flex h-8 items-center gap-1 rounded-xl border border-[#00E5FF]/30 bg-[#0A1224]/88 px-2 shadow-[inset_0_1px_0_rgba(0,229,255,0.12)] transition hover:border-[#00E5FF]/60 hover:bg-[#0F1B36] hover:shadow-[0_0_16px_rgba(0,229,255,0.2)] sm:h-9 sm:gap-1.5 sm:px-2.5"
+            title="Abrir Loja VIP de Diamantes"
+            aria-label="Abrir Loja VIP de Diamantes"
           >
             <Gem className="h-3.5 w-3.5 shrink-0 text-[#00E5FF]" />
             <span
@@ -258,7 +311,36 @@ export function GlobalHeader({
             >
               {diamonds}
             </span>
-          </div>
+          </button>
+
+          {/* Hall of Fame & Achievements Button */}
+          {onOpenRecords && (
+            <button
+              id="header-records-btn"
+              type="button"
+              onClick={() => {
+                audioManager.play('click');
+                onOpenRecords(claimableAchievements > 0 ? 'achievements' : 'records');
+              }}
+              className="btn-ghost-dark relative flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
+              title="Hall of Fame & Conquistas"
+              aria-label="Hall of Fame e Conquistas"
+            >
+              <Trophy
+                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
+                  claimableAchievements > 0 ? 'text-[#E5B84B]' : 'text-[#CBD5E1]'
+                }`}
+              />
+              {claimableAchievements > 0 && (
+                <span
+                  id="header-achievements-badge"
+                  className="tabular absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-[#060913] bg-[#10B981] px-1 text-[9px] font-extrabold text-[#060913] shadow-[0_0_8px_rgba(16,185,129,0.75)]"
+                >
+                  {claimableAchievements}
+                </span>
+              )}
+            </button>
+          )}
 
           {/* Account / Cloud Sync */}
           <button
@@ -268,12 +350,12 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenAccount?.();
             }}
-            className="btn-ghost-dark relative flex h-9 w-9 items-center justify-center rounded-lg"
+            className="btn-ghost-dark relative flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
             title={cloudUser ? `Conta: ${cloudUser.username}` : 'Entrar / Criar conta'}
             aria-label={cloudUser ? 'Abrir conta' : 'Entrar ou criar conta'}
           >
             <UserRound
-              className={`h-4 w-4 ${cloudUser ? 'text-[#E5B84B]' : 'text-[#8B95A5]'}`}
+              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${cloudUser ? 'text-[#E5B84B]' : 'text-[#8B95A5]'}`}
             />
             {cloudUser && (
               <span
@@ -290,7 +372,7 @@ export function GlobalHeader({
             )}
           </button>
 
-          {/* History */}
+          {/* History (Desktop/Tablet sm+; on < sm available in mobile sub-strip) */}
           <button
             id="header-history-btn"
             type="button"
@@ -298,7 +380,7 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-lg"
+            className="btn-ghost-dark hidden h-9 w-9 items-center justify-center rounded-lg sm:flex"
             title="Histórico de Prémios"
             aria-label="Histórico de Prémios"
           >
@@ -311,14 +393,14 @@ export function GlobalHeader({
               id="header-audio-btn"
               type="button"
               onClick={() => setShowAudioMenu((prev) => !prev)}
-              className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-lg"
+              className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
               title="Controlos de Áudio"
               aria-label="Controlos de Áudio"
             >
               {audioSettings.muted ? (
-                <VolumeX className="h-4 w-4 text-[#8B95A5]" />
+                <VolumeX className="h-3.5 w-3.5 text-[#8B95A5] sm:h-4 sm:w-4" />
               ) : (
-                <Volume2 className="h-4 w-4 text-[#10B981]" />
+                <Volume2 className="h-3.5 w-3.5 text-[#10B981] sm:h-4 sm:w-4" />
               )}
             </button>
 
@@ -408,7 +490,7 @@ export function GlobalHeader({
         </div>
       </div>
 
-      {/* Compact Mobile VIP + Energetic XP + Active Booster Sub-Strip (< lg) */}
+      {/* Compact Mobile VIP + Energetic XP + Active Booster + History Sub-Strip (< lg) */}
       <div className="border-t border-[#00E5FF]/12 bg-[#060913]/92 px-3 py-1.5 lg:hidden">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 text-[11px]">
           <button
@@ -441,13 +523,31 @@ export function GlobalHeader({
                   {formatShortTimer(xpBoostRem)}
                 </span>
               )}
+              {rbBoostRem > 0 && (
+                <span className="tabular inline-flex items-center gap-0.5 rounded-md border border-[#10B981]/35 bg-[#10B981]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#6EE7B7]">
+                  +2% {formatShortTimer(rbBoostRem)}
+                </span>
+              )}
               {coinBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-0.5 rounded-md border border-[#10B981]/30 bg-[#10B981]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#10B981]">
+                <span className="tabular inline-flex items-center gap-0.5 rounded-md border border-[#E5B84B]/30 bg-[#E5B84B]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[#FFE484]">
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
               )}
             </div>
           )}
+
+          <button
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenHistory();
+            }}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-[#94A3B8] hover:text-white sm:hidden"
+            title="Histórico de Prémios"
+          >
+            <History className="h-3 w-3" />
+            <span>Histórico</span>
+          </button>
         </div>
       </div>
     </header>

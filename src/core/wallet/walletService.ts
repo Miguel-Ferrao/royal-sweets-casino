@@ -1,3 +1,4 @@
+import { casinoEvents } from '../progression/casinoEvents';
 import type { TransactionType, WalletTransaction } from '../types/game';
 import {
   EMERGENCY_REFILL_AMOUNT,
@@ -344,6 +345,11 @@ class LocalWalletService implements IWalletService {
       history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
     }));
 
+    casinoEvents.emit('FEATURE_MILESTONE', {
+      kind: 'vault_balance',
+      vaultBalance: vaultBalanceAfter,
+    });
+
     return {
       ok: true,
       txId,
@@ -463,6 +469,13 @@ class LocalWalletService implements IWalletService {
       ),
       history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
     }));
+
+    if (toVault) {
+      casinoEvents.emit('FEATURE_MILESTONE', {
+        kind: 'vault_balance',
+        vaultBalance: vaultBalanceAfter,
+      });
+    }
 
     return {
       ok: true,

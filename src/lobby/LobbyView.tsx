@@ -3,6 +3,7 @@ import {
   ChevronRight,
   Crown,
   Gamepad2,
+  Gem,
   Gift,
   Heart,
   Lock,
@@ -10,6 +11,7 @@ import {
   Play,
   Sparkles,
   Target,
+  Trophy,
   Vault,
   X,
 } from 'lucide-react';
@@ -18,6 +20,7 @@ import { audioManager } from '../core/audio/audioManager';
 import { useProgressionStore } from '../core/progression/progressionStore';
 import { SLOT_TOUR_STAGES } from '../core/progression/slotTourConfig';
 import { getVipTierForXp } from '../core/progression/vipConfig';
+import { ACHIEVEMENTS_CATALOG } from '../core/progression/vipEconomyConfig';
 import {
   CASINO_GAMES,
   formatCoins,
@@ -27,8 +30,10 @@ import { useWalletStore } from '../core/wallet/walletStore';
 import { FortuneWheelPanel } from './components/FortuneWheelPanel';
 import { GlobalHeader } from './components/GlobalHeader';
 import { MissionsBoostersPanel } from './components/MissionsBoostersPanel';
+import type { RecordsModalTab } from './components/RecordsAchievementsModal';
 import { SlotTourPanel } from './components/SlotTourPanel';
 import { VipProfilePanel } from './components/VipProfilePanel';
+import type { VipShopTab } from './components/VipShopModal';
 import type { VipVaultModalTab } from './components/VipVaultModal';
 
 export type LobbyTab = 'slots' | 'missions' | 'wheel' | 'tour' | 'vip';
@@ -41,6 +46,8 @@ interface LobbyViewProps {
   onOpenHistory: () => void;
   onOpenAccount?: () => void;
   onOpenVault?: (tab?: VipVaultModalTab) => void;
+  onOpenShop?: (tab?: VipShopTab) => void;
+  onOpenRecords?: (tab?: RecordsModalTab) => void;
 }
 
 const VOLATILITY_LABELS: Record<SlotGameMeta['volatility'], string> = {
@@ -58,9 +65,12 @@ export function LobbyView({
   onOpenHistory,
   onOpenAccount,
   onOpenVault,
+  onOpenShop,
+  onOpenRecords,
 }: LobbyViewProps) {
   const biggestWin = useWalletStore((s) => s.biggestWin);
   const totalSpins = useWalletStore((s) => s.totalSpins);
+  const diamonds = useWalletStore((s) => s.diamonds);
   const vaultBalance = useWalletStore((s) => s.vaultBalance);
   const rakebackBalance = useWalletStore((s) => s.rakebackBalance);
   const level = useProgressionStore((s) => s.level);
@@ -81,8 +91,21 @@ export function LobbyView({
   const claimedTourStages = useProgressionStore((s) => s.claimedTourStages);
   const favoriteGameIds = useProgressionStore((s) => s.favoriteGameIds);
   const toggleFavoriteGame = useProgressionStore((s) => s.toggleFavoriteGame);
+  const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
+  const records = useProgressionStore((s) => s.records);
+  const achievements = useProgressionStore((s) => s.achievements);
 
   const [slotFilter, setSlotFilter] = useState<'all' | 'favorites'>('all');
+
+  const claimableAchievements = ACHIEVEMENTS_CATALOG.filter((def) => {
+    const st = achievements[def.id];
+    return Boolean(st && st.unlockedAt && !st.claimed);
+  }).length;
+  const bestMult = Math.max(
+    0,
+    ...(records.topWins ?? []).map((w) => w.multiplier),
+    ...Object.values(records.perSlot ?? {}).map((s) => s.bestMultiplier)
+  );
 
   // Highlight our newest flagship 5 Lions Megaways in the editorial hero, alongside Sugar Rush 1000 & Sweet Bonanza 2500
   const featured = CASINO_GAMES[2] ?? CASINO_GAMES[0];
@@ -169,6 +192,8 @@ export function LobbyView({
         onOpenHistory={onOpenHistory}
         onOpenAccount={onOpenAccount}
         onOpenVault={onOpenVault}
+        onOpenShop={onOpenShop}
+        onOpenRecords={onOpenRecords}
         onGoHome={() => onChangeTab('slots')}
         onOpenVip={() => onChangeTab('vip')}
       />
@@ -378,6 +403,85 @@ export function LobbyView({
                 </span>
               </button>
             </section>
+
+            {/* Phase 2 Quick Access: VIP Diamond Shop + Hall of Fame & Conquistas */}
+            {(onOpenShop || onOpenRecords) && (
+              <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {onOpenShop && (
+                  <button
+                    id="lobby-vip-shop-card"
+                    type="button"
+                    onClick={() => {
+                      audioManager.play('click');
+                      onOpenShop('boosters');
+                    }}
+                    className="neo-glass group flex items-center justify-between gap-3 rounded-2xl border-[#00E5FF]/28 p-4 text-left transition hover:border-[#00E5FF]/55 hover:shadow-[0_12px_32px_rgba(0,229,255,0.10)]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#00E5FF]/35 bg-[#00E5FF]/12 text-[#00E5FF]">
+                        <Gem className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[11px] font-semibold uppercase tracking-wider text-[#00E5FF]">
+                          Loja VIP de Diamantes
+                        </div>
+                        <div className="tabular mt-0.5 truncate text-sm font-bold text-white">
+                          {diamonds} Diamantes
+                          {bonusVouchers > 0
+                            ? ` • ${bonusVouchers} Voucher${bonusVouchers > 1 ? 's' : ''}`
+                            : ''}
+                        </div>
+                        <div className="truncate text-xs text-[#8B95A5]">
+                          Boosters XP/Rakeback, Vouchers Grátis e Temas VIP
+                        </div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded-lg border border-[#00E5FF]/35 bg-[#00E5FF]/12 px-3 py-1 text-xs font-bold text-[#7DF9FF] transition group-hover:bg-[#00E5FF]/20">
+                      Loja
+                    </span>
+                  </button>
+                )}
+
+                {onOpenRecords && (
+                  <button
+                    id="lobby-records-card"
+                    type="button"
+                    onClick={() => {
+                      audioManager.play('click');
+                      onOpenRecords(
+                        claimableAchievements > 0 ? 'achievements' : 'records'
+                      );
+                    }}
+                    className="neo-glass group flex items-center justify-between gap-3 rounded-2xl border-[#E5B84B]/28 p-4 text-left transition hover:border-[#E5B84B]/55 hover:shadow-[0_12px_32px_rgba(229,184,75,0.10)]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]">
+                        <Trophy className="h-5 w-5" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+                          <span>Hall of Fame & Conquistas</span>
+                          {claimableAchievements > 0 && (
+                            <span className="tabular rounded-full bg-[#10B981] px-1.5 py-0.5 text-[9px] font-extrabold text-[#060913]">
+                              {claimableAchievements} por resgatar
+                            </span>
+                          )}
+                        </div>
+                        <div className="tabular mt-0.5 truncate text-sm font-bold text-white">
+                          {bestMult > 0
+                            ? `Melhor: ${bestMult >= 100 ? Math.round(bestMult) : bestMult.toFixed(1)}×`
+                            : 'Top 10 Jogadas & 12 Troféus'}
+                        </div>
+                        <div className="truncate text-xs text-[#8B95A5]">
+                          Recordes por slot e prémios permanentes em Diamantes
+                        </div>
+                      </div>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-[#8B95A5] transition group-hover:translate-x-0.5 group-hover:text-[#E5B84B]" />
+                  </button>
+                )}
+              </section>
+            )}
 
             {/* Futuristic Luxury Editorial Featured Slot Hero */}
             <section className="neo-glass-cyan relative overflow-hidden rounded-2xl">

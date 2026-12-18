@@ -1,4 +1,4 @@
-export type BoosterType = 'xp_2x' | 'coins_50';
+export type BoosterType = 'xp_2x' | 'coins_50' | 'rakeback_2pct';
 
 export interface BoosterDefinition {
   id: BoosterType;
@@ -28,6 +28,15 @@ export const BOOSTERS: Record<BoosterType, BoosterDefinition> = {
     durationMs: 15 * 60 * 1000,
     diamondCost: 25,
     accentClass: 'from-amber-400 to-orange-500',
+  },
+  rakeback_2pct: {
+    id: 'rakeback_2pct',
+    name: 'Turbo Rakeback +2% (30 min)',
+    shortLabel: '+2% RB',
+    description: 'Soma temporariamente +2% à taxa de Rakeback do teu escalão VIP atual.',
+    durationMs: 30 * 60 * 1000,
+    diamondCost: 65,
+    accentClass: 'from-emerald-400 to-teal-500',
   },
 };
 

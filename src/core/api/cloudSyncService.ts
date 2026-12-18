@@ -8,8 +8,13 @@
  * - NUNCA apaga progresso local sem antes guardar uma cópia de segurança em localStorage.
  */
 
-import { useProgressionStore } from '../progression/progressionStore';
+import { sanitizeRecords, useProgressionStore } from '../progression/progressionStore';
 import { cumulativeXpForLevel, getVipTierForXp } from '../progression/vipConfig';
+import {
+  VALID_THEME_IDS,
+  applyCasinoTheme,
+  type CasinoThemeId,
+} from '../progression/vipEconomyConfig';
 import type { WalletTransaction } from '../types/game';
 import {
   INITIAL_BALANCE,
@@ -246,6 +251,11 @@ const PROGRESSION_SYNC_KEYS = [
   'claimedTourStages',
   'tourFinalChestClaimed',
   'favoriteGameIds',
+  'bonusVouchers',
+  'unlockedThemes',
+  'activeTheme',
+  'records',
+  'achievements',
 ] as const;
 
 const WALLET_SYNC_KEYS = [
@@ -405,15 +415,38 @@ function applyPlayerToStores(data: StateResponse): void {
     cumulativeXpForLevel(safeLevel) + safeXp
   );
 
+  const rawThemes = Array.isArray(pickedProg.unlockedThemes)
+    ? (pickedProg.unlockedThemes as unknown[]).filter((t): t is CasinoThemeId =>
+        VALID_THEME_IDS.includes(t as CasinoThemeId)
+      )
+    : [];
+  const unlockedThemes = Array.from(new Set<CasinoThemeId>(['royal-midnight', ...rawThemes]));
+  const candidateTheme = pickedProg.activeTheme as CasinoThemeId | undefined;
+  const activeTheme: CasinoThemeId =
+    candidateTheme && unlockedThemes.includes(candidateTheme)
+      ? candidateTheme
+      : 'royal-midnight';
+
   useProgressionStore.setState({
     ...(pickedProg as object),
     level: safeLevel,
     xp: safeXp,
     totalXp: alignedTotalXp,
+    bonusVouchers: Math.max(0, Math.floor(Number(pickedProg.bonusVouchers) || 0)),
+    unlockedThemes,
+    activeTheme,
+    records: sanitizeRecords(pickedProg.records),
+    achievements:
+      pickedProg.achievements && typeof pickedProg.achievements === 'object'
+        ? (pickedProg.achievements as ReturnType<typeof useProgressionStore.getState>['achievements'])
+        : {},
   });
+
+  applyCasinoTheme(activeTheme);
 
   try {
     useProgressionStore.getState().ensureDailyReset();
+    useProgressionStore.getState().evaluateAchievements({ silent: true });
   } catch {
     /* ignore */
   }

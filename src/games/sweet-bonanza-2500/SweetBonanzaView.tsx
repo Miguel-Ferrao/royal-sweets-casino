@@ -96,6 +96,7 @@ export function SweetBonanzaView({
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
   const tourPoints = useProgressionStore((s) => s.tourPoints);
+  const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const rightDockRef = useRef<HTMLDivElement | null>(null);
@@ -512,6 +513,7 @@ export function SweetBonanzaView({
             multiplier: sessionBet > 0 ? timeline.totalWin / sessionBet : 0,
             bet: sessionBet,
             gameId: game.id,
+            mode: mode === 'super_free_spin' ? 'super_bonus' : 'free_spins',
           });
 
           if (
@@ -535,6 +537,16 @@ export function SweetBonanzaView({
 
       if (!mountedRef.current) return;
 
+      if (accumulatedWin > 0) {
+        casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+          gameId: game.id,
+          bet: sessionBet,
+          totalWin: accumulatedWin,
+          multiplier: sessionBet > 0 ? accumulatedWin / sessionBet : 0,
+          isSuper: mode === 'super_free_spin',
+        });
+      }
+
       audioManager.play('big_win');
       await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
 
@@ -551,7 +563,7 @@ export function SweetBonanzaView({
    * Executes a single base spin or bonus-buy spin.
    */
   const executeSpin = useCallback(
-    async (buyMode?: 'standard' | 'super') => {
+    async (buyMode?: 'standard' | 'super', useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
       if (buyMode && anteBet) return;
 
@@ -564,31 +576,39 @@ export function SweetBonanzaView({
             ? buyStandardCost
             : effectiveStake;
 
-      const debit = walletService.debitBet({
-        amount: cost,
-        gameId: game.id,
-        gameTitle: game.title,
-        isBonusBuy: Boolean(buyMode),
-        label:
-          buyMode === 'super'
-            ? 'Compra Super Rodadas Grátis (500×)'
-            : buyMode === 'standard'
-              ? 'Compra Rodadas Grátis (100×)'
-              : anteBet
-                ? 'Aposta (Ante +25%)'
-                : 'Aposta',
-      });
+      if (useVoucher && buyMode === 'standard') {
+        const consumed = useProgressionStore.getState().consumeBonusVoucher();
+        if (!consumed) {
+          showTempToast('Sem Voucher de Bónus Grátis disponível.');
+          return;
+        }
+      } else {
+        const debit = walletService.debitBet({
+          amount: cost,
+          gameId: game.id,
+          gameTitle: game.title,
+          isBonusBuy: Boolean(buyMode),
+          label:
+            buyMode === 'super'
+              ? 'Compra Super Rodadas Grátis (500×)'
+              : buyMode === 'standard'
+                ? 'Compra Rodadas Grátis (100×)'
+                : anteBet
+                  ? 'Aposta (Ante +25%)'
+                  : 'Aposta',
+        });
 
-      if (!debit.ok) {
-        setAutoSpinsLeft(0);
-        showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
-        onOpenRefill();
-        return;
+        if (!debit.ok) {
+          setAutoSpinsLeft(0);
+          showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
+          onOpenRefill();
+          return;
+        }
       }
 
       // Emit standardized SPIN_PLACED event to global progression bus
       casinoEvents.emit('SPIN_PLACED', {
-        bet: cost,
+        bet: useVoucher ? 0 : cost,
         gameId: game.id,
         isFreeSpin: false,
         isBonusBuy: Boolean(buyMode),
@@ -2145,6 +2165,18 @@ export function SweetBonanzaView({
                 Confirmar Compra
               </button>
             </div>
+            {showBuyConfirm === 'standard' && bonusVouchers > 0 && (
+              <button
+                id="sb-use-voucher-btn"
+                type="button"
+                onClick={() => executeSpin('standard', true)}
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00E5FF]/45 bg-[#00E5FF]/12 py-2.5 text-xs font-bold text-[#7DF9FF] transition hover:bg-[#00E5FF]/20"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Usar Voucher (Grátis • {bonusVouchers}{' '}
+                {bonusVouchers === 1 ? 'disponível' : 'disponíveis'})
+              </button>
+            )}
           </div>
         </div>
       )}

@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { walletService } from '../wallet/walletService';
-import { casinoEvents } from './casinoEvents';
+import { useWalletStore } from '../wallet/walletStore';
+import { casinoEvents, type WinRecordMode } from './casinoEvents';
 import {
   BOOSTERS,
   DAILY_CHEST_REWARD,
@@ -28,6 +29,116 @@ import {
   xpRequiredForLevel,
   type VipTierId,
 } from './progressionConfig';
+import {
+  ACHIEVEMENTS_CATALOG,
+  BONUS_VOUCHER_DIAMOND_COST,
+  CASINO_THEMES,
+  HIGH_ROLLER_REFILL_DIAMOND_COST,
+  HIGH_ROLLER_REFILL_STAKE_MULT,
+  TURBO_RAKEBACK_BONUS_RATE,
+  VALID_THEME_IDS,
+  VIP_SHOP_BOOSTERS,
+  applyCasinoTheme,
+  type AchievementId,
+  type CasinoThemeId,
+  type VipShopBoosterId,
+} from './vipEconomyConfig';
+
+export interface HallOfFameEntry {
+  id: string;
+  gameId: string;
+  multiplier: number;
+  win: number;
+  bet: number;
+  mode: WinRecordMode;
+  timestamp: number;
+}
+
+export interface SlotRecordStats {
+  bestMultiplier: number;
+  biggestWin: number;
+  spins: number;
+}
+
+export interface PlayerRecordsState {
+  totalBonusSessions: number;
+  topWins: HallOfFameEntry[];
+  perSlot: Record<string, SlotRecordStats>;
+  maxSingleBet: number;
+  maxVaultObserved: number;
+  zeusMaxExpWildMult: number;
+  leBanditGoldenActivations: number;
+}
+
+export interface AchievementProgress {
+  progress: number;
+  unlockedAt: number | null;
+  claimed: boolean;
+}
+
+export interface AchievementUnlockToast {
+  id: AchievementId;
+  title: string;
+  rewardDiamonds: number;
+  timestamp: number;
+}
+
+export function createEmptyRecords(): PlayerRecordsState {
+  return {
+    totalBonusSessions: 0,
+    topWins: [],
+    perSlot: {},
+    maxSingleBet: 0,
+    maxVaultObserved: 0,
+    zeusMaxExpWildMult: 0,
+    leBanditGoldenActivations: 0,
+  };
+}
+
+export function sanitizeRecords(raw: unknown): PlayerRecordsState {
+  const base = createEmptyRecords();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Partial<PlayerRecordsState>;
+  const topWins = Array.isArray(r.topWins)
+    ? r.topWins
+        .filter((e): e is HallOfFameEntry => Boolean(e && typeof e === 'object' && typeof e.gameId === 'string'))
+        .slice(0, 24)
+    : [];
+  const perSlot: Record<string, SlotRecordStats> = {};
+  if (r.perSlot && typeof r.perSlot === 'object' && !Array.isArray(r.perSlot)) {
+    for (const [gid, st] of Object.entries(r.perSlot)) {
+      if (st && typeof st === 'object') {
+        const s = st as Partial<SlotRecordStats>;
+        perSlot[gid] = {
+          bestMultiplier: Number.isFinite(Number(s.bestMultiplier)) ? Math.max(0, Number(s.bestMultiplier)) : 0,
+          biggestWin: Number.isFinite(Number(s.biggestWin)) ? Math.max(0, Number(s.biggestWin)) : 0,
+          spins: Number.isFinite(Number(s.spins)) ? Math.max(0, Math.floor(Number(s.spins))) : 0,
+        };
+      }
+    }
+  }
+  return {
+    totalBonusSessions: Math.max(0, Math.floor(Number(r.totalBonusSessions) || 0)),
+    topWins,
+    perSlot,
+    maxSingleBet: Math.max(0, Number(r.maxSingleBet) || 0),
+    maxVaultObserved: Math.max(0, Number(r.maxVaultObserved) || 0),
+    zeusMaxExpWildMult: Math.max(0, Number(r.zeusMaxExpWildMult) || 0),
+    leBanditGoldenActivations: Math.max(0, Math.floor(Number(r.leBanditGoldenActivations) || 0)),
+  };
+}
+
+function mergeTopWin(existing: HallOfFameEntry[], entry: HallOfFameEntry): HallOfFameEntry[] {
+  if (entry.win <= 0 || entry.multiplier <= 0) return existing;
+  const all = [...existing, entry];
+  const byMult = [...all].sort((a, b) => b.multiplier - a.multiplier || b.win - a.win).slice(0, 12);
+  const byWin = [...all].sort((a, b) => b.win - a.win || b.multiplier - a.multiplier).slice(0, 12);
+  const dedup = new Map<string, HallOfFameEntry>();
+  for (const item of [...byMult, ...byWin]) {
+    dedup.set(item.id, item);
+  }
+  return Array.from(dedup.values()).slice(0, 24);
+}
 
 export interface LevelUpCelebration {
   newLevel: number;
@@ -116,14 +227,45 @@ export interface ProgressionState {
   // Favorite Games
   favoriteGameIds: string[];
 
+  // Phase 2 — VIP Diamond Shop (Vouchers & Unlockable Themes)
+  bonusVouchers: number;
+  unlockedThemes: CasinoThemeId[];
+  activeTheme: CasinoThemeId;
+
+  // Phase 2 — Hall of Fame Records & 12 Permanent Hunter Achievements
+  records: PlayerRecordsState;
+  achievements: Partial<Record<AchievementId, AchievementProgress>>;
+  achievementToast: AchievementUnlockToast | null;
+
   // Actions
   dismissLevelUp: () => void;
   dismissMissionToast: () => void;
+  dismissAchievementToast: () => void;
   ensureDailyReset: () => void;
   getActiveCoinMultiplier: (now?: number) => number;
+  getActiveRakebackBonus: (now?: number) => number;
   isBoosterActive: (type: BoosterType, now?: number) => boolean;
   buyBooster: (type: BoosterType) => { ok: boolean; reason?: string };
   activateBooster: (type: BoosterType) => { ok: boolean; reason?: string };
+  buyShopBooster: (shopId: VipShopBoosterId) => {
+    ok: boolean;
+    reason?: string;
+    expiresAt?: number;
+  };
+  buyBonusVoucher: () => { ok: boolean; reason?: string; vouchersAfter?: number };
+  consumeBonusVoucher: () => boolean;
+  buyHighRollerRefill: () => { ok: boolean; reason?: string; coinsAwarded?: number };
+  buyOrEquipTheme: (themeId: CasinoThemeId) => {
+    ok: boolean;
+    reason?: string;
+    unlocked?: boolean;
+  };
+  claimAchievement: (id: AchievementId) => {
+    ok: boolean;
+    diamonds?: number;
+    reason?: string;
+  };
+  evaluateAchievements: (opts?: { silent?: boolean }) => void;
   claimMission: (uid: string) => { ok: boolean; coins?: number; diamonds?: number };
   rerollMission: (uid: string) => { ok: boolean; reason?: string };
   claimDailyChest: () => { ok: boolean; coins?: number; diamonds?: number };
@@ -165,10 +307,12 @@ export const useProgressionStore = create<ProgressionState>()(
       inventory: {
         xp_2x: 1, // Starter XP booster so player can try activating right away
         coins_50: 0,
+        rakeback_2pct: 0,
       },
       activeBoosters: {
         xp_2x: null,
         coins_50: null,
+        rakeback_2pct: null,
       },
 
       missionsDate: getTodayKey(),
@@ -188,8 +332,17 @@ export const useProgressionStore = create<ProgressionState>()(
 
       favoriteGameIds: ['sweet-bonanza-2500'],
 
+      bonusVouchers: 0,
+      unlockedThemes: ['royal-midnight'],
+      activeTheme: 'royal-midnight',
+
+      records: createEmptyRecords(),
+      achievements: {},
+      achievementToast: null,
+
       dismissLevelUp: () => set({ pendingLevelUp: null }),
       dismissMissionToast: () => set({ missionToast: null }),
+      dismissAchievementToast: () => set({ achievementToast: null }),
 
       ensureDailyReset: () => {
         const today = getTodayKey();
@@ -206,11 +359,15 @@ export const useProgressionStore = create<ProgressionState>()(
 
       isBoosterActive: (type, now = Date.now()) => {
         const exp = get().activeBoosters[type];
-        return exp !== null && exp > now;
+        return typeof exp === 'number' && exp > now;
       },
 
       getActiveCoinMultiplier: (now = Date.now()) => {
         return get().isBoosterActive('coins_50', now) ? 1.5 : 1.0;
+      },
+
+      getActiveRakebackBonus: (now = Date.now()) => {
+        return get().isBoosterActive('rakeback_2pct', now) ? TURBO_RAKEBACK_BONUS_RATE : 0;
       },
 
       buyBooster: (type) => {
@@ -547,6 +704,7 @@ export const useProgressionStore = create<ProgressionState>()(
           claimedTourStages: [],
           tourFinalChestClaimed: false,
           inventory: {
+            ...s.inventory,
             xp_2x: (s.inventory.xp_2x ?? 0) + 1,
             coins_50: (s.inventory.coins_50 ?? 0) + 1,
           },
@@ -580,6 +738,215 @@ export const useProgressionStore = create<ProgressionState>()(
           reason: res.reason,
         };
       },
+
+      buyShopBooster: (shopId) => {
+        const item = VIP_SHOP_BOOSTERS.find((b) => b.id === shopId);
+        if (!item) return { ok: false, reason: 'INVALID_ITEM' };
+
+        const spend = walletService.spendDiamonds({
+          amount: item.diamondCost,
+          label: `Loja VIP: ${item.name}`,
+        });
+        if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
+
+        const now = Date.now();
+        const curExp = get().activeBoosters[item.boosterType];
+        const baseTime = typeof curExp === 'number' && curExp > now ? curExp : now;
+        const expiresAt = baseTime + item.durationMs;
+
+        set((s) => ({
+          activeBoosters: {
+            ...s.activeBoosters,
+            [item.boosterType]: expiresAt,
+          },
+        }));
+
+        return { ok: true, expiresAt };
+      },
+
+      buyBonusVoucher: () => {
+        const spend = walletService.spendDiamonds({
+          amount: BONUS_VOUCHER_DIAMOND_COST,
+          label: 'Loja VIP: Voucher de Bónus Grátis (1×)',
+        });
+        if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
+
+        const nextCount = Math.max(0, Math.floor(get().bonusVouchers)) + 1;
+        set({ bonusVouchers: nextCount });
+        return { ok: true, vouchersAfter: nextCount };
+      },
+
+      consumeBonusVoucher: () => {
+        const cur = Math.max(0, Math.floor(get().bonusVouchers));
+        if (cur <= 0) return false;
+        set({ bonusVouchers: cur - 1 });
+        return true;
+      },
+
+      buyHighRollerRefill: () => {
+        const spend = walletService.spendDiamonds({
+          amount: HIGH_ROLLER_REFILL_DIAMOND_COST,
+          label: 'Loja VIP: Recarga High Roller (10× Stake Máx.)',
+        });
+        if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
+
+        const level = get().level;
+        const coinsAwarded = maxBetForLevel(level) * HIGH_ROLLER_REFILL_STAKE_MULT;
+        walletService.creditReward({
+          coins: coinsAwarded,
+          type: 'reward',
+          label: `Recarga High Roller (10× Stake Máx. Nv.${level})`,
+          gameTitle: 'Loja VIP',
+        });
+        return { ok: true, coinsAwarded };
+      },
+
+      buyOrEquipTheme: (themeId) => {
+        const def = CASINO_THEMES.find((t) => t.id === themeId);
+        if (!def) return { ok: false, reason: 'INVALID_THEME' };
+
+        const st = get();
+        const alreadyUnlocked =
+          def.diamondCost === 0 || st.unlockedThemes.includes(themeId);
+
+        if (alreadyUnlocked) {
+          set({ activeTheme: themeId });
+          applyCasinoTheme(themeId);
+          return { ok: true, unlocked: false };
+        }
+
+        const spend = walletService.spendDiamonds({
+          amount: def.diamondCost,
+          label: `Loja VIP: Tema ${def.name}`,
+        });
+        if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
+
+        const nextUnlocked = Array.from(new Set([...st.unlockedThemes, themeId]));
+        set({
+          unlockedThemes: nextUnlocked,
+          activeTheme: themeId,
+        });
+        applyCasinoTheme(themeId);
+        get().evaluateAchievements();
+        return { ok: true, unlocked: true };
+      },
+
+      claimAchievement: (id) => {
+        const def = ACHIEVEMENTS_CATALOG.find((a) => a.id === id);
+        if (!def) return { ok: false, reason: 'INVALID_ACHIEVEMENT' };
+
+        const st = get();
+        const cur = st.achievements[id];
+        if (!cur || !cur.unlockedAt) return { ok: false, reason: 'NOT_UNLOCKED' };
+        if (cur.claimed) return { ok: false, reason: 'ALREADY_CLAIMED' };
+
+        walletService.creditReward({
+          diamonds: def.rewardDiamonds,
+          type: 'reward',
+          label: `Conquista: ${def.title}`,
+          gameTitle: 'Conquistas VIP',
+        });
+
+        set((s) => ({
+          achievements: {
+            ...s.achievements,
+            [id]: {
+              ...cur,
+              claimed: true,
+            },
+          },
+        }));
+
+        return { ok: true, diamonds: def.rewardDiamonds };
+      },
+
+      evaluateAchievements: (opts) => {
+        const st = get();
+        const w = useWalletStore.getState();
+        const rec = st.records ?? createEmptyRecords();
+
+        const maxHallMult = rec.topWins.reduce((m, e) => Math.max(m, e.multiplier), 0);
+        const bestMultOverall = Math.max(w.biggestMultiplier || 0, maxHallMult);
+        const totalSpins = Math.max(
+          w.totalSpins || 0,
+          Object.values(rec.perSlot).reduce((sum, s) => sum + (s.spins || 0), 0)
+        );
+        const maxVault = Math.max(w.vaultBalance || 0, rec.maxVaultObserved || 0);
+        const unlockedPaidThemes = st.unlockedThemes.filter(
+          (t) => t !== 'royal-midnight'
+        ).length;
+
+        const progressFor = (id: AchievementId): number => {
+          switch (id) {
+            case 'first_big_win':
+            case 'club_200x':
+            case 'hunter_500x':
+            case 'legend_1000x':
+              return bestMultOverall;
+            case 'high_roller_bet':
+              return rec.maxSingleBet || 0;
+            case 'vault_50m':
+              return maxVault;
+            case 'marathon_500':
+            case 'veteran_2500':
+              return totalSpins;
+            case 'bonus_hunter_25':
+              return rec.totalBonusSessions || 0;
+            case 'zeus_fury_25x':
+              return rec.zeusMaxExpWildMult || 0;
+            case 'le_bandit_golden_10':
+              return rec.leBanditGoldenActivations || 0;
+            case 'vip_collector':
+              return unlockedPaidThemes;
+          }
+        };
+
+        const nextAchievements: Partial<Record<AchievementId, AchievementProgress>> = {
+          ...st.achievements,
+        };
+        let changed = false;
+        let newestToast: AchievementUnlockToast | null = null;
+        const now = Date.now();
+
+        for (const def of ACHIEVEMENTS_CATALOG) {
+          const prev = nextAchievements[def.id] ?? {
+            progress: 0,
+            unlockedAt: null,
+            claimed: false,
+          };
+          const rawVal = Math.max(prev.progress || 0, progressFor(def.id));
+          const cappedProgress = Math.min(def.target, Math.round(rawVal * 100) / 100);
+          const nowUnlocked = prev.unlockedAt !== null || rawVal >= def.target;
+          const unlockedAt = prev.unlockedAt ?? (nowUnlocked ? now : null);
+
+          if (
+            cappedProgress !== prev.progress ||
+            unlockedAt !== prev.unlockedAt
+          ) {
+            changed = true;
+            nextAchievements[def.id] = {
+              progress: cappedProgress,
+              unlockedAt,
+              claimed: prev.claimed,
+            };
+            if (!prev.unlockedAt && unlockedAt && !opts?.silent) {
+              newestToast = {
+                id: def.id,
+                title: def.title,
+                rewardDiamonds: def.rewardDiamonds,
+                timestamp: now,
+              };
+            }
+          }
+        }
+
+        if (changed) {
+          set((s) => ({
+            achievements: nextAchievements,
+            achievementToast: newestToast ?? s.achievementToast,
+          }));
+        }
+      },
     }),
     {
       name: 'royal-sweets-progression-v1',
@@ -606,11 +973,47 @@ export const useProgressionStore = create<ProgressionState>()(
         const safeXp = Math.max(0, Math.floor(Number(merged.xp) || 0));
         const minXpForLevel = cumulativeXpForLevel(safeLevel) + safeXp;
         const safeTotalXp = Math.max(Math.floor(Number(merged.totalXp) || 0), minXpForLevel);
+
+        const rawThemes = Array.isArray(persisted.unlockedThemes)
+          ? persisted.unlockedThemes.filter((t): t is CasinoThemeId =>
+              VALID_THEME_IDS.includes(t as CasinoThemeId)
+            )
+          : [];
+        const unlockedThemes = Array.from(new Set<CasinoThemeId>(['royal-midnight', ...rawThemes]));
+        const candidateTheme = persisted.activeTheme as CasinoThemeId | undefined;
+        const activeTheme: CasinoThemeId =
+          candidateTheme && unlockedThemes.includes(candidateTheme)
+            ? candidateTheme
+            : 'royal-midnight';
+
+        applyCasinoTheme(activeTheme);
+
         return {
           ...merged,
           level: safeLevel,
           xp: safeXp,
           totalXp: safeTotalXp,
+          inventory: {
+            xp_2x: Math.max(0, Math.floor(Number(merged.inventory?.xp_2x) || 0)),
+            coins_50: Math.max(0, Math.floor(Number(merged.inventory?.coins_50) || 0)),
+            rakeback_2pct: Math.max(0, Math.floor(Number(merged.inventory?.rakeback_2pct) || 0)),
+          },
+          activeBoosters: {
+            xp_2x: typeof merged.activeBoosters?.xp_2x === 'number' ? merged.activeBoosters.xp_2x : null,
+            coins_50: typeof merged.activeBoosters?.coins_50 === 'number' ? merged.activeBoosters.coins_50 : null,
+            rakeback_2pct:
+              typeof merged.activeBoosters?.rakeback_2pct === 'number'
+                ? merged.activeBoosters.rakeback_2pct
+                : null,
+          },
+          bonusVouchers: Math.max(0, Math.floor(Number(persisted.bonusVouchers) || 0)),
+          unlockedThemes,
+          activeTheme,
+          records: sanitizeRecords(persisted.records),
+          achievements:
+            persisted.achievements && typeof persisted.achievements === 'object'
+              ? persisted.achievements
+              : {},
         };
       },
       partialize: (s) => ({
@@ -630,6 +1033,11 @@ export const useProgressionStore = create<ProgressionState>()(
         claimedTourStages: s.claimedTourStages,
         tourFinalChestClaimed: s.tourFinalChestClaimed,
         favoriteGameIds: s.favoriteGameIds,
+        bonusVouchers: s.bonusVouchers,
+        unlockedThemes: s.unlockedThemes,
+        activeTheme: s.activeTheme,
+        records: s.records,
+        achievements: s.achievements,
       }),
     }
   )
@@ -644,8 +1052,11 @@ export function initProgressionEventBus(): void {
   if (busInitialized) return;
   busInitialized = true;
 
-  // Ensure daily missions reset if calendar day changed
-  useProgressionStore.getState().ensureDailyReset();
+  const bootState = useProgressionStore.getState();
+  applyCasinoTheme(bootState.activeTheme);
+  // Ensure daily missions reset if calendar day changed & sync retroactive achievements silently
+  bootState.ensureDailyReset();
+  bootState.evaluateAchievements({ silent: true });
 
   const advanceMissions = (
     updater: (m: ActiveMission) => number
@@ -676,8 +1087,8 @@ export function initProgressionEventBus(): void {
     }));
   };
 
-  // 1) SPIN_PLACED -> XP (diminishing returns), Level-Up, VIP, Rakeback, Boosters, Missions, Slot Tour
-  casinoEvents.on('SPIN_PLACED', ({ bet, isFreeSpin, isBonusBuy }) => {
+  // 1) SPIN_PLACED -> XP, Level-Up, VIP, Rakeback (+ Turbo Rakeback +2%), Records, Missions, Slot Tour
+  casinoEvents.on('SPIN_PLACED', ({ bet, gameId, isFreeSpin, isBonusBuy }) => {
     const st = useProgressionStore.getState();
     const now = Date.now();
     const xpMult = st.isBoosterActive('xp_2x', now) ? 2 : 1;
@@ -715,9 +1126,10 @@ export function initProgressionEventBus(): void {
 
     const nextVip = nextLevel > st.level ? getVipTierForXp(nextTotalXp, nextLevel) : provisionalVip;
 
-    // Continuous VIP Rakeback on every paid wager (normal spins, Ante Bet, FeatureSpins, Bonus Buys)
+    // Continuous VIP Rakeback (+ optional Turbo Rakeback +2% booster from VIP Shop!)
     if (!isFreeSpin && bet > 0) {
-      walletService.accrueRakeback(bet, nextVip.rakebackRate);
+      const effectiveRakebackRate = nextVip.rakebackRate + st.getActiveRakebackBonus(now);
+      walletService.accrueRakeback(bet, effectiveRakebackRate);
     }
 
     let pendingLevelUp = st.pendingLevelUp;
@@ -755,6 +1167,21 @@ export function initProgressionEventBus(): void {
       : Math.max(10, Math.round(8 + 2.4 * Math.pow(Math.max(1, bet), 0.42)));
     const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
 
+    // Update per-slot spin count & max single bet for Records/Achievements
+    const prevRec = st.records ?? createEmptyRecords();
+    const prevSlot = prevRec.perSlot[gameId] ?? { bestMultiplier: 0, biggestWin: 0, spins: 0 };
+    const nextRecords: PlayerRecordsState = {
+      ...prevRec,
+      maxSingleBet: !isFreeSpin ? Math.max(prevRec.maxSingleBet, bet) : prevRec.maxSingleBet,
+      perSlot: {
+        ...prevRec.perSlot,
+        [gameId]: {
+          ...prevSlot,
+          spins: prevSlot.spins + 1,
+        },
+      },
+    };
+
     useProgressionStore.setState({
       level: nextLevel,
       xp: nextXp,
@@ -762,6 +1189,7 @@ export function initProgressionEventBus(): void {
       inventory: nextInventory,
       pendingLevelUp,
       tourPoints: Math.min(maxTourPts, st.tourPoints + tourGain),
+      records: nextRecords,
     });
 
     // Update Missions (spins + total_bet)
@@ -770,10 +1198,12 @@ export function initProgressionEventBus(): void {
       if (m.metric === 'total_bet' && !isFreeSpin) return bet;
       return 0;
     });
+
+    useProgressionStore.getState().evaluateAchievements();
   });
 
-  // 2) WIN_AWARDED -> Missions (total_win, big_wins) + small Slot Tour boost
-  casinoEvents.on('WIN_AWARDED', ({ win, multiplier }) => {
+  // 2) WIN_AWARDED -> Missions, Slot Tour, Hall of Fame & Per-Slot Records, Achievements
+  casinoEvents.on('WIN_AWARDED', ({ win, multiplier, bet, gameId, mode }) => {
     if (win <= 0) return;
     advanceMissions((m) => {
       if (m.metric === 'total_win') return win;
@@ -781,13 +1211,43 @@ export function initProgressionEventBus(): void {
       return 0;
     });
 
-    if (multiplier >= 15) {
-      const st = useProgressionStore.getState();
-      const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
-      useProgressionStore.setState({
-        tourPoints: Math.min(maxTourPts, st.tourPoints + 35),
-      });
-    }
+    const st = useProgressionStore.getState();
+    const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
+    const prevRec = st.records ?? createEmptyRecords();
+    const prevSlot = prevRec.perSlot[gameId] ?? { bestMultiplier: 0, biggestWin: 0, spins: 0 };
+    const roundedMult = Math.round(multiplier * 100) / 100;
+    const roundedWin = Math.round(win * 100) / 100;
+
+    const entry: HallOfFameEntry = {
+      id: `hof_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      gameId,
+      multiplier: roundedMult,
+      win: roundedWin,
+      bet: Math.round(bet * 100) / 100,
+      mode: mode ?? 'base',
+      timestamp: Date.now(),
+    };
+
+    const nextRecords: PlayerRecordsState = {
+      ...prevRec,
+      topWins: mergeTopWin(prevRec.topWins, entry),
+      perSlot: {
+        ...prevRec.perSlot,
+        [gameId]: {
+          ...prevSlot,
+          bestMultiplier: Math.max(prevSlot.bestMultiplier, roundedMult),
+          biggestWin: Math.max(prevSlot.biggestWin, roundedWin),
+        },
+      },
+    };
+
+    useProgressionStore.setState({
+      tourPoints:
+        multiplier >= 15 ? Math.min(maxTourPts, st.tourPoints + 35) : st.tourPoints,
+      records: nextRecords,
+    });
+
+    useProgressionStore.getState().evaluateAchievements();
   });
 
   // 3) TUMBLE_COMBO -> Missions (tumble_combos when 3+ cascades in one spin)
@@ -796,13 +1256,82 @@ export function initProgressionEventBus(): void {
     advanceMissions((m) => (m.metric === 'tumble_combos' ? 1 : 0));
   });
 
-  // 4) BONUS_TRIGGERED -> Missions (bonus_triggers) + Slot Tour bonus surge
+  // 4) BONUS_TRIGGERED -> Missions, Slot Tour bonus surge & Bonus Session Counter
   casinoEvents.on('BONUS_TRIGGERED', () => {
     advanceMissions((m) => (m.metric === 'bonus_triggers' ? 1 : 0));
     const st = useProgressionStore.getState();
     const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
+    const prevRec = st.records ?? createEmptyRecords();
     useProgressionStore.setState({
       tourPoints: Math.min(maxTourPts, st.tourPoints + 60),
+      records: {
+        ...prevRec,
+        totalBonusSessions: prevRec.totalBonusSessions + 1,
+      },
     });
+    useProgressionStore.getState().evaluateAchievements();
+  });
+
+  // 5) BONUS_SESSION_COMPLETED -> Record cumulative Free Spins / Super Bonus total into Hall of Fame!
+  casinoEvents.on('BONUS_SESSION_COMPLETED', ({ gameId, bet, totalWin, multiplier, isSuper }) => {
+    if (totalWin <= 0) return;
+    const st = useProgressionStore.getState();
+    const prevRec = st.records ?? createEmptyRecords();
+    const prevSlot = prevRec.perSlot[gameId] ?? { bestMultiplier: 0, biggestWin: 0, spins: 0 };
+    const roundedMult = Math.round(multiplier * 100) / 100;
+    const roundedWin = Math.round(totalWin * 100) / 100;
+
+    const entry: HallOfFameEntry = {
+      id: `hofb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      gameId,
+      multiplier: roundedMult,
+      win: roundedWin,
+      bet: Math.round(bet * 100) / 100,
+      mode: isSuper ? 'super_bonus' : 'free_spins',
+      timestamp: Date.now(),
+    };
+
+    useProgressionStore.setState({
+      records: {
+        ...prevRec,
+        topWins: mergeTopWin(prevRec.topWins, entry),
+        perSlot: {
+          ...prevRec.perSlot,
+          [gameId]: {
+            ...prevSlot,
+            bestMultiplier: Math.max(prevSlot.bestMultiplier, roundedMult),
+            biggestWin: Math.max(prevSlot.biggestWin, roundedWin),
+          },
+        },
+      },
+    });
+    useProgressionStore.getState().evaluateAchievements();
+  });
+
+  // 6) FEATURE_MILESTONE -> Slot-specific & Vault Hunter Achievements
+  casinoEvents.on('FEATURE_MILESTONE', (payload) => {
+    const st = useProgressionStore.getState();
+    const prevRec = st.records ?? createEmptyRecords();
+    if (payload.kind === 'zeus_exp_wild') {
+      if (payload.multiplier > prevRec.zeusMaxExpWildMult) {
+        useProgressionStore.setState({
+          records: { ...prevRec, zeusMaxExpWildMult: payload.multiplier },
+        });
+      }
+    } else if (payload.kind === 'le_bandit_golden') {
+      useProgressionStore.setState({
+        records: {
+          ...prevRec,
+          leBanditGoldenActivations: prevRec.leBanditGoldenActivations + 1,
+        },
+      });
+    } else if (payload.kind === 'vault_balance') {
+      if (payload.vaultBalance > prevRec.maxVaultObserved) {
+        useProgressionStore.setState({
+          records: { ...prevRec, maxVaultObserved: payload.vaultBalance },
+        });
+      }
+    }
+    useProgressionStore.getState().evaluateAchievements();
   });
 }

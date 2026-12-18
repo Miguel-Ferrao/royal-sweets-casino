@@ -111,6 +111,7 @@ export function ZeusVsHadesView({
   const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
+  const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
   const tourPoints = useProgressionStore((s) => s.tourPoints);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -550,6 +551,7 @@ export function ZeusVsHadesView({
             setStatusBanner(
               `BATALHA NO ROLO ${col + 1}! ${godWinner} vence → ${mult}× STICKY WILD!`
             );
+            casinoEvents.emit('FEATURE_MILESTONE', { kind: 'zeus_exp_wild', multiplier: mult });
           },
           onPaylineWin: (win, lineCount) => {
             setStatusBanner(
@@ -585,6 +587,7 @@ export function ZeusVsHadesView({
               bet: sessionBet,
               win: allowedCredit,
               multiplier: sessionBet > 0 ? allowedCredit / sessionBet : 0,
+              mode: superMode ? 'super_bonus' : 'free_spins',
             });
             setFreeSpinsTotalWin(accumulatedWin);
             animateWinCounter(accumulatedWin);
@@ -604,6 +607,15 @@ export function ZeusVsHadesView({
       }
 
       if (mountedRef.current) {
+        if (accumulatedWin > 0) {
+          casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+            gameId: game.id,
+            bet: sessionBet,
+            totalWin: accumulatedWin,
+            multiplier: sessionBet > 0 ? accumulatedWin / sessionBet : 0,
+            isSuper: superMode,
+          });
+        }
         await new Promise((r) => window.setTimeout(r, turboRef.current ? 220 : 620));
         if (!mountedRef.current) return;
         audioManager.switchBgmTrack(
@@ -633,6 +645,7 @@ export function ZeusVsHadesView({
       buyBonus?: 'normal' | 'super';
       costOverride?: number;
       debitLabel?: string;
+      useVoucher?: boolean;
     }) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
       const activeMode = modeRef.current;
@@ -642,19 +655,28 @@ export function ZeusVsHadesView({
 
       const stakeToDebit = opts?.costOverride ?? baseBet;
       const isBuy = Boolean(opts?.buyBonus);
-      const debit = walletService.debitBet({
-        amount: stakeToDebit,
-        gameId: game.id,
-        gameTitle: game.title,
-        isBonusBuy: isBuy,
-        label: opts?.debitLabel ?? `Rodada ${activeMode === 'olympus' ? 'Olympus' : 'Hades'}`,
-      });
 
-      if (!debit.ok) {
-        setAutoSpinsLeft(0);
-        showTempToast('Saldo insuficiente. Usa a Recarga Grátis ou reduz a aposta!');
-        onOpenRefill();
-        return;
+      if (opts?.useVoucher) {
+        const consumed = useProgressionStore.getState().consumeBonusVoucher();
+        if (!consumed) {
+          showTempToast('Sem Voucher de Bónus Grátis disponível.');
+          return;
+        }
+      } else {
+        const debit = walletService.debitBet({
+          amount: stakeToDebit,
+          gameId: game.id,
+          gameTitle: game.title,
+          isBonusBuy: isBuy,
+          label: opts?.debitLabel ?? `Rodada ${activeMode === 'olympus' ? 'Olympus' : 'Hades'}`,
+        });
+
+        if (!debit.ok) {
+          setAutoSpinsLeft(0);
+          showTempToast('Saldo insuficiente. Usa a Recarga Grátis ou reduz a aposta!');
+          onOpenRefill();
+          return;
+        }
       }
 
       spinningRef.current = true;
@@ -663,19 +685,21 @@ export function ZeusVsHadesView({
       setShowAutoMenu(false);
       setShowBuyModal(false);
       setStatusBanner(
-        opts?.buyBonus === 'super'
-          ? 'SUPER FREE SPINS • A invocar 3 Templos BONUS...'
-          : opts?.buyBonus === 'normal'
-            ? 'COMPRA DE BÓNUS • A invocar 3 Templos BONUS...'
-            : activeMode === 'olympus'
-              ? 'OLYMPUS • A rodar os rolos...'
-              : 'HADES • A rodar os rolos...'
+        opts?.useVoucher
+          ? 'VOUCHER VIP GRÁTIS • A invocar 3 Templos BONUS...'
+          : opts?.buyBonus === 'super'
+            ? 'SUPER FREE SPINS • A invocar 3 Templos BONUS...'
+            : opts?.buyBonus === 'normal'
+              ? 'COMPRA DE BÓNUS • A invocar 3 Templos BONUS...'
+              : activeMode === 'olympus'
+                ? 'OLYMPUS • A rodar os rolos...'
+                : 'HADES • A rodar os rolos...'
       );
 
       audioManager.play('spin_start');
       casinoEvents.emit('SPIN_PLACED', {
         gameId: game.id,
-        bet: stakeToDebit,
+        bet: opts?.useVoucher ? 0 : stakeToDebit,
         isFreeSpin: false,
         isBonusBuy: isBuy,
       });
@@ -693,6 +717,7 @@ export function ZeusVsHadesView({
             setStatusBanner(
               `BATALHA NO ROLO ${col + 1}! ${godWinner} vence → Multiplicador ${mult}×!`
             );
+            casinoEvents.emit('FEATURE_MILESTONE', { kind: 'zeus_exp_wild', multiplier: mult });
           },
           onPaylineWin: (win, lineCount) => {
             setStatusBanner(
@@ -1875,6 +1900,25 @@ export function ZeusVsHadesView({
                   {formatCoins(fsBuyCost)}
                 </div>
               </button>
+
+              {bonusVouchers > 0 && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    void executeBaseSpin({
+                      buyBonus: 'normal',
+                      useVoucher: true,
+                      debitLabel: `Voucher Grátis: Free Spins ${modeCfg.label}`,
+                    })
+                  }
+                  className="btn-primary-emerald flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-xs font-extrabold uppercase"
+                >
+                  <span>Usar Voucher (Grátis • 10 Free Spins {modeCfg.label})</span>
+                  <span className="tabular rounded-lg bg-[#03150E]/25 px-2 py-0.5">
+                    {bonusVouchers}×
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"

@@ -110,6 +110,7 @@ export function LeBanditView({
   const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
+  const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
   const tourPoints = useProgressionStore((s) => s.tourPoints);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
@@ -528,6 +529,7 @@ export function LeBanditView({
           onGoldenFeatureWin: (_fWin, totalSpinWin) => {
             setStatusBanner(`${modeInfo.title} • Quadrados de Ouro Ativados!`);
             animateWinCounter(accumulatedWin + totalSpinWin);
+            casinoEvents.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
           },
           onAnticipationChange: (act) => setAnticipationActive(act),
         });
@@ -561,6 +563,7 @@ export function LeBanditView({
               bet: sessionBet,
               win: allowedCredit,
               multiplier: sessionBet > 0 ? allowedCredit / sessionBet : 0,
+              mode: currentMode === 'luck_of_the_bandit' ? 'free_spins' : 'super_bonus',
             });
             setFreeSpinsTotalWin(accumulatedWin);
             animateWinCounter(accumulatedWin);
@@ -600,6 +603,15 @@ export function LeBanditView({
       }
 
       if (mountedRef.current) {
+        if (accumulatedWin > 0) {
+          casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+            gameId: game.id,
+            bet: sessionBet,
+            totalWin: accumulatedWin,
+            multiplier: sessionBet > 0 ? accumulatedWin / sessionBet : 0,
+            isSuper: currentMode !== 'luck_of_the_bandit',
+          });
+        }
         // Hold briefly on final Free Spin board before opening the Summary modal
         await new Promise((r) => window.setTimeout(r, turboRef.current ? 220 : 650));
         if (!mountedRef.current) return;
@@ -629,25 +641,35 @@ export function LeBanditView({
       forcedScatters?: 3 | 4;
       costOverride?: number;
       debitLabel?: string;
+      useVoucher?: boolean;
     }) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
       audioManager.unlockAndStartMusic('le-bandit');
 
       const stakeToDebit = opts?.costOverride ?? effectiveStake;
-      const isBuy = Boolean(opts?.costOverride);
-      const debit = walletService.debitBet({
-        amount: stakeToDebit,
-        gameId: game.id,
-        gameTitle: game.title,
-        isBonusBuy: isBuy,
-        label: opts?.debitLabel ?? (bonusHunt ? 'BonusHunt 3×' : 'Rodada'),
-      });
+      const isBuy = Boolean(opts?.costOverride || opts?.useVoucher);
 
-      if (!debit.ok) {
-        setAutoSpinsLeft(0);
-        showTempToast('Saldo insuficiente. Usa a Recarga Grátis ou reduz a aposta!');
-        onOpenRefill();
-        return;
+      if (opts?.useVoucher) {
+        const consumed = useProgressionStore.getState().consumeBonusVoucher();
+        if (!consumed) {
+          showTempToast('Sem Voucher de Bónus Grátis disponível.');
+          return;
+        }
+      } else {
+        const debit = walletService.debitBet({
+          amount: stakeToDebit,
+          gameId: game.id,
+          gameTitle: game.title,
+          isBonusBuy: isBuy,
+          label: opts?.debitLabel ?? (bonusHunt ? 'BonusHunt 3×' : 'Rodada'),
+        });
+
+        if (!debit.ok) {
+          setAutoSpinsLeft(0);
+          showTempToast('Saldo insuficiente. Usa a Recarga Grátis ou reduz a aposta!');
+          onOpenRefill();
+          return;
+        }
       }
 
       spinningRef.current = true;
@@ -656,13 +678,15 @@ export function LeBanditView({
       setShowAutoMenu(false);
       setShowBuyModal(false);
       setStatusBanner(
-        opts?.rainbowFeature
-          ? 'Rainbow FeatureSpins • Arco-Íris Garantido!'
-          : opts?.forcedScatters
-            ? 'Compra de Bónus • A ativar Polaroids FS...'
-            : bonusHunt
-              ? 'BonusHunt 3× Ativo • 5× Chance de Bónus'
-              : 'A rodar os rolos...'
+        opts?.useVoucher
+          ? 'Voucher VIP Grátis • A ativar Luck of the Bandit...'
+          : opts?.rainbowFeature
+            ? 'Rainbow FeatureSpins • Arco-Íris Garantido!'
+            : opts?.forcedScatters
+              ? 'Compra de Bónus • A ativar Polaroids FS...'
+              : bonusHunt
+                ? 'BonusHunt 3× Ativo • 5× Chance de Bónus'
+                : 'A rodar os rolos...'
       );
 
       stageRef.current.setGoldenSquares(createEmptyGoldenMatrix());
@@ -670,7 +694,7 @@ export function LeBanditView({
 
       casinoEvents.emit('SPIN_PLACED', {
         gameId: game.id,
-        bet: stakeToDebit,
+        bet: opts?.useVoucher ? 0 : stakeToDebit,
         isFreeSpin: false,
         isBonusBuy: isBuy,
       });
@@ -691,6 +715,7 @@ export function LeBanditView({
           onGoldenFeatureWin: (_fWin, totalSpinWin) => {
             setStatusBanner('Arco-Íris ativou os Quadrados de Ouro!');
             animateWinCounter(totalSpinWin);
+            casinoEvents.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
           },
           onAnticipationChange: (act) => setAnticipationActive(act),
         });
@@ -1660,20 +1685,37 @@ export function LeBanditView({
                     Os Quadrados de Ouro ficam ativos entre rodadas até cair um Arco-Íris!
                   </p>
                 </div>
-                <button
-                  type="button"
-                  disabled={balance < costLuck}
-                  onClick={() =>
-                    void executeBaseSpin({
-                      forcedScatters: 3,
-                      costOverride: costLuck,
-                      debitLabel: 'Compra Bónus: Luck of the Bandit (100×)',
-                    })
-                  }
-                  className="btn-vip-gold mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
-                >
-                  Comprar por {formatCoins(costLuck)}
-                </button>
+                <div className="mt-4 space-y-2">
+                  <button
+                    type="button"
+                    disabled={balance < costLuck}
+                    onClick={() =>
+                      void executeBaseSpin({
+                        forcedScatters: 3,
+                        costOverride: costLuck,
+                        debitLabel: 'Compra Bónus: Luck of the Bandit (100×)',
+                      })
+                    }
+                    className="btn-vip-gold w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                  >
+                    Comprar por {formatCoins(costLuck)}
+                  </button>
+                  {bonusVouchers > 0 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void executeBaseSpin({
+                          forcedScatters: 3,
+                          useVoucher: true,
+                          debitLabel: 'Voucher Grátis: Luck of the Bandit',
+                        })
+                      }
+                      className="btn-primary-emerald w-full rounded-xl py-2 text-xs font-extrabold uppercase"
+                    >
+                      Usar Voucher (Grátis • {bonusVouchers}×)
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* 4. All That Glitters Is Gold (250x) */}

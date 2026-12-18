@@ -8,10 +8,12 @@ import roundPinkUrl from './sprites/round_pink.webp';
 import scatterUrl from './sprites/scatter.webp';
 import starGreenUrl from './sprites/star_green.webp';
 import sugarFactoryBgUrl from './sugar-factory-bg.webp';
+import sugarRushLogoUrl from './sugar-rush-logo.webp';
 import symbolsAtlasData from './symbols-atlas.json';
 import symbolsAtlasUrl from './symbols-atlas.webp';
 
 export const SUGAR_RUSH_BG_URL = sugarFactoryBgUrl;
+export const SUGAR_RUSH_LOGO_URL = sugarRushLogoUrl;
 export const SUGAR_RUSH_ATLAS_URL = symbolsAtlasUrl;
 export const SUGAR_RUSH_ATLAS_DATA = symbolsAtlasData;
 

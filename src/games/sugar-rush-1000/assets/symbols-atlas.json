@@ -4,20 +4,20 @@
       "frame": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -26,22 +26,22 @@
     },
     "gummy_purple": {
       "frame": {
-        "x": 256,
+        "x": 512,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -50,22 +50,22 @@
     },
     "gummy_red": {
       "frame": {
-        "x": 512,
+        "x": 1024,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -74,22 +74,22 @@
     },
     "star_green": {
       "frame": {
-        "x": 768,
+        "x": 1536,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -99,21 +99,21 @@
     "jelly_pink": {
       "frame": {
         "x": 0,
-        "y": 256,
-        "w": 256,
-        "h": 256
+        "y": 512,
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -122,22 +122,22 @@
     },
     "heart_orange": {
       "frame": {
-        "x": 256,
-        "y": 256,
-        "w": 256,
-        "h": 256
+        "x": 512,
+        "y": 512,
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -146,22 +146,22 @@
     },
     "round_pink": {
       "frame": {
-        "x": 512,
-        "y": 256,
-        "w": 256,
-        "h": 256
+        "x": 1024,
+        "y": 512,
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -170,22 +170,22 @@
     },
     "scatter": {
       "frame": {
-        "x": 768,
-        "y": 256,
-        "w": 256,
-        "h": 256
+        "x": 1536,
+        "y": 512,
+        "w": 512,
+        "h": 512
       },
       "rotated": false,
       "trimmed": false,
       "spriteSourceSize": {
         "x": 0,
         "y": 0,
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "sourceSize": {
-        "w": 256,
-        "h": 256
+        "w": 512,
+        "h": 512
       },
       "anchor": {
         "x": 0.5,
@@ -195,12 +195,12 @@
   },
   "meta": {
     "app": "RoyalSweets3DPacker",
-    "version": "1.0",
+    "version": "2.0",
     "image": "symbols-atlas.webp",
     "format": "RGBA8888",
     "size": {
-      "w": 1024,
-      "h": 512
+      "w": 2048,
+      "h": 1024
     },
     "scale": "1"
   }

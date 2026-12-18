@@ -142,10 +142,10 @@ export class GridRenderer {
   }
 
   private applySpriteMetrics(sprite: Sprite, symbolId: SugarRushSymbolId): void {
-    const scaleFactor = symbolId === 'scatter' ? 0.90 : 0.84;
+    const scaleFactor = symbolId === 'scatter' ? 0.95 : 0.90;
     const target = this.cellSize * scaleFactor;
     const tex = sprite.texture;
-    const maxDim = Math.max(tex.width || 256, tex.height || 256);
+    const maxDim = Math.max(tex.width || 512, tex.height || 512);
     const s = target / maxDim;
     sprite.scale.set(s);
   }
@@ -334,15 +334,14 @@ export class GridRenderer {
 
       // 3a) Spotlight effect: subtly dim non-winning symbols while brightly illuminating the winning cluster!
       const highlightGfx = new Graphics();
-      highlightGfx.blendMode = 'add';
       for (const cell of step.removedCells) {
         const cx = this.cellCenterX(cell.col);
         const cy = this.cellCenterY(cell.row);
-        const hw = this.cellSize * 0.88;
+        const hw = this.cellSize * 0.90;
         highlightGfx
           .roundRect(cx - hw / 2, cy - hw / 2, hw, hw, Math.max(8, this.cellSize * 0.16))
-          .fill({ color: 0xfef08a, alpha: 0.22 })
-          .stroke({ color: 0xffffff, width: 2.4, alpha: 0.92 });
+          .fill({ color: 0xfef08a, alpha: 0.42 })
+          .stroke({ color: 0xf59e0b, width: 2.8, alpha: 0.96 });
       }
       this.symbolLayer.addChildAt(highlightGfx, 0);
 

@@ -44,6 +44,7 @@ interface ExpandedReelBanner {
   winner: GodMode;
   wrap: Container;
   bgSprite: Sprite;
+  bgMask: Graphics;
   frameGfx: Graphics;
   medallionBg: Graphics;
   multText: Text;
@@ -211,6 +212,8 @@ export class GridRenderer {
     const wrap = new Container();
     const bgSprite = new Sprite(this.battleTex);
     bgSprite.anchor.set(0.5);
+    const bgMask = new Graphics();
+    bgSprite.mask = bgMask;
 
     const frameGfx = new Graphics();
     const medallionBg = new Graphics();
@@ -228,7 +231,7 @@ export class GridRenderer {
     });
     multText.anchor.set(0.5);
 
-    wrap.addChild(bgSprite, frameGfx, medallionBg, multText);
+    wrap.addChild(bgSprite, bgMask, frameGfx, medallionBg, multText);
     this.expandedLayer.addChild(wrap);
 
     const banner: ExpandedReelBanner = {
@@ -237,6 +240,7 @@ export class GridRenderer {
       winner,
       wrap,
       bgSprite,
+      bgMask,
       frameGfx,
       medallionBg,
       multText,
@@ -255,8 +259,15 @@ export class GridRenderer {
     const innerH = Math.max(40, this.board.height - 4);
 
     banner.wrap.position.set(cx, cy);
-    banner.bgSprite.width = innerW;
-    banner.bgSprite.height = innerH;
+    // True aspect-preserving cover scale clipped cleanly to the 1x5 reel column (zero squashing!)
+    const texW = Math.max(1, banner.bgSprite.texture.width);
+    const texH = Math.max(1, banner.bgSprite.texture.height);
+    const coverScale = Math.max(innerW / texW, innerH / texH);
+    banner.bgSprite.scale.set(coverScale);
+    banner.bgMask.clear();
+    banner.bgMask
+      .roundRect(-innerW * 0.5, -innerH * 0.5, innerW, innerH, 8)
+      .fill({ color: 0xffffff, alpha: 1 });
 
     const rimCol = banner.winner === 'olympus' ? 0x38bdf8 : 0xf97316;
     banner.frameGfx.clear();
@@ -337,11 +348,15 @@ export class GridRenderer {
   }
 
   public syncStickyWilds(sticky: Partial<Record<number, StickyExpandingWild>>): void {
-    // Remove banners no longer sticky
+    // Remove banners no longer sticky and restore underlying tile visibility cleanly
     Array.from(this.expandedBanners.keys()).forEach((col) => {
       if (!sticky[col]) {
         this.expandedBanners.get(col)?.wrap.destroy({ children: true });
         this.expandedBanners.delete(col);
+        for (let r = 0; r < ZVH_ROWS; r++) {
+          const t = this.tiles[col]?.[r];
+          if (t) t.wrap.alpha = 1;
+        }
       }
     });
     // Ensure all active sticky banners are present
@@ -356,6 +371,16 @@ export class GridRenderer {
   public clearExpandedBanners(): void {
     this.expandedBanners.forEach((b) => b.wrap.destroy({ children: true }));
     this.expandedBanners.clear();
+    this.effects.clearPaylines();
+    for (let c = 0; c < this.tiles.length; c++) {
+      for (let r = 0; r < (this.tiles[c]?.length ?? 0); r++) {
+        const t = this.tiles[c][r];
+        if (t) {
+          t.wrap.alpha = 1;
+          t.winOutline.visible = false;
+        }
+      }
+    }
   }
 
   public renderImmediateGrid(grid: ZvhSymbolId[][]): void {

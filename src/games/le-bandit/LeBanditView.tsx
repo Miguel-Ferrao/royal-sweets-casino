@@ -1,0 +1,1985 @@
+import gsap from 'gsap';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Coins,
+  Gem,
+  Gift,
+  History,
+  Info,
+  Lock,
+  Minus,
+  Play,
+  Plus,
+  Repeat,
+  RotateCw,
+  Sparkles,
+  Square,
+  Target,
+  Trophy,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { useViewportMode } from '../../core/hooks/useViewportMode';
+import { casinoEvents } from '../../core/progression/casinoEvents';
+import { useProgressionStore } from '../../core/progression/progressionStore';
+import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
+import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
+import {
+  formatCoins,
+  formatCompactCoins,
+  formatWholeCoins,
+  type SlotViewProps,
+  type WinTier,
+} from '../../core/types/game';
+import { walletService } from '../../core/wallet/walletService';
+import { useWalletStore } from '../../core/wallet/walletStore';
+import { LE_BANDIT_REVEAL_URLS, LE_BANDIT_SPRITE_URLS } from './assets';
+import {
+  LE_BANDIT_MATH_CONFIG,
+  LE_BANDIT_MAX_WIN_MULT,
+} from './config/mathConfig';
+import {
+  LE_BANDIT_BONUS_MODES,
+  LE_BANDIT_SYMBOLS,
+  PAYTABLE_ORDER,
+  type LeBanditBonusMode,
+} from './config/symbols';
+import {
+  createEmptyGoldenMatrix,
+  leBanditEngine,
+} from './engine/LeBanditEngine';
+import { PixiStage } from './renderer/PixiStage';
+
+interface LeBanditViewProps extends SlotViewProps {
+  onOpenRefill: () => void;
+  onOpenHistory: () => void;
+  onBusyChange?: (busy: boolean) => void;
+}
+
+function formatMiniTimer(ms: number): string {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const hrs = Math.floor(sec / 3600);
+  const mins = Math.floor((sec % 3600) / 60);
+  const remSec = sec % 60;
+  if (hrs > 0) return `${hrs}h${String(mins).padStart(2, '0')}`;
+  return `${mins}:${String(remSec).padStart(2, '0')}`;
+}
+
+interface CelebrationState {
+  tier: Exclude<WinTier, 'none' | 'normal'>;
+  targetAmount: number;
+  multiplier: number;
+  isMaxWin: boolean;
+  resolveWait: () => void;
+}
+
+interface BonusIntroState {
+  mode: LeBanditBonusMode;
+  spins: number;
+  resolveStart: () => void;
+}
+
+interface FreeSpinsSummaryState {
+  mode: LeBanditBonusMode;
+  spinsPlayed: number;
+  totalWin: number;
+  resolveClose: () => void;
+}
+
+export function LeBanditView({
+  game,
+  onExitToLobby,
+  onOpenRefill,
+  onOpenHistory,
+  onBusyChange,
+}: LeBanditViewProps) {
+  const balance = useWalletStore((s) => s.balance);
+  const diamonds = useWalletStore((s) => s.diamonds);
+
+  const playerLevel = useProgressionStore((s) => s.level);
+  const missions = useProgressionStore((s) => s.missions);
+  const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
+  const missionToast = useProgressionStore((s) => s.missionToast);
+  const claimMission = useProgressionStore((s) => s.claimMission);
+  const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
+  const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
+  const activeBoosters = useProgressionStore((s) => s.activeBoosters);
+  const tourPoints = useProgressionStore((s) => s.tourPoints);
+
+  const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const topChromeRef = useRef<HTMLDivElement | null>(null);
+  const bottomChromeRef = useRef<HTMLDivElement | null>(null);
+  const rightDockRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<PixiStage | null>(null);
+
+  const { isMobileLandscape } = useViewportMode();
+
+  const [audioSettings, setAudioSettings] = useState<AudioSettings>(
+    audioManager.getSettings()
+  );
+  const [stageReady, setStageReady] = useState(false);
+  const [stageError, setStageError] = useState<string | null>(null);
+
+  const [betIndex, setBetIndex] = useState(3);
+  const [bonusHunt, setBonusHunt] = useState(false);
+  const [turbo, setTurbo] = useState(false);
+  const [isSpinning, setIsSpinning] = useState(false);
+  const [autoSpinsLeft, setAutoSpinsLeft] = useState(0);
+  const [showAutoMenu, setShowAutoMenu] = useState(false);
+  const [showBuyModal, setShowBuyModal] = useState(false);
+  const [showInfoModal, setShowInfoModal] = useState(false);
+  const [showMissionsDrawer, setShowMissionsDrawer] = useState(false);
+  const [nowTick, setNowTick] = useState(Date.now());
+
+  const [displayWin, setDisplayWin] = useState(0);
+  const [anticipationActive, setAnticipationActive] = useState(false);
+  const [statusBanner, setStatusBanner] = useState(
+    'Cluster Pays • Quadrados de Ouro & Multiplicadores'
+  );
+  const [toastError, setToastError] = useState<string | null>(null);
+
+  // Free Spins state
+  const [activeBonusMode, setActiveBonusMode] = useState<LeBanditBonusMode | null>(null);
+  const [freeSpinsLeft, setFreeSpinsLeft] = useState(0);
+  const [freeSpinsTotalSpins, setFreeSpinsTotalSpins] = useState(0);
+  const [freeSpinsTotalWin, setFreeSpinsTotalWin] = useState(0);
+
+  // Overlays
+  const [bonusIntro, setBonusIntro] = useState<BonusIntroState | null>(null);
+  const [fsSummary, setFsSummary] = useState<FreeSpinsSummaryState | null>(null);
+  const [fsSummaryDisplay, setFsSummaryDisplay] = useState(0);
+  const [celebration, setCelebration] = useState<CelebrationState | null>(null);
+  const [celebrationDisplay, setCelebrationDisplay] = useState(0);
+
+  const spinningRef = useRef(false);
+  const turboRef = useRef(turbo);
+  const mountedRef = useRef(true);
+  const celebrationTweenRef = useRef<gsap.core.Tween | null>(null);
+  const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
+
+  turboRef.current = turbo;
+
+  const unlockedMaxBet = maxBetForLevel(playerLevel);
+  let maxAllowedBetIndex = 0;
+  for (let i = 0; i < game.betSteps.length; i++) {
+    if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
+  }
+  const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
+  const baseBet = game.betSteps[safeBetIndex] ?? 20;
+  const effectiveStake = bonusHunt
+    ? Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100
+    : baseBet;
+  const inFreeSpins = activeBonusMode !== null;
+
+  useEffect(() => {
+    onBusyChange?.(
+      isSpinning ||
+        inFreeSpins ||
+        Boolean(bonusIntro) ||
+        Boolean(celebration) ||
+        Boolean(fsSummary)
+    );
+  }, [isSpinning, inFreeSpins, bonusIntro, celebration, fsSummary, onBusyChange]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => audioManager.subscribe(setAudioSettings), []);
+
+  // Strict single-channel slot BGM lifecycle: enter le-bandit on mount, stop & unload on exit
+  useEffect(() => {
+    audioManager.enterSlotAudio('le-bandit');
+    return () => {
+      audioManager.leaveSlotAudio();
+    };
+  }, []);
+
+  // Initialize PixiJS v8 WebGL Stage
+  useEffect(() => {
+    mountedRef.current = true;
+    const host = canvasHostRef.current;
+    if (!host) return;
+
+    const stage = new PixiStage(host);
+    stageRef.current = stage;
+
+    const idle = leBanditEngine.generateIdleGrid();
+    stage
+      .init(idle)
+      .then(() => {
+        if (mountedRef.current) setStageReady(true);
+      })
+      .catch((err) => {
+        if (mountedRef.current) {
+          setStageError(err instanceof Error ? err.message : 'Falha WebGL PixiJS');
+        }
+      });
+
+    return () => {
+      mountedRef.current = false;
+      celebrationTweenRef.current?.kill();
+      winCountTweenRef.current?.kill();
+      stage.destroy();
+      stageRef.current = null;
+    };
+  }, []);
+
+  // Sync WebGL safe insets across Desktop, Mobile Portrait & Mobile Landscape
+  useEffect(() => {
+    const syncInsets = () => {
+      if (isMobileLandscape) {
+        const rightW = rightDockRef.current?.getBoundingClientRect().width ?? 166;
+        stageRef.current?.setSafeInsets(0, 0, 54, rightW);
+      } else {
+        const topH = topChromeRef.current?.getBoundingClientRect().height ?? 48;
+        const botH = bottomChromeRef.current?.getBoundingClientRect().height ?? 86;
+        const leftW = window.innerWidth >= 1280 ? 204 : 0;
+        stageRef.current?.setSafeInsets(topH, botH, leftW, 0);
+      }
+    };
+    syncInsets();
+    window.addEventListener('resize', syncInsets);
+    const ro = new ResizeObserver(syncInsets);
+    if (topChromeRef.current) ro.observe(topChromeRef.current);
+    if (bottomChromeRef.current) ro.observe(bottomChromeRef.current);
+    if (rightDockRef.current) ro.observe(rightDockRef.current);
+    return () => {
+      window.removeEventListener('resize', syncInsets);
+      ro.disconnect();
+    };
+  }, [stageReady, isMobileLandscape, inFreeSpins, anticipationActive]);
+
+  const animateWinCounter = useCallback((target: number) => {
+    winCountTweenRef.current?.kill();
+    if (target <= 0) {
+      setDisplayWin(0);
+      return;
+    }
+    const obj = { val: 0 };
+    winCountTweenRef.current = gsap.to(obj, {
+      val: target,
+      duration: 0.48,
+      ease: 'power2.out',
+      onUpdate: () => setDisplayWin(obj.val),
+    });
+  }, []);
+
+  const showTempToast = useCallback((msg: string) => {
+    setToastError(msg);
+    window.setTimeout(() => {
+      setToastError((curr) => (curr === msg ? null : curr));
+    }, 3400);
+  }, []);
+
+  const showCelebrationOverlay = useCallback(
+    (
+      tier: Exclude<WinTier, 'none' | 'normal'>,
+      targetAmount: number,
+      betForMult: number,
+      isMaxWin = false
+    ) => {
+      return new Promise<void>((resolve) => {
+        if (!mountedRef.current) {
+          resolve();
+          return;
+        }
+        audioManager.playWinFanfare(tier);
+        stageRef.current?.startCelebrationShower();
+        stageRef.current?.triggerCelebrationShake(
+          isMaxWin ? 12 : tier === 'sensational' ? 10 : tier === 'mega' ? 8 : 6
+        );
+        setCelebrationDisplay(0);
+
+        const isTurbo = turboRef.current;
+        const openedAt = performance.now();
+        let finishedCounting = false;
+        let autoCloseTimer: number | null = null;
+        let closed = false;
+
+        const closeOverlay = () => {
+          if (closed) return;
+          closed = true;
+          if (autoCloseTimer !== null) {
+            window.clearTimeout(autoCloseTimer);
+            autoCloseTimer = null;
+          }
+          celebrationTweenRef.current?.kill();
+          stageRef.current?.stopCelebrationShower();
+          setCelebration(null);
+          resolve();
+        };
+
+        const handleOverlayClick = () => {
+          if (performance.now() - openedAt < 350) return;
+          if (!finishedCounting) {
+            finishedCounting = true;
+            celebrationTweenRef.current?.kill();
+            setCelebrationDisplay(targetAmount);
+            if (autoCloseTimer !== null) window.clearTimeout(autoCloseTimer);
+            autoCloseTimer = window.setTimeout(
+              () => {
+                if (mountedRef.current) closeOverlay();
+              },
+              isTurbo ? 950 : 1800
+            );
+            return;
+          }
+          closeOverlay();
+        };
+
+        setCelebration({
+          tier,
+          targetAmount,
+          multiplier: betForMult > 0 ? targetAmount / betForMult : 0,
+          isMaxWin,
+          resolveWait: handleOverlayClick,
+        });
+
+        const counter = { val: 0 };
+        let lastTick = 0;
+        const baseDur = isMaxWin ? 4.5 : tier === 'sensational' ? 3.9 : tier === 'mega' ? 3.0 : 2.4;
+        const duration = isTurbo ? baseDur * 0.45 : baseDur;
+
+        celebrationTweenRef.current = gsap.to(counter, {
+          val: targetAmount,
+          duration,
+          ease: 'power2.out',
+          onUpdate: () => {
+            setCelebrationDisplay(counter.val);
+            const now = performance.now();
+            if (now - lastTick > 95) {
+              lastTick = now;
+              audioManager.play('coin_tick', { volumeScale: 0.65 });
+            }
+          },
+          onComplete: () => {
+            finishedCounting = true;
+            setCelebrationDisplay(targetAmount);
+            autoCloseTimer = window.setTimeout(
+              () => {
+                if (mountedRef.current) closeOverlay();
+              },
+              isTurbo ? 850 : 1600
+            );
+          },
+        });
+      });
+    },
+    []
+  );
+
+  const openBonusIntro = useCallback((mode: LeBanditBonusMode, spins: number) => {
+    return new Promise<void>((resolve) => {
+      if (!mountedRef.current) {
+        resolve();
+        return;
+      }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        window.clearTimeout(autoTimer);
+        setBonusIntro(null);
+        resolve();
+      };
+      const autoTimer = window.setTimeout(finish, turboRef.current ? 1500 : 2800);
+      setBonusIntro({ mode, spins, resolveStart: finish });
+    });
+  }, []);
+
+  const openFreeSpinsSummary = useCallback(
+    (mode: LeBanditBonusMode, spinsPlayed: number, totalWin: number) => {
+      return new Promise<void>((resolve) => {
+        if (!mountedRef.current) {
+          resolve();
+          return;
+        }
+        setFsSummaryDisplay(0);
+        const isTurbo = turboRef.current;
+        const openedAt = performance.now();
+        let finished = false;
+        let autoTimer: number | null = null;
+        let closed = false;
+
+        const close = () => {
+          if (closed) return;
+          closed = true;
+          if (autoTimer !== null) window.clearTimeout(autoTimer);
+          celebrationTweenRef.current?.kill();
+          setFsSummary(null);
+          resolve();
+        };
+
+        const handleClick = () => {
+          if (performance.now() - openedAt < 320) return;
+          if (!finished) {
+            finished = true;
+            celebrationTweenRef.current?.kill();
+            setFsSummaryDisplay(totalWin);
+            return;
+          }
+          close();
+        };
+
+        setFsSummary({ mode, spinsPlayed, totalWin, resolveClose: handleClick });
+
+        if (totalWin <= 0) {
+          finished = true;
+          autoTimer = window.setTimeout(close, isTurbo ? 1400 : 2500);
+          return;
+        }
+
+        const counter = { val: 0 };
+        let lastTick = 0;
+        celebrationTweenRef.current = gsap.to(counter, {
+          val: totalWin,
+          duration: isTurbo ? 1.1 : 2.3,
+          ease: 'power2.out',
+          onUpdate: () => {
+            setFsSummaryDisplay(counter.val);
+            const now = performance.now();
+            if (now - lastTick > 95) {
+              lastTick = now;
+              audioManager.play('coin_tick', { volumeScale: 0.55 });
+            }
+          },
+          onComplete: () => {
+            finished = true;
+            setFsSummaryDisplay(totalWin);
+          },
+        });
+      });
+    },
+    []
+  );
+
+  const runFreeSpinsSession = useCallback(
+    async (initialMode: LeBanditBonusMode, sessionBet: number) => {
+      if (!stageRef.current || !mountedRef.current) return;
+
+      let currentMode: LeBanditBonusMode = initialMode;
+      const startSpins = LE_BANDIT_BONUS_MODES[currentMode].spins;
+      let remaining = startSpins;
+      let totalAllocated = startSpins;
+      let spinsPlayed = 0;
+      let accumulatedWin = 0;
+      let persistentGolden = createEmptyGoldenMatrix();
+      const maxCap = Math.round(sessionBet * LE_BANDIT_MAX_WIN_MULT * 100) / 100;
+
+      casinoEvents.emit('BONUS_TRIGGERED', {
+        gameId: game.id,
+        isSuper: currentMode !== 'luck_of_the_bandit',
+        awardedSpins: startSpins,
+      });
+
+      await openBonusIntro(currentMode, startSpins);
+      if (!mountedRef.current || !stageRef.current) return;
+
+      setActiveBonusMode(currentMode);
+      setFreeSpinsLeft(remaining);
+      setFreeSpinsTotalSpins(totalAllocated);
+      setFreeSpinsTotalWin(0);
+      stageRef.current.setFreeSpinMode(true);
+      stageRef.current.setGoldenSquares(persistentGolden);
+      audioManager.switchBgmTrack('le-bandit-fs');
+
+      while (remaining > 0 && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
+        remaining -= 1;
+        spinsPlayed += 1;
+        setFreeSpinsLeft(remaining);
+
+        const modeInfo = LE_BANDIT_BONUS_MODES[currentMode];
+        setStatusBanner(`${modeInfo.title} • Rodada ${spinsPlayed}/${totalAllocated}`);
+        audioManager.play('spin_start', { volumeScale: 0.72 });
+
+        const result = leBanditEngine.spin({
+          baseBet: sessionBet,
+          bonusMode: currentMode,
+          incomingGoldenSquares: persistentGolden,
+        });
+
+        await stageRef.current.playSpin(result, turboRef.current, {
+          onCascadeWin: (stepIdx, _stepWin, cumWin) => {
+            setStatusBanner(`${modeInfo.title} • Super Cascade ×${stepIdx + 1}`);
+            animateWinCounter(accumulatedWin + cumWin);
+          },
+          onGoldenFeatureWin: (_fWin, totalSpinWin) => {
+            setStatusBanner(`${modeInfo.title} • Quadrados de Ouro Ativados!`);
+            animateWinCounter(accumulatedWin + totalSpinWin);
+          },
+          onAnticipationChange: (act) => setAnticipationActive(act),
+        });
+
+        if (!mountedRef.current || !stageRef.current) break;
+
+        if (result.cascades.length > 0) {
+          casinoEvents.emit('TUMBLE_COMBO', {
+            gameId: game.id,
+            count: result.cascades.length,
+          });
+        }
+
+        const coinBoost = useProgressionStore.getState().getActiveCoinMultiplier();
+        const boostedSpinWin =
+          result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
+
+        if (boostedSpinWin > 0) {
+          const allowedCredit = Math.min(boostedSpinWin, Math.max(0, maxCap - accumulatedWin));
+          if (allowedCredit > 0) {
+            accumulatedWin = Math.round((accumulatedWin + allowedCredit) * 100) / 100;
+            walletService.creditWin({
+              amount: allowedCredit,
+              betAmount: sessionBet,
+              gameId: game.id,
+              gameTitle: game.title,
+              label: `${modeInfo.title} (FS #${spinsPlayed})`,
+            });
+            casinoEvents.emit('WIN_AWARDED', {
+              gameId: game.id,
+              bet: sessionBet,
+              win: allowedCredit,
+              multiplier: sessionBet > 0 ? allowedCredit / sessionBet : 0,
+            });
+            setFreeSpinsTotalWin(accumulatedWin);
+            animateWinCounter(accumulatedWin);
+          }
+
+          if (result.winTier !== 'none' && result.winTier !== 'normal') {
+            await showCelebrationOverlay(
+              result.winTier,
+              boostedSpinWin,
+              sessionBet,
+              result.cappedAtMaxWin
+            );
+          }
+        }
+
+        // Update persistent Golden Squares for the next Free Spin!
+        persistentGolden = result.outgoingGoldenSquares;
+        stageRef.current.setGoldenSquares(persistentGolden);
+
+        // Retrigger & Luck -> Glitters upgrade!
+        if (result.retriggerSpins > 0) {
+          remaining += result.retriggerSpins;
+          totalAllocated += result.retriggerSpins;
+          setFreeSpinsLeft(remaining);
+          setFreeSpinsTotalSpins(totalAllocated);
+          if (result.upgradedToGlitters) {
+            currentMode = 'all_that_glitters';
+            setActiveBonusMode(currentMode);
+            showTempToast('EVOLUÇÃO! All That Glitters Is Gold (+4 Rodadas & Ouro Permanente)!');
+          } else {
+            showTempToast(`RETRIGGER! +${result.retriggerSpins} Rodadas Grátis!`);
+          }
+        }
+
+        await new Promise((r) => window.setTimeout(r, turboRef.current ? 180 : 420));
+      }
+
+      if (mountedRef.current) {
+        audioManager.switchBgmTrack('le-bandit');
+        stageRef.current?.setFreeSpinMode(false);
+        stageRef.current?.setGoldenSquares(createEmptyGoldenMatrix());
+        setActiveBonusMode(null);
+        setFreeSpinsLeft(0);
+        await openFreeSpinsSummary(currentMode, spinsPlayed, accumulatedWin);
+        setStatusBanner('Cluster Pays • Quadrados de Ouro & Multiplicadores');
+      }
+    },
+    [
+      animateWinCounter,
+      game.id,
+      game.title,
+      openBonusIntro,
+      openFreeSpinsSummary,
+      showCelebrationOverlay,
+      showTempToast,
+    ]
+  );
+
+  const executeBaseSpin = useCallback(
+    async (opts?: {
+      rainbowFeature?: boolean;
+      forcedScatters?: 3 | 4;
+      costOverride?: number;
+      debitLabel?: string;
+    }) => {
+      if (spinningRef.current || !stageReady || !stageRef.current) return;
+      audioManager.unlockAndStartMusic('le-bandit');
+
+      const stakeToDebit = opts?.costOverride ?? effectiveStake;
+      const isBuy = Boolean(opts?.costOverride);
+      const debit = walletService.debitBet({
+        amount: stakeToDebit,
+        gameId: game.id,
+        gameTitle: game.title,
+        isBonusBuy: isBuy,
+        label: opts?.debitLabel ?? (bonusHunt ? 'BonusHunt 3×' : 'Rodada'),
+      });
+
+      if (!debit.ok) {
+        setAutoSpinsLeft(0);
+        showTempToast('Saldo insuficiente. Usa a Recarga Grátis ou reduz a aposta!');
+        onOpenRefill();
+        return;
+      }
+
+      spinningRef.current = true;
+      setIsSpinning(true);
+      setDisplayWin(0);
+      setShowAutoMenu(false);
+      setShowBuyModal(false);
+      setStatusBanner(
+        opts?.rainbowFeature
+          ? 'Rainbow FeatureSpins • Arco-Íris Garantido!'
+          : opts?.forcedScatters
+            ? 'Compra de Bónus • A ativar Polaroids FS...'
+            : bonusHunt
+              ? 'BonusHunt 3× Ativo • 5× Chance de Bónus'
+              : 'A rodar os rolos...'
+      );
+
+      stageRef.current.setGoldenSquares(createEmptyGoldenMatrix());
+      audioManager.play('spin_start');
+
+      casinoEvents.emit('SPIN_PLACED', {
+        gameId: game.id,
+        bet: stakeToDebit,
+        isFreeSpin: false,
+        isBonusBuy: isBuy,
+      });
+
+      try {
+        const result = leBanditEngine.spin({
+          baseBet,
+          bonusHunt: !opts?.rainbowFeature && !opts?.forcedScatters && bonusHunt,
+          rainbowFeature: opts?.rainbowFeature,
+          forcedScatters: opts?.forcedScatters,
+        });
+
+        await stageRef.current.playSpin(result, turboRef.current, {
+          onCascadeWin: (stepIdx, _stepWin, cumWin) => {
+            setStatusBanner(`Super Cascade ×${stepIdx + 1} • Quadrados de Ouro iluminados!`);
+            animateWinCounter(cumWin);
+          },
+          onGoldenFeatureWin: (_fWin, totalSpinWin) => {
+            setStatusBanner('Arco-Íris ativou os Quadrados de Ouro!');
+            animateWinCounter(totalSpinWin);
+          },
+          onAnticipationChange: (act) => setAnticipationActive(act),
+        });
+
+        if (!mountedRef.current) return;
+
+        if (result.cascades.length > 0) {
+          casinoEvents.emit('TUMBLE_COMBO', {
+            gameId: game.id,
+            count: result.cascades.length,
+          });
+        }
+
+        const coinBoost = useProgressionStore.getState().getActiveCoinMultiplier();
+        const finalWin =
+          result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
+
+        if (finalWin > 0) {
+          walletService.creditWin({
+            amount: finalWin,
+            betAmount: baseBet,
+            gameId: game.id,
+            gameTitle: game.title,
+            label: result.goldenFeature
+              ? 'Quadrados de Ouro + Super Cascade'
+              : 'Prémio Super Cascade',
+          });
+          casinoEvents.emit('WIN_AWARDED', {
+            gameId: game.id,
+            bet: baseBet,
+            win: finalWin,
+            multiplier: baseBet > 0 ? finalWin / baseBet : 0,
+          });
+          animateWinCounter(finalWin);
+
+          if (result.winTier !== 'none' && result.winTier !== 'normal') {
+            await showCelebrationOverlay(
+              result.winTier,
+              finalWin,
+              baseBet,
+              result.cappedAtMaxWin
+            );
+          }
+        }
+
+        // Clear Base Game Golden Squares cleanly after spin finishes
+        stageRef.current?.setGoldenSquares(createEmptyGoldenMatrix());
+
+        if (result.triggeredBonus) {
+          setAutoSpinsLeft(0);
+          await runFreeSpinsSession(result.triggeredBonus, baseBet);
+        } else {
+          setStatusBanner(
+            finalWin > 0
+              ? `Ganho ${formatCoins(finalWin)} (${(finalWin / baseBet).toFixed(1)}×)`
+              : 'Cluster Pays • Quadrados de Ouro & Multiplicadores'
+          );
+        }
+      } finally {
+        if (mountedRef.current) {
+          spinningRef.current = false;
+          setIsSpinning(false);
+        }
+      }
+    },
+    [
+      animateWinCounter,
+      baseBet,
+      bonusHunt,
+      effectiveStake,
+      game.id,
+      game.title,
+      onOpenRefill,
+      runFreeSpinsSession,
+      showCelebrationOverlay,
+      showTempToast,
+      stageReady,
+    ]
+  );
+
+  // Autoplay loop
+  useEffect(() => {
+    if (
+      autoSpinsLeft <= 0 ||
+      isSpinning ||
+      inFreeSpins ||
+      Boolean(bonusIntro) ||
+      Boolean(celebration) ||
+      Boolean(fsSummary)
+    ) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!mountedRef.current || spinningRef.current) return;
+      setAutoSpinsLeft((n) => Math.max(0, n - 1));
+      void executeBaseSpin();
+    }, turbo ? 240 : 480);
+    return () => window.clearTimeout(timer);
+  }, [
+    autoSpinsLeft,
+    isSpinning,
+    inFreeSpins,
+    bonusIntro,
+    celebration,
+    fsSummary,
+    turbo,
+    executeBaseSpin,
+  ]);
+
+  // Spacebar shortcut to spin
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !showBuyModal && !showInfoModal && !showMissionsDrawer) {
+        e.preventDefault();
+        if (!spinningRef.current && !inFreeSpins && !bonusIntro && !celebration && !fsSummary) {
+          void executeBaseSpin();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    executeBaseSpin,
+    inFreeSpins,
+    bonusIntro,
+    celebration,
+    fsSummary,
+    showBuyModal,
+    showInfoModal,
+    showMissionsDrawer,
+  ]);
+
+  const handleExitToLobby = () => {
+    if (isSpinning || inFreeSpins) return;
+    setAutoSpinsLeft(0);
+    audioManager.play('click');
+    audioManager.leaveSlotAudio();
+    onExitToLobby();
+  };
+
+  const refillStatus = walletService.getRefillStatus(nowTick);
+  const completedMissionsCount = missions.filter((m) => m.progress >= m.target).length;
+  const claimableMissionsCount = missions.filter((m) => m.progress >= m.target && !m.claimed).length;
+  const xpBoostRem =
+    activeBoosters.xp_2x && activeBoosters.xp_2x > nowTick ? activeBoosters.xp_2x - nowTick : 0;
+  const coinBoostRem =
+    activeBoosters.coins_50 && activeBoosters.coins_50 > nowTick
+      ? activeBoosters.coins_50 - nowTick
+      : 0;
+  const nextBetUnlock = nextBetTierInfo(playerLevel);
+
+  const celebrationTitle = celebration?.isMaxWin
+    ? 'MAX WIN 10.000×!'
+    : celebration?.tier === 'sensational'
+      ? 'EPIC WIN!'
+      : celebration?.tier === 'mega'
+        ? 'MEGA WIN!'
+        : 'BIG WIN!';
+
+  const costBonusHunt = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100;
+  const costRainbow = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier * 100) / 100;
+  const costLuck = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier * 100) / 100;
+  const costGlitters = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier * 100) / 100;
+
+  return (
+    <div className="relative h-[100dvh] w-full overflow-hidden bg-[#110e0b] text-[#F8FAFC] select-none">
+      {/* Full-Screen WebGL PixiJS Stage */}
+      <div ref={canvasHostRef} className="absolute inset-0 z-0 h-full w-full" />
+
+      {!stageReady && !stageError && (
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#120e0b]/92 backdrop-blur-sm">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#E5B84B] border-t-transparent" />
+          <p className="mt-3 text-xs font-semibold uppercase tracking-widest text-[#E5B84B]">
+            A preparar Le Bandit…
+          </p>
+        </div>
+      )}
+
+      {stageError && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#060913]/95 p-6">
+          <div className="glass-panel max-w-md rounded-2xl p-6 text-center">
+            <h2 className="text-base font-bold text-white">Erro ao iniciar WebGL</h2>
+            <p className="mt-2 text-xs text-[#94A3B8]">{stageError}</p>
+            <button
+              type="button"
+              onClick={handleExitToLobby}
+              className="btn-primary-emerald mt-4 rounded-xl px-4 py-2 text-xs font-bold"
+            >
+              Voltar ao Lobby
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* MOBILE LANDSCAPE: Vertical Left Utility Rail */}
+      {isMobileLandscape && (
+        <aside className="pointer-events-auto fixed bottom-0 left-0 top-0 z-30 flex w-[50px] flex-col items-center justify-between border-r border-[#E5B84B]/18 bg-[#060913]/82 py-2.5 backdrop-blur-xl">
+          <button
+            type="button"
+            disabled={isSpinning || inFreeSpins}
+            onClick={handleExitToLobby}
+            className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-xl disabled:opacity-40"
+            title="Voltar ao Lobby"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+
+          <div className="flex flex-col items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.play('click');
+                setShowMissionsDrawer(true);
+              }}
+              className="relative flex h-9 w-9 flex-col items-center justify-center rounded-xl border border-white/[0.1] bg-[#0B1224]/85 text-[#10B981]"
+              title="Missões"
+            >
+              <Target className="h-3.5 w-3.5" />
+              <span className="tabular text-[8px] font-bold">
+                {completedMissionsCount}/{missions.length}
+              </span>
+              {claimableMissionsCount > 0 && (
+                <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#E5B84B]" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                audioManager.play('click');
+                setShowInfoModal(true);
+              }}
+              className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-xl"
+              title="Pagamentos & Regras"
+            >
+              <Info className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => audioManager.toggleMute()}
+              className="btn-ghost-dark flex h-9 w-9 items-center justify-center rounded-xl"
+              title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
+            >
+              {audioSettings.muted ? (
+                <VolumeX className="h-4 w-4 text-[#8B95A5]" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-[#10B981]" />
+              )}
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              audioManager.play('click');
+              onOpenRefill();
+            }}
+            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/15 text-[#E5B84B]"
+            title="Recarga Grátis"
+          >
+            <Gift className="h-4 w-4" />
+          </button>
+        </aside>
+      )}
+
+      {/* Foreground HUD & Interactive Overlays */}
+      <div className="pointer-events-none relative z-10 flex h-full w-full flex-col">
+        {/* Top Translucent Glass Chrome (Desktop & Mobile Portrait) */}
+        {!isMobileLandscape && (
+          <div ref={topChromeRef} className="pointer-events-auto z-30 shrink-0">
+            <header className="flex h-12 items-center justify-between gap-1.5 border-b border-[#E5B84B]/18 bg-[#060913]/82 px-2.5 backdrop-blur-md sm:h-13 sm:gap-2 sm:px-5">
+              <div className="flex min-w-0 items-center gap-2">
+                <button
+                  id="lb-back-lobby-btn"
+                  type="button"
+                  disabled={isSpinning || inFreeSpins}
+                  onClick={handleExitToLobby}
+                  className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold disabled:opacity-40 sm:px-2.5"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Lobby</span>
+                </button>
+
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <h1 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
+                    LE BANDIT{' '}
+                    <span className="ml-1 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/35">
+                      LE BANDIT
+                    </span>
+                  </h1>
+                </div>
+              </div>
+
+              {/* Center Live Status / Free Spins Banner */}
+              <div className="hidden items-center gap-2 md:flex">
+                {activeBonusMode ? (
+                  <div className="tabular flex items-center gap-3 rounded-lg border border-[#E5B84B]/50 bg-[#14110b]/92 px-3.5 py-1 text-xs font-semibold text-white">
+                    <span className="text-[#E5B84B]">
+                      {LE_BANDIT_BONUS_MODES[activeBonusMode].title.toUpperCase()}
+                    </span>
+                    <span className="font-bold">
+                      {freeSpinsLeft}/{freeSpinsTotalSpins}
+                    </span>
+                    <span className="h-3 w-px bg-white/[0.14]" />
+                    <span className="text-[#10B981]">{formatCoins(freeSpinsTotalWin)}</span>
+                  </div>
+                ) : (
+                  <div
+                    className={`rounded-lg border px-3 py-1 text-xs font-medium transition ${
+                      anticipationActive
+                        ? 'animate-pulse border-[#E5B84B]/60 bg-[#E5B84B]/15 text-[#FFE484]'
+                        : 'border-white/[0.08] bg-[#060913]/55 text-[#CBD5E1]'
+                    }`}
+                  >
+                    {statusBanner}
+                  </div>
+                )}
+              </div>
+
+              {/* Top Right Minimalist Controls */}
+              <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+                {xpBoostRem > 0 && (
+                  <span className="tabular hidden items-center gap-1 rounded-md border border-[#00E5FF]/35 bg-[#00E5FF]/10 px-2 py-1 text-[10px] font-semibold text-[#00E5FF] lg:inline-flex">
+                    <Zap className="h-3 w-3" />
+                    2× {formatMiniTimer(xpBoostRem)}
+                  </span>
+                )}
+                {coinBoostRem > 0 && (
+                  <span className="tabular hidden items-center gap-1 rounded-md border border-[#10B981]/30 bg-[#10B981]/10 px-2 py-1 text-[10px] font-semibold text-[#10B981] lg:inline-flex">
+                    <Coins className="h-3 w-3" />
+                    +50% {formatMiniTimer(coinBoostRem)}
+                  </span>
+                )}
+
+                <div className="tabular hidden items-center gap-1 rounded-lg border border-[#00E5FF]/20 bg-[#0A1224]/75 px-2 py-1 text-xs font-bold text-white sm:flex">
+                  <Gem className="h-3.5 w-3.5 text-[#00E5FF]" />
+                  <span>{diamonds}</span>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    setShowMissionsDrawer(true);
+                  }}
+                  className="btn-ghost-dark relative flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#10B981]"
+                  title="Missões Diárias"
+                >
+                  <Target className="h-3.5 w-3.5" />
+                  <span className="tabular">
+                    {completedMissionsCount}/{missions.length}
+                  </span>
+                  {claimableMissionsCount > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-[#E5B84B]" />
+                  )}
+                </button>
+
+                <button
+                  id="lb-info-btn"
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    setShowInfoModal(true);
+                  }}
+                  className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
+                  title="Pagamentos & Regras"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    onOpenHistory();
+                  }}
+                  className="btn-ghost-dark hidden h-8 w-8 items-center justify-center rounded-lg sm:flex"
+                  title="Histórico"
+                >
+                  <History className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => audioManager.toggleMute()}
+                  className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
+                  title={audioSettings.muted ? 'Ativar Som' : 'Silenciar'}
+                >
+                  {audioSettings.muted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-[#8B95A5]" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-[#10B981]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    onOpenRefill();
+                  }}
+                  className={`flex h-8 items-center gap-1 rounded-lg border px-2 text-xs font-bold transition ${
+                    refillStatus.canRefill
+                      ? 'border-[#E5B84B]/55 bg-[#E5B84B] text-[#0B0E14] hover:brightness-110'
+                      : 'border-[#E5B84B]/25 bg-[#0A1224]/80 text-[#E5B84B]'
+                  }`}
+                >
+                  {refillStatus.canRefill ? (
+                    <>
+                      <Gift className="h-3.5 w-3.5" />
+                      <span className="hidden sm:inline">Bónus</span>
+                    </>
+                  ) : (
+                    <>
+                      <Clock className="h-3 w-3" />
+                      <span className="tabular text-[10px]">
+                        {formatMiniTimer(refillStatus.cooldownRemainingMs)}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </header>
+
+            {/* Mobile Free Spins Sub-Strip */}
+            {activeBonusMode && (
+              <div className="flex items-center justify-between border-b border-[#E5B84B]/30 bg-[#14110b]/92 px-3 py-1 text-[11px] font-bold md:hidden">
+                <span className="truncate text-[#E5B84B]">
+                  {LE_BANDIT_BONUS_MODES[activeBonusMode].title} ({freeSpinsLeft}/{freeSpinsTotalSpins})
+                </span>
+                <span className="tabular text-[#10B981]">{formatCoins(freeSpinsTotalWin)}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Middle Area + Desktop Left Panel (exact reference composition!) */}
+        <div className="relative flex-1">
+          {!isMobileLandscape && !inFreeSpins && (
+            <div className="pointer-events-auto absolute left-3 top-1/2 hidden w-[188px] -translate-y-1/2 flex-col gap-2.5 xl:flex">
+              {/* Bonus Buy 4-Modes Trigger Card */}
+              <div className="rounded-xl border border-[#E5B84B]/35 bg-[#0B0E14]/82 p-3 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#E5B84B]">
+                  Comprar Bónus
+                </div>
+                <div className="mt-0.5 text-xs font-bold text-white">4 Modos Especiais</div>
+                <button
+                  id="lb-open-buy-modal-btn"
+                  type="button"
+                  disabled={isSpinning}
+                  onClick={() => {
+                    audioManager.play('click');
+                    setShowBuyModal(true);
+                  }}
+                  className="btn-vip-gold mt-2.5 w-full rounded-lg py-2 text-xs font-extrabold uppercase tracking-wider disabled:opacity-40"
+                >
+                  Abrir Bónus
+                </button>
+              </div>
+
+              {/* BonusHunt 3x Per-Spin Toggle Card */}
+              <button
+                id="lb-bonushunt-toggle"
+                type="button"
+                disabled={isSpinning}
+                onClick={() => {
+                  audioManager.play('click');
+                  setBonusHunt((prev) => !prev);
+                }}
+                className={`rounded-xl border p-3 text-left backdrop-blur-md transition disabled:opacity-40 ${
+                  bonusHunt
+                    ? 'border-[#E5B84B]/65 bg-[#1B160D]/90 shadow-[0_0_24px_rgba(229,184,75,0.2)]'
+                    : 'border-white/[0.1] bg-[#0B0E14]/78 hover:border-[#E5B84B]/35'
+                }`}
+              >
+                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#94A3B8]">
+                  <span>BonusHunt 3×</span>
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      bonusHunt ? 'bg-[#10B981]' : 'bg-white/20'
+                    }`}
+                  />
+                </div>
+                <div className="mt-0.5 text-xs font-bold text-white">5× Chance Bónus</div>
+                <div className="mt-1.5 flex items-center justify-between text-[10px]">
+                  <span className={bonusHunt ? 'font-bold text-[#10B981]' : 'text-[#8B95A5]'}>
+                    {bonusHunt ? 'ATIVO' : 'DESATIVADO'}
+                  </span>
+                  <span className="tabular font-semibold text-[#E5B84B]">
+                    {formatCoins(costBonusHunt)}
+                  </span>
+                </div>
+              </button>
+
+              {/* Golden Squares Info Card */}
+              <div className="rounded-xl border border-[#E5B84B]/22 bg-[#0B0E14]/75 p-3 backdrop-blur-md">
+                <div className="text-[10px] font-bold uppercase tracking-wider text-[#E5B84B]">
+                  Quadrados de Ouro
+                </div>
+                <p className="mt-1 text-[11px] leading-snug text-[#CBD5E1]">
+                  Símbolos vencedores ativam Moedas de Bronze, Prata e Ouro através do Arco-Íris!
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Toast feedback */}
+          {toastError && (
+            <div className="pointer-events-none absolute left-1/2 top-3 z-40 -translate-x-1/2 rounded-xl border border-[#E5B84B]/45 bg-[#0B0E14]/92 px-4 py-2 text-xs font-semibold text-[#FFE484] shadow-xl backdrop-blur-md">
+              {toastError}
+            </div>
+          )}
+
+          {/* Mission Complete Toast */}
+          {missionToast && (
+            <div className="pointer-events-auto absolute right-3 top-3 z-40 flex items-center gap-2 rounded-xl border border-[#10B981]/45 bg-[#0B1224]/92 px-3 py-2 text-xs shadow-xl backdrop-blur-md">
+              <CheckCircle2 className="h-4 w-4 text-[#10B981]" />
+              <span className="font-semibold text-white">{missionToast.title}</span>
+              <button
+                type="button"
+                onClick={dismissMissionToast}
+                className="text-[#8B95A5] hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom Control Dock (Desktop & Mobile Portrait) */}
+        {!isMobileLandscape && (
+          <div
+            ref={bottomChromeRef}
+            className="pointer-events-auto z-30 shrink-0 border-t border-white/[0.08] bg-[#060913]/88 px-3 py-2 backdrop-blur-xl sm:px-6 sm:py-2.5"
+          >
+            {/* Mobile / Tablet Compact Bonus Buy + BonusHunt Row (< xl, hidden during Free Spins) */}
+            {!inFreeSpins && (
+              <div className="mx-auto mb-2 grid max-w-5xl grid-cols-2 gap-2 xl:hidden">
+                <button
+                  type="button"
+                  disabled={isSpinning}
+                  onClick={() => {
+                    audioManager.play('click');
+                    setShowBuyModal(true);
+                  }}
+                  className="flex items-center justify-between rounded-xl border border-[#E5B84B]/40 bg-[#14110b]/90 px-3 py-1.5 text-left text-xs disabled:opacity-40"
+                >
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-[#E5B84B]">
+                      Comprar Bónus
+                    </div>
+                    <div className="text-[10px] text-[#94A3B8]">4 Modos</div>
+                  </div>
+                  <span className="tabular font-extrabold text-[#FFE484]">
+                    {formatWholeCoins(costLuck)}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSpinning}
+                  onClick={() => {
+                    audioManager.play('click');
+                    setBonusHunt((p) => !p);
+                  }}
+                  className={`flex items-center justify-between rounded-xl border px-3 py-1.5 text-left text-xs disabled:opacity-40 ${
+                    bonusHunt
+                      ? 'border-[#10B981]/60 bg-[#10B981]/14'
+                      : 'border-white/[0.1] bg-[#0B1224]/85'
+                  }`}
+                >
+                  <div>
+                    <div className="text-[10px] font-bold uppercase text-white">BonusHunt 3×</div>
+                    <div className="text-[10px] text-[#94A3B8]">5× Chance FS</div>
+                  </div>
+                  <span
+                    className={`text-[10px] font-extrabold ${
+                      bonusHunt ? 'text-[#10B981]' : 'text-[#8B95A5]'
+                    }`}
+                  >
+                    {bonusHunt ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+              </div>
+            )}
+
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
+              {/* Balance + Bet */}
+              <div className="flex items-center gap-3 sm:gap-5">
+                <div>
+                  <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    Saldo
+                  </div>
+                  <div
+                    id="lb-balance-value"
+                    className="tabular text-sm font-extrabold text-white sm:text-base"
+                  >
+                    {formatCoins(balance)}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <span>Aposta {bonusHunt ? '(3×)' : ''}</span>
+                    {nextBetUnlock && safeBetIndex === maxAllowedBetIndex && (
+                      <span className="inline-flex items-center gap-0.5 text-[#E5B84B]">
+                        <Lock className="h-2.5 w-2.5" /> Nv.{nextBetUnlock.unlockLevel}
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isSpinning || inFreeSpins || safeBetIndex <= 0}
+                      onClick={() => {
+                        audioManager.play('click');
+                        setBetIndex((i) => Math.max(0, i - 1));
+                      }}
+                      className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-lg disabled:opacity-35"
+                      aria-label="Diminuir aposta"
+                    >
+                      <Minus className="h-3.5 w-3.5" />
+                    </button>
+                    <span className="tabular min-w-[66px] text-center text-sm font-extrabold text-white">
+                      {formatCoins(effectiveStake)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
+                      onClick={() => {
+                        audioManager.play('click');
+                        setBetIndex((i) => Math.min(maxAllowedBetIndex, i + 1));
+                      }}
+                      className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-lg disabled:opacity-35"
+                      aria-label="Aumentar aposta"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Center Win Display */}
+              <div className="text-center">
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                  {inFreeSpins ? 'Ganho Bónus' : 'Ganho'}
+                </div>
+                <div
+                  id="lb-win-value"
+                  className={`tabular text-base font-black sm:text-lg ${
+                    displayWin > 0 ? 'text-[#E5B84B]' : 'text-white'
+                  }`}
+                >
+                  {formatCoins(displayWin)}
+                </div>
+              </div>
+
+              {/* Right Controls: Turbo, Auto, SPIN */}
+              <div className="relative flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    setTurbo((t) => !t);
+                  }}
+                  className={`flex h-10 items-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+                    turbo
+                      ? 'border-[#00E5FF]/55 bg-[#00E5FF]/15 text-[#00E5FF]'
+                      : 'btn-ghost-dark'
+                  }`}
+                >
+                  <Zap className="h-3.5 w-3.5" />
+                  <span>Turbo</span>
+                </button>
+
+                <div className="relative">
+                  {autoSpinsLeft > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.play('click');
+                        setAutoSpinsLeft(0);
+                      }}
+                      className="flex h-10 items-center gap-1.5 rounded-xl border border-[#F43F5E]/55 bg-[#F43F5E]/15 px-3 text-xs font-bold text-[#FDA4AF]"
+                    >
+                      <Square className="h-3 w-3 fill-current" />
+                      <span className="tabular">{autoSpinsLeft}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={inFreeSpins}
+                      onClick={() => {
+                        audioManager.play('click');
+                        setShowAutoMenu((p) => !p);
+                      }}
+                      className="btn-ghost-dark flex h-10 items-center gap-1 rounded-xl px-3 text-xs font-bold disabled:opacity-40"
+                    >
+                      <Repeat className="h-3.5 w-3.5" />
+                      <span>Auto</span>
+                    </button>
+                  )}
+
+                  {showAutoMenu && (
+                    <div className="glass-panel absolute bottom-12 right-0 w-36 rounded-xl p-1.5 shadow-2xl">
+                      {[10, 25, 50, 100].map((cnt) => (
+                        <button
+                          key={cnt}
+                          type="button"
+                          onClick={() => {
+                            audioManager.play('click');
+                            setShowAutoMenu(false);
+                            setAutoSpinsLeft(cnt);
+                          }}
+                          className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-bold text-white hover:bg-white/[0.08]"
+                        >
+                          <span>{cnt} Rodadas</span>
+                          <Play className="h-3 w-3 text-[#10B981]" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <button
+                  id="lb-spin-btn"
+                  type="button"
+                  disabled={!stageReady || isSpinning || inFreeSpins}
+                  onClick={() => void executeBaseSpin()}
+                  className="btn-primary-emerald flex h-11 min-w-[118px] items-center justify-center gap-2 rounded-xl px-5 text-sm font-black uppercase tracking-wider disabled:opacity-45"
+                >
+                  <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
+                  <span>{inFreeSpins ? `FS ${freeSpinsLeft}` : 'RODAR'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* MOBILE LANDSCAPE: Right Translucent Control Dock */}
+      {isMobileLandscape && (
+        <aside
+          ref={rightDockRef}
+          className="pointer-events-auto fixed bottom-0 right-0 top-0 z-30 flex w-[166px] flex-col justify-between border-l border-[#E5B84B]/18 bg-[#060913]/86 px-2.5 py-2.5 backdrop-blur-xl"
+        >
+          <div className="space-y-1 rounded-xl border border-white/[0.08] bg-[#0B1224]/80 p-2 text-[10px]">
+            <div className="flex justify-between">
+              <span className="text-[#8B95A5]">SALDO</span>
+              <span className="tabular font-bold text-white">{formatCompactCoins(balance)}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-[#8B95A5]">GANHO</span>
+              <span className="tabular font-bold text-[#E5B84B]">{formatCoins(displayWin)}</span>
+            </div>
+          </div>
+
+          {!inFreeSpins ? (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                disabled={isSpinning}
+                onClick={() => setShowBuyModal(true)}
+                className="flex w-full items-center justify-between rounded-lg border border-[#E5B84B]/45 bg-[#1B160D]/90 px-2.5 py-1.5 text-[10px] font-bold text-[#FFE484] disabled:opacity-40"
+              >
+                <span>BÓNUS</span>
+                <span>4 Modos</span>
+              </button>
+              <button
+                type="button"
+                disabled={isSpinning}
+                onClick={() => setBonusHunt((p) => !p)}
+                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-[10px] font-bold disabled:opacity-40 ${
+                  bonusHunt
+                    ? 'border-[#10B981]/60 bg-[#10B981]/15 text-[#10B981]'
+                    : 'border-white/[0.1] bg-[#0B1224]/80 text-[#94A3B8]'
+                }`}
+              >
+                <span>HUNT 3×</span>
+                <span>{bonusHunt ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-lg border border-[#E5B84B]/45 bg-[#1B160D]/90 p-2 text-center text-[10px] font-bold text-[#FFE484]">
+              <div>{LE_BANDIT_BONUS_MODES[activeBonusMode].title}</div>
+              <div className="tabular mt-0.5 text-white">
+                FS {freeSpinsLeft}/{freeSpinsTotalSpins}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={!stageReady || isSpinning || inFreeSpins}
+            onClick={() => void executeBaseSpin()}
+            className="btn-primary-emerald flex h-14 w-full flex-col items-center justify-center rounded-2xl text-xs font-black uppercase tracking-wider disabled:opacity-45"
+          >
+            <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
+            <span className="mt-0.5">{inFreeSpins ? `FS ${freeSpinsLeft}` : 'RODAR'}</span>
+          </button>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#0B1224]/80 px-1.5 py-1">
+              <button
+                type="button"
+                disabled={isSpinning || inFreeSpins || safeBetIndex <= 0}
+                onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
+                className="flex h-6 w-6 items-center justify-center rounded bg-white/[0.06] text-white disabled:opacity-35"
+              >
+                <Minus className="h-3 w-3" />
+              </button>
+              <div className="text-center">
+                <div className="text-[8px] uppercase text-[#8B95A5]">Aposta</div>
+                <div className="tabular text-[11px] font-bold text-white">
+                  {formatCoins(effectiveStake)}
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
+                onClick={() => setBetIndex((i) => Math.min(maxAllowedBetIndex, i + 1))}
+                className="flex h-6 w-6 items-center justify-center rounded bg-white/[0.06] text-white disabled:opacity-35"
+              >
+                <Plus className="h-3 w-3" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-1">
+              <button
+                type="button"
+                onClick={() => setTurbo((t) => !t)}
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg border text-[10px] font-bold ${
+                  turbo
+                    ? 'border-[#00E5FF]/55 bg-[#00E5FF]/15 text-[#00E5FF]'
+                    : 'border-white/[0.1] bg-[#0B1224]/80 text-[#CBD5E1]'
+                }`}
+              >
+                <Zap className="h-3 w-3" />
+                Turbo
+              </button>
+              <button
+                type="button"
+                disabled={inFreeSpins}
+                onClick={() => setAutoSpinsLeft((n) => (n > 0 ? 0 : 25))}
+                className={`flex h-8 items-center justify-center gap-1 rounded-lg border text-[10px] font-bold ${
+                  autoSpinsLeft > 0
+                    ? 'border-[#F43F5E]/55 bg-[#F43F5E]/15 text-[#FDA4AF]'
+                    : 'border-white/[0.1] bg-[#0B1224]/80 text-[#CBD5E1]'
+                }`}
+              >
+                <Repeat className="h-3 w-3" />
+                {autoSpinsLeft > 0 ? autoSpinsLeft : 'Auto'}
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* 4-MODE BONUS BUY MODAL */}
+      {showBuyModal && (
+        <div
+          id="lb-buy-modal"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050C]/82 p-3 backdrop-blur-md sm:p-5"
+          onClick={() => setShowBuyModal(false)}
+        >
+          <div
+            className="glass-panel relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-[#E5B84B]/35"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
+              <div>
+                <h2 className="text-base font-extrabold text-white">
+                  Le Bandit — Comprar Bónus (4 Modos)
+                </h2>
+                <p className="text-[11px] text-[#94A3B8]">
+                  Aposta base: <span className="tabular font-bold text-[#E5B84B]">{formatCoins(baseBet)}</span> •
+                  O super bónus de 5 Scatters só pode ser ganho naturalmente!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowBuyModal(false)}
+                className="rounded-lg p-1 text-[#8B95A5] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
+              {/* 1. BonusHunt FeatureSpins (3x) */}
+              <div className="flex flex-col justify-between rounded-xl border border-white/[0.1] bg-[#0B1224]/85 p-4">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase text-[#00E5FF]">
+                      BonusHunt FeatureSpins
+                    </span>
+                    <span className="rounded bg-[#00E5FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                      3× Aposta
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#CBD5E1]">
+                    Cada rodada tem <strong className="text-white">5× mais probabilidade</strong> de
+                    ativar um jogo de Rodadas Grátis!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    setBonusHunt((p) => !p);
+                    setShowBuyModal(false);
+                  }}
+                  className="btn-ghost-dark mt-4 w-full rounded-xl py-2.5 text-xs font-bold text-white"
+                >
+                  {bonusHunt ? 'Desativar BonusHunt' : `Ativar Toggle (${formatCoins(costBonusHunt)}/spin)`}
+                </button>
+              </div>
+
+              {/* 2. Rainbow FeatureSpins (50x) */}
+              <div className="flex flex-col justify-between rounded-xl border border-[#38bdf8]/35 bg-[#0B1224]/85 p-4">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase text-[#38bdf8]">
+                      Rainbow FeatureSpins
+                    </span>
+                    <span className="rounded bg-[#38bdf8]/15 px-2 py-0.5 text-[10px] font-bold text-[#38bdf8]">
+                      50× Aposta
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#CBD5E1]">
+                    Garante um <strong className="text-white">Arco-Íris + Quadrados de Ouro</strong>{' '}
+                    na rodada para revelar Moedas, Trevos e Potes de Ouro!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={balance < costRainbow}
+                  onClick={() =>
+                    void executeBaseSpin({
+                      rainbowFeature: true,
+                      costOverride: costRainbow,
+                      debitLabel: 'Rainbow FeatureSpins (50×)',
+                    })
+                  }
+                  className="btn-primary-emerald mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                >
+                  Jogar por {formatCoins(costRainbow)}
+                </button>
+              </div>
+
+              {/* 3. Luck of the Bandit (100x) */}
+              <div className="flex flex-col justify-between rounded-xl border border-[#f59e0b]/45 bg-[#16120B]/90 p-4">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase text-[#f59e0b]">
+                      Luck of the Bandit
+                    </span>
+                    <span className="rounded bg-[#f59e0b]/15 px-2 py-0.5 text-[10px] font-bold text-[#f59e0b]">
+                      100× Aposta
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#CBD5E1]">
+                    Garante <strong className="text-white">3 Scatters FS (8 Rodadas Grátis)</strong>.
+                    Os Quadrados de Ouro ficam ativos entre rodadas até cair um Arco-Íris!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={balance < costLuck}
+                  onClick={() =>
+                    void executeBaseSpin({
+                      forcedScatters: 3,
+                      costOverride: costLuck,
+                      debitLabel: 'Compra Bónus: Luck of the Bandit (100×)',
+                    })
+                  }
+                  className="btn-vip-gold mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                >
+                  Comprar por {formatCoins(costLuck)}
+                </button>
+              </div>
+
+              {/* 4. All That Glitters Is Gold (250x) */}
+              <div className="flex flex-col justify-between rounded-xl border border-[#E5B84B]/65 bg-gradient-to-br from-[#1f180b]/95 to-[#120d07]/95 p-4">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold uppercase text-[#FFE484]">
+                      All That Glitters Is Gold
+                    </span>
+                    <span className="rounded bg-[#E5B84B]/20 px-2 py-0.5 text-[10px] font-bold text-[#FFE484]">
+                      250× Aposta
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#CBD5E1]">
+                    Garante <strong className="text-white">4 Scatters FS (12 Rodadas Grátis)</strong>.
+                    Os Quadrados de Ouro ficam <strong className="text-[#FFE484]">PERMANENTES</strong>{' '}
+                    durante todo o bónus, mesmo depois do Arco-Íris!
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={balance < costGlitters}
+                  onClick={() =>
+                    void executeBaseSpin({
+                      forcedScatters: 4,
+                      costOverride: costGlitters,
+                      debitLabel: 'Compra Bónus: All That Glitters Is Gold (250×)',
+                    })
+                  }
+                  className="btn-vip-gold mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                >
+                  Comprar por {formatCoins(costGlitters)}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* FREE SPINS INTRO OVERLAY */}
+      {bonusIntro && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060c]/80 p-4 backdrop-blur-md"
+          onClick={bonusIntro.resolveStart}
+        >
+          <div className="glass-panel max-w-md rounded-3xl border-[#E5B84B]/60 p-7 text-center shadow-[0_0_70px_rgba(229,184,75,0.3)]">
+            <Sparkles className="mx-auto h-9 w-9 text-[#FFE484]" />
+            <div className="mt-2 text-xs font-bold uppercase tracking-widest text-[#E5B84B]">
+              {LE_BANDIT_BONUS_MODES[bonusIntro.mode].scatters} Scatters Polaroid FS
+            </div>
+            <h2 className="mt-1 text-2xl font-black text-white sm:text-3xl">
+              {LE_BANDIT_BONUS_MODES[bonusIntro.mode].title}
+            </h2>
+            <div className="mt-3 inline-block rounded-full border border-[#E5B84B]/50 bg-[#E5B84B]/15 px-4 py-1 text-sm font-black text-[#FFE484]">
+              {bonusIntro.spins} RODADAS GRÁTIS
+            </div>
+            <p className="mt-3 text-xs leading-relaxed text-[#CBD5E1]">
+              {LE_BANDIT_BONUS_MODES[bonusIntro.mode].description}
+            </p>
+            <button
+              type="button"
+              onClick={bonusIntro.resolveStart}
+              className="btn-vip-gold mt-5 inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-xs font-black uppercase tracking-wider"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Começar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* FREE SPINS SUMMARY OVERLAY */}
+      {fsSummary && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060c]/82 p-4 backdrop-blur-md"
+          onClick={fsSummary.resolveClose}
+        >
+          <div className="glass-panel max-w-md rounded-3xl border-[#E5B84B]/60 p-7 text-center shadow-[0_0_70px_rgba(229,184,75,0.32)]">
+            <Trophy className="mx-auto h-9 w-9 text-[#FFE484]" />
+            <div className="mt-2 text-xs font-bold uppercase tracking-widest text-[#E5B84B]">
+              {LE_BANDIT_BONUS_MODES[fsSummary.mode].title}
+            </div>
+            <h2 className="mt-1 text-2xl font-black text-white">GANHO TOTAL DO BÓNUS</h2>
+            <div className="tabular mt-3 text-4xl font-black text-[#FFE484]">
+              {formatCoins(fsSummaryDisplay)}
+            </div>
+            <p className="mt-2 text-xs text-[#94A3B8]">
+              {fsSummary.spinsPlayed} rodadas grátis jogadas
+            </p>
+            <button
+              type="button"
+              onClick={fsSummary.resolveClose}
+              className="btn-primary-emerald mt-5 inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-xs font-black uppercase tracking-wider"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              Continuar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* BIG / MEGA / EPIC / MAX WIN CELEBRATION OVERLAY */}
+      {celebration && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060c]/72 p-4 backdrop-blur-xs"
+          onClick={celebration.resolveWait}
+        >
+          <div className="glass-panel relative w-full max-w-md rounded-3xl border-[#E5B84B]/65 p-7 text-center shadow-[0_0_80px_rgba(229,184,75,0.4)]">
+            <Sparkles className="mx-auto h-9 w-9 text-[#FFE484]" />
+            <div className="mt-2 text-3xl font-black tracking-tight text-[#FFE484] sm:text-4xl">
+              {celebrationTitle}
+            </div>
+            <div className="tabular mt-3 text-4xl font-black text-white sm:text-5xl">
+              {formatCoins(celebrationDisplay)}
+            </div>
+            <div className="tabular mt-2 inline-block rounded-full border border-[#E5B84B]/45 bg-[#E5B84B]/15 px-3 py-1 text-xs font-bold text-[#FFE484]">
+              {celebration.multiplier.toFixed(1)}× Aposta
+            </div>
+            <p className="mt-4 text-[11px] text-[#94A3B8]">Clica para avançar</p>
+          </div>
+        </div>
+      )}
+
+      {/* PAYTABLE & RULES MODAL */}
+      {showInfoModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050C]/82 p-3 backdrop-blur-md sm:p-5"
+          onClick={() => setShowInfoModal(false)}
+        >
+          <div
+            className="glass-panel flex max-h-[88dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
+              <div className="flex items-center gap-2">
+                <Info className="h-4 w-4 text-[#E5B84B]" />
+                <h2 className="text-base font-bold text-white">
+                  Le Bandit — Regras, Quadrados de Ouro & Pagamentos
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowInfoModal(false)}
+                className="rounded-lg p-1 text-[#8B95A5] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-5 overflow-y-auto p-5 text-xs text-[#CBD5E1]">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
+                  <div className="font-bold text-[#FFE484]">6×5 Cluster Pays + Super Cascade</div>
+                  <p className="mt-1 text-[11px] text-[#94A3B8]">
+                    Ganha com 5+ símbolos iguais ligados na horizontal/vertical. Todos os símbolos
+                    desse tipo na grelha desaparecem e deixam Quadrados de Ouro atrás do cluster!
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
+                  <div className="font-bold text-[#FFE484]">Arco-Íris, Trevos & Potes de Ouro</div>
+                  <p className="mt-1 text-[11px] text-[#94A3B8]">
+                    O Arco-Íris revela Moedas (Bronze 0.2×–4×, Prata 5×–20×, Ouro 25×–500×), Trevos
+                    (2×–10× nas 8 adjacentes) e Potes de Ouro que absorvem tudo e reativam os
+                    restantes Quadrados!
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
+                  <div className="font-bold text-[#FFE484]">3 Modos de Free Spins • Max 10.000×</div>
+                  <p className="mt-1 text-[11px] text-[#94A3B8]">
+                    3 FS = Luck of the Bandit (8 FS) · 4 FS = All That Glitters Is Gold (12 FS,
+                    Ouro permanente) · 5 FS = Treasure at the End of the Rainbow (12 FS, Arco-Íris
+                    garantido, sem Bronze). RTP: {game.rtp.toFixed(2)}%.
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#E5B84B]">
+                  Símbolos Especiais & Revelações
+                </h3>
+                <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                  {(
+                    [
+                      ['WANTED WILD', LE_BANDIT_SPRITE_URLS.wild],
+                      ['Polaroid FS', LE_BANDIT_SPRITE_URLS.scatter],
+                      ['Arco-Íris', LE_BANDIT_SPRITE_URLS.rainbow],
+                      ['Bronze 0.2-4×', LE_BANDIT_REVEAL_URLS.coin_bronze],
+                      ['Prata 5-20×', LE_BANDIT_REVEAL_URLS.coin_silver],
+                      ['Ouro 25-500×', LE_BANDIT_REVEAL_URLS.coin_gold],
+                      ['Trevo 2-10×', LE_BANDIT_REVEAL_URLS.clover],
+                      ['Pote de Ouro', LE_BANDIT_REVEAL_URLS.pot],
+                    ] as const
+                  ).map(([lbl, src]) => (
+                    <div
+                      key={lbl}
+                      className="rounded-xl border border-white/[0.08] bg-[#060913]/80 p-2 text-center"
+                    >
+                      <img src={src} alt={lbl} className="mx-auto h-10 w-10 object-contain" />
+                      <div className="mt-1 text-[10px] font-bold text-white">{lbl}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#E5B84B]">
+                  Tabela de Pagamentos Cluster Pays (Aposta {formatCoins(baseBet)})
+                </h3>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                  {PAYTABLE_ORDER.map((id) => {
+                    const def = LE_BANDIT_SYMBOLS[id];
+                    return (
+                      <div
+                        key={id}
+                        className="rounded-xl border border-white/[0.08] bg-[#060913]/80 p-2.5 text-center"
+                      >
+                        <img
+                          src={LE_BANDIT_SPRITE_URLS[id]}
+                          alt={def.name}
+                          className="mx-auto h-11 w-11 object-contain"
+                        />
+                        <div className="mt-1 text-[11px] font-bold text-white">{def.shortLabel}</div>
+                        <div className="tabular mt-1 space-y-0.5 text-[10px] text-[#94A3B8]">
+                          <div>5+: {formatCoins(def.payouts[5] * baseBet)}</div>
+                          <div>9–10: {formatCoins(def.payouts[9] * baseBet)}</div>
+                          <div className="font-bold text-[#FFE484]">
+                            13+: {formatCoins(def.payouts[13] * baseBet)}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MISSIONS & TOUR SLIDE-OVER DRAWER */}
+      {showMissionsDrawer && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-[#03050C]/75 backdrop-blur-sm"
+          onClick={() => setShowMissionsDrawer(false)}
+        >
+          <div
+            className="glass-panel flex h-full w-full max-w-sm flex-col overflow-hidden rounded-l-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
+              <div className="flex items-center gap-2">
+                <Target className="h-4 w-4 text-[#10B981]" />
+                <h2 className="text-sm font-bold text-white">Missões & Slot Tour</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMissionsDrawer(false)}
+                className="rounded-lg p-1 text-[#8B95A5] hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+              <div className="rounded-xl border border-[#00E5FF]/25 bg-[#0B1224]/80 p-3">
+                <div className="flex justify-between text-[11px]">
+                  <span className="font-semibold text-[#00E5FF]">Slot Tour Pontos</span>
+                  <span className="tabular font-bold text-white">
+                    {tourPoints} / {SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired}
+                  </span>
+                </div>
+              </div>
+
+              {missions.map((m) => {
+                const done = m.progress >= m.target;
+                const pct = Math.min(100, Math.round((m.progress / m.target) * 100));
+                return (
+                  <div
+                    key={m.uid}
+                    className="rounded-xl border border-white/[0.08] bg-[#0B1224]/80 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold text-white">{m.title}</div>
+                        <div className="mt-0.5 text-[11px] text-[#94A3B8]">{m.description}</div>
+                      </div>
+                      <span className="tabular shrink-0 text-[11px] font-bold text-[#E5B84B]">
+                        {Math.min(m.progress, m.target)}/{m.target}
+                      </span>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
+                      <div
+                        className="h-full rounded-full bg-[#10B981]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    {done && !m.claimed && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioManager.play('click');
+                          claimMission(m.uid);
+                        }}
+                        className="btn-primary-emerald mt-2 w-full rounded-lg py-1.5 text-[11px] font-bold"
+                      >
+                        Resgatar +{formatWholeCoins(m.rewardCoins)}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              {completedMissionsCount === missions.length && !dailyChestClaimed && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.play('click');
+                    claimDailyChest();
+                  }}
+                  className="btn-vip-gold w-full rounded-xl py-2.5 text-xs font-extrabold"
+                >
+                  Abrir Cofre Diário!
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -45,7 +45,9 @@ export type BgmTrackId =
   | 'sugar-rush'
   | 'sugar-rush-fs'
   | 'five-lions'
-  | 'five-lions-fs';
+  | 'five-lions-fs'
+  | 'le-bandit'
+  | 'le-bandit-fs';
 
 export interface AudioSettings {
   muted: boolean;
@@ -112,6 +114,8 @@ const BGM_TRACK_CONFIG: Record<BgmTrackId, { baseName: string; gainScale: number
   'sugar-rush-fs': { baseName: 'bgm_sugar_rush_fs', gainScale: 1.15 },
   'five-lions': { baseName: 'bgm_five_lions', gainScale: 1.05 },
   'five-lions-fs': { baseName: 'bgm_five_lions_fs', gainScale: 1.15 },
+  'le-bandit': { baseName: 'bgm_le_bandit', gainScale: 1.05 },
+  'le-bandit-fs': { baseName: 'bgm_le_bandit_fs', gainScale: 1.15 },
 };
 
 const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [

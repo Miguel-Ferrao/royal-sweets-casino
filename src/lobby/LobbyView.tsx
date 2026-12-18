@@ -106,11 +106,13 @@ export function LobbyView({
   const handleLaunch = (game: SlotGameMeta) => {
     if (game.status !== 'playable') return;
     const track =
-      game.id === '5-lions-megaways'
-        ? 'five-lions'
-        : game.id === 'sugar-rush-1000'
-          ? 'sugar-rush'
-          : 'sweet-bonanza';
+      game.id === 'le-bandit'
+        ? 'le-bandit'
+        : game.id === '5-lions-megaways'
+          ? 'five-lions'
+          : game.id === 'sugar-rush-1000'
+            ? 'sugar-rush'
+            : 'sweet-bonanza';
     audioManager.enterSlotAudio(track);
     audioManager.play('click');
     onSelectGame(game);

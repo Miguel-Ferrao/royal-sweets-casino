@@ -1,5 +1,6 @@
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
+import leBanditThumb from '../../lobby/assets/le-bandit.webp';
 import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
 import sweetBonanzaThumb from '../../lobby/assets/sweet-bonanza-2500.webp';
 
@@ -136,6 +137,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['200.704 Ways', 'Wild 40×', '7 Opções FS'],
     accentColor: '#E5B84B',
     gridLabel: '200.704 Megaways',
+  },
+  {
+    id: 'le-bandit',
+    title: 'Le Bandit',
+    subtitle: '6×5 Cluster Pays • Super Cascade • Quadrados de Ouro até 10.000×',
+    provider: 'Royal Sweets Studio',
+    thumbnail: leBanditThumb,
+    rtp: 96.27,
+    maxWinMultiplier: 10000,
+    volatility: 'high',
+    minBet: 2,
+    maxBet: 500_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['6×5 Cluster', 'Quadrados Ouro', '3 Modos FS'],
+    accentColor: '#f59e0b',
+    gridLabel: '6×5 Super Cascade',
   },
   {
     id: 'candy-bomb-blitz',

@@ -240,16 +240,24 @@ export class LeBanditEngine {
       Array.from({ length: LE_BANDIT_ROWS }, () => this.pickRegularOrWild(inFs))
     );
 
-    // Rainbow FeatureSpins: guarantee a vibrant winning cluster + Rainbow so the 50x feature always activates!
+    const usedCells = new Set<string>();
+
+    // Rainbow FeatureSpins: guarantee a vibrant 5-symbol winning cluster + protected cells so Rainbow NEVER breaks it!
     if (opts.rainbowFeature) {
       const sym = REGULAR_SYMBOL_IDS[Math.floor(this.rng() * REGULAR_SYMBOL_IDS.length)];
       const startCol = Math.floor(this.rng() * 4);
       const startRow = Math.floor(this.rng() * 3);
-      grid[startCol][startRow] = sym;
-      grid[startCol + 1][startRow] = sym;
-      grid[startCol + 2][startRow] = sym;
-      grid[startCol + 1][startRow + 1] = sym;
-      grid[startCol + 2][startRow + 1] = sym;
+      const clusterCoords: CellPos[] = [
+        { col: startCol, row: startRow },
+        { col: startCol + 1, row: startRow },
+        { col: startCol + 2, row: startRow },
+        { col: startCol + 1, row: startRow + 1 },
+        { col: startCol + 2, row: startRow + 1 },
+      ];
+      for (const pos of clusterCoords) {
+        grid[pos.col][pos.row] = sym;
+        usedCells.add(cellKey(pos.col, pos.row));
+      }
     }
 
     // Place exact Scatters (at most 1 per column)
@@ -261,7 +269,6 @@ export class LeBanditEngine {
       availableCols[i] = availableCols[j];
       availableCols[j] = tmp;
     }
-    const usedCells = new Set<string>();
     for (let i = 0; i < Math.min(scatterCount, LE_BANDIT_COLS); i++) {
       const c = availableCols[i];
       const r = Math.floor(this.rng() * LE_BANDIT_ROWS);
@@ -269,7 +276,7 @@ export class LeBanditEngine {
       usedCells.add(cellKey(c, r));
     }
 
-    // Place at most 1 Rainbow on an unoccupied cell
+    // Place at most 1 Rainbow on an unoccupied cell (outside guaranteed cluster & scatters)
     if (this.shouldSpawnRainbow(opts)) {
       const candidates: CellPos[] = [];
       for (let c = 0; c < LE_BANDIT_COLS; c++) {
@@ -282,6 +289,7 @@ export class LeBanditEngine {
       if (candidates.length > 0) {
         const pick = candidates[Math.floor(this.rng() * candidates.length)];
         grid[pick.col][pick.row] = 'rainbow';
+        usedCells.add(cellKey(pick.col, pick.row));
       }
     }
 
@@ -638,6 +646,19 @@ export class LeBanditEngine {
         if (goldenMatrix[c][r]) {
           hasGoldenSquare = true;
         }
+      }
+    }
+
+    // Defensive invariant for Rainbow FeatureSpins (50×): guarantee at least 1 visible Rainbow
+    // on the final grid and at least 1 active Golden Square so the reveal feature NEVER fails silently.
+    if (opts.rainbowFeature) {
+      if (!rainbowPos) {
+        grid[0][0] = 'rainbow';
+        rainbowPos = { col: 0, row: 0 };
+      }
+      if (!hasGoldenSquare) {
+        goldenMatrix[0][0] = true;
+        hasGoldenSquare = true;
       }
     }
 

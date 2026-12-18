@@ -435,6 +435,7 @@ export class GridRenderer {
 
     let scattersSeen = 0;
     let anticipationActive = false;
+    const allColLandedPromises: Promise<void>[] = [];
 
     for (let c = 0; c < LE_BANDIT_COLS; c++) {
       const colHasScatter = result.initialGrid[c].includes('scatter');
@@ -492,18 +493,30 @@ export class GridRenderer {
         }
       };
 
+      const colDone = Promise.all(colPromises).then(onColLanded);
+      allColLandedPromises.push(colDone);
+
       if (isAnticipated) {
-        await Promise.all(colPromises);
-        onColLanded();
+        await colDone;
       } else {
-        void Promise.all(colPromises).then(onColLanded);
         await this.wait(turbo ? 30 : 94);
       }
 
       if (colHasScatter) scattersSeen += 1;
     }
 
-    await this.wait(turbo ? 110 : 300);
+    // Wait for ALL 6 columns (including columns 5 & 6 and any Rainbow landing there!) before cascades/feature
+    await Promise.all(allColLandedPromises);
+    for (let c = 0; c < LE_BANDIT_COLS; c++) {
+      for (let r = 0; r < LE_BANDIT_ROWS; r++) {
+        const t = this.tiles[c]?.[r];
+        if (!t) continue;
+        const pos = this.getCellCenter(c, r);
+        t.wrap.position.set(pos.x, pos.y);
+        t.wrap.alpha = 1;
+      }
+    }
+    await this.wait(turbo ? 70 : 180);
     if (anticipationActive) {
       this.effects.setAnticipationColumn(false);
       callbacks?.onAnticipationChange?.(false);
@@ -680,6 +693,7 @@ export class GridRenderer {
 
     // Pulse Rainbow dramatically with a ~420ms dramatic hold before firing beams!
     if (rbTile) {
+      rbTile.wrap.alpha = 1;
       rbTile.winOutline.visible = true;
       this.trackTween(
         gsap.fromTo(
@@ -696,8 +710,9 @@ export class GridRenderer {
     }
     await this.wait(turbo ? 140 : 420);
 
-    // Dim regular symbols sitting on Golden Squares so revealed coins/clovers/pots pop with 100% clarity
+    // Dim regular symbols sitting on Golden Squares (keep Rainbow bright while firing its beams!)
     for (const gc of feature.goldenCells) {
+      if (gc.col === feature.rainbowPos.col && gc.row === feature.rainbowPos.row) continue;
       const t = this.tiles[gc.col]?.[gc.row];
       if (t) {
         this.trackTween(gsap.to(t.wrap, { alpha: 0.12, duration: turbo ? 0.1 : 0.28 }));
@@ -718,6 +733,16 @@ export class GridRenderer {
     }
     await Promise.all(beamBatch);
     await this.wait(turbo ? 90 : 240);
+
+    // If Rainbow itself sat atop a Golden Square after gravity, dim it cleanly right before coins reveal
+    if (
+      rbTile &&
+      feature.goldenCells.some(
+        (gc) => gc.col === feature.rainbowPos.col && gc.row === feature.rainbowPos.row
+      )
+    ) {
+      this.trackTween(gsap.to(rbTile.wrap, { alpha: 0.12, duration: turbo ? 0.08 : 0.18 }));
+    }
 
     // Execute every Golden Square cycle in exact Hacksaw Gaming order!
     for (const cycle of feature.cycles) {
@@ -943,7 +968,10 @@ export class GridRenderer {
     for (let c = 0; c < LE_BANDIT_COLS; c++) {
       for (let r = 0; r < LE_BANDIT_ROWS; r++) {
         const t = this.tiles[c]?.[r];
-        if (t) t.wrap.alpha = 1;
+        if (t) {
+          t.wrap.alpha = 1;
+          t.winOutline.visible = false;
+        }
       }
     }
   }

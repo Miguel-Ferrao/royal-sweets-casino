@@ -51,7 +51,9 @@ export type BgmTrackId =
   | 'zeus-olympus'
   | 'zeus-olympus-fs'
   | 'zeus-hades'
-  | 'zeus-hades-fs';
+  | 'zeus-hades-fs'
+  | 'merlin'
+  | 'merlin-fs';
 
 export interface AudioSettings {
   muted: boolean;
@@ -124,6 +126,8 @@ const BGM_TRACK_CONFIG: Record<BgmTrackId, { baseName: string; gainScale: number
   'zeus-olympus-fs': { baseName: 'bgm_zeus_olympus_fs', gainScale: 1.15 },
   'zeus-hades': { baseName: 'bgm_zeus_hades', gainScale: 1.05 },
   'zeus-hades-fs': { baseName: 'bgm_zeus_hades_fs', gainScale: 1.15 },
+  merlin: { baseName: 'bgm_merlin', gainScale: 1.05 },
+  'merlin-fs': { baseName: 'bgm_merlin_fs', gainScale: 1.15 },
 };
 
 const LONG_SFX_TO_STOP_ON_EXIT: SfxKey[] = [

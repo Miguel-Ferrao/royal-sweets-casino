@@ -1,6 +1,7 @@
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
 import leBanditThumb from '../../lobby/assets/le-bandit.webp';
+import powerOfMerlinThumb from '../../lobby/assets/power-of-merlin-megaways.webp';
 import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
 import sweetBonanzaThumb from '../../lobby/assets/sweet-bonanza-2500.webp';
 import zeusVsHadesThumb from '../../lobby/assets/zeus-vs-hades.webp';
@@ -92,7 +93,7 @@ export const GLOBAL_BET_STEPS: number[] = [
 
 /**
  * Shared modular slot catalog.
- * Live WebGL slots: Sweet Bonanza 2500, Sugar Rush 1000, 5 Lions Megaways, Le Bandit & Zeus vs Hades.
+ * Live WebGL slots: Sweet Bonanza 2500, Sugar Rush 1000, 5 Lions Megaways, Le Bandit, Zeus vs Hades & Power of Merlin Megaways.
  */
 export const CASINO_GAMES: SlotGameMeta[] = [
   {
@@ -179,6 +180,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['Olympus & Hades', 'Wilds 100×', 'Sticky FS'],
     accentColor: '#38bdf8',
     gridLabel: '5×5 • 15 Linhas',
+  },
+  {
+    id: 'power-of-merlin-megaways',
+    title: 'Power of Merlin Megaways',
+    subtitle: 'Até 117.649 Megaways • Raio Wild • Roda de Gamble • 40.000×',
+    provider: 'Royal Sweets Studio',
+    thumbnail: powerOfMerlinThumb,
+    rtp: 96.56,
+    maxWinMultiplier: 40000,
+    volatility: 'extreme',
+    minBet: 2,
+    maxBet: 10_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['117.649 Ways', 'Raio Wild', 'Gamble FS'],
+    accentColor: '#6366f1',
+    gridLabel: '117.649 Megaways',
   },
   {
     id: 'candy-bomb-blitz',

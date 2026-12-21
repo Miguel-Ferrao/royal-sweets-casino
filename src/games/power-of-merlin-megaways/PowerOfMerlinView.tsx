@@ -19,7 +19,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
-import { casinoEvents } from '../../core/progression/casinoEvents';
+import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel } from '../../core/progression/vipConfig';
 import {
@@ -28,7 +28,6 @@ import {
   type SlotGameMeta,
   type WinTier,
 } from '../../core/types/game';
-import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import { MERLIN_SPRITE_URLS } from './assets';
 import { GambleWheelModal } from './GambleWheelModal';
@@ -78,7 +77,7 @@ export function PowerOfMerlinView({
   onOpenHistory,
   onBusyChange,
 }: PowerOfMerlinViewProps) {
-  const balance = useWalletStore((s) => s.balance);
+  const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
   const playerLevel = useProgressionStore((s) => s.level);
@@ -155,7 +154,7 @@ export function PowerOfMerlinView({
     }
   }, [availableBetSteps.length, betIndex]);
 
-  const baseBet = availableBetSteps[Math.min(betIndex, availableBetSteps.length - 1)] ?? 20;
+  const baseBet = round.fixedBet ?? availableBetSteps[Math.min(betIndex, availableBetSteps.length - 1)] ?? 20;
   const buyBonusCost = Math.round(baseBet * MERLIN_BONUS_BUY_MULT * 100) / 100;
 
   const showTempToast = useCallback((msg: string) => {
@@ -308,7 +307,9 @@ export function PowerOfMerlinView({
       stageRef.current.setFreeSpinMode(true, 1);
       audioManager.switchBgmTrack('merlin-fs');
 
+      ({ remaining, totalSpinsPlayed, progressiveMult, accumulatedWin } = round.restore({ remaining, totalSpinsPlayed, progressiveMult, accumulatedWin }));
       while (remaining > 0 && mountedRef.current && stageRef.current) {
+        const before = { remaining, totalSpinsPlayed, progressiveMult, accumulatedWin };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
         setStatusBanner(
@@ -316,12 +317,12 @@ export function PowerOfMerlinView({
         );
 
         audioManager.play('spin_start');
-        const timeline: MerlinSpinTimeline = resolveMerlinSpin({
+        const timeline: MerlinSpinTimeline = round.free(before, () => resolveMerlinSpin({
           baseBet: sessionBet,
           mode: 'free_spin',
           currentMultiplier: progressiveMult,
           alreadyWonInSession: accumulatedWin,
-        });
+        }));
 
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onMegawaysReveal: (ways) => setCurrentMegaways(ways),
@@ -352,7 +353,7 @@ export function PowerOfMerlinView({
         setFsMultiplier(progressiveMult);
 
         if (timeline.cascades.length >= 3) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             count: timeline.cascades.length,
             gameId: game.id,
           });
@@ -363,7 +364,7 @@ export function PowerOfMerlinView({
           setFsTotalWin(accumulatedWin);
           setDisplayWin(accumulatedWin);
 
-          walletService.creditWin({
+          round.creditWin({
             amount: timeline.totalWin,
             betAmount: sessionBet,
             gameId: game.id,
@@ -371,7 +372,7 @@ export function PowerOfMerlinView({
             label: `Rodada Grátis (Mult. ×${timeline.endingMultiplier})`,
           });
 
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             win: timeline.totalWin,
             multiplier: sessionBet > 0 ? timeline.totalWin / sessionBet : 0,
             bet: sessionBet,
@@ -409,7 +410,7 @@ export function PowerOfMerlinView({
       if (!mountedRef.current) return;
 
       if (accumulatedWin > 0) {
-        casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+        round.emit('BONUS_SESSION_COMPLETED', {
           gameId: game.id,
           bet: sessionBet,
           totalWin: accumulatedWin,
@@ -434,7 +435,7 @@ export function PowerOfMerlinView({
         'Até 117.649 Megaways • Raio no Rolo Superior transforma símbolos em Wild'
       );
     },
-    [game.id, game.title, openFsSummary, showCelebrationOverlay, showTempToast]
+    [round, game.id, game.title, openFsSummary, showCelebrationOverlay, showTempToast]
   );
 
   /**
@@ -443,6 +444,7 @@ export function PowerOfMerlinView({
   const executeSpin = useCallback(
     async (buyBonus = false, useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      if (tournament && (buyBonus || useVoucher)) return;
 
       audioManager.unlockAndStartMusic('merlin');
 
@@ -454,7 +456,7 @@ export function PowerOfMerlinView({
           return;
         }
       } else {
-        const debit = walletService.debitBet({
+        const debit = round.debitBet({
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -472,7 +474,7 @@ export function PowerOfMerlinView({
         }
       }
 
-      casinoEvents.emit('SPIN_PLACED', {
+      round.emit('SPIN_PLACED', {
         bet: useVoucher ? 0 : cost,
         gameId: game.id,
         isFreeSpin: false,
@@ -493,11 +495,11 @@ export function PowerOfMerlinView({
 
       audioManager.play('spin_start');
 
-      const timeline = resolveMerlinSpin({
+      const timeline = round.base(() => resolveMerlinSpin({
         baseBet,
         mode: 'base',
         forceBonusBuyScatters: buyBonus,
-      });
+      }));
 
       try {
         await stageRef.current.playTimeline(timeline, turboRef.current, {
@@ -526,7 +528,7 @@ export function PowerOfMerlinView({
         if (!mountedRef.current) return;
 
         if (timeline.cascades.length >= 3) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             count: timeline.cascades.length,
             gameId: game.id,
           });
@@ -536,7 +538,7 @@ export function PowerOfMerlinView({
           setDisplayWin(timeline.totalWin);
           stageRef.current?.setMachineWin(timeline.totalWin, 'GANHO');
 
-          walletService.creditWin({
+          round.creditWin({
             amount: timeline.totalWin,
             betAmount: baseBet,
             gameId: game.id,
@@ -549,7 +551,7 @@ export function PowerOfMerlinView({
                   : 'Prémio Megaways',
           });
 
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             win: timeline.totalWin,
             multiplier: baseBet > 0 ? timeline.totalWin / baseBet : 0,
             bet: baseBet,
@@ -576,9 +578,8 @@ export function PowerOfMerlinView({
           let finalSpins = timeline.scatterSummary.awardedSpins;
 
           if (finalSpins < 30) {
-            finalSpins = await openGambleWheel(
-              timeline.scatterSummary.awardedSpins,
-              timeline.scatterSummary.count
+            finalSpins = await round.wheel(finalSpins, start =>
+              openGambleWheel(start, timeline.scatterSummary.count)
             );
           } else {
             showTempToast('9 SCATTERS! 30 Rodadas Grátis Máximas!');
@@ -587,7 +588,7 @@ export function PowerOfMerlinView({
           if (!mountedRef.current) return;
 
           if (finalSpins > 0) {
-            casinoEvents.emit('BONUS_TRIGGERED', {
+            round.emit('BONUS_TRIGGERED', {
               gameId: game.id,
               isSuper: finalSpins >= 22,
               awardedSpins: finalSpins,
@@ -597,6 +598,7 @@ export function PowerOfMerlinView({
             setStatusBanner('A Roda parou na zona vermelha. Tenta novamente!');
           }
         }
+        if (mountedRef.current) round.finish(baseBet);
       } finally {
         if (mountedRef.current) {
           spinningRef.current = false;
@@ -605,6 +607,8 @@ export function PowerOfMerlinView({
       }
     },
     [
+      round,
+      tournament,
       baseBet,
       buyBonusCost,
       game.id,
@@ -617,6 +621,8 @@ export function PowerOfMerlinView({
       stageReady,
     ]
   );
+
+  useResumeRound(stageReady, round, executeSpin);
 
   // Autoplay driver
   useEffect(() => {
@@ -790,7 +796,7 @@ export function PowerOfMerlinView({
                 <button
                   id="merlin-buy-bonus-btn"
                   type="button"
-                  disabled={controlsDisabled}
+                  disabled={tournament || controlsDisabled}
                   onClick={() => {
                     audioManager.play('click');
                     setShowBuyConfirm(true);
@@ -893,7 +899,7 @@ export function PowerOfMerlinView({
               {!inFreeSpins && (
                 <button
                   type="button"
-                  disabled={controlsDisabled}
+                  disabled={tournament || controlsDisabled}
                   onClick={() => setShowBuyConfirm(true)}
                   className="w-full rounded-lg border border-[#E5B84B]/55 bg-[#E5B84B]/16 py-1.5 text-[10px] font-extrabold text-[#FFE484] disabled:opacity-40"
                 >
@@ -924,7 +930,7 @@ export function PowerOfMerlinView({
               <div className="flex w-full items-center justify-between rounded-lg border border-white/[0.1] bg-[#0B1224] px-1 py-0.5">
                 <button
                   type="button"
-                  disabled={controlsDisabled || betIndex <= 0}
+                  disabled={tournament || controlsDisabled || betIndex <= 0}
                   onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
                   className="p-1 text-white disabled:opacity-30"
                 >
@@ -935,7 +941,7 @@ export function PowerOfMerlinView({
                 </span>
                 <button
                   type="button"
-                  disabled={controlsDisabled || betIndex >= availableBetSteps.length - 1}
+                  disabled={tournament || controlsDisabled || betIndex >= availableBetSteps.length - 1}
                   onClick={() =>
                     setBetIndex((i) => Math.min(availableBetSteps.length - 1, i + 1))
                   }
@@ -992,7 +998,7 @@ export function PowerOfMerlinView({
                   <button
                     id="merlin-mobile-buy-btn"
                     type="button"
-                    disabled={controlsDisabled}
+                    disabled={tournament || controlsDisabled}
                     onClick={() => {
                       audioManager.play('click');
                       setShowBuyConfirm(true);
@@ -1073,7 +1079,7 @@ export function PowerOfMerlinView({
                 <button
                   id="merlin-bet-minus-btn"
                   type="button"
-                  disabled={controlsDisabled || betIndex <= 0}
+                  disabled={tournament || controlsDisabled || betIndex <= 0}
                   onClick={() => {
                     audioManager.play('click');
                     setBetIndex((i) => Math.max(0, i - 1));
@@ -1097,7 +1103,7 @@ export function PowerOfMerlinView({
                 <button
                   id="merlin-bet-plus-btn"
                   type="button"
-                  disabled={controlsDisabled || betIndex >= availableBetSteps.length - 1}
+                  disabled={tournament || controlsDisabled || betIndex >= availableBetSteps.length - 1}
                   onClick={() => {
                     audioManager.play('click');
                     setBetIndex((i) => Math.min(availableBetSteps.length - 1, i + 1));
@@ -1237,6 +1243,7 @@ export function PowerOfMerlinView({
 
       {/* Mandatory Gamble Wheel Modal (< 30 Free Spins) */}
       <GambleWheelModal
+        onStep={round.wheelStep}
         open={Boolean(gamblePrompt)}
         initialSpins={gamblePrompt?.initialSpins ?? 10}
         scatterCount={gamblePrompt?.scatterCount ?? 4}
@@ -1479,6 +1486,7 @@ export function PowerOfMerlinView({
                       </span>
                       {m.completed && !m.claimed ? (
                         <button
+                          disabled={tournament}
                           type="button"
                           onClick={() => {
                             const r = claimMission(m.uid);
@@ -1498,6 +1506,7 @@ export function PowerOfMerlinView({
 
               {allMissionsClaimed && !dailyChestClaimed && (
                 <button
+                  disabled={tournament}
                   type="button"
                   onClick={() => {
                     const r = claimDailyChest();

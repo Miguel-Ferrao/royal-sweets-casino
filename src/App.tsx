@@ -1,10 +1,9 @@
+import { TournamentId } from './core/challenges/useSlotRound';
+import { Challenges, ChallengeToast, TournamentBar } from './lobby/components/Challenges';
 import { useEffect, useState } from 'react';
 import { cloudSync } from './core/api/cloudSyncService';
 import { audioManager } from './core/audio/audioManager';
-import {
-  initProgressionEventBus,
-  useProgressionStore,
-} from './core/progression/progressionStore';
+import { initProgressionEventBus, useProgressionStore } from './core/progression/progressionStore';
 import { applyCasinoTheme } from './core/progression/vipEconomyConfig';
 import type { SlotGameMeta } from './core/types/game';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
@@ -34,8 +33,18 @@ applyCasinoTheme(useProgressionStore.getState().activeTheme);
 // Sincronização cloud opcional (só ativa se existir sessão guardada)
 cloudSync.init();
 
+const slotViews: Record<string, typeof SweetBonanzaView> = {
+  'sweet-bonanza-2500': SweetBonanzaView,
+  'sugar-rush-1000': SugarRushView,
+  '5-lions-megaways': FiveLionsView,
+  'le-bandit': LeBanditView,
+  'zeus-vs-hades': ZeusVsHadesView,
+  'power-of-merlin-megaways': PowerOfMerlinView,
+};
+
 export function App() {
   const [activeGame, setActiveGame] = useState<SlotGameMeta | null>(null);
+  const Slot = activeGame && slotViews[activeGame.id];
   const [lobbyTab, setLobbyTab] = useState<LobbyTab>('slots');
   const [refillOpen, setRefillOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -46,6 +55,10 @@ export function App() {
   const [shopTab, setShopTab] = useState<VipShopTab>('boosters');
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [recordsTab, setRecordsTab] = useState<RecordsModalTab>('records');
+  const [challenges, setChallenges] = useState(false);
+  const [tournamentId, setTournamentId] = useState<string>();
+  const session = useProgressionStore((s) => s.tournamentState.tournamentSession);
+  const playing = tournamentId && session?.id === tournamentId ? session : null;
   const [slotBusy, setSlotBusy] = useState(false);
 
   const activeTheme = useProgressionStore((s) => s.activeTheme);
@@ -82,63 +95,50 @@ export function App() {
   }, [activeGame]);
 
   const handleExitToLobby = () => {
+    if (tournamentId) {
+      if (slotBusy) return;
+      setChallenges(true);
+      setTournamentId(undefined);
+    }
     audioManager.leaveSlotAudio();
     setSlotBusy(false);
     setActiveGame(null);
   };
 
+  useEffect(() => {
+    if (!tournamentId) return;
+    return useProgressionStore.subscribe((s) => {
+      if (s.tournamentState.tournamentSession?.id === tournamentId) return;
+      setTournamentId(undefined);
+      setSlotBusy(false);
+      setActiveGame(null);
+      setChallenges(true);
+    });
+  }, [tournamentId]);
+
   return (
     <>
-      {activeGame && activeGame.id === 'sweet-bonanza-2500' ? (
-        <SweetBonanzaView
-          game={activeGame}
-          onExitToLobby={handleExitToLobby}
-          onOpenRefill={() => setRefillOpen(true)}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onBusyChange={setSlotBusy}
-        />
-      ) : activeGame && activeGame.id === 'sugar-rush-1000' ? (
-        <SugarRushView
-          game={activeGame}
-          onExitToLobby={handleExitToLobby}
-          onOpenRefill={() => setRefillOpen(true)}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onBusyChange={setSlotBusy}
-        />
-      ) : activeGame && activeGame.id === '5-lions-megaways' ? (
-        <FiveLionsView
-          game={activeGame}
-          onExitToLobby={handleExitToLobby}
-          onOpenRefill={() => setRefillOpen(true)}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onBusyChange={setSlotBusy}
-        />
-      ) : activeGame && activeGame.id === 'le-bandit' ? (
-        <LeBanditView
-          game={activeGame}
-          onExitToLobby={handleExitToLobby}
-          onOpenRefill={() => setRefillOpen(true)}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onBusyChange={setSlotBusy}
-        />
-      ) : activeGame && activeGame.id === 'zeus-vs-hades' ? (
-        <ZeusVsHadesView
-          game={activeGame}
-          onExitToLobby={handleExitToLobby}
-          onOpenRefill={() => setRefillOpen(true)}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onBusyChange={setSlotBusy}
-        />
-      ) : activeGame && activeGame.id === 'power-of-merlin-megaways' ? (
-        <PowerOfMerlinView
-          game={activeGame}
-          onExitToLobby={handleExitToLobby}
-          onOpenRefill={() => setRefillOpen(true)}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onBusyChange={setSlotBusy}
-        />
+      <ChallengeToast />
+      {playing && <TournamentBar session={playing} busy={slotBusy} pause={handleExitToLobby} />}
+      {activeGame && Slot ? (
+        <TournamentId.Provider value={tournamentId}>
+          <div className={playing ? 'tournament-stage' : undefined} key={tournamentId ?? 'normal'}>
+            {(!tournamentId || playing) && (
+              <Slot
+                game={activeGame}
+                onExitToLobby={handleExitToLobby}
+                onOpenRefill={() => {
+                  if (!tournamentId) setRefillOpen(true);
+                }}
+                onOpenHistory={() => setHistoryOpen(true)}
+                onBusyChange={setSlotBusy}
+              />
+            )}
+          </div>
+        </TournamentId.Provider>
       ) : (
         <LobbyView
+          onChallenges={() => setChallenges(true)}
           activeTab={lobbyTab}
           onChangeTab={setLobbyTab}
           onSelectGame={(game) => setActiveGame(game)}
@@ -148,6 +148,16 @@ export function App() {
           onOpenVault={handleOpenVault}
           onOpenShop={handleOpenShop}
           onOpenRecords={handleOpenRecords}
+        />
+      )}
+      {challenges && (
+        <Challenges
+          close={() => setChallenges(false)}
+          play={(game, match) => {
+            setChallenges(false);
+            setTournamentId(match?.id);
+            setActiveGame(game);
+          }}
         />
       )}
 
@@ -172,19 +182,13 @@ export function App() {
           setLobbyTab('vip');
         }}
       />
-      <VipShopModal
-        open={shopOpen}
-        initialTab={shopTab}
-        onClose={() => setShopOpen(false)}
-      />
+      <VipShopModal open={shopOpen} initialTab={shopTab} onClose={() => setShopOpen(false)} />
       <RecordsAchievementsModal
         open={recordsOpen}
         initialTab={recordsTab}
         onClose={() => setRecordsOpen(false)}
       />
-      <AchievementToast
-        onOpenAchievements={() => handleOpenRecords('achievements')}
-      />
+      <AchievementToast onOpenAchievements={() => handleOpenRecords('achievements')} />
       <ImportLocalModal />
       <LevelUpModal suppress={slotBusy} />
     </>

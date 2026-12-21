@@ -46,6 +46,12 @@ try {
         ]);
     }
 
+    // Revalidar o limite de 256 KB após repor campos omitidos por clientes antigos.
+    $merged = preserve_challenges($in['state'], (string) $row['state_json']);
+    if ($merged !== $in['state']) {
+        $in['state'] = $merged;
+        $payload = validate_state_payload($in);
+    }
     $newMs = write_state($userId, $payload, $currentMs);
     $pdo->commit();
 } catch (Throwable $e) {

@@ -8,6 +8,7 @@
  * - NUNCA apaga progresso local sem antes guardar uma cópia de segurança em localStorage.
  */
 
+import { restoreChallenges } from '../challenges/model';
 import { sanitizeRecords, useProgressionStore } from '../progression/progressionStore';
 import { cumulativeXpForLevel, getVipTierForXp } from '../progression/vipConfig';
 import {
@@ -251,6 +252,9 @@ const PROGRESSION_SYNC_KEYS = [
   'claimedTourStages',
   'tourFinalChestClaimed',
   'favoriteGameIds',
+  'tournamentState',
+  'tournamentHistory',
+  'mechanicHunts',
   'bonusVouchers',
   'unlockedThemes',
   'activeTheme',
@@ -308,6 +312,7 @@ function hasLocalProgress(): boolean {
     Math.abs(w.balance - INITIAL_BALANCE) > 0.005 ||
     w.diamonds !== INITIAL_DIAMONDS ||
     p.level > 1 ||
+    p.tournamentState.tournamentSession !== null || p.tournamentHistory.length > 0 ||
     p.totalXp > 0
   );
 }
@@ -429,6 +434,7 @@ function applyPlayerToStores(data: StateResponse): void {
 
   useProgressionStore.setState({
     ...(pickedProg as object),
+    ...restoreChallenges(pickedProg),
     level: safeLevel,
     xp: safeXp,
     totalXp: alignedTotalXp,
@@ -468,6 +474,8 @@ function localDiffersFrom(player: PlayerDto): boolean {
     Math.abs(Number(localWallet.rakebackBalance ?? 0) - Number(serverWallet.rakebackBalance ?? 0)) > 0.005 ||
     snap.diamonds !== player.diamonds ||
     snap.level !== player.level ||
+    JSON.stringify(localProg.tournamentState) !== JSON.stringify(serverProg.tournamentState ?? { tournamentSession: null, attempts: {} }) ||
+    JSON.stringify(localProg.tournamentHistory) !== JSON.stringify(serverProg.tournamentHistory ?? []) ||
     Number(localProg.totalXp) !== Number(serverProg.totalXp ?? 0) ||
     Number(localWallet.totalSpins) !== Number(serverWallet.totalSpins ?? 0)
   );
@@ -728,6 +736,8 @@ async function restoreSession(): Promise<void> {
     if (meta.dirty && res.player.updated_at <= meta.baseUpdatedAt) {
       // Alterações locais por enviar (ex.: jogou offline) e o servidor não mudou.
       startSync();
+      // O snapshot local ainda não foi enviado, mesmo sem vitórias na carteira.
+      lastSavedFp = '';
       void saveNow();
     } else if (meta.dirty) {
       adoptRemote(res, {

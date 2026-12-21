@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
 -- ---------------------------------------------------------------------------
 -- Estado do jogador (saldo, diamantes, nível, XP, VIP + JSON com o restante)
 -- `state_json` guarda: missões diárias, Slot Tour, boosters ativos, streak diário,
--- última recarga, estatísticas da carteira e histórico recente.
+-- última recarga, estatísticas da carteira, histórico recente e Desafios
+-- (progression.tournamentState, tournamentHistory e mechanicHunts).
 -- `updated_at` (milissegundos, UTC) é usado na proteção de conflitos entre dispositivos.
 -- `state_json = '{}'` significa conta "fresca" (nunca sincronizada) -> permite importar progresso local.
 -- ---------------------------------------------------------------------------

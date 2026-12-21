@@ -26,7 +26,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
-import { casinoEvents } from '../../core/progression/casinoEvents';
+import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
@@ -102,7 +102,7 @@ export function FiveLionsView({
   onOpenHistory,
   onBusyChange,
 }: FiveLionsViewProps) {
-  const balance = useWalletStore((s) => s.balance);
+  const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
   const playerLevel = useProgressionStore((s) => s.level);
@@ -180,7 +180,7 @@ export function FiveLionsView({
     if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
   }
   const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = game.betSteps[safeBetIndex] ?? 20;
+  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
   const effectiveStake = anteBet
     ? Math.round(baseBet * FIVE_LIONS_MATH_CONFIG.anteBetMultiplier * 100) / 100
     : baseBet;
@@ -499,7 +499,9 @@ export function FiveLionsView({
 
       const multLabel = choice.multipliers.map((m) => `${m}×`).join('/');
 
+      ({ remaining, totalSpinsPlayed, accumulatedWin } = round.restore({ remaining, totalSpinsPlayed, accumulatedWin }));
       while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
+        const before = { remaining, totalSpinsPlayed, accumulatedWin };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
         stageRef.current?.setBottomBanner(
@@ -511,19 +513,19 @@ export function FiveLionsView({
         );
 
         audioManager.play('spin_start');
-        casinoEvents.emit('SPIN_PLACED', {
+        round.emit('SPIN_PLACED', {
           bet: sessionBet,
           gameId: game.id,
           isFreeSpin: true,
           isBonusBuy: false,
         });
 
-        const timeline = resolveFiveLionsSpin({
+        const timeline = round.free(before, () => resolveFiveLionsSpin({
           baseBet: sessionBet,
           mode: 'free_spin',
           freeSpinMultipliers: choice.multipliers,
           remainingWinCap: Math.max(0, maxWinCap - accumulatedWin),
-        });
+        }));
         setLastTimeline(timeline);
 
         await stageRef.current?.playTimeline(timeline, turboRef.current, {
@@ -542,7 +544,7 @@ export function FiveLionsView({
         if (!mountedRef.current) return;
 
         if (timeline.cascades.length >= 3) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             count: timeline.cascades.length,
             gameId: game.id,
           });
@@ -558,7 +560,7 @@ export function FiveLionsView({
             'GANHO BÓNUS'
           );
 
-          walletService.creditWin({
+          round.creditWin({
             amount: timeline.totalWin,
             betAmount: sessionBet,
             gameId: game.id,
@@ -569,7 +571,7 @@ export function FiveLionsView({
                 : 'Prémio Rodada Grátis',
           });
 
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             win: timeline.totalWin,
             multiplier: sessionBet > 0 ? timeline.totalWin / sessionBet : 0,
             bet: sessionBet,
@@ -601,7 +603,7 @@ export function FiveLionsView({
       if (!mountedRef.current) return;
 
       if (accumulatedWin > 0) {
-        casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+        round.emit('BONUS_SESSION_COMPLETED', {
           gameId: game.id,
           bet: sessionBet,
           totalWin: accumulatedWin,
@@ -623,6 +625,7 @@ export function FiveLionsView({
       setStatusBanner('Até 200.704 Megaways • Leão Wild Multiplica até 40×');
     },
     [
+      round,
       animateWinCounter,
       game.id,
       game.title,
@@ -638,6 +641,7 @@ export function FiveLionsView({
   const executeSpin = useCallback(
     async (buyBonus = false, useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      if (tournament && (buyBonus || useVoucher)) return;
       if (buyBonus && anteBet) return;
 
       audioManager.unlockAndStartMusic('five-lions');
@@ -650,7 +654,7 @@ export function FiveLionsView({
           return;
         }
       } else {
-        const debit = walletService.debitBet({
+        const debit = round.debitBet({
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -670,7 +674,7 @@ export function FiveLionsView({
         }
       }
 
-      casinoEvents.emit('SPIN_PLACED', {
+      round.emit('SPIN_PLACED', {
         bet: useVoucher ? 0 : cost,
         gameId: game.id,
         isFreeSpin: false,
@@ -691,12 +695,12 @@ export function FiveLionsView({
 
       audioManager.play('spin_start');
 
-      const timeline = resolveFiveLionsSpin({
+      const timeline = round.base(() => resolveFiveLionsSpin({
         baseBet,
         mode: 'base',
         anteBet: buyBonus ? false : anteBet,
         forceBonusBuyScatters: buyBonus,
-      });
+      }));
       setLastTimeline(timeline);
 
       try {
@@ -721,7 +725,7 @@ export function FiveLionsView({
         if (!mountedRef.current) return;
 
         if (timeline.cascades.length >= 3) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             count: timeline.cascades.length,
             gameId: game.id,
           });
@@ -735,7 +739,7 @@ export function FiveLionsView({
             'GANHO'
           );
 
-          walletService.creditWin({
+          round.creditWin({
             amount: timeline.totalWin,
             betAmount: baseBet,
             gameId: game.id,
@@ -748,7 +752,7 @@ export function FiveLionsView({
                   : 'Prémio Megaways',
           });
 
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             win: timeline.totalWin,
             multiplier: baseBet > 0 ? timeline.totalWin / baseBet : 0,
             bet: baseBet,
@@ -769,13 +773,13 @@ export function FiveLionsView({
         // Open 7-Option Free Spins Volatility Picker if 3+ Yin-Yang Scatters landed!
         if (timeline.scatterResult.triggeredFreeSpins) {
           setAutoSpinsLeft(0);
-          const choice = await openVolatilityPicker(
+          const choice = await round.choice(() => openVolatilityPicker(
             timeline.scatterResult.count,
             timeline.scatterResult.payout
-          );
+          ));
           if (!mountedRef.current) return;
 
-          casinoEvents.emit('BONUS_TRIGGERED', {
+          round.emit('BONUS_TRIGGERED', {
             gameId: game.id,
             isSuper: choice.optionId === 'fs_6' || choice.optionId === 'fs_mystery',
             awardedSpins: choice.spins,
@@ -783,6 +787,7 @@ export function FiveLionsView({
 
           await runFreeSpinsSession(choice, baseBet, timeline.scatterResult.payout);
         }
+        if (mountedRef.current) round.finish(baseBet);
       } finally {
         if (mountedRef.current) {
           spinningRef.current = false;
@@ -792,6 +797,8 @@ export function FiveLionsView({
       }
     },
     [
+      round,
+      tournament,
       animateWinCounter,
       anteBet,
       baseBet,
@@ -807,6 +814,8 @@ export function FiveLionsView({
       stageReady,
     ]
   );
+
+  useResumeRound(stageReady, round, executeSpin);
 
   // Autoplay driver
   useEffect(() => {
@@ -988,6 +997,7 @@ export function FiveLionsView({
           </button>
 
           <button
+            disabled={tournament}
             id="fl-refill-btn"
             type="button"
             onClick={() => {
@@ -1152,6 +1162,7 @@ export function FiveLionsView({
                 </button>
 
                 <button
+                  disabled={tournament}
                   id="fl-refill-btn"
                   type="button"
                   onClick={() => {
@@ -1233,7 +1244,7 @@ export function FiveLionsView({
               <button
                 id="fl-btn-buy-bonus"
                 type="button"
-                disabled={isSpinning || anteBet}
+                disabled={tournament || isSpinning || anteBet}
                 onClick={() => {
                   if (anteBet) return;
                   audioManager.play('click');
@@ -1275,7 +1286,7 @@ export function FiveLionsView({
               <button
                 id="fl-btn-ante-bet"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setShowBuyConfirm(false);
@@ -1335,6 +1346,7 @@ export function FiveLionsView({
                 </div>
               </div>
               <button
+                disabled={tournament}
                 type="button"
                 onClick={() => {
                   const res = claimMission(missionToast.uid);
@@ -1395,6 +1407,7 @@ export function FiveLionsView({
                         <span className="text-xs font-semibold text-white">{m.title}</span>
                         {m.completed && !m.claimed ? (
                           <button
+                            disabled={tournament}
                             type="button"
                             onClick={() => {
                               const res = claimMission(m.uid);
@@ -1434,6 +1447,7 @@ export function FiveLionsView({
 
               {allMissionsClaimed && !dailyChestClaimed && (
                 <button
+                  disabled={tournament}
                   type="button"
                   onClick={() => {
                     const res = claimDailyChest();
@@ -1481,7 +1495,7 @@ export function FiveLionsView({
                 <button
                   id="fl-btn-buy-bonus-mobile"
                   type="button"
-                  disabled={isSpinning || anteBet}
+                  disabled={tournament || isSpinning || anteBet}
                   onClick={() => {
                     if (anteBet) return;
                     audioManager.play('click');
@@ -1508,7 +1522,7 @@ export function FiveLionsView({
                 <button
                   id="fl-btn-ante-bet-mobile"
                   type="button"
-                  disabled={isSpinning}
+                  disabled={tournament || isSpinning}
                   onClick={() => {
                     audioManager.play('click');
                     setShowBuyConfirm(false);
@@ -1568,7 +1582,7 @@ export function FiveLionsView({
                     <div className="mt-0.5 flex items-center gap-1">
                       <button
                         type="button"
-                        disabled={isSpinning || inFreeSpins || safeBetIndex === 0}
+                        disabled={tournament || isSpinning || inFreeSpins || safeBetIndex === 0}
                         onClick={() => adjustBet(-1)}
                         className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
                         aria-label="Diminuir aposta"
@@ -1580,8 +1594,7 @@ export function FiveLionsView({
                       </span>
                       <button
                         type="button"
-                        disabled={
-                          isSpinning ||
+                        disabled={tournament || isSpinning ||
                           inFreeSpins ||
                           safeBetIndex >= game.betSteps.length - 1
                         }
@@ -1715,7 +1728,7 @@ export function FiveLionsView({
                       <button
                         id="fl-bet-minus-btn"
                         type="button"
-                        disabled={isSpinning || inFreeSpins || safeBetIndex === 0}
+                        disabled={tournament || isSpinning || inFreeSpins || safeBetIndex === 0}
                         onClick={() => adjustBet(-1)}
                         className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-md disabled:opacity-35"
                         aria-label="Diminuir aposta"
@@ -1731,8 +1744,7 @@ export function FiveLionsView({
                       <button
                         id="fl-bet-plus-btn"
                         type="button"
-                        disabled={
-                          isSpinning ||
+                        disabled={tournament || isSpinning ||
                           inFreeSpins ||
                           safeBetIndex >= game.betSteps.length - 1
                         }
@@ -1901,7 +1913,7 @@ export function FiveLionsView({
               <button
                 id="fl-btn-buy-bonus-landscape"
                 type="button"
-                disabled={isSpinning || anteBet}
+                disabled={tournament || isSpinning || anteBet}
                 onClick={() => {
                   if (anteBet) return;
                   audioManager.play('click');
@@ -1925,7 +1937,7 @@ export function FiveLionsView({
               <button
                 id="fl-btn-ante-bet-landscape"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setShowBuyConfirm(false);
@@ -1962,7 +1974,7 @@ export function FiveLionsView({
             <div className="flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5">
               <button
                 type="button"
-                disabled={isSpinning || inFreeSpins || safeBetIndex === 0}
+                disabled={tournament || isSpinning || inFreeSpins || safeBetIndex === 0}
                 onClick={() => adjustBet(-1)}
                 className="btn-ghost-dark flex h-6 w-6 shrink-0 items-center justify-center rounded-md disabled:opacity-35"
                 aria-label="Diminuir aposta"
@@ -1979,8 +1991,7 @@ export function FiveLionsView({
               </div>
               <button
                 type="button"
-                disabled={
-                  isSpinning ||
+                disabled={tournament || isSpinning ||
                   inFreeSpins ||
                   safeBetIndex >= game.betSteps.length - 1
                 }

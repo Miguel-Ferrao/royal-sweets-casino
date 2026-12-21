@@ -26,7 +26,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
-import { casinoEvents } from '../../core/progression/casinoEvents';
+import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
@@ -99,7 +99,7 @@ export function LeBanditView({
   onOpenHistory,
   onBusyChange,
 }: LeBanditViewProps) {
-  const balance = useWalletStore((s) => s.balance);
+  const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
   const playerLevel = useProgressionStore((s) => s.level);
@@ -172,7 +172,7 @@ export function LeBanditView({
     if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
   }
   const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = game.betSteps[safeBetIndex] ?? 20;
+  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
   const effectiveStake = bonusHunt
     ? Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100
     : baseBet;
@@ -483,7 +483,7 @@ export function LeBanditView({
       let persistentGolden = createEmptyGoldenMatrix();
       const maxCap = Math.round(sessionBet * LE_BANDIT_MAX_WIN_MULT * 100) / 100;
 
-      casinoEvents.emit('BONUS_TRIGGERED', {
+      round.emit('BONUS_TRIGGERED', {
         gameId: game.id,
         isSuper: currentMode !== 'luck_of_the_bandit',
         awardedSpins: startSpins,
@@ -506,7 +506,9 @@ export function LeBanditView({
 
       await new Promise((r) => window.setTimeout(r, turboRef.current ? 140 : 380));
 
+      ({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden } = round.restore({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden }));
       while (remaining > 0 && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
+        const before = { currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden };
         remaining -= 1;
         spinsPlayed += 1;
         setFreeSpinsLeft(remaining);
@@ -515,11 +517,11 @@ export function LeBanditView({
         setStatusBanner(`${modeInfo.title} • Rodada ${spinsPlayed}/${totalAllocated}`);
         audioManager.play('spin_start', { volumeScale: 0.72 });
 
-        const result = leBanditEngine.spin({
+        const result = round.free(before, () => leBanditEngine.spin({
           baseBet: sessionBet,
           bonusMode: currentMode,
           incomingGoldenSquares: persistentGolden,
-        });
+        }));
 
         await stageRef.current.playSpin(result, turboRef.current, {
           onCascadeWin: (stepIdx, _stepWin, cumWin) => {
@@ -529,7 +531,7 @@ export function LeBanditView({
           onGoldenFeatureWin: (_fWin, totalSpinWin) => {
             setStatusBanner(`${modeInfo.title} • Quadrados de Ouro Ativados!`);
             animateWinCounter(accumulatedWin + totalSpinWin);
-            casinoEvents.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
+            round.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
           },
           onAnticipationChange: (act) => setAnticipationActive(act),
         });
@@ -537,13 +539,13 @@ export function LeBanditView({
         if (!mountedRef.current || !stageRef.current) break;
 
         if (result.cascades.length > 0) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             gameId: game.id,
             count: result.cascades.length,
           });
         }
 
-        const coinBoost = useProgressionStore.getState().getActiveCoinMultiplier();
+        const coinBoost = tournament ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
         const boostedSpinWin =
           result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
 
@@ -551,14 +553,14 @@ export function LeBanditView({
           const allowedCredit = Math.min(boostedSpinWin, Math.max(0, maxCap - accumulatedWin));
           if (allowedCredit > 0) {
             accumulatedWin = Math.round((accumulatedWin + allowedCredit) * 100) / 100;
-            walletService.creditWin({
+            round.creditWin({
               amount: allowedCredit,
               betAmount: sessionBet,
               gameId: game.id,
               gameTitle: game.title,
               label: `${modeInfo.title} (FS #${spinsPlayed})`,
             });
-            casinoEvents.emit('WIN_AWARDED', {
+            round.emit('WIN_AWARDED', {
               gameId: game.id,
               bet: sessionBet,
               win: allowedCredit,
@@ -604,7 +606,7 @@ export function LeBanditView({
 
       if (mountedRef.current) {
         if (accumulatedWin > 0) {
-          casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+          round.emit('BONUS_SESSION_COMPLETED', {
             gameId: game.id,
             bet: sessionBet,
             totalWin: accumulatedWin,
@@ -625,6 +627,8 @@ export function LeBanditView({
       }
     },
     [
+      round,
+      tournament,
       animateWinCounter,
       game.id,
       game.title,
@@ -644,6 +648,7 @@ export function LeBanditView({
       useVoucher?: boolean;
     }) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      if (tournament && opts) return;
       audioManager.unlockAndStartMusic('le-bandit');
 
       const stakeToDebit = opts?.costOverride ?? effectiveStake;
@@ -656,7 +661,7 @@ export function LeBanditView({
           return;
         }
       } else {
-        const debit = walletService.debitBet({
+        const debit = round.debitBet({
           amount: stakeToDebit,
           gameId: game.id,
           gameTitle: game.title,
@@ -692,7 +697,7 @@ export function LeBanditView({
       stageRef.current.setGoldenSquares(createEmptyGoldenMatrix());
       audioManager.play('spin_start');
 
-      casinoEvents.emit('SPIN_PLACED', {
+      round.emit('SPIN_PLACED', {
         gameId: game.id,
         bet: opts?.useVoucher ? 0 : stakeToDebit,
         isFreeSpin: false,
@@ -700,12 +705,12 @@ export function LeBanditView({
       });
 
       try {
-        const result = leBanditEngine.spin({
+        const result = round.base(() => leBanditEngine.spin({
           baseBet,
           bonusHunt: !opts?.rainbowFeature && !opts?.forcedScatters && bonusHunt,
           rainbowFeature: opts?.rainbowFeature,
           forcedScatters: opts?.forcedScatters,
-        });
+        }));
 
         await stageRef.current.playSpin(result, turboRef.current, {
           onCascadeWin: (stepIdx, _stepWin, cumWin) => {
@@ -715,7 +720,7 @@ export function LeBanditView({
           onGoldenFeatureWin: (_fWin, totalSpinWin) => {
             setStatusBanner('Arco-Íris ativou os Quadrados de Ouro!');
             animateWinCounter(totalSpinWin);
-            casinoEvents.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
+            round.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
           },
           onAnticipationChange: (act) => setAnticipationActive(act),
         });
@@ -723,18 +728,18 @@ export function LeBanditView({
         if (!mountedRef.current) return;
 
         if (result.cascades.length > 0) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             gameId: game.id,
             count: result.cascades.length,
           });
         }
 
-        const coinBoost = useProgressionStore.getState().getActiveCoinMultiplier();
+        const coinBoost = tournament ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
         const finalWin =
           result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
 
         if (finalWin > 0) {
-          walletService.creditWin({
+          round.creditWin({
             amount: finalWin,
             betAmount: baseBet,
             gameId: game.id,
@@ -743,7 +748,7 @@ export function LeBanditView({
               ? 'Quadrados de Ouro + Super Cascade'
               : 'Prémio Super Cascade',
           });
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             gameId: game.id,
             bet: baseBet,
             win: finalWin,
@@ -778,6 +783,7 @@ export function LeBanditView({
               : 'Cluster Pays • Quadrados de Ouro & Multiplicadores'
           );
         }
+        if (mountedRef.current) round.finish(baseBet);
       } finally {
         if (mountedRef.current) {
           spinningRef.current = false;
@@ -786,6 +792,8 @@ export function LeBanditView({
       }
     },
     [
+      round,
+      tournament,
       animateWinCounter,
       baseBet,
       bonusHunt,
@@ -799,6 +807,8 @@ export function LeBanditView({
       stageReady,
     ]
   );
+
+  useResumeRound(stageReady, round, executeBaseSpin);
 
   // Autoplay loop
   useEffect(() => {
@@ -971,6 +981,7 @@ export function LeBanditView({
           </div>
 
           <button
+            disabled={tournament}
             type="button"
             onClick={() => {
               audioManager.play('click');
@@ -1115,6 +1126,7 @@ export function LeBanditView({
                 </button>
 
                 <button
+                  disabled={tournament}
                   type="button"
                   onClick={() => {
                     audioManager.play('click');
@@ -1168,7 +1180,7 @@ export function LeBanditView({
                 <button
                   id="lb-open-buy-modal-btn"
                   type="button"
-                  disabled={isSpinning}
+                  disabled={tournament || isSpinning}
                   onClick={() => {
                     audioManager.play('click');
                     setShowBuyModal(true);
@@ -1183,7 +1195,7 @@ export function LeBanditView({
               <button
                 id="lb-bonushunt-toggle"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setBonusHunt((prev) => !prev);
@@ -1259,7 +1271,7 @@ export function LeBanditView({
               <div className="mx-auto mb-2 grid max-w-5xl grid-cols-2 gap-2 xl:hidden">
                 <button
                   type="button"
-                  disabled={isSpinning}
+                  disabled={tournament || isSpinning}
                   onClick={() => {
                     audioManager.play('click');
                     setShowBuyModal(true);
@@ -1279,7 +1291,7 @@ export function LeBanditView({
 
                 <button
                   type="button"
-                  disabled={isSpinning}
+                  disabled={tournament || isSpinning}
                   onClick={() => {
                     audioManager.play('click');
                     setBonusHunt((p) => !p);
@@ -1332,7 +1344,7 @@ export function LeBanditView({
                   <div className="mt-0.5 flex items-center gap-1.5">
                     <button
                       type="button"
-                      disabled={isSpinning || inFreeSpins || safeBetIndex <= 0}
+                      disabled={tournament || isSpinning || inFreeSpins || safeBetIndex <= 0}
                       onClick={() => {
                         audioManager.play('click');
                         setBetIndex((i) => Math.max(0, i - 1));
@@ -1347,7 +1359,7 @@ export function LeBanditView({
                     </span>
                     <button
                       type="button"
-                      disabled={isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
+                      disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
                       onClick={() => {
                         audioManager.play('click');
                         setBetIndex((i) => Math.min(maxAllowedBetIndex, i + 1));
@@ -1480,7 +1492,7 @@ export function LeBanditView({
             <div className="space-y-1.5">
               <button
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => setShowBuyModal(true)}
                 className="flex w-full items-center justify-between rounded-lg border border-[#E5B84B]/45 bg-[#1B160D]/90 px-2.5 py-1.5 text-[10px] font-bold text-[#FFE484] disabled:opacity-40"
               >
@@ -1489,7 +1501,7 @@ export function LeBanditView({
               </button>
               <button
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => setBonusHunt((p) => !p)}
                 className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-[10px] font-bold disabled:opacity-40 ${
                   bonusHunt
@@ -1524,7 +1536,7 @@ export function LeBanditView({
             <div className="flex items-center justify-between rounded-lg border border-white/[0.08] bg-[#0B1224]/80 px-1.5 py-1">
               <button
                 type="button"
-                disabled={isSpinning || inFreeSpins || safeBetIndex <= 0}
+                disabled={tournament || isSpinning || inFreeSpins || safeBetIndex <= 0}
                 onClick={() => setBetIndex((i) => Math.max(0, i - 1))}
                 className="flex h-6 w-6 items-center justify-center rounded bg-white/[0.06] text-white disabled:opacity-35"
               >
@@ -1538,7 +1550,7 @@ export function LeBanditView({
               </div>
               <button
                 type="button"
-                disabled={isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
+                disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
                 onClick={() => setBetIndex((i) => Math.min(maxAllowedBetIndex, i + 1))}
                 className="flex h-6 w-6 items-center justify-center rounded bg-white/[0.06] text-white disabled:opacity-35"
               >
@@ -1625,6 +1637,7 @@ export function LeBanditView({
                   </p>
                 </div>
                 <button
+                  disabled={tournament}
                   type="button"
                   onClick={() => {
                     audioManager.play('click');
@@ -2014,6 +2027,7 @@ export function LeBanditView({
                     </div>
                     {done && !m.claimed && (
                       <button
+                        disabled={tournament}
                         type="button"
                         onClick={() => {
                           audioManager.play('click');
@@ -2030,6 +2044,7 @@ export function LeBanditView({
 
               {completedMissionsCount === missions.length && !dailyChestClaimed && (
                 <button
+                  disabled={tournament}
                   type="button"
                   onClick={() => {
                     audioManager.play('click');

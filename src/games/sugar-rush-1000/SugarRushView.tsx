@@ -27,7 +27,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
-import { casinoEvents } from '../../core/progression/casinoEvents';
+import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
@@ -95,7 +95,7 @@ export function SugarRushView({
   onOpenHistory,
   onBusyChange,
 }: SugarRushViewProps) {
-  const balance = useWalletStore((s) => s.balance);
+  const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
   const playerLevel = useProgressionStore((s) => s.level);
@@ -169,7 +169,7 @@ export function SugarRushView({
     if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
   }
   const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = game.betSteps[safeBetIndex] ?? 20;
+  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
   const buyNormalCost = baseBet * SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier;
   const buySuperCost = baseBet * SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier;
 
@@ -480,6 +480,7 @@ export function SugarRushView({
         if (!mountedRef.current) return;
       }
 
+      ({ remaining, totalSpinsPlayed, accumulatedWin, stickySpots } = round.restore({ remaining, totalSpinsPlayed, accumulatedWin, stickySpots }));
       while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
         const spinDisplayIndex = remaining;
         stageRef.current?.setFreeSpinBanner(
@@ -488,6 +489,7 @@ export function SugarRushView({
           spinDisplayIndex,
           totalSpinsPlayed
         );
+        const before = { remaining, totalSpinsPlayed, accumulatedWin, stickySpots };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
         if (accumulatedWin > 0) {
@@ -502,19 +504,19 @@ export function SugarRushView({
         );
 
         audioManager.play('spin_start');
-        casinoEvents.emit('SPIN_PLACED', {
+        round.emit('SPIN_PLACED', {
           bet: sessionBet,
           gameId: game.id,
           isFreeSpin: true,
           isBonusBuy: false,
         });
 
-        const timeline = resolveSugarRushSpin({
+        const timeline = round.free(before, () => resolveSugarRushSpin({
           baseBet: sessionBet,
           mode,
           stickySpots,
           remainingWinCap: Math.max(0, maxWinCap - accumulatedWin),
-        });
+        }));
         setLastTimeline(timeline);
 
         await stageRef.current?.playTimeline(timeline, turboRef.current, {
@@ -541,7 +543,7 @@ export function SugarRushView({
         setPeakSpotMult(highestOnBoard);
 
         if (timeline.cascades.length >= 3) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             count: timeline.cascades.length,
             gameId: game.id,
           });
@@ -553,7 +555,7 @@ export function SugarRushView({
           animateWinCounter(timeline.totalWin);
           stageRef.current?.setMachineWin(timeline.totalWin, highestOnBoard, false);
 
-          walletService.creditWin({
+          round.creditWin({
             amount: timeline.totalWin,
             betAmount: sessionBet,
             gameId: game.id,
@@ -564,7 +566,7 @@ export function SugarRushView({
                 : 'Prémio Rodada Grátis',
           });
 
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             win: timeline.totalWin,
             multiplier: sessionBet > 0 ? timeline.totalWin / sessionBet : 0,
             bet: sessionBet,
@@ -599,7 +601,7 @@ export function SugarRushView({
       if (!mountedRef.current) return;
 
       if (accumulatedWin > 0) {
-        casinoEvents.emit('BONUS_SESSION_COMPLETED', {
+        round.emit('BONUS_SESSION_COMPLETED', {
           gameId: game.id,
           bet: sessionBet,
           totalWin: accumulatedWin,
@@ -624,6 +626,7 @@ export function SugarRushView({
       setStatusBanner('Ganha com 5+ doces ligados • Células duplicam até 1024×');
     },
     [
+      round,
       animateWinCounter,
       game.id,
       game.title,
@@ -639,6 +642,7 @@ export function SugarRushView({
   const executeSpin = useCallback(
     async (buyMode?: 'normal' | 'super', useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      if (tournament && (buyMode || useVoucher)) return;
 
       audioManager.unlockAndStartMusic('sugar-rush');
 
@@ -656,7 +660,7 @@ export function SugarRushView({
           return;
         }
       } else {
-        const debit = walletService.debitBet({
+        const debit = round.debitBet({
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -677,7 +681,7 @@ export function SugarRushView({
         }
       }
 
-      casinoEvents.emit('SPIN_PLACED', {
+      round.emit('SPIN_PLACED', {
         bet: useVoucher ? 0 : cost,
         gameId: game.id,
         isFreeSpin: false,
@@ -699,11 +703,11 @@ export function SugarRushView({
 
       audioManager.play('spin_start');
 
-      const timeline = resolveSugarRushSpin({
+      const timeline = round.base(() => resolveSugarRushSpin({
         baseBet,
         mode: 'base',
         forceBonusBuyScatters: Boolean(buyMode),
-      });
+      }));
       setLastTimeline(timeline);
 
       try {
@@ -726,7 +730,7 @@ export function SugarRushView({
         if (!mountedRef.current) return;
 
         if (timeline.cascades.length >= 3) {
-          casinoEvents.emit('TUMBLE_COMBO', {
+          round.emit('TUMBLE_COMBO', {
             count: timeline.cascades.length,
             gameId: game.id,
           });
@@ -735,7 +739,7 @@ export function SugarRushView({
         if (timeline.totalWin > 0) {
           animateWinCounter(timeline.totalWin);
           stageRef.current?.setMachineWin(timeline.totalWin, 0, false);
-          walletService.creditWin({
+          round.creditWin({
             amount: timeline.totalWin,
             betAmount: baseBet,
             gameId: game.id,
@@ -746,7 +750,7 @@ export function SugarRushView({
                 : 'Prémio Cluster',
           });
 
-          casinoEvents.emit('WIN_AWARDED', {
+          round.emit('WIN_AWARDED', {
             win: timeline.totalWin,
             multiplier: baseBet > 0 ? timeline.totalWin / baseBet : 0,
             bet: baseBet,
@@ -768,7 +772,7 @@ export function SugarRushView({
           setAutoSpinsLeft(0);
           const bonusMode: 'free_spin' | 'super_free_spin' =
             buyMode === 'super' ? 'super_free_spin' : 'free_spin';
-          casinoEvents.emit('BONUS_TRIGGERED', {
+          round.emit('BONUS_TRIGGERED', {
             gameId: game.id,
             isSuper: bonusMode === 'super_free_spin',
             awardedSpins: timeline.scatterResult.awardedSpins,
@@ -779,6 +783,7 @@ export function SugarRushView({
             baseBet
           );
         }
+        if (mountedRef.current) round.finish(baseBet);
       } finally {
         if (mountedRef.current) {
           spinningRef.current = false;
@@ -788,6 +793,8 @@ export function SugarRushView({
       }
     },
     [
+      round,
+      tournament,
       animateWinCounter,
       baseBet,
       buyNormalCost,
@@ -801,6 +808,8 @@ export function SugarRushView({
       stageReady,
     ]
   );
+
+  useResumeRound(stageReady, round, executeSpin);
 
   // Autoplay driver
   useEffect(() => {
@@ -970,6 +979,7 @@ export function SugarRushView({
           </button>
 
           <button
+            disabled={tournament}
             id="sr-refill-btn"
             type="button"
             onClick={() => {
@@ -1155,6 +1165,7 @@ export function SugarRushView({
               </button>
 
               <button
+                disabled={tournament}
                 id="sr-refill-btn"
                 type="button"
                 onClick={() => {
@@ -1253,7 +1264,7 @@ export function SugarRushView({
             <button
               id="sr-btn-buy-normal"
               type="button"
-              disabled={isSpinning}
+              disabled={tournament || isSpinning}
               onClick={() => {
                 audioManager.play('click');
                 setShowBuyConfirm('normal');
@@ -1272,7 +1283,7 @@ export function SugarRushView({
             <button
               id="sr-btn-buy-super"
               type="button"
-              disabled={isSpinning}
+              disabled={tournament || isSpinning}
               onClick={() => {
                 audioManager.play('click');
                 setShowBuyConfirm('super');
@@ -1328,6 +1339,7 @@ export function SugarRushView({
               </div>
             </div>
             <button
+              disabled={tournament}
               type="button"
               onClick={() => {
                 const res = claimMission(missionToast.uid);
@@ -1389,6 +1401,7 @@ export function SugarRushView({
                       <span className="text-xs font-semibold text-white">{m.title}</span>
                       {m.completed && !m.claimed ? (
                         <button
+                          disabled={tournament}
                           type="button"
                           onClick={() => {
                             const res = claimMission(m.uid);
@@ -1428,6 +1441,7 @@ export function SugarRushView({
 
             {allMissionsClaimed && !dailyChestClaimed && (
               <button
+                disabled={tournament}
                 type="button"
                 onClick={() => {
                   const res = claimDailyChest();
@@ -1475,7 +1489,7 @@ export function SugarRushView({
               <button
                 id="sr-btn-buy-normal-mobile"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setShowBuyConfirm('normal');
@@ -1496,7 +1510,7 @@ export function SugarRushView({
               <button
                 id="sr-btn-buy-super-mobile"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setShowBuyConfirm('super');
@@ -1551,7 +1565,7 @@ export function SugarRushView({
               <div className="mt-0.5 flex items-center gap-1">
                 <button
                   type="button"
-                  disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
+                  disabled={tournament || isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
                   className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
                   aria-label="Diminuir aposta"
@@ -1563,8 +1577,7 @@ export function SugarRushView({
                 </span>
                 <button
                   type="button"
-                  disabled={
-                    isSpinning ||
+                  disabled={tournament || isSpinning ||
                     Boolean(freeSpinMode) ||
                     safeBetIndex >= game.betSteps.length - 1
                   }
@@ -1700,7 +1713,7 @@ export function SugarRushView({
                 <button
                   id="sr-bet-minus-btn"
                   type="button"
-                  disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
+                  disabled={tournament || isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                   onClick={() => adjustBet(-1)}
                   className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-md disabled:opacity-35"
                   aria-label="Diminuir aposta"
@@ -1716,8 +1729,7 @@ export function SugarRushView({
                 <button
                   id="sr-bet-plus-btn"
                   type="button"
-                  disabled={
-                    isSpinning ||
+                  disabled={tournament || isSpinning ||
                     Boolean(freeSpinMode) ||
                     safeBetIndex >= game.betSteps.length - 1
                   }
@@ -1893,7 +1905,7 @@ export function SugarRushView({
               <button
                 id="sr-btn-buy-normal-landscape"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setShowBuyConfirm('normal');
@@ -1910,7 +1922,7 @@ export function SugarRushView({
               <button
                 id="sr-btn-buy-super-landscape"
                 type="button"
-                disabled={isSpinning}
+                disabled={tournament || isSpinning}
                 onClick={() => {
                   audioManager.play('click');
                   setShowBuyConfirm('super');
@@ -1947,7 +1959,7 @@ export function SugarRushView({
             <div className="flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1.5 py-1">
               <button
                 type="button"
-                disabled={isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
+                disabled={tournament || isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
                 onClick={() => adjustBet(-1)}
                 className="btn-ghost-dark flex h-6 w-6 shrink-0 items-center justify-center rounded-md disabled:opacity-35"
                 aria-label="Diminuir aposta"
@@ -1964,8 +1976,7 @@ export function SugarRushView({
               </div>
               <button
                 type="button"
-                disabled={
-                  isSpinning ||
+                disabled={tournament || isSpinning ||
                   Boolean(freeSpinMode) ||
                   safeBetIndex >= game.betSteps.length - 1
                 }

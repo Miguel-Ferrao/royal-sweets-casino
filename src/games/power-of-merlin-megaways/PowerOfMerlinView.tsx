@@ -340,10 +340,11 @@ export function PowerOfMerlinView({
               `CASCATA ×${step.stepIndex + 1} (${step.appliedMultiplier}×) → Mult. sobe para ×${step.nextMultiplier}`
             );
           },
-          onMaxMegawaysAnticipation: () => setStatusBanner('MAX MEGAWAYS • 117.649 formas'),
-          onScatterTease: (count) => setStatusBanner(
-            `${count} LIVROS SCATTER! Mais 1 para +${MERLIN_RETRIGGER_SPINS} Rodadas Grátis!`
-          ),
+          onAnticipationChange: (active) => {
+            if (active) {
+              setStatusBanner('2 LIVROS SCATTER! Mais 1 para +4 Rodadas Grátis!');
+            }
+          },
         });
 
         if (!mountedRef.current) return;
@@ -517,10 +518,11 @@ export function PowerOfMerlinView({
               `CASCATA ×${step.stepIndex + 1} • ${formatCoins(step.cumulativeWin)}`
             );
           },
-          onMaxMegawaysAnticipation: () => setStatusBanner('MAX MEGAWAYS • 117.649 formas'),
-          onScatterTease: (count) => setStatusBanner(
-            `${count} LIVROS SCATTER! Mais ${4 - count} para ativar Rodadas Grátis!`
-          ),
+          onAnticipationChange: (active) => {
+            if (active) {
+              setStatusBanner('3 LIVROS SCATTER! Mais 1 para ativar Rodadas Grátis!');
+            }
+          },
         });
 
         if (!mountedRef.current) return;

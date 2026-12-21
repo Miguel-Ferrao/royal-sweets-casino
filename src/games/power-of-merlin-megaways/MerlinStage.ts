@@ -13,7 +13,7 @@ import { audioManager } from '../../core/audio/audioManager';
 import { formatCoins } from '../../core/types/game';
 import { MERLIN_STAGE_ASSETS, MERLIN_SPRITE_URLS } from './assets';
 import { EffectsLayer, type Point2D } from './EffectsLayer';
-import { MERLIN_REELS, MERLIN_TRACKER_SLOTS } from './mathConfig';
+import { MERLIN_MAX_WAYS, MERLIN_REELS, MERLIN_RETRIGGER_SCATTERS, MERLIN_TRACKER_SLOTS } from './mathConfig';
 import type {
   MerlinCascadeStep,
   MerlinLightningStrike,
@@ -25,7 +25,8 @@ export interface MerlinStageCallbacks {
   onMegawaysReveal?: (ways: number) => void;
   onLightningStrike?: (strike: MerlinLightningStrike) => void;
   onCascadeWin?: (step: MerlinCascadeStep) => void;
-  onAnticipationChange?: (active: boolean) => void;
+  onScatterTease?: (count: number) => void;
+  onMaxMegawaysAnticipation?: () => void;
 }
 
 /**
@@ -87,6 +88,7 @@ export class MerlinStage {
 
   private megawaysText: Text | null = null;
   private fsMultBadge = new Container();
+  private fsMultBg = new Graphics();
   private fsMultText: Text | null = null;
   private winBannerContainer = new Container();
   private winBannerBg = new Graphics();
@@ -107,6 +109,10 @@ export class MerlinStage {
 
   private isFreeSpinMode = false;
   private currentFsMult = 1;
+  private isMaxGrid = false;
+  private teaseFromCol: number | null = null;
+  private shake: gsap.core.Timeline | null = null;
+  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private animTime = 0;
   private resizeObserver: ResizeObserver | null = null;
 
@@ -247,6 +253,7 @@ export class MerlinStage {
       }),
     });
     this.fsMultText.anchor.set(0.5);
+    this.fsMultBadge.addChild(this.fsMultBg, this.fsMultText);
     this.fsMultBadge.visible = false;
     this.cabinetGroup.addChild(this.fsMultBadge);
 
@@ -341,6 +348,14 @@ export class MerlinStage {
   ): void {
     this.clearAllBoardNodes();
     this.verticalHeights = vertical.map((c) => c.length);
+    const isMaxGrid = this.verticalHeights.every((height, col) =>
+      height + (col > 0 && col <= MERLIN_TRACKER_SLOTS ? 1 : 0) === 7
+    );
+    if (this.isMaxGrid !== isMaxGrid) {
+      this.isMaxGrid = isMaxGrid;
+      this.redrawVerticalMask();
+      this.redrawFsMultiplierBadge();
+    }
 
     for (let col = 0; col < MERLIN_REELS; col++) {
       for (let row = 0; row < vertical[col].length; row++) {
@@ -360,13 +375,40 @@ export class MerlinStage {
   }
 
   private getVerticalCellRect(col: number, row: number, rowsInCol: number) {
-    const cellH = this.vertRect.h / Math.max(1, rowsInCol);
+    const outerMaxReel = this.isMaxGrid && (col === 0 || col === MERLIN_REELS - 1);
+    const cx = this.vertRect.x + (col + 0.5) * this.colW;
+    if (outerMaxReel && row === 0) {
+      return { cx, cy: this.trackerRect.y + this.trackerRect.h / 2, w: this.colW, h: this.trackerRect.h };
+    }
+    const cellH = this.vertRect.h / (outerMaxReel ? rowsInCol - 1 : rowsInCol);
     return {
-      cx: this.vertRect.x + (col + 0.5) * this.colW,
-      cy: this.vertRect.y + (row + 0.5) * cellH,
+      cx,
+      cy: this.vertRect.y + (row + (outerMaxReel ? -0.5 : 0.5)) * cellH,
       w: this.colW,
       h: cellH,
     };
+  }
+
+  private redrawVerticalMask(): void {
+    const { x, y, w, h } = this.vertRect;
+    this.verticalMask.clear().rect(x, y, w, h).fill(0xffffff);
+    if (this.isMaxGrid) {
+      const top = this.winRect.y;
+      this.verticalMask.rect(x, top, this.colW, y - top).fill(0xffffff);
+      this.verticalMask.rect(x + w - this.colW, top, this.colW, y - top).fill(0xffffff);
+    }
+  }
+
+  private setScatterTease(fromCol: number | null): void {
+    this.teaseFromCol = fromCol;
+    const { x, y, h } = this.vertRect;
+    const top = this.isMaxGrid ? this.winRect.y : y;
+    this.effects.setAnticipationRect(fromCol === null ? null : {
+      x: x + fromCol * this.colW,
+      y: top,
+      w: (MERLIN_REELS - fromCol) * this.colW,
+      h: y + h - top,
+    });
   }
 
   private getTrackerSlotRect(slot: number) {
@@ -550,10 +592,7 @@ export class MerlinStage {
       .stroke({ color: 0xe5b84b, width: 2, alpha: 0.65 });
 
     // Clip masks for reels & tracker
-    this.verticalMask.clear();
-    this.verticalMask
-      .rect(this.vertRect.x, this.vertRect.y, this.vertRect.w, this.vertRect.h)
-      .fill({ color: 0xffffff });
+    this.redrawVerticalMask();
 
     this.trackerMask.clear();
     this.trackerMask
@@ -616,29 +655,27 @@ export class MerlinStage {
     }
 
     this.effects.resize(w, h);
+    this.setScatterTease(this.teaseFromCol);
     this.snapAllCellsToExactSlots();
   }
 
   private redrawFsMultiplierBadge(): void {
-    this.fsMultBadge.removeChildren();
-    const bw = Math.max(54, this.colW - 10);
-    const bh = Math.max(30, this.trackerRect.h - 8);
-    const bg = new Graphics();
-    bg.roundRect(-bw / 2, -bh / 2, bw, bh, 8)
+    const bw = Math.max(this.isMaxGrid ? 38 : 54, this.colW - 10);
+    const bh = Math.max(this.isMaxGrid ? 19 : 30, this.trackerRect.h - 8);
+    this.fsMultBg.clear().roundRect(-bw / 2, -bh / 2, bw, bh, 8)
       .fill({ color: 0x1e1142, alpha: 0.95 })
       .stroke({ color: 0x38bdf8, width: 2, alpha: 0.9 });
-    this.fsMultBadge.addChild(bg);
 
     if (this.fsMultText) {
       this.fsMultText.text = `×${this.currentFsMult}`;
-      this.fsMultText.style.fontSize = Math.max(14, Math.min(26, Math.round(bh * 0.46)));
-      this.fsMultText.position.set(0, 0);
-      this.fsMultBadge.addChild(this.fsMultText);
+      this.fsMultText.style.fontSize = Math.max(12, Math.min(26, Math.round(bh * 0.46)));
     }
 
     this.fsMultBadge.position.set(
       this.winRect.x + this.colW * 0.5,
-      this.trackerRect.y + this.trackerRect.h * 0.5
+      this.isMaxGrid
+        ? this.winRect.y - bh / 2 - 3
+        : this.trackerRect.y + this.trackerRect.h * 0.5
     );
   }
 
@@ -706,7 +743,9 @@ export class MerlinStage {
 
   private updateMegawaysDisplay(ways: number): void {
     if (!this.megawaysText) return;
-    this.megawaysText.text = `${ways.toLocaleString('pt-PT')} MEGAWAYS`;
+    const max = ways === MERLIN_MAX_WAYS;
+    this.megawaysText.text = `${ways.toLocaleString('pt-PT')} ${max ? 'MAX MEGAWAYS' : 'MEGAWAYS'}`;
+    this.megawaysText.style.fill = max ? '#C6F4FF' : '#FFE484';
   }
 
   private pulseMerlinCast(): void {
@@ -719,24 +758,114 @@ export class MerlinStage {
   }
 
   private microShake(intensity = 6, duration = 0.26): void {
-    const baseX = this.cabinetGroup.x;
-    const baseY = this.cabinetGroup.y;
-    gsap
-      .timeline({
-        onComplete: () => {
-          this.cabinetGroup.position.set(baseX, baseY);
-        },
-      })
-      .to(this.cabinetGroup, { x: baseX + intensity, y: baseY - intensity * 0.5, duration: duration * 0.2 })
-      .to(this.cabinetGroup, { x: baseX - intensity, y: baseY + intensity * 0.5, duration: duration * 0.25 })
-      .to(this.cabinetGroup, { x: baseX + intensity * 0.5, y: baseY, duration: duration * 0.25 })
-      .to(this.cabinetGroup, { x: baseX, y: baseY, duration: duration * 0.3 });
+    if (this.reducedMotion) return;
+    this.shake?.kill();
+    this.cabinetGroup.position.set(0);
+    const amount = Math.min(intensity, this.colW * 0.06);
+    this.shake = gsap.timeline()
+      .to(this.cabinetGroup, { x: amount, y: -amount * 0.45, duration: duration * 0.2 })
+      .to(this.cabinetGroup, { x: -amount * 0.6, y: amount * 0.3, duration: duration * 0.25 })
+      .to(this.cabinetGroup, { x: amount * 0.25, y: 0, duration: duration * 0.25 })
+      .to(this.cabinetGroup, { x: 0, y: 0, duration: duration * 0.3 });
   }
 
-  /**
-   * Plays a full Megaways spin timeline with guaranteed Promise.all column + tracker sync,
-   * Lightning Bolt arc strikes & cascade re-triggers, win bursts, gravity drops & right-to-left tracker slide.
-   */
+  private moveCell(duration: number, delay: number, ease: string, update: (progress: number) => void): Promise<void> {
+    const motion = { progress: 0 };
+    update(0);
+    return new Promise((resolve) => {
+      gsap.to(motion, {
+        progress: 1,
+        duration,
+        delay,
+        ease,
+        onUpdate: () => { if (!this.destroyed) update(motion.progress); },
+        onComplete: resolve,
+      });
+    });
+  }
+
+  private async landReels(timeline: MerlinSpinTimeline, turbo: boolean, callbacks: MerlinStageCallbacks): Promise<void> {
+    const scattersNeeded = timeline.mode === 'free_spin' ? MERLIN_RETRIGGER_SCATTERS : 4;
+    let scattersSeen = 0;
+    let turboDelay = 0;
+    const turboStops: Promise<void>[] = [];
+
+    for (const nodes of this.verticalNodes) {
+      for (const node of nodes) node.container.renderable = false;
+    }
+
+    const trackerStops = this.trackerNodes.map((node, slot) =>
+      this.moveCell(turbo ? 0.26 : 0.54, slot * (turbo ? 0.03 : 0.06), 'back.out(1.1)', (progress) => {
+        const target = this.getTrackerSlotRect(slot);
+        const startX = this.trackerRect.x + this.trackerRect.w + this.colW * (slot + 0.6);
+        node.container.renderable = progress > 0;
+        node.container.position.set(startX + (target.cx - startX) * progress, target.cy);
+      }).then(() => {
+        if (!this.destroyed && node.symbol === 'lightning') audioManager.play('spot_charge');
+      })
+    );
+
+    if (this.isMaxGrid) {
+      callbacks.onMaxMegawaysAnticipation?.();
+      audioManager.play('spot_charge');
+      const { x, y, w, h } = this.winRect;
+      this.effects.flash(0.14);
+      this.microShake(4, 0.2);
+      this.pulseMerlinCast();
+      void this.effects.playLightningStrike(
+        { x: x + w * 0.5, y: y - h * 0.12 },
+        [0.05, 0.25, 0.75, 0.95].map((t) => ({ x: x + w * t, y: y + h * 0.85 })),
+        turbo,
+        { label: '117.649 MAX MEGAWAYS', center: { x: x + w * 0.5, y: y + h * 0.36 }, color: 0x84dfff }
+      );
+    }
+
+    for (let col = 0; col < MERLIN_REELS; col++) {
+      const nodes = this.verticalNodes[col];
+      const scatters = timeline.initialVertical[col].filter((symbol) => symbol === 'scatter').length;
+      const teased = scattersSeen >= 2 && scattersSeen < scattersNeeded;
+      const turboTeased = scattersSeen >= scattersNeeded - 1;
+      const duration = turbo ? (turboTeased ? 0.42 : 0.24) : (teased ? 0.5 : 0.28);
+      const delay = turbo ? turboDelay : 0;
+      if (turbo) turboDelay += turboTeased ? 0.22 : 0.045;
+
+      const stop = Promise.all(nodes.map((node, row) =>
+        this.moveCell(duration, delay + (nodes.length - 1 - row) * 0.012,
+          turbo ? 'power3.out' : 'power2.inOut', (progress) => {
+            const target = this.getVerticalCellRect(col, row, nodes.length);
+            const startY = this.winRect.y - (nodes.length - row) * target.h - target.h;
+            node.container.renderable = progress > 0;
+            node.container.position.set(target.cx, startY + (target.cy - startY) * progress);
+          })
+      )).then(() => {
+        if (this.destroyed) return;
+        audioManager.play(scatters ? 'scatter_land' : 'megaways_reel');
+        for (const node of nodes) {
+          gsap.fromTo(node.container.scale, { x: 1.045, y: 0.955 }, {
+            x: 1, y: 1, duration: 0.12, ease: 'power2.out',
+          });
+        }
+      });
+
+      if (turbo) {
+        turboStops.push(stop);
+      } else {
+        await stop;
+        if (this.destroyed) return;
+        const landed = scattersSeen + scatters;
+        const nextTeased = landed >= 2 && landed < scattersNeeded && col < MERLIN_REELS - 1;
+        this.setScatterTease(nextTeased ? col + 1 : null);
+        if (nextTeased && scatters > 0) {
+          callbacks.onScatterTease?.(landed);
+          audioManager.play('anticipation');
+        }
+      }
+      scattersSeen += scatters;
+    }
+    await Promise.all([...trackerStops, ...turboStops]);
+  }
+
+  /** Plays the resolved spin, including tracker strikes and successive tumbles. */
   async playTimeline(
     timeline: MerlinSpinTimeline,
     turbo: boolean,
@@ -744,137 +873,32 @@ export class MerlinStage {
   ): Promise<void> {
     if (!this.app || this.destroyed) return;
 
-    this.effects.setAnticipationRect(null);
+    this.setScatterTease(null);
     this.setMachineWin(0);
-
-    // 1. Rebuild initial board off-screen above/right and drop ALL 6 columns + top tracker cleanly
     this.rebuildBoardNodes(timeline.initialVertical, timeline.initialTracker);
 
-    // Animate Megaways counter rolling to the new ways count
-    const waysCounter = { v: 1024 };
-    gsap.to(waysCounter, {
-      v: timeline.megawaysCount,
-      duration: turbo ? 0.28 : 0.62,
-      ease: 'power2.out',
-      onUpdate: () => this.updateMegawaysDisplay(Math.round(waysCounter.v)),
-    });
-    callbacks.onMegawaysReveal?.(timeline.megawaysCount);
-
-    // Count scatters per reel so we can trigger suspense anticipation once 3 Scatters land (2 in FS)
-    const anticipationThreshold = timeline.mode === 'free_spin' ? 2 : 3;
-    let scattersSeen = 0;
-    let anticipationTriggered = false;
-
-    const dropPromises: Promise<void>[] = [];
-
-    // Top horizontal tracker slides in from right-to-left simultaneously
-    for (let slot = 0; slot < MERLIN_TRACKER_SLOTS; slot++) {
-      const node = this.trackerNodes[slot];
-      const target = this.getTrackerSlotRect(slot);
-      node.container.position.set(
-        this.trackerRect.x + this.trackerRect.w + this.colW * (slot + 0.6),
-        target.cy
-      );
-      dropPromises.push(
-        new Promise<void>((resolve) => {
-          gsap.to(node.container, {
-            x: target.cx,
-            duration: turbo ? 0.26 : 0.54,
-            delay: slot * (turbo ? 0.03 : 0.06),
-            ease: 'back.out(1.1)',
-            onComplete: () => {
-              if (node.symbol === 'lightning') {
-                audioManager.play('spot_charge');
-              }
-              resolve();
-            },
-          });
-        })
-      );
+    if (!this.isMaxGrid) {
+      const waysCounter = { v: 1024 };
+      gsap.to(waysCounter, {
+        v: timeline.megawaysCount,
+        duration: turbo ? 0.28 : 0.62,
+        ease: 'power2.out',
+        onUpdate: () => {
+          if (!this.destroyed) this.updateMegawaysDisplay(Math.round(waysCounter.v));
+        },
+      });
+      callbacks.onMegawaysReveal?.(timeline.megawaysCount);
+    } else if (this.megawaysText) {
+      this.megawaysText.text = 'MAX MEGAWAYS';
+      this.megawaysText.style.fill = '#C6F4FF';
     }
 
-    // Drop 6 vertical columns with stagger + anticipation slowdown on suspense reels
-    let cumulativeDelay = 0;
-    for (let col = 0; col < MERLIN_REELS; col++) {
-      const colNodes = this.verticalNodes[col];
-      const rows = colNodes.length;
-      const isSuspenseReel = anticipationTriggered;
-      const colDur = isSuspenseReel
-        ? turbo
-          ? 0.42
-          : 0.92
-        : turbo
-          ? 0.24
-          : 0.46;
-      const colDelay = cumulativeDelay;
-      cumulativeDelay += isSuspenseReel
-        ? turbo
-          ? 0.22
-          : 0.56
-        : turbo
-          ? 0.045
-          : 0.095;
-
-      const colHasScatter = timeline.initialVertical[col].includes('scatter');
-
-      for (let row = 0; row < rows; row++) {
-        const node = colNodes[row];
-        const target = this.getVerticalCellRect(col, row, rows);
-        node.container.position.set(
-          target.cx,
-          this.vertRect.y - (rows - row) * (target.h * 0.95) - 60
-        );
-
-        dropPromises.push(
-          new Promise<void>((resolve) => {
-            gsap.to(node.container, {
-              y: target.cy,
-              duration: colDur,
-              delay: colDelay + (rows - 1 - row) * (turbo ? 0.012 : 0.026),
-              ease: 'power3.out',
-              onStart: () => {
-                if (row === 0 && isSuspenseReel) {
-                  callbacks.onAnticipationChange?.(true);
-                  audioManager.play('anticipation');
-                  this.effects.setAnticipationRect({
-                    x: this.vertRect.x + col * this.colW,
-                    y: this.vertRect.y,
-                    w: this.colW,
-                    h: this.vertRect.h,
-                  });
-                }
-              },
-              onComplete: () => {
-                if (row === rows - 1) {
-                  audioManager.play(colHasScatter ? 'scatter_land' : 'megaways_reel');
-                }
-                // Subtle squash & bounce on land
-                gsap.fromTo(
-                  node.container.scale,
-                  { x: 1.07, y: 0.93 },
-                  { x: 1, y: 1, duration: 0.12, ease: 'back.out(2)', onComplete: resolve }
-                );
-              },
-            });
-          })
-        );
-      }
-
-      if (colHasScatter) {
-        scattersSeen += timeline.initialVertical[col].filter((s) => s === 'scatter').length;
-        if (scattersSeen >= anticipationThreshold && col < MERLIN_REELS - 1) {
-          anticipationTriggered = true;
-        }
-      }
-    }
-
-    // STRICT SYNCHRONIZATION: always await ALL 6 columns + top tracker before ANY feature/cascade!
-    await Promise.all(dropPromises);
+    await this.landReels(timeline, turbo, callbacks);
     if (this.destroyed) return;
 
-    this.effects.setAnticipationRect(null);
-    callbacks.onAnticipationChange?.(false);
     this.snapAllCellsToExactSlots();
+    this.updateMegawaysDisplay(timeline.megawaysCount);
+    if (this.isMaxGrid) callbacks.onMegawaysReveal?.(timeline.megawaysCount);
 
     // 2. Play every cascade step sequentially
     for (const step of timeline.cascades) {
@@ -937,23 +961,25 @@ export class MerlinStage {
         step.appliedMultiplier > 1 ? `GANHO (${step.appliedMultiplier}×)` : 'GANHO'
       );
 
-      // Pop floating payout at average center of winning cells
-      if (winCenters.length > 0) {
-        const avgX = winCenters.reduce((s, p) => s + p.x, 0) / winCenters.length;
-        const avgY = winCenters.reduce((s, p) => s + p.y, 0) / winCenters.length;
-        this.effects.showFloatingWin(
-          { x: avgX, y: avgY },
-          step.stepWin,
-          step.appliedMultiplier,
-          turbo
-        );
+      // In Normal the payout floats up after the winning symbols have had time on screen.
+      const payoutCenter = winCenters.length > 0 ? {
+        x: winCenters.reduce((sum, point) => sum + point.x, 0) / winCenters.length,
+        y: winCenters.reduce((sum, point) => sum + point.y, 0) / winCenters.length,
+      } : null;
+      if (turbo && payoutCenter) {
+        this.effects.showFloatingWin(payoutCenter, step.stepWin, step.appliedMultiplier, turbo);
       }
 
-      await waitMs(turbo ? 190 : 480);
+      await waitMs(turbo ? 190 : 640);
       if (this.destroyed) return;
 
       // 2c. Explode winning symbols with purple/gold magic bursts
       this.effects.burstCells(winCenters, turbo);
+      this.effects.flash(0.07);
+      this.microShake(2.5, 0.16);
+      if (!turbo && payoutCenter) {
+        this.effects.showFloatingWin(payoutCenter, step.stepWin, step.appliedMultiplier, turbo);
+      }
       const shrinkPromises: Promise<void>[] = [];
       for (const c of step.winningVerticalCells) {
         const node = this.verticalNodes[c.col]?.[c.row];
@@ -997,6 +1023,23 @@ export class MerlinStage {
       // Update Free Spins progressive multiplier (+1x after each winning tumble!)
       if (timeline.mode === 'free_spin') {
         this.setFsMultiplier(step.nextMultiplier);
+        // Milestones are much rarer than the per-tumble +1, so the effect stays distinct.
+        if (step.nextMultiplier % 5 === 0) {
+          const badge = this.fsMultBadge.position;
+          const edge = this.getTrackerSlotRect(MERLIN_TRACKER_SLOTS - 1);
+          this.effects.flash(0.12);
+          this.microShake(4, 0.2);
+          void this.effects.playLightningStrike(
+            { x: badge.x, y: badge.y },
+            [{ x: edge.cx, y: edge.cy }],
+            turbo,
+            {
+              label: `MULTIPLICADOR ×${step.nextMultiplier}`,
+              color: 0xfacc75,
+              center: { x: this.winRect.x + this.winRect.w / 2, y: this.vertRect.y + this.vertRect.h * 0.26 },
+            }
+          );
+        }
       }
 
       // 2d. Tumble refill: vertical gravity drop + right-to-left top tracker slide!
@@ -1054,7 +1097,8 @@ export class MerlinStage {
       callbacks.onLightningStrike?.(strike);
       audioManager.play('bomb_explode');
       this.pulseMerlinCast();
-      this.microShake(6, 0.24);
+      this.effects.flash(0.17);
+      this.microShake(5, 0.24);
 
       const originRect = this.getTrackerSlotRect(strike.trackerSlot);
       const targets: Point2D[] = [];
@@ -1075,9 +1119,10 @@ export class MerlinStage {
       await this.effects.playLightningStrike(
         { x: originRect.cx, y: originRect.cy },
         targets,
-        label,
-        turbo
+        turbo,
+        { label, center: { x: this.winRect.x + this.winRect.w / 2, y: this.vertRect.y + this.vertRect.h * 0.23 } }
       );
+      if (this.destroyed) return;
 
       // Immediately swap transformed cells to Flaming Red Orb WILD with pop scale
       for (const vc of strike.transformedVertical) {
@@ -1139,54 +1184,45 @@ export class MerlinStage {
   ): Promise<void> {
     this.rebuildBoardNodes(step.afterVertical, step.afterTracker);
     const promises: Promise<void>[] = [];
-    const dur = turbo ? 0.22 : 0.42;
+    const duration = turbo ? 0.22 : 0.39;
 
-    // Drop vertical symbols (new symbols from above window; surviving symbols settle smoothly)
     for (let col = 0; col < MERLIN_REELS; col++) {
-      const newSet = new Set(step.newVerticalRowsPerCol[col] ?? []);
-      const rows = this.verticalNodes[col].length;
-      if (newSet.size === 0) continue;
+      const incoming = step.newVerticalRowsPerCol[col].length;
+      if (!incoming) continue;
 
-      for (let row = 0; row < rows; row++) {
-        const node = this.verticalNodes[col][row];
-        const target = this.getVerticalCellRect(col, row, rows);
-        const dropOffset = newSet.has(row)
-          ? this.vertRect.y - (newSet.size - row) * target.h - 40
-          : target.cy - Math.min(target.h * newSet.size, this.vertRect.h * 0.55);
+      const nodes = this.verticalNodes[col];
+      const survivingRows = step.preExplodeVertical[col]
+        .map((_, row) => row)
+        .filter((row) => !step.winningVerticalCells.some((cell) => cell.col === col && cell.row === row));
 
-        node.container.position.set(target.cx, dropOffset);
-        promises.push(
-          new Promise<void>((resolve) => {
-            gsap.to(node.container, {
-              y: target.cy,
-              duration: dur,
-              delay: col * (turbo ? 0.015 : 0.03),
-              ease: 'bounce.out',
-              onComplete: resolve,
-            });
-          })
-        );
+      for (const [row, node] of nodes.entries()) {
+        const oldRow = survivingRows[row - incoming];
+        if (oldRow === row) continue;
+        promises.push(this.moveCell(duration, col * (turbo ? 0.015 : 0.02),
+          turbo ? 'bounce.out' : 'power2.inOut', (progress) => {
+            const target = this.getVerticalCellRect(col, row, nodes.length);
+            const startY = oldRow === undefined
+              ? (this.isMaxGrid && (col === 0 || col === MERLIN_REELS - 1) ? this.winRect.y : this.vertRect.y)
+                - (incoming - row - 0.5) * target.h
+              : this.getVerticalCellRect(col, oldRow, nodes.length).cy;
+            node.container.position.set(target.cx, startY + (target.cy - startY) * progress);
+          }));
       }
     }
 
-    // Slide top horizontal tracker symbols RIGHT-TO-LEFT!
-    const shiftedCount = step.newTrackerSlots.length;
-    if (shiftedCount > 0) {
-      for (let slot = 0; slot < MERLIN_TRACKER_SLOTS; slot++) {
-        const node = this.trackerNodes[slot];
-        const target = this.getTrackerSlotRect(slot);
-        const startX = target.cx + shiftedCount * this.colW;
-        node.container.position.set(startX, target.cy);
-        promises.push(
-          new Promise<void>((resolve) => {
-            gsap.to(node.container, {
-              x: target.cx,
-              duration: dur,
-              ease: 'power2.out',
-              onComplete: resolve,
-            });
-          })
-        );
+    const survivingSlots = this.trackerNodes
+      .map((_, slot) => slot)
+      .filter((slot) => !step.winningTrackerSlots.includes(slot));
+    const incomingSlots = step.newTrackerSlots;
+    if (incomingSlots.length > 0) {
+      for (const [slot, node] of this.trackerNodes.entries()) {
+        const oldSlot = survivingSlots[slot] ?? MERLIN_TRACKER_SLOTS + slot - survivingSlots.length;
+        if (oldSlot === slot) continue;
+        promises.push(this.moveCell(duration, 0, 'power2.out', (progress) => {
+          const target = this.getTrackerSlotRect(slot);
+          const startX = this.getTrackerSlotRect(oldSlot).cx;
+          node.container.position.set(startX + (target.cx - startX) * progress, target.cy);
+        }));
       }
     }
 
@@ -1194,11 +1230,12 @@ export class MerlinStage {
       audioManager.play('drop');
       await Promise.all(promises);
     }
-    this.snapAllCellsToExactSlots();
+    if (!this.destroyed) this.snapAllCellsToExactSlots();
   }
 
   destroy(): void {
     this.destroyed = true;
+    this.shake?.kill();
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
     this.clearAllBoardNodes();

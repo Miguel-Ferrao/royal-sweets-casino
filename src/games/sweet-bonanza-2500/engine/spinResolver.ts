@@ -197,7 +197,7 @@ export function resolveSpin(options: SpinOptions): SpinTimeline {
         } else {
           newCell = sweetBonanzaEngine.generateCell(
             prng,
-            mode,
+            options,
             true,
             activeBombs,
             prevRegular

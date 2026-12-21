@@ -82,11 +82,12 @@ export class SweetBonanzaEngine {
 
   public generateCell(
     prng: SeededPRNG,
-    mode: SpinMode,
+    options: SpinOptions,
     allowBomb: boolean,
     currentBombCount: number,
     prevRegularSymbol?: RegularSymbolId | null
   ): GridCell {
+    const { mode, anteBet, forceScatters = 0 } = options;
     if (allowBomb && mode !== 'base' && currentBombCount < MATH_CONFIG.maxBombsPerSpin) {
       const bombChance =
         mode === 'super_free_spin'
@@ -111,7 +112,9 @@ export class SweetBonanzaEngine {
           : isHigh
             ? MATH_CONFIG.reelStackHighFreeSpin
             : MATH_CONFIG.reelStackLowFreeSpin;
-      if (prng.nextBool(stackChance)) {
+      const normalBaseBonus =
+        mode === 'base' && !anteBet && forceScatters <= 0 ? MATH_CONFIG.reelStackBonusNormalBase : 0;
+      if (prng.nextBool(stackChance + normalBaseBonus)) {
         return {
           uid: this.createUid(),
           symbolId: prevRegularSymbol,
@@ -173,7 +176,7 @@ export class SweetBonanzaEngine {
           });
           prevRegular = null;
         } else {
-          const cell = this.generateCell(prng, mode, true, bombCount, prevRegular);
+          const cell = this.generateCell(prng, options, true, bombCount, prevRegular);
           if (cell.symbolId === 'multiplier_bomb') {
             bombCount++;
             prevRegular = null;

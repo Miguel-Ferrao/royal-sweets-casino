@@ -15,6 +15,7 @@ interface GambleWheelModalProps {
   scatterCount: number;
   turbo: boolean;
   /** Called with final Free Spins count (0 if player gambled and lost; >= 10 if collected or hit 30) */
+  onStep: (won: boolean, next: number) => void;
   onComplete: (finalSpins: number) => void;
 }
 
@@ -23,6 +24,7 @@ export function GambleWheelModal({
   initialSpins,
   scatterCount,
   turbo,
+  onStep,
   onComplete,
 }: GambleWheelModalProps) {
   const [currentSpins, setCurrentSpins] = useState(initialSpins);
@@ -70,6 +72,7 @@ export function GambleWheelModal({
     if (!canGamble) return;
 
     const outcome = resolveGambleWheelStep(currentSpins);
+    onStep(outcome.won, outcome.nextSpins);
     setIsSpinning(true);
     setResultState('idle');
     setStatusMsg(`A girar para ${nextSpins} Rodadas Grátis...`);

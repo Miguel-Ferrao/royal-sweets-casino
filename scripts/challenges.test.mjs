@@ -1,0 +1,249 @@
+// node --test scripts/challenges.test.mjs
+import assert from 'node:assert/strict';
+import { after, beforeEach, test } from 'node:test';
+import { createServer } from 'vite';
+
+// Reuse Vite's TS/asset loader. No external account, DOM or running server required.
+const vite = await createServer({
+  configFile: false,
+  optimizeDeps: { noDiscovery: true },
+  server: { middlewareMode: true, hmr: false, watch: null },
+});
+after(() => vite.close());
+const load = (path) => vite.ssrLoadModule('/src/' + path + '.ts');
+const memory = new Map();
+globalThis.window = new EventTarget();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: (key) => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: (key) => memory.delete(key),
+  },
+});
+window.localStorage = localStorage;
+const model = await load('core/challenges/model');
+const actions = await load('core/challenges/actions');
+const { createRound } = await load('core/challenges/useSlotRound');
+const { useProgressionStore: store, initProgressionEventBus } = await load(
+  'core/progression/progressionStore'
+);
+const { useWalletStore: wallet } = await load('core/wallet/walletStore');
+const { resolveSpin } = await load('games/sweet-bonanza-2500/engine/spinResolver');
+const { leBanditEngine } = await load('games/le-bandit/engine/LeBanditEngine');
+const { resolveMerlinSpin } = await load('games/power-of-merlin-megaways/MerlinEngine');
+const { SeededPRNG } = await load('core/rng/prng');
+const today = model.dayUTC();
+const monday = today - ((today + 3) % 7);
+initProgressionEventBus();
+beforeEach(() => {
+  store.setState(store.getInitialState());
+  wallet.setState({ ...wallet.getInitialState(), vaultBalance: 900, rakebackBalance: 8 });
+});
+
+test('UTC boundaries, all six games and all 18 rules rotate in both pools', () => {
+  assert.equal(model.weekUTC(monday), model.weekUTC(monday + 6));
+  assert.notEqual(model.weekUTC(monday), model.weekUTC(monday - 1));
+  for (const weekly of [false, true]) {
+    const seen = new Set();
+    for (let day = 0; day < 18; ++day) {
+      const set = model.generate(day, weekly);
+      assert.equal(new Set(set.items.map((h) => h.slotId)).size, 3);
+      for (const h of set.items) seen.add(h.slotId + h.metric);
+    }
+    assert.equal(seen.size, 18);
+  }
+  const hunts = model.currentHunts(undefined, monday);
+  for (const pool of Object.values(hunts)) pool.items[0].progress = 1;
+  const tomorrow = model.currentHunts(hunts, monday + 1);
+  assert.equal(tomorrow.daily.items[0].progress, 0);
+  assert.equal(tomorrow.weekly.items[0].progress, 1);
+  assert.equal(model.currentHunts(hunts, monday + 7).weekly.items[0].progress, 0);
+});
+
+test('legacy state and malformed optional fields default safely', () => {
+  const legacy = { level: 12, bonusVouchers: 3, tournamentHistory: [null], tournamentState: {} };
+  localStorage.setItem('royal-sweets-progression-v1', JSON.stringify({ version: 3, state: legacy }));
+  store.persist.rehydrate();
+  const s = store.getState();
+  assert.equal(s.level, 12);
+  assert.equal(s.bonusVouchers, 3);
+  assert.equal(s.tournamentState.tournamentSession, null);
+  assert.deepEqual(s.tournamentHistory, []);
+  assert.equal(s.mechanicHunts.daily.items.length, 3);
+});
+
+test('one debit for an interrupted bonus, no tournament side effects, single claim', (t) => {
+  const date = today - (today % 6);
+  t.mock.timers.enable({ apis: ['Date'], now: date * 86400000 });
+  const session = actions.start('sprint');
+  const { id, slotId } = session;
+  const prior = wallet.getState();
+  let round = createRound(slotId, id);
+  assert.equal(round.debitBet({ amount: 20 }).ok, false);
+  assert.equal(round.debitBet({ amount: 1000, isBonusBuy: true }).ok, false);
+  assert.equal(round.debitBet({ amount: 1000 }).ok, true);
+  round.emit('SPIN_PLACED', { gameId: slotId, bet: 1000 });
+  const base = round.base(() =>
+    resolveSpin({ mode: 'base', baseBet: 1000, forceScatters: 4, seed: 'base' })
+  );
+  assert.ok(base.scatterResult.triggeredFreeSpins);
+  round.creditWin({ amount: base.totalWin });
+
+  let expected = base.totalWin;
+  for (let i = 0; i < base.scatterResult.awardedSpins; i++) {
+    const outcome = round.free({ i }, () =>
+      resolveSpin({ mode: 'free_spin', baseBet: 1000, seed: 'fs' + i })
+    );
+
+    if (i === 3) {
+      store.persist.rehydrate();
+      round = createRound(slotId, id);
+      assert.equal(JSON.stringify(round.base(() => assert.fail('redraw'))), JSON.stringify(base));
+      round.creditWin({ amount: base.totalWin });
+      assert.equal(round.restore({ i: 0 }).i, 3);
+      assert.equal(
+        JSON.stringify(round.free({ i }, () => assert.fail('redraw'))),
+        JSON.stringify(outcome)
+      );
+    }
+    round.creditWin({ amount: outcome.totalWin });
+    expected += outcome.totalWin;
+  }
+  round.finish(1000);
+  const saved = store.getState().tournamentState.tournamentSession;
+  assert.equal(saved.bank, 24000 + expected);
+  assert.equal(saved.remaining, 24);
+  assert.equal(saved.best, expected / 1000);
+  assert.equal(store.getState().totalXp, 0);
+  for (let i = 0; i < 24; i++) {
+    const res = round.base(() => resolveSpin({ baseBet: 1000, mode: 'base', seed: i }));
+    round.creditWin({ amount: res.totalWin });
+    round.finish(1000);
+  }
+  assert.equal(store.getState().tournamentState.tournamentSession, null);
+  assert.equal(wallet.getState(), prior);
+  assert.equal(actions.start('sprint'), undefined);
+  actions.claimEntry(id);
+  const claimed = wallet.getState();
+  assert.ok(claimed.balance > prior.balance);
+  actions.claimEntry(id);
+  assert.equal(wallet.getState(), claimed);
+});
+
+test('High Roller locks an open session and charges only for a reentry', () => {
+  const s = actions.start('high');
+  assert.equal(s.bank, 500000);
+  assert.equal(actions.start('multi'), undefined);
+  const diamonds = wallet.getState().diamonds;
+  assert.equal(diamonds, 25);
+  store.setState({ tournamentState: { ...store.getState().tournamentState, tournamentSession: null } });
+  assert.ok(actions.start('high'));
+  assert.equal(wallet.getState().diamonds, diamonds - 20);
+});
+
+test('real Golden Square activations accumulate, cascades never sum across boards', () => {
+  const e = {};
+  for (let i = 0; i < 3; i++)
+    model.observe(e, leBanditEngine.spin({ rainbowFeature: true, baseBet: 20 }));
+  assert.equal(e.goldenSquaresTriggered, 3);
+  assert.equal(e.rainbowTriggered, 1);
+  const tally = {};
+  const spins = Array.from({ length: 20 }, (_, seed) =>
+    resolveSpin({ seed, baseBet: 20, mode: 'free_spin' })
+  );
+  spins.forEach((s) => model.observe(tally, s));
+  assert.equal(tally.tumbles, Math.max(...spins.map((s) => s.cascades.length)));
+  assert.equal(tally.bombsWithWin, Math.max(...spins.map((s) => (s.totalWin ? s.bombs.length : 0))));
+});
+
+test('Merlin reports a real shifted lightning bolt and progressive multiplier', () => {
+  const prng = new SeededPRNG('merlin-hunts');
+  const e = {};
+  for (let i = 0; i < 1000 && !e.lightningBoltRetrigger; i++) {
+    model.observe(
+      e,
+      resolveMerlinSpin({ baseBet: 20, mode: 'free_spin', currentMultiplier: 5, rng: () => prng.next() })
+    );
+  }
+  assert.ok(e.lightningBoltTriggered && e.lightningBoltRetrigger && e.maxFreeSpinMult >= 5);
+});
+
+test('weekly bonus and mission claims are independent and idempotent', () => {
+  const { weekly } = store.getState().mechanicHunts;
+  for (const h of weekly.items)
+    actions.completeRound({
+      slotId: h.slotId,
+      isTournament: false,
+      bet: 10,
+      win: 300,
+      multiplier: 30,
+      triggeredBonus: true,
+      events: { [h.metric]: h.target },
+    });
+  actions.claimHunt('weekly', weekly.period);
+  actions.claimHunt('weekly', weekly.period);
+  assert.equal(store.getState().bonusVouchers, 1);
+  const d = wallet.getState().diamonds;
+  actions.claimHunt('weekly', weekly.period, 0);
+  actions.claimHunt('weekly', weekly.period, 0);
+  assert.equal(store.getState().totalXp, 500);
+  assert.ok(wallet.getState().diamonds >= d + 10);
+});
+
+test('multiplier format counts the single best round and archives personal scores only', () => {
+  const s = actions.start('multi');
+  const r = createRound(s.slotId, s.id);
+  for (let i = 0; i < 15; i++) {
+    r.base(() => ({ totalWin: i === 10 ? 30000 : 5000 }));
+    r.creditWin({ amount: i === 10 ? 30000 : 5000 });
+    r.finish(1000);
+  }
+  const list = model.top(store.getState().tournamentHistory, 'multi');
+  assert.equal(list.length, 1);
+  assert.equal(model.score(list[0]), 30);
+  assert.equal(model.tier(list[0]), 3);
+  actions.claimEntry(s.id);
+  assert.equal(store.getState().bonusVouchers, 1);
+  assert.equal(actions.start('multi'), undefined);
+});
+
+test('cloud snapshot round-trips a session without adding tournament wins to the wallet', async (t) => {
+  Object.assign(window, { setTimeout, clearTimeout });
+  const { cloudSync } = await load('core/api/cloudSyncService');
+  let player = {
+    coins: 1234,
+    diamonds: 50,
+    level: 1,
+    xp: 0,
+    vip_tier: 'bronze',
+    updated_at: 1,
+    state: { progression: { bonusVouchers: 2 } },
+  };
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (url.endsWith('/state/save.php')) {
+      player = { ...JSON.parse(opts.body), updated_at: 2 };
+      return Response.json({ ok: true, updated_at: 2 });
+    }
+    return Response.json({ ok: true, token: 'a'.repeat(64), player, history: [], is_fresh: false });
+  });
+  const login = async () => assert.ok((await cloudSync.login('test@example.invalid', 'test')).ok);
+  await login();
+  assert.equal(store.getState().bonusVouchers, 2);
+  const s = actions.start('sprint');
+  const r = createRound(s.slotId, s.id);
+  r.base(() => ({ totalWin: 5000 }));
+  r.creditWin({ amount: 5000 });
+  r.finish(1000);
+  await cloudSync.syncNow();
+  assert.deepEqual(player.wins, []);
+  assert.equal(player.coins, 1234);
+  assert.equal(player.state.progression.tournamentState.tournamentSession.bank, 29000);
+  assert.equal(player.state.progression.mechanicHunts.daily.items.length, 3);
+  assert.deepEqual(player.state.progression.tournamentHistory, []);
+  await cloudSync.logout();
+  store.setState(model.restoreChallenges());
+  await login();
+  assert.equal(store.getState().tournamentState.tournamentSession.remaining, 24);
+  assert.equal(store.getState().tournamentState.tournamentSession.id, s.id);
+  await cloudSync.logout();
+});

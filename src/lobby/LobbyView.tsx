@@ -1,3 +1,4 @@
+import { ChallengeLink } from './components/Challenges';
 import {
   CheckCircle2,
   ChevronRight,
@@ -47,6 +48,7 @@ interface LobbyViewProps {
   onOpenAccount?: () => void;
   onOpenVault?: (tab?: VipVaultModalTab) => void;
   onOpenShop?: (tab?: VipShopTab) => void;
+  onChallenges: () => void;
   onOpenRecords?: (tab?: RecordsModalTab) => void;
 }
 
@@ -66,6 +68,7 @@ export function LobbyView({
   onOpenAccount,
   onOpenVault,
   onOpenShop,
+  onChallenges,
   onOpenRecords,
 }: LobbyViewProps) {
   const biggestWin = useWalletStore((s) => s.biggestWin);
@@ -205,7 +208,7 @@ export function LobbyView({
         aria-label="Navegação do Casino"
         className="sticky top-[87px] z-30 border-b border-white/[0.08] bg-[#060913]/78 backdrop-blur-xl lg:top-[62px]"
       >
-        <div className="mx-auto grid max-w-7xl grid-cols-5 gap-1 px-2 py-2 sm:flex sm:items-center sm:gap-1.5 sm:px-6">
+        <div className="mx-auto grid max-w-7xl grid-cols-6 gap-1 px-2 py-2 sm:flex sm:items-center sm:gap-1.5 sm:px-6">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -237,6 +240,7 @@ export function LobbyView({
               </button>
             );
           })}
+          <ChallengeLink open={onChallenges} />
         </div>
       </nav>
 
@@ -281,6 +285,7 @@ export function LobbyView({
         {/* TAB 1: SLOTS CATALOG */}
         {activeTab === 'slots' && (
           <div className="space-y-7">
+            <ChallengeLink open={onChallenges} banner />
             {/* Neo-Tech VIP Retention Strip */}
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {onOpenVault && (

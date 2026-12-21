@@ -355,6 +355,26 @@ function num_field(array $in, string $key, float $min, float $max, bool $integer
     return $integer ? (int) floor($v) : round($v, 2);
 }
 
+/** Um cliente anterior a Desafios pode gravar a carteira sem conhecer estes campos. */
+function preserve_challenges(array $state, string $previousJson): array
+{
+    $keys = ['tournamentState', 'tournamentHistory', 'mechanicHunts'];
+    $progression = $state['progression'] ?? [];
+    if (!is_array($progression)) {
+        return $state;
+    }
+    $missing = array_diff($keys, array_keys($progression));
+    if ($missing) {
+        $previous = json_decode($previousJson, true)['progression'] ?? [];
+        foreach ($missing as $key) {
+            if (isset($previous[$key]) && is_array($previous[$key])) {
+                $state['progression'][$key] = $previous[$key];
+            }
+        }
+    }
+    return $state;
+}
+
 /** Valida e normaliza o estado enviado pelo cliente. */
 function validate_state_payload(array $in): array
 {

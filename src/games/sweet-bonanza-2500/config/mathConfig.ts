@@ -22,12 +22,10 @@ export const MATH_CONFIG = {
   scattersToRetrigger: 3,
   retriggerFreeSpins: 5,
 
-  /**
-   * Calibrated reel-strip vertical stacking continuity (models authentic stacked Pragmatic reels).
-   * Higher stacking on candies drives classic high-volatility cascades and big tumble chains.
-   */
+  /** Chance to repeat the previous regular symbol in a column. */
   reelStackLowBase: 0.215,
   reelStackHighBase: 0.22,
+  reelStackBonusNormalBase: 0.0625,
   reelStackLowFreeSpin: 0.246,
   reelStackHighFreeSpin: 0.233,
 
@@ -73,16 +71,16 @@ export const STANDARD_BOMB_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
 ];
 
 /**
- * Calibrated Super Free Spins multiplier bomb table (minimum 20x up to 2500x).
+ * Super Free Spins weights favour 50x–250x at the lower bomb spawn rate.
  */
 export const SUPER_BOMB_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 20, weight: 340 },
-  { value: 25, weight: 260 },
-  { value: 50, weight: 145 },
-  { value: 100, weight: 68 },
-  { value: 250, weight: 24 },
-  { value: 500, weight: 9.5 },
-  { value: 1000, weight: 3.0 },
+  { value: 20, weight: 25 },
+  { value: 25, weight: 50 },
+  { value: 50, weight: 380 },
+  { value: 100, weight: 400 },
+  { value: 250, weight: 125 },
+  { value: 500, weight: 24 },
+  { value: 1000, weight: 5 },
   { value: 2500, weight: 1.2 },
 ];
 

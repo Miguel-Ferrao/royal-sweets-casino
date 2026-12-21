@@ -8,7 +8,6 @@ import {
   GAMBLE_WIN_PROBABILITY,
   INNER_REEL_HEIGHT_WEIGHTS,
   MERLIN_MAX_WIN_MULTIPLIER,
-  MERLIN_MAX_WAYS_CHANCE,
   MERLIN_REELS,
   MERLIN_RETRIGGER_SCATTERS,
   MERLIN_RETRIGGER_SPINS,
@@ -462,14 +461,16 @@ export function resolveMerlinSpin(params: ResolveMerlinSpinParams): MerlinSpinTi
   // 1. Roll vertical reel heights: cols 0 & 5 => 2..7; cols 1..4 => 2..6 (+1 top tracker)
   const outerHTable = mode === 'free_spin' ? FS_OUTER_HEIGHT_TABLE : OUTER_HEIGHT_TABLE;
   const innerHTable = mode === 'free_spin' ? FS_INNER_HEIGHT_TABLE : INNER_HEIGHT_TABLE;
-  const forceMaxWays = !params.forceBonusBuyScatters && rng() < MERLIN_MAX_WAYS_CHANCE[mode];
-  const verticalHeights = Array.from({ length: MERLIN_REELS }, (_, col) => {
-    const hasTracker = col > 0 && col <= MERLIN_TRACKER_SLOTS;
-    if (forceMaxWays) return hasTracker ? 6 : 7;
-    return pickWeighted(hasTracker ? innerHTable : outerHTable, rng);
-  });
+  const verticalHeights: number[] = [];
+  for (let col = 0; col < MERLIN_REELS; col++) {
+    const h =
+      col === 0 || col === MERLIN_REELS - 1
+        ? pickWeighted(outerHTable, rng)
+        : pickWeighted(innerHTable, rng);
+    verticalHeights.push(h);
+  }
   const totalHeights = verticalHeights.map((h, col) =>
-    col > 0 && col <= MERLIN_TRACKER_SLOTS ? h + 1 : h
+    col >= 1 && col <= 4 ? h + 1 : h
   );
   const megawaysCount = totalHeights.reduce((acc, h) => acc * h, 1);
 

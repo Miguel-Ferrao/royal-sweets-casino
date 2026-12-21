@@ -36,9 +36,9 @@ export const MATH_CONFIG = {
   scatterColumnChanceAnte: 0.1675,
   scatterColumnChanceFreeSpin: 0.111,
 
-  /** Multiplier bomb spawn probabilities per cell during Free Spins */
-  bombCellChanceFreeSpin: 0.0575,
-  bombCellChanceSuperFreeSpin: 0.051,
+  /** Multiplier bomb spawn probabilities per eligible cell on initial drops and tumbles */
+  bombCellChanceFreeSpin: 0.02,
+  bombCellChanceSuperFreeSpin: 0.0175,
   maxBombsPerSpin: 6,
 
   /** Celebration thresholds (multiples of base bet) */

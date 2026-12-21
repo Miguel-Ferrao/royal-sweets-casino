@@ -41,11 +41,11 @@ export const SUGAR_RUSH_MATH_CONFIG = {
    * Orthogonal clustering correlation calibrated across 500,000 spins:
    * - Base Game: 55.63% RTP
    * - Free Spins (sticky spots up to 1024x): 40.69% contribution -> 96.32% Total RTP
-   * - Buy 100x & Super Buy 500x (all 49 cells pre-marked at 2x): ~96.5% RTP
    */
   baseClumpChance: 0.114,
   freeSpinClumpChance: 0.146,
-  superFreeSpinClumpChance: 0.1476,
+  // Calibrated separately for the 500x Super Buy, with a 96.44% RTP target.
+  superFreeSpinClumpChance: 0.1518,
 
   /**
    * Per-column Scatter probability (max 1 scatter per column -> up to 7 scatters).

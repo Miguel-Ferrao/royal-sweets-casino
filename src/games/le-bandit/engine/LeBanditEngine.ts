@@ -156,7 +156,7 @@ function pickWeightedIndex(weights: readonly number[], rng: () => number): numbe
   let r = rng() * total;
   for (let i = 0; i < weights.length; i++) {
     r -= weights[i];
-    if (r <= 0) return i;
+    if (r < 0) return i;
   }
   return weights.length - 1;
 }
@@ -194,7 +194,7 @@ export class LeBanditEngine {
 
   private drawScatterCount(opts: LeBanditSpinOptions): number {
     if (opts.forcedScatters) return opts.forcedScatters;
-    // Rainbow FeatureSpins (50x) focuses on Rainbows & Golden Squares (no bonus trigger)
+    // Rainbow FeatureSpins focuses on Rainbows & Golden Squares (no bonus trigger)
     if (opts.rainbowFeature) return 0;
 
     if (opts.bonusMode) {
@@ -224,13 +224,7 @@ export class LeBanditEngine {
   private shouldSpawnRainbow(opts: LeBanditSpinOptions): boolean {
     if (opts.forcedScatters) return false;
     if (opts.rainbowFeature) return true;
-    if (opts.bonusMode === 'treasure_rainbow') return true;
-    if (opts.bonusMode === 'all_that_glitters') {
-      return this.rng() < LE_BANDIT_MATH_CONFIG.rainbowChanceGlitters;
-    }
-    if (opts.bonusMode === 'luck_of_the_bandit') {
-      return this.rng() < LE_BANDIT_MATH_CONFIG.rainbowChanceLuck;
-    }
+    if (opts.bonusMode) return true;
     return this.rng() < LE_BANDIT_MATH_CONFIG.rainbowChanceBase;
   }
 
@@ -362,7 +356,7 @@ export class LeBanditEngine {
     return clusters;
   }
 
-  private rollRevealItem(noBronze: boolean): { type: LeBanditRevealId; value: number } {
+  private rollRevealItem(noBronze: boolean, integerCoins: boolean): { type: LeBanditRevealId; value: number } {
     const wObj = noBronze
       ? LE_BANDIT_MATH_CONFIG.revealWeightsNoBronze
       : LE_BANDIT_MATH_CONFIG.revealWeightsStandard;
@@ -377,7 +371,10 @@ export class LeBanditEngine {
     const type = types[pickWeightedIndex(weights, this.rng)];
 
     if (type === 'coin_bronze') {
-      const idx = pickWeightedIndex(LE_BANDIT_MATH_CONFIG.bronzeWeights, this.rng);
+      const idx = pickWeightedIndex(
+        integerCoins ? LE_BANDIT_MATH_CONFIG.bonusBronzeWeights : LE_BANDIT_MATH_CONFIG.bronzeWeights,
+        this.rng
+      );
       return { type, value: BRONZE_COIN_VALUES[idx] };
     }
     if (type === 'coin_silver') {
@@ -407,7 +404,8 @@ export class LeBanditEngine {
     goldenMatrix: boolean[][],
     rainbowPos: CellPos,
     baseBet: number,
-    noBronze: boolean
+    noBronze: boolean,
+    integerCoins: boolean
   ): GoldenFeatureResult {
     // Collect Golden Squares ordered top-to-bottom, left-to-right (row 0..4, col 0..5)
     const goldenCells: CellPos[] = [];
@@ -432,7 +430,7 @@ export class LeBanditEngine {
         const key = cellKey(cell.col, cell.row);
         if (lockedPotKeys.has(key)) continue;
 
-        const rolled = this.rollRevealItem(noBronze);
+        const rolled = this.rollRevealItem(noBronze, integerCoins);
         const item: RevealedItem = {
           col: cell.col,
           row: cell.row,
@@ -478,7 +476,9 @@ export class LeBanditEngine {
         });
       }
 
-      // Step 3: Activate newly revealed Pots of Gold (top-to-bottom, left-to-right)
+      // Step 3: Resolve every new Pot against the same live board in reading order.
+      // A later Pot transfers the earlier Pot’s full value, not its original zero.
+      // No fresh reveals occur until the entire collection loop has completed.
       const potActs: PotCollection[] = [];
       for (const potPos of newPots) {
         const potKey = cellKey(potPos.col, potPos.row);
@@ -649,7 +649,7 @@ export class LeBanditEngine {
       }
     }
 
-    // Defensive invariant for Rainbow FeatureSpins (50×): guarantee at least 1 visible Rainbow
+    // Defensive invariant for Rainbow FeatureSpins: guarantee at least 1 visible Rainbow
     // on the final grid and at least 1 active Golden Square so the reveal feature NEVER fails silently.
     if (opts.rainbowFeature) {
       if (!rainbowPos) {
@@ -669,7 +669,8 @@ export class LeBanditEngine {
         goldenMatrix,
         rainbowPos,
         opts.baseBet,
-        noBronze
+        noBronze,
+        inFs
       );
     }
 

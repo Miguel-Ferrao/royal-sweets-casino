@@ -1,6 +1,7 @@
 /**
  * Le Bandit (Hacksaw Gaming faithful 6x5 Cluster Pays + Super Cascade + Golden Squares)
- * Calibrated via 500,000-spin Monte Carlo simulation for ~96.34% RTP & high volatility.
+ * Calibrated against the current motor: 100,000 sessions per bonus buy and
+ * 200,000 natural base spins per scatter-count stratum. Target RTP: 96.34%.
  */
 
 export const LE_BANDIT_COLS = 6;
@@ -16,16 +17,19 @@ export const CLOVER_MULTIPLIERS = [2, 3, 4, 5, 10] as const;
 export const LE_BANDIT_MATH_CONFIG = {
   targetRtp: 96.34,
   /** Bonus Buy / FeatureSpins cost multipliers */
-  bonusHuntCostMultiplier: 3, // 5x chance of bonus (toggleable per spin)
-  rainbowFeatureCostMultiplier: 50, // Guarantees >= 1 Rainbow on the spin
-  buyLuckCostMultiplier: 100, // 3 Scatters (Luck of the Bandit, 8 FS)
-  buyGlittersCostMultiplier: 250, // 4 Scatters (All That Glitters Is Gold, 12 FS)
+  bonusHuntCostMultiplier: 2.69, // 5x chance of bonus (toggleable per spin)
+  rainbowFeatureCostMultiplier: 30.4, // Guarantees >= 1 Rainbow on the spin
+  buyLuckCostMultiplier: 125, // 100,000 buys: mean 120.429167x; RTP 96.3433%
+  buyGlittersCostMultiplier: 1103, // 100,000 buys: mean 1062.550163x; RTP 96.3327%
+  buyTreasureCostMultiplier: 4299, // 5 Scatters: 100,000 buys, mean 4141.342676x, RTP 96.3327%
 
   /** Scatter landing probabilities (exact scatter count distribution per initial spin) */
   baseScatterProbs: {
-    s5: 0.00005, // 5 Scatters -> Treasure at the End of the Rainbow
-    s4: 0.00048, // 4 Scatters -> All That Glitters Is Gold
-    s3: 0.0031,  // 3 Scatters -> Luck of the Bandit (~1 in 275 base spins total)
+    // Preserve the relative frequency of natural bonuses while scaling their combined
+    // contribution to the 96.34% target after the guaranteed-Rainbow change.
+    s5: 0.0000186322, // 5 Scatters
+    s4: 0.0001788695,  // 4 Scatters
+    s3: 0.0011551986, // 3 Scatters; all bonus triggers combined ~1 in 739 spins
     s2: 0.052,   // 2 Scatters (tease / anticipation!)
     s1: 0.14,
   },
@@ -40,9 +44,7 @@ export const LE_BANDIT_MATH_CONFIG = {
 
   /** Rainbow probability per spin (at most 1 Rainbow on grid) */
   rainbowChanceBase: 0.068,
-  rainbowChanceLuck: 0.22,
-  rainbowChanceGlitters: 0.16,
-  // Treasure at the End of the Rainbow has 100% guaranteed Rainbow!
+  // All Free Spins modes have a guaranteed Rainbow.
 
   /** Golden Square reveal category weights */
   revealWeightsStandard: {
@@ -63,6 +65,8 @@ export const LE_BANDIT_MATH_CONFIG = {
 
   /** Sub-value weights inside each coin & clover tier */
   bronzeWeights: [30, 26, 20, 12, 7, 5] as const, // 0.2, 0.5, 1, 2, 3, 4
+  // Keep the relative weights of the four integer bronze values in Free Spins.
+  bonusBronzeWeights: [0, 0, 20, 12, 7, 5] as const,
   silverWeights: [50, 28, 14, 8] as const,        // 5, 10, 15, 20
   goldWeights: [60, 24, 10, 4.5, 1.5] as const,   // 25, 50, 100, 250, 500
   cloverWeights: [50, 26, 13, 8, 3] as const,     // 2, 3, 4, 5, 10

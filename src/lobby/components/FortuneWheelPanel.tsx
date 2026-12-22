@@ -36,11 +36,11 @@ function formatTimer(ms: number): string {
 
 /** Refined dark-luxury alternating roulette palette */
 const LUXURY_SLICE_FILLS = [
-  '#161C2C',
-  '#1E263B',
-  '#23201A',
-  '#152320',
-  '#1C1B2E',
+  '#131B36',
+  '#253163',
+  '#0B132B',
+  '#1E2954',
+  '#241955',
 ];
 
 export function FortuneWheelPanel() {
@@ -167,15 +167,15 @@ export function FortuneWheelPanel() {
   return (
     <div className="space-y-6">
       {prizeBanner && (
-        <div className="flex items-center justify-between rounded-xl border border-[#10B981]/35 bg-[#161C2C] px-4 py-3 text-xs font-semibold text-[#10B981]">
+        <div className="flex items-center justify-between rounded-xl border border-reward/35 bg-panel px-4 py-3 text-xs font-semibold text-reward">
           <span className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-[#E5B84B]" />
+            <Sparkles className="h-4 w-4 text-reward" />
             {prizeBanner}
           </span>
           <button
             type="button"
             onClick={() => setPrizeBanner(null)}
-            className="text-xs text-[#8B95A5] hover:text-white"
+            className="text-xs text-muted hover:text-white"
           >
             Fechar
           </button>
@@ -186,15 +186,15 @@ export function FortuneWheelPanel() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <section className="vip-card flex flex-col items-center justify-between rounded-2xl p-6 lg:col-span-7">
           <div className="text-center">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5B84B]">
-              Roda da Fortuna Royal
+            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-reward">
+              Roda da Fortuna
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-white">
               Moedas, Diamantes & Boosters
             </h2>
-            <p className="mt-1 text-xs text-[#8B95A5]">
+            <p className="mt-1 text-xs text-muted">
               Prémios de moedas escalados pelo teu escalão{' '}
-              <span className="font-semibold text-[#E5B84B]">
+              <span className="font-semibold text-reward">
                 VIP {vip.name} ({vip.rewardMultiplier}×)
               </span>
             </p>
@@ -203,10 +203,10 @@ export function FortuneWheelPanel() {
           <div className="relative my-6 flex items-center justify-center">
             {/* Pointer */}
             <div className="pointer-events-none absolute -top-2.5 left-1/2 z-20 -translate-x-1/2">
-              <div className="h-0 w-0 border-x-[10px] border-t-[20px] border-x-transparent border-t-[#E5B84B]" />
+              <div className="h-0 w-0 border-x-[10px] border-t-[20px] border-x-transparent border-t-reward" />
             </div>
 
-            <div className="relative h-68 w-68 rounded-full border-2 border-[#E5B84B]/60 bg-[#0B0E14] p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] sm:h-76 sm:w-76">
+            <div className="relative h-68 w-68 rounded-full border-2 border-reward/60 bg-night p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] sm:h-76 sm:w-76">
               <svg
                 ref={wheelRef}
                 viewBox="0 0 320 320"
@@ -230,9 +230,9 @@ export function FortuneWheelPanel() {
                     : LUXURY_SLICE_FILLS[i % LUXURY_SLICE_FILLS.length];
                   const txtHex =
                     slice.kind === 'booster'
-                      ? '#10B981'
+                      ? '#FF5E4B'
                       : isJackpot
-                        ? '#E5B84B'
+                        ? '#F2A654'
                         : '#F8FAFC';
 
                   return (
@@ -240,7 +240,7 @@ export function FortuneWheelPanel() {
                       <path
                         d={`M 160 160 L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`}
                         fill={fillHex}
-                        stroke="rgba(229,184,75,0.28)"
+                        stroke="rgba(242,166,84,0.28)"
                         strokeWidth="1.2"
                       />
                       <text
@@ -263,13 +263,13 @@ export function FortuneWheelPanel() {
                   cy="160"
                   r="28"
                   fill="#0B0E14"
-                  stroke="#E5B84B"
+                  stroke="#F2A654"
                   strokeWidth="2.5"
                 />
                 <text
                   x="160"
                   y="162"
-                  fill="#E5B84B"
+                  fill="#F2A654"
                   fontSize="10"
                   fontWeight="700"
                   letterSpacing="1"
@@ -289,8 +289,8 @@ export function FortuneWheelPanel() {
               onClick={() => handleSpinWheel(false)}
               className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
                 freeAvailable && !spinning
-                  ? 'btn-primary-emerald'
-                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
+                  ? 'btn-action'
+                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
               }`}
             >
               <Gift className="h-4 w-4" />
@@ -304,8 +304,8 @@ export function FortuneWheelPanel() {
               onClick={() => handleSpinWheel(true)}
               className={`tabular flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
                 diamonds >= WHEEL_EXTRA_SPIN_DIAMONDS && !spinning
-                  ? 'btn-vip-gold'
-                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
+                  ? 'btn-action'
+                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
               }`}
             >
               <Gem className="h-4 w-4" />
@@ -318,12 +318,12 @@ export function FortuneWheelPanel() {
         <section className="vip-card flex flex-col justify-between rounded-2xl p-6 lg:col-span-5">
           <div>
             <div className="flex items-center justify-between">
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-reward">
                 <Clock className="h-3.5 w-3.5" />
                 <span>Recarga Ritmada 2h</span>
               </span>
               {coinBoost > 1 && (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[#10B981]/15 px-2 py-0.5 text-[11px] font-semibold text-[#10B981]">
+                <span className="inline-flex items-center gap-1 rounded-md bg-reward/15 px-2 py-0.5 text-[11px] font-semibold text-reward">
                   <Zap className="h-3 w-3" />
                   +50% Ativo
                 </span>
@@ -333,14 +333,14 @@ export function FortuneWheelPanel() {
             <h3 className="mt-3 text-xl font-bold tracking-tight text-white">
               Bónus de Recarga Grátis
             </h3>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#8B95A5]">
+            <p className="mt-1.5 text-xs leading-relaxed text-muted">
               Disponível a cada 2 horas. Se o saldo baixar da aposta mínima (2,00), o
               Resgate de Emergência é desbloqueado automaticamente.
             </p>
 
-            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#111622] p-5 text-center">
-              <Coins className="mx-auto h-7 w-7 text-[#E5B84B]" />
-              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-night p-5 text-center">
+              <Coins className="mx-auto h-7 w-7 text-reward" />
+              <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
                 {refillStatus.isEmergency
                   ? 'Resgate de Emergência'
                   : `Prémio Atual • VIP ${vip.name} ${vip.rewardMultiplier}×`}
@@ -358,8 +358,8 @@ export function FortuneWheelPanel() {
             onClick={handleClaimRefill}
             className={`tabular mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold transition ${
               refillStatus.canRefill
-                ? 'btn-vip-gold'
-                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
+                ? 'btn-action'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
             }`}
           >
             {refillStatus.canRefill ? (
@@ -373,7 +373,7 @@ export function FortuneWheelPanel() {
               </>
             ) : (
               <>
-                <Clock className="h-4 w-4 text-[#E5B84B]" />
+                <Clock className="h-4 w-4 text-reward" />
                 <span>Próxima em {formatTimer(refillStatus.cooldownRemainingMs)}</span>
               </>
             )}
@@ -386,12 +386,12 @@ export function FortuneWheelPanel() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-[#E5B84B]" />
+              <Calendar className="h-4 w-4 text-reward" />
               <h3 className="text-lg font-bold tracking-tight text-white">
                 Bónus Diário — Streak de 7 Dias
               </h3>
             </div>
-            <p className="mt-1 text-xs text-[#8B95A5]">
+            <p className="mt-1 text-xs text-muted">
               Prémios crescentes multiplicados pelo teu escalão VIP {vip.name} (
               {vip.rewardMultiplier}×).
             </p>
@@ -404,8 +404,8 @@ export function FortuneWheelPanel() {
             onClick={handleClaimDaily}
             className={`rounded-xl px-4 py-2.5 text-xs font-bold transition ${
               dailyAvailable
-                ? 'btn-primary-emerald'
-                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
+                ? 'btn-action'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
             }`}
           >
             {dailyAvailable
@@ -429,13 +429,13 @@ export function FortuneWheelPanel() {
                 key={item.day}
                 className={`flex flex-col items-center justify-between rounded-xl border p-3 text-center transition ${
                   isCurrent
-                    ? 'border-[#E5B84B]/55 bg-[#111622]'
+                    ? 'border-reward/55 bg-night'
                     : pastClaimed
-                      ? 'border-[#10B981]/30 bg-[#111622]/70 opacity-75'
-                      : 'border-white/[0.07] bg-[#111622]'
+                      ? 'border-reward/30 bg-night/70 opacity-75'
+                      : 'border-white/[0.07] bg-night'
                 }`}
               >
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                   {item.label}
                 </div>
 
@@ -443,7 +443,7 @@ export function FortuneWheelPanel() {
                   <div className="text-sm font-bold text-white">
                     +{formatWholeCoins(scaledCoins)}
                   </div>
-                  <div className="flex items-center justify-center gap-1 text-xs font-semibold text-[#E5B84B]">
+                  <div className="flex items-center justify-center gap-1 text-xs font-semibold text-reward">
                     <Gem className="h-3 w-3" />
                     <span>+{item.diamonds}</span>
                   </div>
@@ -456,13 +456,13 @@ export function FortuneWheelPanel() {
 
                 <div className="text-[10px] font-semibold uppercase">
                   {pastClaimed || claimedToday ? (
-                    <span className="inline-flex items-center gap-1 text-[#10B981]">
+                    <span className="inline-flex items-center gap-1 text-reward">
                       <Check className="h-3 w-3" /> Feito
                     </span>
                   ) : isCurrent ? (
-                    <span className="text-[#E5B84B]">Disponível</span>
+                    <span className="text-reward">Disponível</span>
                   ) : (
-                    <span className="text-[#8B95A5]/60">Bloqueado</span>
+                    <span className="text-muted/60">Bloqueado</span>
                   )}
                 </div>
               </div>

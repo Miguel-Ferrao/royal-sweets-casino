@@ -1188,7 +1188,7 @@ export function PowerOfMerlinView({
           onClick={() => setShowBuyConfirm(false)}
         >
           <div
-            className="glass-panel relative w-full max-w-md rounded-2xl border border-[#E5B84B]/38 bg-[#0C1226] p-6 text-center shadow-2xl"
+            className="glass-panel relative w-full max-w-md rounded-2xl border border-reward/38 bg-panel p-6 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <img
@@ -1199,13 +1199,13 @@ export function PowerOfMerlinView({
             <h2 className="mt-3 text-lg font-extrabold text-white">
               Comprar Rodadas Grátis ({MERLIN_BONUS_BUY_MULT}×)
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#94A3B8]">
-              Garante <strong className="text-[#FFE484]">4 a 9 Livros Scatter</strong> imediatos
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Garante <strong className="text-reward">4 a 9 Livros Scatter</strong> imediatos
               (10 a 30 Rodadas Grátis) com acesso à{' '}
-              <strong className="text-[#7DF9FF]">Roda de Gamble</strong> e Multiplicador Global
+              <strong className="text-coral">Roda de Gamble</strong> e Multiplicador Global
               progressivo (+1× por cascata) sem reset!
             </p>
-            <div className="tabular mt-4 rounded-xl border border-[#E5B84B]/30 bg-[#060913]/88 py-3 text-2xl font-extrabold text-[#FFE484]">
+            <div className="tabular mt-4 rounded-xl border border-reward/30 bg-night/88 py-3 text-2xl font-extrabold text-reward">
               {formatCoins(buyBonusCost)}
             </div>
             <div className="mt-5 flex gap-2.5">
@@ -1220,7 +1220,7 @@ export function PowerOfMerlinView({
                 id="merlin-confirm-buy-btn"
                 type="button"
                 onClick={() => executeSpin(true, false)}
-                className="btn-vip-gold flex-1 rounded-xl py-2.5 text-xs font-bold"
+                className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold"
               >
                 Confirmar Compra
               </button>
@@ -1230,7 +1230,7 @@ export function PowerOfMerlinView({
                 id="merlin-use-voucher-btn"
                 type="button"
                 onClick={() => executeSpin(true, true)}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00E5FF]/45 bg-[#00E5FF]/12 py-2.5 text-xs font-bold text-[#7DF9FF] transition hover:bg-[#00E5FF]/20"
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-coral/45 bg-coral/12 py-2.5 text-xs font-bold text-coral transition hover:bg-coral/20"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Usar Voucher (Grátis • {bonusVouchers}{' '}

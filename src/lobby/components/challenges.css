@@ -4,9 +4,9 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #79f4ff;
-  background: linear-gradient(110deg, #113045ed, #0b1024f7 60%, #292044eb);
-  border: 1px solid #4bdcf750;
+  color: #FF5E4B;
+  background: linear-gradient(110deg, #131B36, #131B36 60%, #3A0CA367);
+  border: 1px solid #253163;
   font-weight: 700;
 }
 .challenge-banner {
@@ -22,7 +22,7 @@
   font-weight: 500;
 }
 .challenge-banner:hover {
-  border-color: #67e8f9;
+  border-color: #FF5E4B;
 }
 .challenge-dot {
   position: absolute;
@@ -31,8 +31,8 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ffd477;
-  box-shadow: 0 0 10px #ffc33e;
+  background: #F2A654;
+  box-shadow: 0 0 10px #F2A654;
 }
 .challenge-toast {
   pointer-events: none;
@@ -55,7 +55,7 @@
   font-variant-numeric: tabular-nums;
 }
 .tournament-bar b {
-  color: #ffd477;
+  color: #F2A654;
 }
 .tournament-bar span {
   color: white;
@@ -83,10 +83,10 @@
   width: min(720px, 96vw);
   max-width: 96vw;
   max-height: 94dvh;
-  background: radial-gradient(ellipse at 100% 0%, #1b2342, transparent 65%), #090f20f5;
-  border: 1px solid #8cdaff40;
+  background: radial-gradient(ellipse at 100% 0%, #253163, transparent 65%), #131B36;
+  border: 1px solid #253163;
   border-radius: 22px;
-  color: #f5f8ff;
+  color: #F8FAFC;
   font-size: 14px;
   box-shadow: 0 20px 90px #0008;
   overflow: hidden;
@@ -128,11 +128,11 @@
 .challenges p,
 .challenges small {
   font-size: 12px;
-  color: #abbad0;
+  color: #94A3B8;
 }
 .challenges strong {
   font-size: 13px;
-  color: #7cebf8;
+  color: #F2A654;
 }
 .challenges button {
   position: relative;
@@ -148,16 +148,16 @@
   font-weight: 700;
 }
 .challenges button[aria-pressed='true'] {
-  color: #6df4ff;
-  background: #00e5ff16;
-  border-color: #00e5ff50;
+  color: #FF5E4B;
+  background: #FF5E4B16;
+  border-color: #FF5E4B50;
 }
 .challenges nav button {
   flex: 1;
 }
 .challenges button.action {
-  background: linear-gradient(120deg, #a3f7ff, #15d4ef);
-  color: #041124;
+  background: linear-gradient(120deg, #FF7966, #FF5E4B);
+  color: #0B132B;
 }
 .challenges button:disabled {
   opacity: 0.48;
@@ -165,7 +165,7 @@
   filter: saturate(0.4);
 }
 .challenges button:enabled:hover {
-  border-color: #66eeff;
+  border-color: #FF7966;
   filter: brightness(1.12);
 }
 .challenge-content {
@@ -186,15 +186,15 @@
 }
 .challenge-row.active,
 .challenge-summary {
-  border-color: #ffd47755;
-  background: linear-gradient(125deg, #ffd47710, #221c35);
+  border-color: #F2A65455;
+  background: linear-gradient(125deg, #F2A65410, #221c35);
 }
 .challenge-summary {
   display: grid;
   justify-items: center;
   text-align: center;
   gap: 6px;
-  color: #ffd477;
+  color: #F2A654;
 }
 .challenge-summary button {
   margin-top: 5px;
@@ -220,7 +220,7 @@
 .challenge-reward {
   font-weight: 600;
   font-size: 12px;
-  color: #ffd477;
+  color: #F2A654;
   gap: 4px;
   justify-content: inherit;
   flex-wrap: wrap;
@@ -233,7 +233,7 @@
 .challenge-progress progress {
   width: 80%;
   height: 7px;
-  accent-color: #34e9f9;
+  accent-color: #FF5E4B;
 }
 .challenge-content section {
   display: grid;

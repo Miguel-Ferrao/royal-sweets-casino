@@ -4,11 +4,42 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Royal Sweets — Casino VIP Social</title>
-    <meta
-      name="description"
-      content="Casino Social VIP em WebGL PixiJS com Sweet Bonanza 2500, Sugar Rush 1000, progressão VIP, missões diárias, Roda da Fortuna e Slot Tours."
-    />
+    <title>Ferrão Play — Casino Social by Ferrão Soluções</title>
+    <meta name="theme-color" content="#0B132B" />
+    <meta name="application-name" content="Ferrão Play" />
+    <meta name="author" content="Ferrão Soluções" />
+    <meta name="description" content="Ferrão Play by Ferrão Soluções. Slots, missões e torneios com moedas virtuais, para fins recreativos." />
+    <meta property="og:title" content="Ferrão Play by Ferrão Soluções" />
+    <meta property="og:site_name" content="Ferrão Play" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_PT" />
+    <meta property="og:description" content="Casino social com slots, missões e torneios. Jogo virtual para fins recreativos." />
+    <style>
+      #splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: grid;
+        place-content: center;
+        justify-items: center;
+        background: #0B132B;
+        color: #F8FAFC;
+        font: 800 24px Inter, system-ui, sans-serif;
+      }
+      #splash img { margin-bottom: 20px; filter: drop-shadow(0 0 36px #3A0CA399); }
+      #splash span { color: #FF5E4B; }
+      #splash small { position: absolute; bottom: 7%; justify-self: center; color: #94A3B8; font: 500 13px Inter, system-ui, sans-serif; }
+      #splash i { margin-top: 24px; width: 180px; height: 3px; border-radius: 3px; background: #253163; overflow: hidden; }
+      #splash i::before { content: ""; display: block; height: 100%; background: #FF5E4B; transform-origin: left; animation: load 1.2s ease-out infinite alternate; }
+      #root:not(:empty) + #splash { animation: reveal 240ms ease 450ms forwards; }
+      #root:not(:empty) + #splash i::before { animation: none; }
+      @keyframes load { from { transform: scaleX(.1); } to { transform: scaleX(.92); } }
+      @keyframes reveal { to { opacity: 0; visibility: hidden; } }
+      @media (prefers-reduced-motion: reduce) {
+        #splash i::before { animation: none; }
+        #root:not(:empty) + #splash { display: none; }
+      }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,8 +47,14 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-[#060913] text-[#F8FAFC] antialiased selection:bg-[#00E5FF]/25 selection:text-white">
+  <body class="text-[#F8FAFC] antialiased selection:bg-[#FF5E4B]/25 selection:text-white">
     <div id="root"></div>
+    <div id="splash" role="status" aria-label="A carregar Ferrão Play">
+      <img src="./favicon.svg" width="112" height="108" alt="" />
+      <div>FERRÃO <span>PLAY</span></div>
+      <i aria-hidden="true"></i>
+      <small>by Ferrão Soluções</small>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

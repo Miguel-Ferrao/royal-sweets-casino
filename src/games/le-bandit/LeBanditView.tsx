@@ -1598,7 +1598,7 @@ export function LeBanditView({
           onClick={() => setShowBuyModal(false)}
         >
           <div
-            className="glass-panel relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-[#E5B84B]/35"
+            className="glass-panel relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border-reward/35"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
@@ -1606,14 +1606,14 @@ export function LeBanditView({
                 <h2 className="text-base font-extrabold text-white">
                   Le Bandit — Comprar Bónus (5 Modos)
                 </h2>
-                <p className="text-[11px] text-[#94A3B8]">
-                  Aposta base: <span className="tabular font-bold text-[#E5B84B]">{formatCoins(baseBet)}</span>
+                <p className="text-[11px] text-muted">
+                  Aposta base: <span className="tabular font-bold text-reward">{formatCoins(baseBet)}</span>
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowBuyModal(false)}
-                className="rounded-lg p-1 text-[#8B95A5] hover:text-white"
+                className="rounded-lg p-1 text-muted hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1621,13 +1621,13 @@ export function LeBanditView({
 
             <div className="grid grid-cols-1 gap-3 overflow-y-auto p-5 sm:grid-cols-2">
               {/* 1. BonusHunt FeatureSpins */}
-              <div className="flex flex-col justify-between rounded-xl border border-white/[0.1] bg-[#0B1224]/85 p-4">
+              <div className="flex flex-col justify-between rounded-xl border border-white/[0.1] bg-night/85 p-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase text-[#00E5FF]">
+                    <span className="text-xs font-extrabold uppercase text-coral">
                       BonusHunt FeatureSpins
                     </span>
-                    <span className="rounded bg-[#00E5FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#00E5FF]">
+                    <span className="rounded bg-coral/15 px-2 py-0.5 text-[10px] font-bold text-coral">
                       {LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier}× Aposta
                     </span>
                   </div>
@@ -1651,13 +1651,13 @@ export function LeBanditView({
               </div>
 
               {/* 2. Rainbow FeatureSpins */}
-              <div className="flex flex-col justify-between rounded-xl border border-[#38bdf8]/35 bg-[#0B1224]/85 p-4">
+              <div className="flex flex-col justify-between rounded-xl border border-coral/35 bg-night/85 p-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase text-[#38bdf8]">
+                    <span className="text-xs font-extrabold uppercase text-coral">
                       Rainbow FeatureSpins
                     </span>
-                    <span className="rounded bg-[#38bdf8]/15 px-2 py-0.5 text-[10px] font-bold text-[#38bdf8]">
+                    <span className="rounded bg-coral/15 px-2 py-0.5 text-[10px] font-bold text-coral">
                       {LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier}× Aposta
                     </span>
                   </div>
@@ -1676,20 +1676,20 @@ export function LeBanditView({
                       debitLabel: `Rainbow FeatureSpins (${LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier}×)`,
                     })
                   }
-                  className="btn-primary-emerald mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                  className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
                   Jogar por {formatCoins(costRainbow)}
                 </button>
               </div>
 
               {/* 3. Luck of the Bandit */}
-              <div className="flex flex-col justify-between rounded-xl border border-[#f59e0b]/45 bg-[#16120B]/90 p-4">
+              <div className="flex flex-col justify-between rounded-xl border border-reward/45 bg-night/90 p-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase text-[#f59e0b]">
+                    <span className="text-xs font-extrabold uppercase text-reward">
                       Luck of the Bandit
                     </span>
-                    <span className="rounded bg-[#f59e0b]/15 px-2 py-0.5 text-[10px] font-bold text-[#f59e0b]">
+                    <span className="rounded bg-reward/15 px-2 py-0.5 text-[10px] font-bold text-reward">
                       {LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier}× Aposta
                     </span>
                   </div>
@@ -1709,7 +1709,7 @@ export function LeBanditView({
                         debitLabel: `Compra Bónus: Luck of the Bandit (${LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier}×)`,
                       })
                     }
-                    className="btn-vip-gold w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                    className="btn-action w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                   >
                     Comprar por {formatCoins(costLuck)}
                   </button>
@@ -1723,7 +1723,7 @@ export function LeBanditView({
                           debitLabel: 'Voucher Grátis: Luck of the Bandit',
                         })
                       }
-                      className="btn-primary-emerald w-full rounded-xl py-2 text-xs font-extrabold uppercase"
+                      className="btn-action w-full rounded-xl py-2 text-xs font-extrabold uppercase"
                     >
                       Usar Voucher (Grátis • {bonusVouchers}×)
                     </button>
@@ -1732,19 +1732,19 @@ export function LeBanditView({
               </div>
 
               {/* 4. All That Glitters Is Gold */}
-              <div className="flex flex-col justify-between rounded-xl border border-[#E5B84B]/65 bg-gradient-to-br from-[#1f180b]/95 to-[#120d07]/95 p-4">
+              <div className="flex flex-col justify-between rounded-xl border border-reward/65 bg-gradient-to-br from-panel/95 to-night/95 p-4">
                 <div>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold uppercase text-[#FFE484]">
+                    <span className="text-xs font-extrabold uppercase text-reward">
                       All That Glitters Is Gold
                     </span>
-                    <span className="rounded bg-[#E5B84B]/20 px-2 py-0.5 text-[10px] font-bold text-[#FFE484]">
+                    <span className="rounded bg-reward/20 px-2 py-0.5 text-[10px] font-bold text-reward">
                       {LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier}× Aposta
                     </span>
                   </div>
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante <strong className="text-white">4 Scatters FS (12 Rodadas Grátis)</strong>.
-                    Os Quadrados de Ouro ficam <strong className="text-[#FFE484]">PERMANENTES</strong>{' '}
+                    Os Quadrados de Ouro ficam <strong className="text-reward">PERMANENTES</strong>{' '}
                     durante todo o bónus, com Arco-Íris garantido em cada rodada!
                   </p>
                 </div>
@@ -1758,20 +1758,20 @@ export function LeBanditView({
                       debitLabel: `Compra Bónus: All That Glitters Is Gold (${LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier}×)`,
                     })
                   }
-                  className="btn-vip-gold mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                  className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
                   Comprar por {formatCoins(costGlitters)}
                 </button>
               </div>
 
               {/* 5. Treasure at the End of the Rainbow */}
-              <div className="flex flex-col justify-between rounded-xl border border-[#22c55e]/45 bg-[#0B1224]/85 p-4 sm:col-span-2">
+              <div className="flex flex-col justify-between rounded-xl border border-reward/45 bg-night/85 p-4 sm:col-span-2">
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <span className="text-xs font-extrabold uppercase text-[#86EFAC]">
                       Treasure at the End of the Rainbow
                     </span>
-                    <span className="shrink-0 rounded bg-[#22c55e]/15 px-2 py-0.5 text-[10px] font-bold text-[#86EFAC]">
+                    <span className="shrink-0 rounded bg-reward/15 px-2 py-0.5 text-[10px] font-bold text-[#86EFAC]">
                       {LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier}× Aposta
                     </span>
                   </div>
@@ -1790,7 +1790,7 @@ export function LeBanditView({
                       debitLabel: `Compra Bónus: Treasure at the End of the Rainbow (${LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier}×)`,
                     })
                   }
-                  className="btn-primary-emerald mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                  className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
                   Comprar por {formatCoins(costTreasure)}
                 </button>

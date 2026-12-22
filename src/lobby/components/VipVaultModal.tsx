@@ -160,27 +160,27 @@ export function VipVaultModal({
       onClick={onClose}
     >
       <div
-        className="glass-panel relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-[#E5B84B]/25 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+        className="glass-panel relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-reward/25 shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E5B84B]/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-reward/70 to-transparent" />
 
         {/* Header */}
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-reward/35 bg-reward/12 text-reward">
               <Vault className="h-4 w-4" />
             </div>
             <div>
               <h2 className="text-sm font-bold text-white sm:text-base">
                 Cofre & Economia VIP
               </h2>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#94A3B8]">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted">
                 <span style={{ color: currentVip.accentColor }} className="font-bold">
                   VIP {currentVip.name}
                 </span>
                 <span>•</span>
-                <span className="tabular font-semibold text-[#10B981]">
+                <span className="tabular font-semibold text-reward">
                   {(currentVip.rakebackRate * 100).toFixed(1)}% Rakeback
                 </span>
               </div>
@@ -190,7 +190,7 @@ export function VipVaultModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#8B95A5] transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1.5 text-muted transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Fechar Cofre VIP"
           >
             <X className="h-4 w-4" />
@@ -198,7 +198,7 @@ export function VipVaultModal({
         </div>
 
         {/* Two Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-white/[0.07] bg-[#060913]/75 p-2.5">
+        <div className="grid grid-cols-2 gap-1.5 border-b border-white/[0.07] bg-night/75 p-2.5">
           <button
             id="vip-modal-tab-vault"
             type="button"
@@ -209,8 +209,8 @@ export function VipVaultModal({
             }}
             className={`flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
               tab === 'vault'
-                ? 'border border-[#E5B84B]/45 bg-[#E5B84B]/14 text-[#E5B84B]'
-                : 'border border-transparent text-[#8B95A5] hover:bg-white/[0.04] hover:text-white'
+                ? 'border border-reward/45 bg-reward/14 text-reward'
+                : 'border border-transparent text-muted hover:bg-white/[0.04] hover:text-white'
             }`}
           >
             <ShieldCheck className="h-3.5 w-3.5" />
@@ -227,14 +227,14 @@ export function VipVaultModal({
             }}
             className={`relative flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition ${
               tab === 'rakeback'
-                ? 'border border-[#10B981]/45 bg-[#10B981]/14 text-[#10B981]'
-                : 'border border-transparent text-[#8B95A5] hover:bg-white/[0.04] hover:text-white'
+                ? 'border border-reward/45 bg-reward/14 text-reward'
+                : 'border border-transparent text-muted hover:bg-white/[0.04] hover:text-white'
             }`}
           >
             <Percent className="h-3.5 w-3.5" />
             <span>Rakeback & VIP</span>
             {rakebackBalance >= 0.01 && (
-              <span className="h-2 w-2 rounded-full bg-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+              <span className="h-2 w-2 rounded-full bg-reward shadow-[0_0_8px_rgba(242,166,84,0.8)]" />
             )}
           </button>
         </div>
@@ -246,7 +246,7 @@ export function VipVaultModal({
             <div
               className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold ${
                 feedback.kind === 'ok'
-                  ? 'border-[#10B981]/40 bg-[#10B981]/12 text-[#6EE7B7]'
+                  ? 'border-reward/40 bg-reward/12 text-reward'
                   : 'border-rose-500/40 bg-rose-500/12 text-rose-200'
               }`}
             >
@@ -259,9 +259,9 @@ export function VipVaultModal({
           {tab === 'vault' && (
             <>
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-white/[0.08] bg-[#0B1224]/85 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">
-                    <Coins className="h-3.5 w-3.5 text-[#E5B84B]" />
+                <div className="rounded-xl border border-white/[0.08] bg-night/85 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
+                    <Coins className="h-3.5 w-3.5 text-reward" />
                     <span>Saldo Ativo</span>
                   </div>
                   <div
@@ -272,22 +272,22 @@ export function VipVaultModal({
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-[#E5B84B]/30 bg-gradient-to-br from-[#19150A]/90 to-[#0B1224]/90 p-3.5">
-                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+                <div className="rounded-xl border border-reward/30 bg-gradient-to-br from-[#19150A]/90 to-night/90 p-3.5">
+                  <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-reward">
                     <Lock className="h-3.5 w-3.5" />
                     <span>No Cofre</span>
                   </div>
                   <div
                     id="vault-protected-balance"
-                    className="tabular mt-1.5 truncate text-base font-extrabold text-[#E5B84B] sm:text-lg"
+                    className="tabular mt-1.5 truncate text-base font-extrabold text-reward sm:text-lg"
                   >
                     {formatCoins(vaultBalance)}
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 rounded-xl border border-[#00E5FF]/18 bg-[#00E5FF]/[0.05] px-3.5 py-2.5 text-[11px] text-[#CBD5E1]">
-                <ShieldCheck className="h-4 w-4 shrink-0 text-[#00E5FF]" />
+              <div className="flex items-center gap-2 rounded-xl border border-coral/18 bg-coral/[0.05] px-3.5 py-2.5 text-[11px] text-[#CBD5E1]">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-coral" />
                 <span>
                   Moedas no Cofre ficam <strong>100% protegidas</strong> — nunca são debitadas em
                   spins, Ante Bets ou Compras de Bónus.
@@ -295,7 +295,7 @@ export function VipVaultModal({
               </div>
 
               {/* Deposit / Withdraw Switch */}
-              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-[#060913]/85 p-1">
+              <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-white/[0.08] bg-night/85 p-1">
                 <button
                   id="vault-mode-deposit"
                   type="button"
@@ -307,8 +307,8 @@ export function VipVaultModal({
                   }}
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     vaultMode === 'deposit'
-                      ? 'bg-[#E5B84B]/18 text-[#E5B84B] ring-1 ring-[#E5B84B]/40'
-                      : 'text-[#8B95A5] hover:text-white'
+                      ? 'bg-reward/18 text-reward ring-1 ring-reward/40'
+                      : 'text-muted hover:text-white'
                   }`}
                 >
                   <ArrowDownToLine className="h-3.5 w-3.5" />
@@ -325,8 +325,8 @@ export function VipVaultModal({
                   }}
                   className={`flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     vaultMode === 'withdraw'
-                      ? 'bg-[#10B981]/18 text-[#10B981] ring-1 ring-[#10B981]/40'
-                      : 'text-[#8B95A5] hover:text-white'
+                      ? 'bg-reward/18 text-reward ring-1 ring-reward/40'
+                      : 'text-muted hover:text-white'
                   }`}
                 >
                   <ArrowUpFromLine className="h-3.5 w-3.5" />
@@ -336,7 +336,7 @@ export function VipVaultModal({
 
               {/* Amount Input + Quick Percentages */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] text-[#94A3B8]">
+                <div className="flex items-center justify-between text-[11px] text-muted">
                   <span>
                     {vaultMode === 'deposit' ? 'Valor a guardar no Cofre' : 'Valor a levantar para o Saldo'}
                   </span>
@@ -359,12 +359,12 @@ export function VipVaultModal({
                       setAmountInput(e.target.value);
                       setFeedback(null);
                     }}
-                    className="tabular w-full rounded-xl border border-white/[0.12] bg-[#060913]/90 py-3 pl-4 pr-16 text-sm font-bold text-white outline-none transition focus:border-[#E5B84B]/60"
+                    className="tabular w-full rounded-xl border border-white/[0.12] bg-night/90 py-3 pl-4 pr-16 text-sm font-bold text-white outline-none transition focus:border-reward/60"
                   />
                   <button
                     type="button"
                     onClick={() => handleQuickPct(1)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-[#E5B84B]/18 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#E5B84B] transition hover:bg-[#E5B84B]/28"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg bg-reward/18 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-reward transition hover:bg-reward/28"
                   >
                     MAX
                   </button>
@@ -382,7 +382,7 @@ export function VipVaultModal({
                       type="button"
                       disabled={sourceMax <= 0}
                       onClick={() => handleQuickPct(q.pct)}
-                      className="rounded-lg border border-white/[0.09] bg-white/[0.04] py-1.5 text-xs font-bold text-[#CBD5E1] transition hover:border-[#00E5FF]/40 hover:bg-[#00E5FF]/10 hover:text-white disabled:opacity-40"
+                      className="rounded-lg border border-white/[0.09] bg-white/[0.04] py-1.5 text-xs font-bold text-[#CBD5E1] transition hover:border-coral/40 hover:bg-coral/10 hover:text-white disabled:opacity-40"
                     >
                       {q.label}
                     </button>
@@ -396,7 +396,7 @@ export function VipVaultModal({
                 disabled={!validAmount}
                 onClick={handleVaultSubmit}
                 className={`w-full rounded-xl py-3 text-sm font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
-                  vaultMode === 'deposit' ? 'btn-vip-gold' : 'btn-primary-emerald'
+                  vaultMode === 'deposit' ? 'btn-action' : 'btn-action'
                 }`}
               >
                 {vaultMode === 'deposit' ? 'Guardar no Cofre VIP' : 'Levantar para Saldo Ativo'}
@@ -408,10 +408,10 @@ export function VipVaultModal({
           {tab === 'rakeback' && (
             <>
               {/* Live Rakeback Accumulator Card */}
-              <div className="relative overflow-hidden rounded-2xl border border-[#10B981]/35 bg-gradient-to-br from-[#071D17]/95 via-[#091222]/95 to-[#060913] p-4 sm:p-5">
+              <div className="relative overflow-hidden rounded-2xl border border-reward/35 bg-gradient-to-br from-[#071D17]/95 via-[#091222]/95 to-night p-4 sm:p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-[#10B981]">
+                    <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-reward">
                       <Sparkles className="h-3.5 w-3.5" />
                       <span>Rakeback Disponível</span>
                     </div>
@@ -421,9 +421,9 @@ export function VipVaultModal({
                     >
                       {formatCoins(rakebackBalance)}
                     </div>
-                    <div className="tabular mt-1 text-[11px] text-[#94A3B8]">
+                    <div className="tabular mt-1 text-[11px] text-muted">
                       Taxa ativa:{' '}
-                      <strong className="text-[#10B981]">
+                      <strong className="text-reward">
                         {(currentVip.rakebackRate * 100).toFixed(1)}%
                       </strong>{' '}
                       em cada aposta válida • Total resgatado:{' '}
@@ -440,7 +440,7 @@ export function VipVaultModal({
                     type="button"
                     disabled={rakebackBalance <= 0}
                     onClick={() => handleClaimRakeback('balance')}
-                    className="btn-primary-emerald flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                    className="btn-action flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Coins className="h-3.5 w-3.5" />
                     <span>Resgatar p/ Saldo</span>
@@ -450,7 +450,7 @@ export function VipVaultModal({
                     type="button"
                     disabled={rakebackBalance <= 0}
                     onClick={() => handleClaimRakeback('vault')}
-                    className="btn-vip-gold flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                    className="btn-action flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Lock className="h-3.5 w-3.5" />
                     <span>Enviar p/ Cofre</span>
@@ -459,25 +459,25 @@ export function VipVaultModal({
               </div>
 
               {/* VIP Tier & Next Stake Unlock Summary */}
-              <div className="space-y-3 rounded-xl border border-white/[0.08] bg-[#0B1224]/85 p-4">
+              <div className="space-y-3 rounded-xl border border-white/[0.08] bg-night/85 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-[#060913]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-night">
                       <Crown className="h-5 w-5" style={{ color: currentVip.accentColor }} />
                     </div>
                     <div>
                       <div className="text-sm font-extrabold text-white">
                         VIP {currentVip.name}{' '}
-                        <span className="tabular ml-1 text-xs font-semibold text-[#00E5FF]">
+                        <span className="tabular ml-1 text-xs font-semibold text-coral">
                           Nv.{level}
                         </span>
                       </div>
-                      <div className="tabular text-[11px] text-[#94A3B8]">
+                      <div className="tabular text-[11px] text-muted">
                         {currentVip.rewardMultiplier}× Prémios • +{currentVip.levelUpDiamondBonus}◆/Nv.
                       </div>
                     </div>
                   </div>
-                  <span className="tabular rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 px-2.5 py-1 text-xs font-extrabold text-[#10B981]">
+                  <span className="tabular rounded-lg border border-reward/35 bg-reward/12 px-2.5 py-1 text-xs font-extrabold text-reward">
                     {(currentVip.rakebackRate * 100).toFixed(1)}%
                   </span>
                 </div>
@@ -485,27 +485,27 @@ export function VipVaultModal({
                 {/* Progress to Next VIP Tier */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-[#94A3B8]">
+                    <span className="text-muted">
                       {nextVip
                         ? `Próximo escalão: VIP ${nextVip.name} (${(nextVip.rakebackRate * 100).toFixed(1)}% RB)`
                         : 'Estatuto Supremo Atingido'}
                     </span>
-                    <span className="tabular font-bold text-[#E5B84B]">
+                    <span className="tabular font-bold text-reward">
                       {nextVip ? `${formatWholeCoins(Math.max(0, nextVip.minTotalXp - totalXp))} XP` : 'SOBERANO ★'}
                     </span>
                   </div>
                   <div className="neo-xp-track h-1.5 overflow-hidden rounded-full">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#00E5FF] via-[#10B981] to-[#E5B84B] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-coral via-reward to-reward transition-all duration-500"
                       style={{ width: `${Math.max(4, vipPct)}%` }}
                     />
                   </div>
                 </div>
 
                 {/* Stake Limit & Next Unlock */}
-                <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#060913]/80 px-3.5 py-2.5 text-xs">
-                  <div className="flex items-center gap-2 text-[#94A3B8]">
-                    <TrendingUp className="h-4 w-4 text-[#00E5FF]" />
+                <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-night/80 px-3.5 py-2.5 text-xs">
+                  <div className="flex items-center gap-2 text-muted">
+                    <TrendingUp className="h-4 w-4 text-coral" />
                     <div>
                       <div className="text-[10px] uppercase tracking-wider">Aposta Máx. Atual</div>
                       <div className="tabular font-extrabold text-white">
@@ -514,10 +514,10 @@ export function VipVaultModal({
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="text-[10px] uppercase tracking-wider text-[#94A3B8]">
+                    <div className="text-[10px] uppercase tracking-wider text-muted">
                       {nextBetTier ? `Desbloqueia no Nv.${nextBetTier.unlockLevel}` : 'Teto High Roller'}
                     </div>
-                    <div className="tabular font-extrabold text-[#E5B84B]">
+                    <div className="tabular font-extrabold text-reward">
                       {nextBetTier ? formatWholeCoins(nextBetTier.maxBet) : 'MÁXIMO ★'}
                     </div>
                   </div>

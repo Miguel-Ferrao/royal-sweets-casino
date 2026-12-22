@@ -33,7 +33,7 @@ export function SlotTourPanel() {
   return (
     <div className="space-y-6">
       {banner && (
-        <div className="rounded-xl border border-[#10B981]/35 bg-[#161C2C] px-4 py-3 text-xs font-semibold text-[#10B981]">
+        <div className="rounded-xl border border-reward/35 bg-panel px-4 py-3 text-xs font-semibold text-reward">
           {banner}
         </div>
       )}
@@ -42,26 +42,26 @@ export function SlotTourPanel() {
       <section className="vip-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E5B84B]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-reward">
               <Compass className="h-3.5 w-3.5" />
               <span>Temporada {tourSeason}</span>
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-white sm:text-2xl">
               Slot Tour — Percurso de 5 Etapas
             </h2>
-            <p className="mt-1 text-xs text-[#8B95A5]">
+            <p className="mt-1 text-xs text-muted">
               Cada rodada em qualquer slot contribui para o percurso. Big Wins e Bónus
               aceleram o avanço.
             </p>
           </div>
 
-          <div className="rounded-xl border border-white/[0.08] bg-[#111622] px-4 py-2.5 text-right">
-            <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+          <div className="rounded-xl border border-white/[0.08] bg-night px-4 py-2.5 text-right">
+            <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
               Pontos do Tour
             </div>
             <div className="tabular mt-0.5 text-xl font-bold text-white">
               {formatWholeCoins(tourPoints)}{' '}
-              <span className="text-xs font-medium text-[#8B95A5]">
+              <span className="text-xs font-medium text-muted">
                 / {formatWholeCoins(maxPoints)}
               </span>
             </div>
@@ -70,12 +70,12 @@ export function SlotTourPanel() {
 
         <div className="mt-5">
           <div className="mb-1.5 flex justify-between text-xs font-semibold">
-            <span className="text-[#8B95A5]">Progresso Geral</span>
-            <span className="tabular text-[#E5B84B]">{overallPct}%</span>
+            <span className="text-muted">Progresso Geral</span>
+            <span className="tabular text-reward">{overallPct}%</span>
           </div>
-          <div className="h-2 overflow-hidden rounded-full bg-[#0B0E14] ring-1 ring-white/[0.08]">
+          <div className="h-2 overflow-hidden rounded-full bg-night ring-1 ring-white/[0.08]">
             <div
-              className="h-full rounded-full bg-[#E5B84B] transition-all duration-500"
+              className="h-full rounded-full bg-reward transition-all duration-500"
               style={{ width: `${overallPct}%` }}
             />
           </div>
@@ -99,10 +99,10 @@ export function SlotTourPanel() {
               key={stage.stage}
               className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                 unlocked && !claimed
-                  ? 'border-[#E5B84B]/50 bg-[#161C2C]'
+                  ? 'border-reward/50 bg-panel'
                   : claimed
-                    ? 'border-[#10B981]/30 bg-[#161C2C]/75'
-                    : 'border-white/[0.08] bg-[#161C2C]'
+                    ? 'border-reward/30 bg-panel/75'
+                    : 'border-white/[0.08] bg-panel'
               }`}
             >
               <div>
@@ -110,31 +110,31 @@ export function SlotTourPanel() {
                   <span
                     className={`tabular flex h-7 w-7 items-center justify-center rounded-lg text-xs font-bold ${
                       claimed
-                        ? 'bg-[#10B981] text-[#04150E]'
+                        ? 'bg-reward text-night'
                         : unlocked
-                          ? 'bg-[#E5B84B] text-[#0B0E14]'
-                          : 'bg-[#111622] text-[#8B95A5] ring-1 ring-white/[0.08]'
+                          ? 'bg-reward text-night'
+                          : 'bg-night text-muted ring-1 ring-white/[0.08]'
                     }`}
                   >
                     {claimed ? <Check className="h-3.5 w-3.5" /> : stage.stage}
                   </span>
-                  <span className="tabular text-[11px] font-medium text-[#8B95A5]">
+                  <span className="tabular text-[11px] font-medium text-muted">
                     {stage.pointsRequired} pts
                   </span>
                 </div>
 
                 <h3 className="mt-3 text-sm font-bold text-white">{stage.title}</h3>
-                <p className="mt-0.5 text-[11px] text-[#8B95A5]">{stage.subtitle}</p>
+                <p className="mt-0.5 text-[11px] text-muted">{stage.subtitle}</p>
 
-                <div className="tabular mt-3 space-y-1 rounded-lg bg-[#111622] p-2.5 text-xs font-semibold">
-                  <div className="flex items-center gap-1.5 text-[#E5B84B]">
+                <div className="tabular mt-3 space-y-1 rounded-lg bg-night p-2.5 text-xs font-semibold">
+                  <div className="flex items-center gap-1.5 text-reward">
                     <Coins className="h-3.5 w-3.5" />+{formatWholeCoins(coins)}
                   </div>
                   <div className="flex items-center gap-1.5 text-white">
-                    <Gem className="h-3 w-3 text-[#E5B84B]" />+{diamonds}◆
+                    <Gem className="h-3 w-3 text-reward" />+{diamonds}◆
                   </div>
                   {stage.rewardBooster && (
-                    <div className="flex items-center gap-1.5 text-[#10B981]">
+                    <div className="flex items-center gap-1.5 text-reward">
                       <Sparkles className="h-3 w-3" />
                       +1 {BOOSTERS[stage.rewardBooster].shortLabel}
                     </div>
@@ -144,7 +144,7 @@ export function SlotTourPanel() {
 
               <div className="mt-4">
                 {claimed ? (
-                  <div className="rounded-lg bg-[#10B981]/12 py-2 text-center text-xs font-semibold text-[#10B981]">
+                  <div className="rounded-lg bg-reward/12 py-2 text-center text-xs font-semibold text-reward">
                     Resgatada ✓
                   </div>
                 ) : unlocked ? (
@@ -159,12 +159,12 @@ export function SlotTourPanel() {
                         );
                       }
                     }}
-                    className="btn-primary-emerald w-full rounded-lg py-2 text-xs font-bold"
+                    className="btn-action w-full rounded-lg py-2 text-xs font-bold"
                   >
                     Resgatar
                   </button>
                 ) : (
-                  <div className="tabular flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.06] bg-[#111622] py-2 text-[11px] font-medium text-[#8B95A5]">
+                  <div className="tabular flex items-center justify-center gap-1.5 rounded-lg border border-white/[0.06] bg-night py-2 text-[11px] font-medium text-muted">
                     <Lock className="h-3 w-3" />
                     <span>{stagePct}%</span>
                   </div>
@@ -178,22 +178,22 @@ export function SlotTourPanel() {
       {/* Grand Final Chest */}
       <section
         className={`vip-card flex flex-col items-center justify-between gap-4 rounded-2xl p-5 sm:flex-row sm:p-6 ${
-          canOpenFinal ? 'border-[#E5B84B]/50' : ''
+          canOpenFinal ? 'border-reward/50' : ''
         }`}
       >
         <div className="flex items-center gap-4">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-reward/35 bg-reward/12 text-reward">
             <Trophy className="h-6 w-6" />
           </div>
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#E5B84B]">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-reward">
               Grande Recompensa — Temporada {tourSeason}
             </div>
             <h3 className="text-base font-bold text-white">
               {SLOT_TOUR_FINAL_CHEST.title}
             </h3>
-            <p className="tabular mt-0.5 text-xs text-[#8B95A5]">
-              <span className="font-semibold text-[#E5B84B]">
+            <p className="tabular mt-0.5 text-xs text-muted">
+              <span className="font-semibold text-reward">
                 +{formatWholeCoins(finalCoins)} Moedas
               </span>{' '}
               • <span className="font-semibold text-white">+{finalDiamonds}◆</span> • 2×
@@ -217,8 +217,8 @@ export function SlotTourPanel() {
           }}
           className={`tabular flex shrink-0 items-center gap-2 rounded-xl px-5 py-3 text-xs font-bold transition ${
             canOpenFinal
-              ? 'btn-vip-gold'
-              : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
+              ? 'btn-action'
+              : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
           }`}
         >
           <Gift className="h-4 w-4" />

@@ -28,7 +28,7 @@ function formatTime(ts: number | null): string {
 }
 
 const inputClass =
-  'w-full rounded-xl border border-white/[0.1] bg-[#060913]/80 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-[#8B95A5]/70 outline-none transition focus:border-[#00E5FF]/55 focus:shadow-[0_0_0_3px_rgba(0,229,255,0.12)]';
+  'w-full rounded-xl border border-white/[0.1] bg-night/80 py-2.5 pl-9 pr-3 text-sm text-white placeholder:text-muted/70 outline-none transition focus:border-coral/55 focus:shadow-[0_0_0_3px_rgba(58,12,163,0.12)]';
 
 export function AccountModal({ open, onClose }: AccountModalProps) {
   const user = useCloudStore((s) => s.user);
@@ -93,21 +93,21 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
         onClick={(ev) => ev.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label="Conta Royal Sweets"
+        aria-label="Conta Ferrão Play"
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00E5FF]/60 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-coral/60 to-transparent" />
 
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-2">
-            <UserRound className="h-4 w-4 text-[#E5B84B]" />
+            <UserRound className="h-4 w-4 text-reward" />
             <h2 className="text-base font-bold text-white">
-              {loggedIn ? 'A Minha Conta' : 'Conta Royal Sweets'}
+              {loggedIn ? 'A Minha Conta' : 'Conta Ferrão Play'}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-[#8B95A5] transition hover:bg-white/[0.06] hover:text-white"
+            className="rounded-lg p-1 text-muted transition hover:bg-white/[0.06] hover:text-white"
             aria-label="Fechar conta"
           >
             <X className="h-4 w-4" />
@@ -116,24 +116,24 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
 
         {loggedIn && user ? (
           <div className="space-y-4 px-5 py-5">
-            <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-[#0B1224]/80 p-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E5B84B]/35 bg-[#E5B84B]/10 text-[#E5B84B]">
+            <div className="flex items-center gap-3 rounded-xl border border-white/[0.08] bg-night/80 p-3">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-reward/35 bg-reward/10 text-reward">
                 <User className="h-5 w-5" />
               </div>
               <div className="min-w-0">
                 <div id="account-username" className="truncate text-sm font-bold text-white">
                   {user.username}
                 </div>
-                <div className="truncate text-xs text-[#8B95A5]">{user.email}</div>
+                <div className="truncate text-xs text-muted">{user.email}</div>
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-[#0B1224]/80 px-3 py-2.5 text-xs">
-              <span className="flex items-center gap-2 text-[#8B95A5]">
+            <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-night/80 px-3 py-2.5 text-xs">
+              <span className="flex items-center gap-2 text-muted">
                 {status === 'offline' ? (
-                  <CloudOff className="h-4 w-4 text-[#F59E0B]" />
+                  <CloudOff className="h-4 w-4 text-reward" />
                 ) : (
-                  <Cloud className="h-4 w-4 text-[#10B981]" />
+                  <Cloud className="h-4 w-4 text-reward" />
                 )}
                 Estado
               </span>
@@ -141,18 +141,18 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
                 {statusLabel}
               </span>
             </div>
-            <div className="flex items-center justify-between px-1 text-[11px] text-[#8B95A5]">
+            <div className="flex items-center justify-between px-1 text-[11px] text-muted">
               <span>Última sincronização</span>
               <span className="tabular text-white">{formatTime(lastSyncAt)}</span>
             </div>
 
             {notice && (
-              <div className="rounded-xl border border-[#00E5FF]/25 bg-[#00E5FF]/[0.07] px-3 py-2 text-xs text-[#BAF3FF]">
+              <div className="rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-xs text-ink">
                 {notice}
               </div>
             )}
 
-            <p className="text-[11px] leading-relaxed text-[#8B95A5]">
+            <p className="text-[11px] leading-relaxed text-muted">
               O teu saldo, diamantes, nível, VIP, missões, Slot Tour, boosters e histórico são
               sincronizados automaticamente entre o telemóvel e o PC.
             </p>
@@ -186,7 +186,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
           </div>
         ) : (
           <form onSubmit={submit} className="space-y-4 px-5 py-5" noValidate>
-            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-[#060913]/80 p-1">
+            <div className="grid grid-cols-2 gap-1 rounded-xl border border-white/[0.08] bg-night/80 p-1">
               {(['login', 'register'] as const).map((m) => (
                 <button
                   key={m}
@@ -199,8 +199,8 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
                   }}
                   className={`rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wider transition ${
                     mode === m
-                      ? 'bg-[#00E5FF]/14 text-[#00E5FF] shadow-[inset_0_0_0_1px_rgba(0,229,255,0.35)]'
-                      : 'text-[#8B95A5] hover:text-white'
+                      ? 'bg-coral/14 text-coral shadow-[inset_0_0_0_1px_rgba(58,12,163,0.35)]'
+                      : 'text-muted hover:text-white'
                   }`}
                 >
                   {m === 'login' ? 'Entrar' : 'Criar conta'}
@@ -208,7 +208,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
               ))}
             </div>
 
-            <p className="text-xs leading-relaxed text-[#8B95A5]">
+            <p className="text-xs leading-relaxed text-muted">
               {mode === 'login'
                 ? 'Entra para sincronizar o teu progresso entre dispositivos.'
                 : 'Cria uma conta gratuita para guardares o teu progresso na cloud e jogares no telemóvel e no PC.'}{' '}
@@ -216,9 +216,9 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
             </p>
 
             <label className="block">
-              <span className="mb-1 block text-[11px] font-medium text-[#8B95A5]">Email</span>
+              <span className="mb-1 block text-[11px] font-medium text-muted">Email</span>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B95A5]" />
+                <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   id="account-email"
                   type="email"
@@ -235,11 +235,11 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
 
             {mode === 'register' && (
               <label className="block">
-                <span className="mb-1 block text-[11px] font-medium text-[#8B95A5]">
+                <span className="mb-1 block text-[11px] font-medium text-muted">
                   Nome de utilizador
                 </span>
                 <div className="relative">
-                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B95A5]" />
+                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                   <input
                     id="account-username-input"
                     type="text"
@@ -256,11 +256,11 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
             )}
 
             <label className="block">
-              <span className="mb-1 block text-[11px] font-medium text-[#8B95A5]">
+              <span className="mb-1 block text-[11px] font-medium text-muted">
                 Palavra-passe {mode === 'register' && '(mín. 8 caracteres)'}
               </span>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8B95A5]" />
+                <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
                 <input
                   id="account-password"
                   type="password"
@@ -285,7 +285,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
               </div>
             )}
             {notice && !error && (
-              <div className="rounded-xl border border-[#00E5FF]/25 bg-[#00E5FF]/[0.07] px-3 py-2 text-xs text-[#BAF3FF]">
+              <div className="rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-xs text-ink">
                 {notice}
               </div>
             )}
@@ -294,7 +294,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
               type="submit"
               id="account-submit"
               disabled={busy}
-              className="btn-primary-emerald flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-wider disabled:opacity-60"
+              className="btn-action flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold uppercase tracking-wider disabled:opacity-60"
             >
               <ShieldCheck className="h-4 w-4" />
               {busy ? 'A processar…' : mode === 'login' ? 'Entrar' : 'Criar conta'}

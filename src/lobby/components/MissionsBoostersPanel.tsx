@@ -67,7 +67,7 @@ export function MissionsBoostersPanel() {
   return (
     <div className="space-y-6">
       {notice && (
-        <div className="rounded-xl border border-[#10B981]/35 bg-[#161C2C] px-4 py-3 text-xs font-semibold text-[#10B981]">
+        <div className="rounded-xl border border-reward/35 bg-panel px-4 py-3 text-xs font-semibold text-reward">
           {notice}
         </div>
       )}
@@ -77,12 +77,12 @@ export function MissionsBoostersPanel() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Target className="h-4 w-4 text-[#E5B84B]" />
+              <Target className="h-4 w-4 text-reward" />
               <h2 className="tabular text-lg font-bold tracking-tight text-white sm:text-xl">
                 Missões Diárias ({claimedCount}/3)
               </h2>
             </div>
-            <p className="mt-1 text-xs text-[#8B95A5]">
+            <p className="mt-1 text-xs text-muted">
               Progresso sincronizado automaticamente em todas as slots. Completa as 3 para
               abrir o Baú Diário.
             </p>
@@ -103,7 +103,7 @@ export function MissionsBoostersPanel() {
               }}
               className="btn-ghost-dark flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40"
             >
-              <RefreshCw className="h-3.5 w-3.5 text-[#E5B84B]" />
+              <RefreshCw className="h-3.5 w-3.5 text-reward" />
               <span>Renovar ({MISSION_SET_REFRESH_COST_DIAMONDS}◆)</span>
             </button>
           )}
@@ -119,10 +119,10 @@ export function MissionsBoostersPanel() {
                 key={m.uid}
                 className={`flex flex-col justify-between rounded-xl border p-4 transition ${
                   m.completed && !m.claimed
-                    ? 'border-[#10B981]/50 bg-[#111622]'
+                    ? 'border-reward/50 bg-night'
                     : m.claimed
-                      ? 'border-white/[0.06] bg-[#111622]/60 opacity-65'
-                      : 'border-white/[0.08] bg-[#111622]'
+                      ? 'border-white/[0.06] bg-night/60 opacity-65'
+                      : 'border-white/[0.08] bg-night'
                 }`}
               >
                 <div>
@@ -142,16 +142,16 @@ export function MissionsBoostersPanel() {
                         className="btn-ghost-dark flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold disabled:opacity-35"
                         title={`Trocar missão (${MISSION_REROLL_COST_DIAMONDS} Diamantes)`}
                       >
-                        <RefreshCw className="h-2.5 w-2.5 text-[#E5B84B]" />
+                        <RefreshCw className="h-2.5 w-2.5 text-reward" />
                         <span className="tabular">{MISSION_REROLL_COST_DIAMONDS}◆</span>
                       </button>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-[#8B95A5]">{m.description}</p>
+                  <p className="mt-1 text-xs text-muted">{m.description}</p>
 
                   <div className="mt-4">
                     <div className="mb-1.5 flex justify-between text-[11px]">
-                      <span className="text-[#8B95A5]">Progresso</span>
+                      <span className="text-muted">Progresso</span>
                       <span className="tabular font-semibold text-white">
                         {formatWholeCoins(m.progress)} / {formatWholeCoins(m.target)}
                       </span>
@@ -159,7 +159,7 @@ export function MissionsBoostersPanel() {
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                       <div
                         className={`h-full rounded-full transition-all duration-500 ${
-                          m.completed ? 'bg-[#10B981]' : 'bg-[#E5B84B]'
+                          m.completed ? 'bg-reward' : 'bg-reward'
                         }`}
                         style={{ width: `${pct}%` }}
                       />
@@ -169,16 +169,16 @@ export function MissionsBoostersPanel() {
 
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
                   <div className="tabular flex items-center gap-2.5 text-xs font-semibold">
-                    <span className="flex items-center gap-1 text-[#E5B84B]">
+                    <span className="flex items-center gap-1 text-reward">
                       <Coins className="h-3.5 w-3.5" />+{formatWholeCoins(scaledCoins)}
                     </span>
                     <span className="flex items-center gap-1 text-white">
-                      <Gem className="h-3 w-3 text-[#E5B84B]" />+{m.rewardDiamonds}
+                      <Gem className="h-3 w-3 text-reward" />+{m.rewardDiamonds}
                     </span>
                   </div>
 
                   {m.claimed ? (
-                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#10B981]">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-reward">
                       <CheckCircle2 className="h-3.5 w-3.5" /> Resgatada
                     </span>
                   ) : m.completed ? (
@@ -193,12 +193,12 @@ export function MissionsBoostersPanel() {
                           );
                         }
                       }}
-                      className="btn-primary-emerald rounded-lg px-3 py-1.5 text-xs font-bold"
+                      className="btn-action rounded-lg px-3 py-1.5 text-xs font-bold"
                     >
                       Resgatar
                     </button>
                   ) : (
-                    <span className="tabular text-[11px] font-medium text-[#8B95A5]">
+                    <span className="tabular text-[11px] font-medium text-muted">
                       {pct}%
                     </span>
                   )}
@@ -212,18 +212,18 @@ export function MissionsBoostersPanel() {
         <div
           className={`mt-5 flex flex-col items-center justify-between gap-4 rounded-xl border p-4 sm:flex-row ${
             canOpenDailyChest
-              ? 'border-[#E5B84B]/45 bg-[#111622]'
-              : 'border-white/[0.08] bg-[#111622]'
+              ? 'border-reward/45 bg-night'
+              : 'border-white/[0.08] bg-night'
           }`}
         >
           <div className="flex items-center gap-3.5">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-reward/30 bg-reward/10 text-reward">
               <Gift className="h-5 w-5" />
             </div>
             <div>
               <div className="text-sm font-bold text-white">Baú Diário de Missões</div>
-              <div className="tabular mt-0.5 text-xs text-[#8B95A5]">
-                <span className="font-semibold text-[#E5B84B]">
+              <div className="tabular mt-0.5 text-xs text-muted">
+                <span className="font-semibold text-reward">
                   +{formatWholeCoins(DAILY_CHEST_REWARD.coins * vip.rewardMultiplier * coinBoost)}{' '}
                   Moedas
                 </span>{' '}
@@ -248,8 +248,8 @@ export function MissionsBoostersPanel() {
             }}
             className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
               canOpenDailyChest
-                ? 'btn-vip-gold'
-                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#8B95A5]'
+                ? 'btn-action'
+                : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
             }`}
           >
             {dailyChestClaimed
@@ -266,17 +266,17 @@ export function MissionsBoostersPanel() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-[#E5B84B]" />
+              <Zap className="h-4 w-4 text-reward" />
               <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
                 Inventário & Loja de Boosters
               </h2>
             </div>
-            <p className="mt-1 text-xs text-[#8B95A5]">
+            <p className="mt-1 text-xs text-muted">
               Ativa Boosters do teu inventário ou adquire extras com Diamantes.
             </p>
           </div>
-          <div className="tabular inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-[#111622] px-3 py-1.5 text-xs font-semibold text-white">
-            <Gem className="h-3.5 w-3.5 text-[#E5B84B]" />
+          <div className="tabular inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-night px-3 py-1.5 text-xs font-semibold text-white">
+            <Gem className="h-3.5 w-3.5 text-reward" />
             <span>{diamonds} Diamantes</span>
           </div>
         </div>
@@ -291,11 +291,11 @@ export function MissionsBoostersPanel() {
             return (
               <div
                 key={type}
-                className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-[#111622] p-4 sm:p-5"
+                className="flex flex-col justify-between rounded-xl border border-white/[0.08] bg-night p-4 sm:p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-reward/30 bg-reward/10 text-reward">
                       {type === 'xp_2x' ? (
                         <Sparkles className="h-5 w-5" />
                       ) : (
@@ -304,16 +304,16 @@ export function MissionsBoostersPanel() {
                     </div>
                     <div>
                       <h3 className="text-sm font-bold text-white">{def.name}</h3>
-                      <p className="mt-0.5 text-xs text-[#8B95A5]">{def.description}</p>
+                      <p className="mt-0.5 text-xs text-muted">{def.description}</p>
                     </div>
                   </div>
-                  <span className="tabular shrink-0 rounded-md border border-white/[0.08] bg-[#161C2C] px-2.5 py-1 text-xs font-semibold text-white">
+                  <span className="tabular shrink-0 rounded-md border border-white/[0.08] bg-panel px-2.5 py-1 text-xs font-semibold text-white">
                     Stock: {stock}
                   </span>
                 </div>
 
                 {remainingMs > 0 && (
-                  <div className="tabular mt-3 rounded-lg border border-[#10B981]/30 bg-[#10B981]/10 px-3 py-1.5 text-xs font-semibold text-[#10B981]">
+                  <div className="tabular mt-3 rounded-lg border border-reward/30 bg-reward/10 px-3 py-1.5 text-xs font-semibold text-reward">
                     Ativo — tempo restante: {formatMinSec(remainingMs)}
                   </div>
                 )}
@@ -332,8 +332,8 @@ export function MissionsBoostersPanel() {
                     }}
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
                       stock > 0
-                        ? 'btn-primary-emerald'
-                        : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-[#8B95A5]'
+                        ? 'btn-action'
+                        : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-muted'
                     }`}
                   >
                     <Zap className="h-3.5 w-3.5" />
@@ -355,8 +355,8 @@ export function MissionsBoostersPanel() {
                     }}
                     className={`tabular flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
                       diamonds >= def.diamondCost
-                        ? 'btn-vip-gold'
-                        : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-[#8B95A5]'
+                        ? 'btn-action'
+                        : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-muted'
                     }`}
                   >
                     <ShoppingBag className="h-3.5 w-3.5" />

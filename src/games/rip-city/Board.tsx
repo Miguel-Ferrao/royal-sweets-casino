@@ -1,6 +1,7 @@
 import type { CSSProperties } from 'react';
 import type { RipSpin } from './engine';
-import { LINES, symbols } from './math';
+import { FS, LINES, symbols } from './math';
+import type { reelStops } from './motion';
 
 import { images, stretched } from './assets';
 
@@ -12,15 +13,20 @@ export function Board({
   phase,
   active,
   line,
+  stops,
+  stopped,
 }: {
   result?: RipSpin;
   phase: Phase;
   active: number;
   line: number;
+  stops: ReturnType<typeof reelStops>;
+  stopped: number;
 }) {
   const grid = result?.grid ?? idle;
   const lines = phase === 'won' && result ? result.lines : [];
   const hit = lines[line];
+  const anticipating = phase === 'rolling' && stops[stopped - 1]?.scatters >= 2;
   const expanded = phase === 'expand' || phase === 'won';
   return (
     <div className="rc-frame">
@@ -30,14 +36,25 @@ export function Board({
           return (
             <div
               key={reel}
-              style={{ '--reel': reel } as CSSProperties}
-              className={'rc-reel' + (active & (1 << reel) ? ' rc-lit' : '')}
+              style={{ '--cycles': stops[reel]?.cycles } as CSSProperties}
+              className={
+                'rc-reel' +
+                (active & (1 << reel) ? ' rc-lit' : '') +
+                (anticipating && reel === stopped ? ' rc-anticipating' : '')
+              }
             >
               <div className="rc-strip">
                 {grid.slice(reel * 5, reel * 5 + 5).map((id, row) => {
                   const paid = lines.some((l) => reel < l.count && LINES[l.line][reel] === row);
                   return (
-                    <div key={row} className={'rc-cell' + (paid ? ' rc-hit' : '')}>
+                    <div
+                      key={row}
+                      className={
+                        'rc-cell' +
+                        (paid ? ' rc-hit' : '') +
+                        (anticipating && reel < stopped && id === FS ? ' rc-scatter' : '')
+                      }
+                    >
                       {(!cat || row < cat.row) && (
                         <img draggable={false} src={images[id]} alt={symbols[id]} />
                       )}
@@ -45,11 +62,13 @@ export function Board({
                   );
                 })}
                 {phase === 'rolling' &&
-                  idle.slice(reel * 5, reel * 5 + 5).map((id, row) => (
-                    <div key={'tail' + row} className="rc-cell">
-                      <img alt="" src={images[id]} />
-                    </div>
-                  ))}
+                  [0, 1].map((copy) =>
+                    idle.slice(reel * 5, reel * 5 + 5).map((id, row) => (
+                      <div key={'tail' + copy + row} className="rc-cell" aria-hidden="true">
+                        <img alt="" src={images[id]} />
+                      </div>
+                    ))
+                  )}
               </div>
               {cat && (
                 <div
@@ -57,7 +76,8 @@ export function Board({
                   style={
                     {
                       top: cat.row * 20 + '%',
-                      '--cat': 'url("' + stretched + '")',
+                      // Relative CSS variables otherwise resolve against the compiled stylesheet.
+                      '--cat': 'url("' + new URL(stretched, document.baseURI).href + '")',
                     } as CSSProperties
                   }
                 >

@@ -7,46 +7,46 @@
       "count": 100000,
       "seed": 20261223,
       "scatters": 3,
-      "totalSpins": 1040734,
-      "meanPayout": 120.42916699999549,
-      "meanTrigger": 0.058509000000003406,
-      "meanBonus": 120.37065799999549,
-      "maxPayout": 10000,
-      "maxBonus": 10000,
-      "standardError": 0.6233368184808848,
+      "totalSpins": 1041326,
+      "meanPayout": 82.07490399999931,
+      "meanTrigger": 0.05972000000000434,
+      "meanBonus": 82.01518399999931,
+      "maxPayout": 3985.8,
+      "maxBonus": 3985.8,
+      "standardError": 0.3582912405068063,
       "targetRtp": 96.34,
-      "suggestedPrice": 125,
-      "resultingRtp": 96.3433335999964
+      "suggestedPrice": 85.19,
+      "resultingRtp": 96.34335485385527
     },
     {
       "count": 100000,
       "seed": 20261224,
       "scatters": 4,
-      "totalSpins": 1561996,
-      "meanPayout": 1062.5501629999983,
-      "meanTrigger": 0.04622699999999681,
-      "meanBonus": 1062.5039359999982,
-      "maxPayout": 10000.9,
+      "totalSpins": 1564538,
+      "meanPayout": 198.84312299999812,
+      "meanTrigger": 0.04656699999999703,
+      "meanBonus": 198.7965559999981,
+      "maxPayout": 10000.1,
       "maxBonus": 10000,
-      "standardError": 2.5017987683776326,
+      "standardError": 0.805634415331836,
       "targetRtp": 96.34,
-      "suggestedPrice": 1103,
-      "resultingRtp": 96.33274369900256
+      "suggestedPrice": 206,
+      "resultingRtp": 96.52578786407675
     },
     {
       "count": 100000,
-      "seed": 20261222,
+      "seed": 20261225,
       "scatters": 5,
-      "totalSpins": 1538230,
-      "meanPayout": 4141.342676000068,
-      "meanTrigger": 0.03673799999999448,
-      "meanBonus": 4141.305938000068,
-      "maxPayout": 10003.6,
+      "totalSpins": 1540820,
+      "meanPayout": 4178.865953000039,
+      "meanTrigger": 0.03566899999999474,
+      "meanBonus": 4178.830284000039,
+      "maxPayout": 10003.8,
       "maxBonus": 10000,
-      "standardError": 8.548121020429976,
+      "standardError": 8.588938663284319,
       "targetRtp": 96.34,
-      "suggestedPrice": 4299,
-      "resultingRtp": 96.3326977436629
+      "suggestedPrice": 4338,
+      "resultingRtp": 96.3316263946528
     }
   ],
   "baseBatches": [
@@ -61,7 +61,7 @@
         0.2678489999999754,
         0.20732799999999918
       ],
-      "rainbowMean": 29.246837000000518
+      "rainbowMean": 36.78642000000919
     },
     {
       "countPerStratum": 100000,
@@ -74,32 +74,32 @@
         0.254020999999979,
         0.21040000000000203
       ],
-      "rainbowMean": 29.3302930000003
+      "rainbowMean": 36.86834500000922
     }
   ],
   "oldNaturalScatterProbabilities": {
-    "s3": 0.0031,
-    "s4": 0.00048,
-    "s5": 5e-05
-  },
-  "newNaturalScatterProbabilities": {
     "s3": 0.0011551986,
     "s4": 0.0001788695,
     "s5": 1.86322e-05
   },
-  "naturalScatterScale": 0.3726447179291542,
-  "baseRtpEstimated": 96.33998858775948,
+  "newNaturalScatterProbabilities": {
+    "s3": 0.0022564794,
+    "s4": 0.0003493904,
+    "s5": 3.63948e-05
+  },
+  "naturalScatterScale": 1.9533259718081033,
+  "baseRtpEstimated": 96.3400156210665,
   "bonusHunt": {
     "price": 2.69,
-    "rtpEstimated": 96.17082042336155
+    "rtpEstimated": 96.17087067114413
   },
   "rainbowFeature": {
-    "price": 30.4,
-    "meanPayout": 29.28856500000041,
-    "rtpEstimated": 96.34396381579083
+    "price": 38.23,
+    "meanPayout": 36.82738250000921,
+    "rtpEstimated": 96.33110776879208
   },
   "baseRtpByBatch": [
-    95.68651628805763,
-    96.99346088746132
+    95.68812841667399,
+    96.99190282545902
   ]
 }

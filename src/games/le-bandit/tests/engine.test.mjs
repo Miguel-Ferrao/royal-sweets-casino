@@ -68,11 +68,53 @@ test('zero RNG cannot select a forbidden coin; base bronze distribution stays un
   assert.deepEqual(engine.rollRevealItem(true, true), { type: 'coin_silver', value: 5 });
 });
 
-test('all bonus modes have a rainbow even with no gold or winning clusters', () => {
-  const engine = new LeBanditEngine();
+test('only Treasure guarantees every spin; other guarantees depend on session history', () => {
+  const engine = new LeBanditEngine(() => 0.8);
   engine.findWinningClusters = () => [];
   for (const bonusMode of modes) {
-    const result = engine.spin({ baseBet: 1, bonusMode });
+    const spin = (remaining, rainbowSeen) => engine.spin({
+      baseBet: 1, bonusMode, bonusProgress: { remaining, rainbowSeen },
+    }).finalGrid.flat().includes('rainbow');
+    assert.equal(spin(8, false), bonusMode === 'treasure_rainbow');
+    assert.equal(spin(1, true), bonusMode === 'treasure_rainbow');
+    assert(spin(1, false));
+  }
+});
+
+test('retrigger defers the fallback, upgrades retain history and natural repeats remain possible', () => {
+  const engine = new LeBanditEngine(() => 0.8);
+  engine.findWinningClusters = () => [];
+  engine.drawScatterCount = () => 4;
+  const result = engine.spin({ baseBet: 1, bonusMode: modes[0], bonusProgress: { remaining: 1, rainbowSeen: false } });
+  assert(result.upgradedToGlitters);
+  assert.equal(result.retriggerSpins, 4);
+  assert(!result.finalGrid.flat().includes('rainbow'));
+  for (const bonusMode of modes.slice(0, 2)) {
+    const opts = { bonusMode, bonusProgress: { remaining: 1, rainbowSeen: true } };
+    assert(!engine.shouldSpawnRainbow(opts, 0));
+    assert(new LeBanditEngine(() => 0.1).shouldSpawnRainbow(opts, 0));
+    assert.equal(new LeBanditEngine(() => 0.19).shouldSpawnRainbow(opts, 0), bonusMode === modes[0]);
+  }
+});
+
+test('Rainbow FeatureSpins have integer coins in every reveal cycle', () => {
+  const engine = new LeBanditEngine();
+  for (let i = 0; i < 500; i++) {
+    const result = engine.spin({ baseBet: 1, rainbowFeature: true });
+    assert(result.goldenFeature);
+    for (const cycle of result.goldenFeature.cycles) {
+      for (const item of cycle.reveals.filter(r => r.type.startsWith('coin_'))) {
+        assert(Number.isInteger(item.value) && item.value >= 1);
+      }
+    }
+  }
+});
+
+test('the fallback works without gold or winning clusters', () => {
+  const engine = new LeBanditEngine(() => 0.8);
+  engine.findWinningClusters = () => [];
+  for (const bonusMode of modes) {
+    const result = engine.spin({ baseBet: 1, bonusMode, bonusProgress: { remaining: 1, rainbowSeen: false } });
     assert.equal(result.initialGrid.flat().filter(s => s === 'rainbow').length, 1);
     assert.equal(result.finalGrid.flat().filter(s => s === 'rainbow').length, 1);
     assert.equal(result.goldenFeature, null);
@@ -81,10 +123,11 @@ test('all bonus modes have a rainbow even with no gold or winning clusters', () 
 
 test('each mode reveals integer coins on persistent gold; Treasure excludes bronze', () => {
   const engine = new LeBanditEngine();
+  engine.drawScatterCount = () => 0;
   for (const bonusMode of modes) {
     for (let i = 0; i < 200; i++) {
       const incomingGoldenSquares = Array.from({ length: 6 }, () => Array(5).fill(true));
-      const result = engine.spin({ baseBet: 1, bonusMode, incomingGoldenSquares });
+      const result = engine.spin({ baseBet: 1, bonusMode, incomingGoldenSquares, bonusProgress: { remaining: 1, rainbowSeen: false } });
       assert(result.finalGrid.flat().includes('rainbow'));
       assert(result.goldenFeature);
       for (const cycle of result.goldenFeature.cycles) {

@@ -12,6 +12,13 @@ interface AmbientMote {
   amp: number;
 }
 
+interface EffectRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface Point2D {
   x: number;
   y: number;
@@ -31,17 +38,22 @@ export class EffectsLayer {
 
   private motes: AmbientMote[] = [];
   private anticipationGfx = new Graphics();
+  private flashGfx = new Graphics();
+  private transients = new Set<gsap.core.Timeline>();
+  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private stageW = 1280;
   private stageH = 720;
   private elapsed = 0;
 
   constructor() {
-    this.overlayContainer.addChild(this.anticipationGfx);
+    this.flashGfx.alpha = 0;
+    this.overlayContainer.addChild(this.anticipationGfx, this.flashGfx);
   }
 
   resize(width: number, height: number): void {
     this.stageW = Math.max(1, width);
     this.stageH = Math.max(1, height);
+    this.flashGfx.clear().rect(0, 0, this.stageW, this.stageH).fill(0xdbeafe);
     this.rebuildAmbientMotes();
   }
 
@@ -79,6 +91,7 @@ export class EffectsLayer {
 
   tick(dtSeconds: number): void {
     this.elapsed += dtSeconds;
+    this.anticipationGfx.alpha = this.reducedMotion ? 0.85 : 0.78 + 0.22 * Math.sin(this.elapsed * 7);
     for (const m of this.motes) {
       m.baseX += m.vx * dtSeconds;
       m.baseY += m.vy * dtSeconds;
@@ -95,160 +108,188 @@ export class EffectsLayer {
     }
   }
 
-  setAnticipationRect(rect: { x: number; y: number; w: number; h: number } | null): void {
+  setAnticipationRect(rect: EffectRect | null): void {
     this.anticipationGfx.clear();
     if (!rect) return;
+    const { x, y, w, h } = rect;
     this.anticipationGfx
-      .roundRect(rect.x + 2, rect.y + 2, rect.w - 4, rect.h - 4, 10)
-      .fill({ color: 0x38bdf8, alpha: 0.11 })
-      .stroke({ color: 0xfbbf24, width: 3.5, alpha: 0.92 });
-    this.anticipationGfx
-      .roundRect(rect.x - 2, rect.y - 2, rect.w + 4, rect.h + 4, 12)
-      .stroke({ color: 0x38bdf8, width: 5, alpha: 0.36 });
+      .roundRect(x + 1, y + 1, w - 2, h - 2, 8)
+      .fill({ color: 0x38bdf8, alpha: 0.08 })
+      .stroke({ color: 0x60a5fa, width: 5, alpha: 0.3 })
+      .roundRect(x + 3, y + 3, w - 6, h - 6, 6)
+      .stroke({ color: 0xfde68a, width: 1.5, alpha: 0.92 });
   }
 
-  /**
-   * Fires dramatic branching electric blue-white lightning arcs from the top tracker
-   * Lightning Bolt to all target cells being transformed into Wilds.
-   */
-  async playLightningStrike(
-    origin: Point2D,
-    targets: Point2D[],
-    labelText: string,
-    turbo: boolean
-  ): Promise<void> {
-    const boltLayer = new Container();
-    this.overlayContainer.addChild(boltLayer);
+  flash(strength: number): void {
+    gsap.killTweensOf(this.flashGfx);
+    this.flashGfx.alpha = this.reducedMotion ? strength * 0.35 : strength;
+    gsap.to(this.flashGfx, { alpha: 0, duration: 0.18, ease: 'power2.out' });
+  }
 
-    // Draw jagged multi-segment lightning bolts from origin to each target
-    const drawBolt = (gfx: Graphics, from: Point2D, to: Point2D) => {
-      const steps = 7;
-      const pts: Point2D[] = [from];
-      const dx = to.x - from.x;
-      const dy = to.y - from.y;
-      const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      for (let i = 1; i < steps; i++) {
-        const t = i / steps;
-        const jitter = (Math.random() - 0.5) * Math.min(34, len * 0.14);
-        pts.push({
-          x: from.x + dx * t + nx * jitter,
-          y: from.y + dy * t + ny * jitter,
-        });
-      }
-      pts.push(to);
+  private transient(layer: Container, resolve?: () => void): gsap.core.Timeline {
+    const cleanup = () => {
+      this.transients.delete(animation);
+      layer.destroy({ children: true });
+      resolve?.();
+    };
+    const animation = gsap.timeline({ onComplete: cleanup, onInterrupt: cleanup });
+    this.transients.add(animation);
+    this.overlayContainer.addChild(layer);
+    return animation;
+  }
 
-      // Outer violet-blue electric glow
+  private drawBolt(gfx: Graphics, from: Point2D, to: Point2D, scale: number, color: number): void {
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const segments = Math.max(4, Math.min(13, Math.round(length / (24 * scale))));
+    const points = [from];
+    const normalX = -dy / length;
+    const normalY = dx / length;
+    for (let i = 1; i < segments; i++) {
+      const t = i / segments;
+      const displacement = (Math.random() - 0.5) * Math.min(50 * scale, length * 0.28);
+      points.push({
+        x: from.x + dx * t + normalX * displacement,
+        y: from.y + dy * t + normalY * displacement,
+      });
+    }
+    points.push(to);
+
+    const path = (pts: Point2D[], width: number, tint: number, alpha: number) => {
       gfx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) gfx.lineTo(pts[i].x, pts[i].y);
-      gfx.stroke({ color: 0x38bdf8, width: 10, alpha: 0.42, cap: 'round', join: 'round' });
-
-      // Mid cyan arc
-      gfx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) gfx.lineTo(pts[i].x, pts[i].y);
-      gfx.stroke({ color: 0x7dd3fc, width: 5, alpha: 0.85, cap: 'round', join: 'round' });
-
-      // White-hot core
-      gfx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) gfx.lineTo(pts[i].x, pts[i].y);
-      gfx.stroke({ color: 0xffffff, width: 2.2, alpha: 1, cap: 'round', join: 'round' });
-
-      // Impact flash ring at target
-      gfx.circle(to.x, to.y, 34).fill({ color: 0x38bdf8, alpha: 0.28 });
-      gfx.circle(to.x, to.y, 18).fill({ color: 0xffffff, alpha: 0.82 });
+      for (const pt of pts.slice(1)) gfx.lineTo(pt.x, pt.y);
+      gfx.stroke({ width: width * scale, color: tint, alpha, cap: 'round', join: 'round' });
     };
 
-    const boltsGfx = new Graphics();
-    boltLayer.addChild(boltsGfx);
+    path(points, 13, color, 0.10);
+    path(points, 7, color, 0.24);
+    path(points, 3.4, color, 0.85);
+    path(points, 1.4, 0xf8fbff, 0.98);
 
-    // Charge flash at origin
-    boltsGfx.circle(origin.x, origin.y, 44).fill({ color: 0x38bdf8, alpha: 0.35 });
-    boltsGfx.circle(origin.x, origin.y, 22).fill({ color: 0xffffff, alpha: 0.9 });
-
-    const effectiveTargets =
-      targets.length > 0 ? targets : [{ x: origin.x, y: origin.y + 120 }];
-    for (const t of effectiveTargets) {
-      drawBolt(boltsGfx, origin, t);
+    for (const t of [0.32, 0.65]) {
+      const joint = points[Math.floor(segments * t)];
+      const spread = (t < 0.5 ? 1 : -1) * Math.min(42 * scale, length * 0.23);
+      const branch = [
+        joint,
+        { x: joint.x + dx * 0.07 + normalX * spread * 0.35, y: joint.y + dy * 0.07 + normalY * spread * 0.35 },
+        { x: joint.x + dx * 0.11 + normalX * spread * 0.31, y: joint.y + dy * 0.11 + normalY * spread * 0.31 },
+        { x: joint.x + dx * 0.18 + normalX * spread, y: joint.y + dy * 0.18 + normalY * spread },
+      ];
+      path(branch, 4, color, 0.20);
+      path(branch, 0.95, 0xe0f2fe, 0.74);
     }
+  }
 
-    // Floating arcane announcement badge
-    const badge = new Text({
-      text: labelText,
-      style: new TextStyle({
-        fontFamily: 'Inter, system-ui, sans-serif',
-        fontSize: this.stageW < 640 ? 18 : 24,
-        fontWeight: '900',
-        fill: '#E0F2FE',
-        stroke: { color: '#1E1B4B', width: 6 },
-        dropShadow: {
-          color: '#38BDF8',
-          blur: 14,
-          distance: 0,
-          alpha: 0.95,
-        },
-      }),
-    });
-    badge.anchor.set(0.5);
-    badge.position.set(origin.x, Math.max(48, origin.y + 52));
-    badge.scale.set(0.5);
-    boltLayer.addChild(badge);
+  playLightningStrike(
+    origin: Point2D,
+    targets: Point2D[],
+    turbo: boolean,
+    options: { label?: string; center?: Point2D; color?: number } = {}
+  ): Promise<void> {
+    const layer = new Container();
+    const arcs = new Graphics();
+    const afterimage = new Graphics();
+    const impact = new Graphics();
+    layer.addChild(afterimage, arcs, impact);
 
-    const dur = turbo ? 0.34 : 0.72;
-    await new Promise<void>((resolve) => {
-      const tl = gsap.timeline({
-        onComplete: () => {
-          boltLayer.destroy({ children: true });
-          resolve();
-        },
-      });
-      tl.to(badge.scale, { x: 1.08, y: 1.08, duration: dur * 0.3, ease: 'back.out(2)' }, 0)
-        .to(boltsGfx, { alpha: 0.35, duration: 0.06, repeat: 4, yoyo: true }, 0.04)
-        .to(boltLayer, { alpha: 0, duration: dur * 0.32, ease: 'power2.in' }, dur * 0.68);
+    const color = options.color ?? 0x67caff;
+    const scale = this.stageW < 640 ? 0.65 : 1;
+    const points = targets.length ? targets : [{ x: origin.x, y: origin.y + 80 * scale }];
+    // Keep every target marked. Limit fully branched paths when a bolt converts a crowded board.
+    const stride = Math.ceil(points.length / (this.stageW < 640 ? 6 : 10));
+    for (const [i, pt] of points.entries()) {
+      if (i % stride === 0) {
+        this.drawBolt(arcs, origin, pt, scale, color);
+        if (!this.reducedMotion) this.drawBolt(afterimage, origin, pt, scale * 0.8, color);
+      }
+      impact.circle(pt.x, pt.y, 13 * scale).fill({ color, alpha: 0.22 });
+      impact.circle(pt.x, pt.y, 7 * scale).stroke({ color: 0xf8fbff, alpha: 0.9, width: 1.3 * scale });
+      impact.circle(pt.x, pt.y, 2.6 * scale).fill(0xf8fbff);
+    }
+    impact.circle(origin.x, origin.y, 18 * scale).fill({ color, alpha: 0.24 });
+    impact.circle(origin.x, origin.y, 5 * scale).fill(0xf8fbff);
+
+    const duration = turbo ? 0.34 : 0.72;
+    afterimage.alpha = 0;
+    return new Promise((resolve) => {
+      const animation = this.transient(layer, resolve)
+        .to(arcs, { alpha: 0, duration: duration * 0.34, ease: 'power2.out' }, 0.035)
+        .to(impact, { alpha: 0, duration: duration * 0.65, ease: 'power2.out' }, 0.025)
+        .to(layer, { alpha: 0, duration: duration * 0.23 }, duration * 0.77);
+
+      if (!this.reducedMotion) {
+        animation.fromTo(afterimage, { alpha: 0.56 }, {
+          alpha: 0, duration: duration * 0.45, ease: 'power2.out',
+        }, 0.09);
+      }
+
+      if (options.label) {
+        const caption = new Text({
+          text: options.label,
+          style: {
+            fontFamily: 'Inter, system-ui, sans-serif',
+            fontWeight: '900',
+            fontSize: this.stageW < 640 ? 17 : 25,
+            letterSpacing: 1,
+            fill: '#f4faff',
+            dropShadow: { color: '#030617', blur: 5, distance: 2, alpha: 0.9 },
+          },
+        });
+        const center = options.center ?? { x: this.stageW / 2, y: origin.y + 38 };
+        caption.anchor.set(0.5);
+        const limit = this.stageW * 0.8;
+        if (caption.width > limit) caption.scale.set(limit / caption.width);
+        const plate = new Graphics();
+        const w = caption.width + 24;
+        const h = caption.height + 13;
+        plate.roundRect(-w / 2, -h / 2, w, h, 8)
+          .fill({ color: 0x0b1026, alpha: 0.94 })
+          .stroke({ color, width: 1.4, alpha: 0.85 });
+        const badge = new Container();
+        badge.addChild(plate, caption);
+        badge.position.set(center.x, center.y);
+        layer.addChild(badge);
+        animation.from(badge, { alpha: 0, duration: 0.08 }, 0);
+      }
     });
   }
 
-  /**
-   * Bursts purple, sapphire, and golden sparks at winning cell centers.
-   */
   burstCells(centers: Point2D[], turbo: boolean): void {
+    if (centers.length === 0) return;
     const burst = new Container();
-    this.overlayContainer.addChild(burst);
-    const colors = [0xfbbf24, 0xa855f7, 0x38bdf8, 0xfef08a];
-    const perCell = centers.length > 10 ? 5 : 8;
-    const dur = turbo ? 0.28 : 0.48;
+    const scale = this.stageW < 640 ? 0.64 : 1;
+    const duration = turbo ? 0.28 : 0.44;
+    const animation = this.transient(burst);
+    const perCell = this.reducedMotion ? 0 : Math.max(1, Math.min(6, Math.floor(84 / centers.length)));
 
     for (const pt of centers) {
-      // Quick flash ring
       const ring = new Graphics();
-      ring.circle(0, 0, 18).stroke({ color: 0xfbbf24, width: 3.5, alpha: 0.9 });
+      ring.circle(0, 0, 10 * scale).stroke({ color: 0xffe4a3, width: 1.6 * scale, alpha: 0.9 });
       ring.position.set(pt.x, pt.y);
       burst.addChild(ring);
-      gsap.to(ring.scale, { x: 2.2, y: 2.2, duration: dur, ease: 'power2.out' });
-      gsap.to(ring, { alpha: 0, duration: dur, ease: 'power2.out' });
+      animation.to(ring.scale, { x: 2, y: 2, duration, ease: 'power2.out' }, 0)
+        .to(ring, { alpha: 0, duration: duration * 0.68, ease: 'power1.out' }, 0);
 
       for (let i = 0; i < perCell; i++) {
-        const p = new Graphics();
-        const r = 2.2 + Math.random() * 3.2;
-        const c = colors[(i + Math.floor(pt.x)) % colors.length];
-        p.circle(0, 0, r).fill({ color: c, alpha: 0.95 });
-        p.position.set(pt.x, pt.y);
-        burst.addChild(p);
-        const angle = (Math.PI * 2 * i) / perCell + Math.random() * 0.5;
-        const dist = 26 + Math.random() * 44;
-        gsap.to(p, {
-          x: pt.x + Math.cos(angle) * dist,
-          y: pt.y + Math.sin(angle) * dist + 14,
-          alpha: 0,
-          duration: dur * (0.8 + Math.random() * 0.3),
-          ease: 'power2.out',
-        });
+        const spark = new Graphics();
+        const size = (1 + Math.random()) * scale;
+        const color = i % 3 === 0 ? 0xb9e6ff : 0xffd477;
+        spark.moveTo(0, -size * 2).lineTo(size, 0).lineTo(0, size * 2)
+          .lineTo(-size, 0).closePath().fill(color);
+        const angle = (Math.PI * 2 * i) / perCell + Math.random() * 0.7;
+        const distance = (14 + Math.random() * 28) * scale;
+        spark.position.set(pt.x, pt.y);
+        spark.rotation = angle + Math.PI / 2;
+        burst.addChild(spark);
+        animation.to(spark, {
+          x: pt.x + Math.cos(angle) * distance,
+          y: pt.y + Math.sin(angle) * distance + 7 * scale,
+          duration,
+          ease: 'power3.out',
+        }, 0).to(spark, { alpha: 0, duration: duration * 0.8 }, duration * 0.2);
       }
     }
-
-    window.setTimeout(() => {
-      if (!burst.destroyed) burst.destroy({ children: true });
-    }, Math.ceil(dur * 1300));
   }
 
   /**
@@ -284,21 +325,17 @@ export class EffectsLayer {
     txt.anchor.set(0.5);
     txt.position.set(center.x, center.y);
     txt.scale.set(0.55);
-    this.overlayContainer.addChild(txt);
 
     const dur = turbo ? 0.58 : 1.05;
-    gsap
-      .timeline({
-        onComplete: () => {
-          if (!txt.destroyed) txt.destroy();
-        },
-      })
+    this.transient(txt)
       .to(txt.scale, { x: 1.08, y: 1.08, duration: 0.2, ease: 'back.out(2.2)' }, 0)
       .to(txt, { y: center.y - 46, duration: dur, ease: 'power2.out' }, 0)
       .to(txt, { alpha: 0, duration: dur * 0.35, ease: 'power1.in' }, dur * 0.65);
   }
 
   destroy(): void {
+    gsap.killTweensOf(this.flashGfx);
+    for (const animation of this.transients) animation.kill();
     for (const m of this.motes) m.gfx.destroy();
     this.motes = [];
     this.ambientContainer.destroy({ children: true });

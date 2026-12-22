@@ -308,6 +308,9 @@ export function PowerOfMerlinView({
       audioManager.switchBgmTrack('merlin-fs');
 
       ({ remaining, totalSpinsPlayed, progressiveMult, accumulatedWin } = round.restore({ remaining, totalSpinsPlayed, progressiveMult, accumulatedWin }));
+      setFsMultiplier(progressiveMult);
+      stageRef.current.setFsMultiplier(progressiveMult);
+      await new Promise((resolve) => window.setTimeout(resolve, turboRef.current ? 120 : 560));
       while (remaining > 0 && mountedRef.current && stageRef.current) {
         const before = { remaining, totalSpinsPlayed, progressiveMult, accumulatedWin };
         remaining -= 1;
@@ -334,17 +337,16 @@ export function PowerOfMerlinView({
                 : `RAIO DE MERLIN! Todos os ${symName} nos rolos 2–5 → WILD!`
             );
           },
+          onMultiplierChange: setFsMultiplier,
           onCascadeWin: (step) => {
-            setFsMultiplier(step.nextMultiplier);
             setStatusBanner(
               `CASCATA ×${step.stepIndex + 1} (${step.appliedMultiplier}×) → Mult. sobe para ×${step.nextMultiplier}`
             );
           },
-          onAnticipationChange: (active) => {
-            if (active) {
-              setStatusBanner('2 LIVROS SCATTER! Mais 1 para +4 Rodadas Grátis!');
-            }
-          },
+          onMaxMegawaysAnticipation: () => setStatusBanner('MAX MEGAWAYS • 117 649'),
+          onScatterTease: (count) => setStatusBanner(
+            `${count} LIVROS SCATTER! Mais 1 para +${MERLIN_RETRIGGER_SPINS} Rodadas Grátis!`
+          ),
         });
 
         if (!mountedRef.current) return;
@@ -495,13 +497,12 @@ export function PowerOfMerlinView({
 
       audioManager.play('spin_start');
 
-      const timeline = round.base(() => resolveMerlinSpin({
-        baseBet,
-        mode: 'base',
-        forceBonusBuyScatters: buyBonus,
-      }));
-
       try {
+        const timeline = round.base(() => resolveMerlinSpin({
+          baseBet,
+          mode: 'base',
+          forceBonusBuyScatters: buyBonus,
+        }));
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onMegawaysReveal: (ways) => setCurrentMegaways(ways),
           onLightningStrike: (strike) => {
@@ -518,11 +519,10 @@ export function PowerOfMerlinView({
               `CASCATA ×${step.stepIndex + 1} • ${formatCoins(step.cumulativeWin)}`
             );
           },
-          onAnticipationChange: (active) => {
-            if (active) {
-              setStatusBanner('3 LIVROS SCATTER! Mais 1 para ativar Rodadas Grátis!');
-            }
-          },
+          onMaxMegawaysAnticipation: () => setStatusBanner('MAX MEGAWAYS • 117 649'),
+          onScatterTease: (count) => setStatusBanner(
+            `${count} LIVROS SCATTER! Mais ${4 - count} para ativar Rodadas Grátis!`
+          ),
         });
 
         if (!mountedRef.current) return;
@@ -640,7 +640,7 @@ export function PowerOfMerlinView({
   // Keyboard Space to spin
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !showInfoModal && !showBuyConfirm && !gamblePrompt) {
+      if (e.code === 'Space' && !e.repeat && !showInfoModal && !showBuyConfirm && !gamblePrompt) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
         e.preventDefault();

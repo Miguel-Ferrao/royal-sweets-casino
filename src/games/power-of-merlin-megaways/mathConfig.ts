@@ -3,6 +3,11 @@ import type { MerlinSymbolId, RegularMerlinSymbolId } from './symbols';
 export const MERLIN_REELS = 6;
 export const MERLIN_TRACKER_SLOTS = 4; // Over reels 2, 3, 4, 5 (0-based cols 1, 2, 3, 4)
 export const MERLIN_MAX_WAYS = 117_649; // 7^6
+// Per-spin chance of forcing seven positions on every reel. The normal height roll can still reach the max.
+export const MERLIN_MAX_WAYS_CHANCE = {
+  base: 0.0001,
+  free_spin: 0.0003,
+};
 export const MERLIN_MAX_WIN_MULTIPLIER = 40_000;
 export const MERLIN_BONUS_BUY_MULT = 150;
 export const MERLIN_RETRIGGER_SCATTERS = 3;

@@ -1,0 +1,118 @@
+.merlin-wheel {
+  --gold: conic-gradient(from 25deg, #fff4ba, #94501a 12%, #ffdf79 20%, #5d300f 31%, #efbb59 40%, #fff8cc 49%, #884111 62%, #ffe79c 72%, #a1672b 82%, #fff4ba);
+  position: relative;
+  width: min(300px, 69vw, 43dvh);
+  aspect-ratio: 1;
+  margin-top: 12px;
+  container-type: inline-size;
+  border-radius: 50%;
+  background: var(--gold);
+  box-shadow: 0 0 0 2px #4e2916, 0 8px 0 #582c12, 0 14px 22px #03030d, 0 0 36px #69acff55;
+}
+#merlin-gamble-wheel-disc, .merlin-sectors, .merlin-medallion {
+  position: absolute;
+  border-radius: 50%;
+}
+#merlin-gamble-wheel-disc {
+  inset: 2%;
+  background: radial-gradient(circle, #26151c 59%, #734116 60%, #ffe4a0 61%, #75411a 62%, #26191b 65%, #80552b 69%, #fff6a4 70%);
+  box-shadow: inset 0 0 4px #271215;
+}
+.merlin-sectors {
+  inset: 7.5%;
+  box-shadow: inset 0 0 4cqw #100821, 0 0 0 1px #ffda84;
+}
+.merlin-sectors::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(circle, #08031a99 21%, transparent 36%, #fff5b92b 52%, #10072566 70%),
+    repeating-conic-gradient(#ffedb412 0deg, transparent 2deg 7.5deg);
+}
+.merlin-sectors i {
+  position: absolute;
+  left: calc(50% - 1px);
+  height: 50%;
+  width: 2px;
+  transform-origin: bottom;
+  background: #ffe8ac;
+  box-shadow: 0 0 3px #241123;
+}
+.merlin-pin {
+  position: absolute;
+  left: 47%;
+  width: 6%;
+  height: 50%;
+  transform-origin: bottom;
+  color: #ffdd94;
+  font: bold 3.2cqw/1 serif;
+  text-align: center;
+  padding-top: 2.2%;
+  text-indent: 10cqw;
+  text-shadow: 0 1px 2px #200f04;
+}
+.merlin-pin::before {
+  content: '';
+  position: absolute;
+  top: 4%;
+  left: 23.5%;
+  width: 53%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(at 35% 22%, white, #ffc95e 32%, #803e14 70%);
+  box-shadow: 0 2px 2px #180915;
+}
+.merlin-needle {
+  position: absolute;
+  z-index: 2;
+  width: 12%;
+  height: 21%;
+  left: 44%;
+  top: -6%;
+  transform-origin: 50% 20%;
+  filter: drop-shadow(0 3px 3px #140b20);
+}
+.merlin-needle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 22%, #fff 1%, #4fdcff 7%, #142748 12%, transparent 13%),
+    linear-gradient(90deg, #894816, #fff7c0 48%, #ad6320 51%, #ffe58d);
+  clip-path: polygon(50% 0, 100% 20%, 50% 100%, 0 20%);
+}
+.merlin-medallion {
+  inset: 31%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  background: radial-gradient(circle, #29355f, #100d25 61%, transparent 62%), var(--gold);
+  box-shadow: 0 3px 6px #140a18, 0 0 5cqw #7ccaff77, inset 0 0 2px #fff3bb;
+  color: #ffecad;
+  font: 800 5.2cqw/1.1 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+.merlin-medallion img { width: 18cqw; height: 18cqw; object-fit: contain; }
+@media (orientation: landscape) and (max-height: 530px) {
+  #merlin-gamble-modal > .glass-panel {
+    display: grid;
+    grid-template-columns: 46% 54%;
+    align-items: center;
+    padding: 10px;
+    gap: 6px 0;
+  }
+  #merlin-gamble-modal .merlin-wheel { width: min(36vw, 65dvh); }
+  #merlin-gamble-modal .grid-cols-1 { display: contents; }
+  #merlin-gamble-modal .order-1 { grid-area: 1 / 2 / 4 / 3; }
+  #merlin-gamble-modal .order-2 { grid-area: 2 / 1; flex-direction: row; gap: 2px; }
+  #merlin-gamble-modal .order-2 > div { padding: 4px; flex: 1; justify-content: center; }
+  #merlin-gamble-modal .order-2 span + span { display: none; }
+  #merlin-gamble-modal .grid-cols-2 { grid-area: 3 / 1; margin: 0; grid-template-columns: 1fr; }
+  #merlin-gamble-modal button { padding: 7px; font-size: 12px; }
+}
+@media (max-width: 380px) {
+  #merlin-gamble-modal { padding: 6px; }
+  #merlin-gamble-modal > .glass-panel { padding: 10px; }
+  #merlin-gamble-modal button { font-size: 11px; gap: 4px; }
+  #merlin-gamble-modal .merlin-wheel { width: min(65vw, 36dvh); }
+}

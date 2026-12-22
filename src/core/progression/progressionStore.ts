@@ -8,16 +8,15 @@ import {
   BOOSTERS,
   DAILY_CHEST_REWARD,
   DAILY_STREAK_REWARDS,
-  FORTUNE_WHEEL_SLICES,
+  wheelSlices,
   MISSION_POOL,
   MISSION_REROLL_COST_DIAMONDS,
   MISSION_SET_REFRESH_COST_DIAMONDS,
-  WHEEL_EXTRA_SPIN_DIAMONDS,
+  wheelCost,
   type ActiveMission,
   type BoosterType,
   type WheelSlice,
 } from './missionsConfig';
-import { SLOT_TOUR_FINAL_CHEST, SLOT_TOUR_STAGES } from './slotTourConfig';
 import {
   cumulativeXpForLevel,
   getVipTierForXp,
@@ -25,14 +24,14 @@ import {
   levelUpCoinRewardBase,
   levelUpDiamondRewardBase,
   maxBetForLevel,
-  recalibrateLegacyProgression,
+  benefits, missionReward, shopPrice, spinXpFactor,
   xpFromSpinBet,
   xpRequiredForLevel,
   type VipTierId,
 } from './progressionConfig';
 import {
   ACHIEVEMENTS_CATALOG,
-  BONUS_VOUCHER_DIAMOND_COST,
+  PREMIUM_COST, SUPER_COST, BONUS_VOUCHER_DIAMOND_COST,
   CASINO_THEMES,
   HIGH_ROLLER_REFILL_DIAMOND_COST,
   HIGH_ROLLER_REFILL_STAKE_MULT,
@@ -160,11 +159,17 @@ export interface MissionCompleteToast {
   timestamp: number;
 }
 
-function getTodayKey(date = new Date()): string {
+export function getTodayKey(date = new Date()): string {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, '0');
   const d = String(date.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+export function weekKey() {
+  const date = new Date();
+  date.setDate(date.getDate() - (date.getDay() + 6) % 7);
+  return getTodayKey(date);
 }
 
 function getYesterdayKey(date = new Date()): string {
@@ -219,7 +224,15 @@ export interface ProgressionState extends Challenges {
   // Fortune Wheel
   lastFreeWheelDate: string | null;
 
-  // Slot Tour (5 stages + Grand Final Chest)
+  wheelUsed: number;
+  superVouchers: number;
+  premiumSpins: number;
+  lastWeekly: string;
+  lastLegend: string;
+  claimVip: (weekly: boolean) => void;
+  buySpecial: (premium: boolean) => boolean;
+  freeRemaining: () => number;
+  // Retired fields retained for old clients
   tourSeason: number;
   tourPoints: number;
   claimedTourStages: number[];
@@ -254,7 +267,7 @@ export interface ProgressionState extends Challenges {
     expiresAt?: number;
   };
   buyBonusVoucher: () => { ok: boolean; reason?: string; vouchersAfter?: number };
-  consumeBonusVoucher: () => boolean;
+  consumeBonusVoucher: (superBuy?: boolean) => boolean;
   buyHighRollerRefill: () => { ok: boolean; reason?: string; coinsAwarded?: number };
   buyOrEquipTheme: (themeId: CasinoThemeId) => {
     ok: boolean;
@@ -275,24 +288,18 @@ export interface ProgressionState extends Challenges {
   getNextStreakDayIndex: () => number;
   claimDailyStreak: () => { ok: boolean; coins?: number; diamonds?: number; booster?: BoosterType };
   canFreeWheelSpin: () => boolean;
-  prepareFortuneWheelSpin: (useDiamonds: boolean) => {
+  prepareFortuneWheelSpin: (payment: boolean | 'premium') => {
     ok: boolean;
     reason?: string;
     sliceIndex?: number;
     slice?: WheelSlice;
+    slices?: WheelSlice[];
   };
   applyFortuneWheelPrize: (slice: WheelSlice) => {
     coinsAwarded: number;
     diamondsAwarded: number;
     boosterAwarded?: BoosterType;
   };
-  claimTourStage: (stageNum: number) => {
-    ok: boolean;
-    coins?: number;
-    diamonds?: number;
-    booster?: BoosterType;
-  };
-  claimTourFinalChest: () => { ok: boolean; coins?: number; diamonds?: number };
   toggleFavoriteGame: (gameId: string) => void;
   claimTimedRefill: () => { ok: boolean; coinsAwarded?: number; reason?: string };
 }
@@ -308,12 +315,12 @@ export const useProgressionStore = create<ProgressionState>()(
       inventory: {
         xp_2x: 1, // Starter XP booster so player can try activating right away
         coins_50: 0,
-        rakeback_2pct: 0,
+        xp_3x: 0, xp_5x: 0, rakeback_2pct: 0,
       },
       activeBoosters: {
         xp_2x: null,
         coins_50: null,
-        rakeback_2pct: null,
+        xp_3x: null, xp_5x: null, rakeback_2pct: null,
       },
 
       missionsDate: getTodayKey(),
@@ -325,6 +332,7 @@ export const useProgressionStore = create<ProgressionState>()(
       lastDailyClaimDate: null,
 
       lastFreeWheelDate: null,
+      wheelUsed: 0, superVouchers: 0, premiumSpins: 0, lastWeekly: '', lastLegend: '',
 
       tourSeason: 1,
       tourPoints: 0,
@@ -375,7 +383,7 @@ export const useProgressionStore = create<ProgressionState>()(
       buyBooster: (type) => {
         const def = BOOSTERS[type];
         const res = walletService.spendDiamonds({
-          amount: def.diamondCost,
+          amount: shopPrice(def.diamondCost, get().level),
           label: `Compra Booster ${def.name}`,
         });
         if (!res.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
@@ -417,9 +425,7 @@ export const useProgressionStore = create<ProgressionState>()(
         const target = st.missions.find((m) => m.uid === uid);
         if (!target || !target.completed || target.claimed) return { ok: false };
 
-        const coinBoost = st.getActiveCoinMultiplier();
-        const coins = Math.round(target.rewardCoins * coinBoost);
-        const diamonds = target.rewardDiamonds;
+        const { coins, diamonds } = missionReward(target, st);
 
         walletService.creditReward({
           coins,
@@ -477,12 +483,12 @@ export const useProgressionStore = create<ProgressionState>()(
           st.missions.length === 3 && st.missions.every((m) => m.claimed);
         if (!allClaimed || st.dailyChestClaimed) return { ok: false };
 
-        const vip = getVipTierForXp(st.totalXp);
+        const vip = getVipTierForXp(st.totalXp, st.level);
         const coinBoost = st.getActiveCoinMultiplier();
         const coins = Math.round(
-          DAILY_CHEST_REWARD.coins * vip.rewardMultiplier * coinBoost
+          Math.max(st.level >= 50 ? maxBetForLevel(st.level) * 3 : 0, DAILY_CHEST_REWARD.coins) * vip.rewardMultiplier * coinBoost
         );
-        const diamonds = DAILY_CHEST_REWARD.diamonds;
+        const diamonds = Math.round(DAILY_CHEST_REWARD.diamonds * vip.rewardMultiplier);
 
         walletService.creditReward({
           coins,
@@ -543,7 +549,7 @@ export const useProgressionStore = create<ProgressionState>()(
 
         const dayIdx = st.getNextStreakDayIndex();
         const reward = DAILY_STREAK_REWARDS[dayIdx];
-        const vip = getVipTierForXp(st.totalXp);
+        const vip = getVipTierForXp(st.totalXp, st.level);
         const coinBoost = st.getActiveCoinMultiplier();
 
         const coins = Math.round(reward.coins * vip.rewardMultiplier * coinBoost);
@@ -570,20 +576,50 @@ export const useProgressionStore = create<ProgressionState>()(
         return { ok: true, coins, diamonds, booster: reward.booster };
       },
 
-      canFreeWheelSpin: () => {
-        return get().lastFreeWheelDate !== getTodayKey();
-      },
-
-      prepareFortuneWheelSpin: (useDiamonds) => {
+      claimVip: (weekly) => {
         const st = get();
-        if (!useDiamonds) {
+        const perks = benefits(st.level);
+        if (weekly && perks.weekly && st.lastWeekly !== weekKey()) {
+          set({ lastWeekly: weekKey(), bonusVouchers: st.bonusVouchers + 1 });
+        } else if (!weekly && perks.legend && st.lastLegend !== getTodayKey()) {
+          set({ lastLegend: getTodayKey() });
+          walletService.creditReward({ coins: maxBetForLevel(st.level) * 25, diamonds: 250,
+            label: 'Bónus diário Lenda Ferrão', gameTitle: 'VIP' });
+        }
+      },
+      buySpecial: (premium) => {
+        const st = get();
+        const spend = walletService.spendDiamonds({
+          amount: shopPrice(premium ? PREMIUM_COST : SUPER_COST, st.level),
+          label: premium ? '5 giros VIP' : 'Voucher Super Bónus',
+        });
+        if (!spend.ok) return false;
+        if (premium) set({ premiumSpins: st.premiumSpins + 5 });
+        else set({ superVouchers: st.superVouchers + 1 });
+        return true;
+      },
+      freeRemaining: () => {
+        const st = get();
+        const used = st.lastFreeWheelDate === getTodayKey() ? Math.max(1, st.wheelUsed) : 0;
+        return Math.max(0, benefits(st.level).freeSpins - used);
+      },
+      canFreeWheelSpin: () => get().freeRemaining() > 0,
+
+      prepareFortuneWheelSpin: (payment) => {
+        const st = get();
+        const vip = getVipTierForXp(st.totalXp, st.level);
+        const slices = wheelSlices(maxBetForLevel(st.level), vip.rewardMultiplier, st.getActiveCoinMultiplier(), payment === 'premium');
+        if (payment === 'premium') {
+          if (st.premiumSpins < 1) return { ok: false };
+          set({ premiumSpins: st.premiumSpins - 1 });
+        } else if (!payment) {
           if (!st.canFreeWheelSpin()) {
             return { ok: false, reason: 'FREE_USED' };
           }
-          set({ lastFreeWheelDate: getTodayKey() });
+          set({ lastFreeWheelDate: getTodayKey(), wheelUsed: benefits(st.level).freeSpins - st.freeRemaining() + 1 });
         } else {
           const spend = walletService.spendDiamonds({
-            amount: WHEEL_EXTRA_SPIN_DIAMONDS,
+            amount: wheelCost(vip.rewardMultiplier),
             label: 'Giro Extra — Roda da Fortuna',
           });
           if (!spend.ok) {
@@ -592,33 +628,34 @@ export const useProgressionStore = create<ProgressionState>()(
         }
 
         // Weighted slice selection
-        const totalWeight = FORTUNE_WHEEL_SLICES.reduce((acc, s) => acc + s.weight, 0);
+        const totalWeight = slices.reduce((acc, s) => acc + s.weight, 0);
         let roll = Math.random() * totalWeight;
-        let chosenIndex = FORTUNE_WHEEL_SLICES.length - 1;
-        for (let i = 0; i < FORTUNE_WHEEL_SLICES.length; i++) {
-          roll -= FORTUNE_WHEEL_SLICES[i].weight;
+        let chosenIndex = slices.length - 1;
+        for (let i = 0; i < slices.length; i++) {
+          roll -= slices[i].weight;
           if (roll < 0) {
             chosenIndex = i;
             break;
           }
         }
 
+        // Settle before animation so navigation cannot forfeit a paid prize.
+        st.applyFortuneWheelPrize(slices[chosenIndex]);
         return {
           ok: true,
+          slices,
           sliceIndex: chosenIndex,
-          slice: FORTUNE_WHEEL_SLICES[chosenIndex],
+          slice: slices[chosenIndex],
         };
       },
 
       applyFortuneWheelPrize: (slice) => {
-        const st = get();
-        const vip = getVipTierForXp(st.totalXp);
-        const coinBoost = st.getActiveCoinMultiplier();
-
+        if (slice.kind === 'voucher') {
+          set(s => ({ bonusVouchers: s.bonusVouchers + slice.amount }));
+          return { coinsAwarded: 0, diamondsAwarded: 0 };
+        }
         if (slice.kind === 'coins') {
-          const coinsAwarded = Math.round(
-            slice.amount * vip.rewardMultiplier * coinBoost
-          );
+          const coinsAwarded = slice.amount;
           walletService.creditReward({
             coins: coinsAwarded,
             label: `Roda da Fortuna (${slice.label})`,
@@ -640,79 +677,10 @@ export const useProgressionStore = create<ProgressionState>()(
         set((s) => ({
           inventory: {
             ...s.inventory,
-            [booster]: (s.inventory[booster] ?? 0) + 1,
+            [booster]: (s.inventory[booster] ?? 0) + slice.amount,
           },
         }));
         return { coinsAwarded: 0, diamondsAwarded: 0, boosterAwarded: booster };
-      },
-
-      claimTourStage: (stageNum) => {
-        const st = get();
-        const def = SLOT_TOUR_STAGES.find((x) => x.stage === stageNum);
-        if (!def) return { ok: false };
-        if (st.tourPoints < def.pointsRequired) return { ok: false };
-        if (st.claimedTourStages.includes(stageNum)) return { ok: false };
-
-        const seasonScale = 1 + (st.tourSeason - 1) * 0.25;
-        const coinBoost = st.getActiveCoinMultiplier();
-        const coins = Math.round(def.rewardCoins * seasonScale * coinBoost);
-        const diamonds = Math.round(def.rewardDiamonds * seasonScale);
-
-        walletService.creditReward({
-          coins,
-          diamonds,
-          label: `Slot Tour T${st.tourSeason} — Etapa ${stageNum} (${def.title})`,
-          gameTitle: 'Slot Tour',
-        });
-
-        set((s) => ({
-          claimedTourStages: [...s.claimedTourStages, stageNum],
-          inventory: def.rewardBooster
-            ? {
-                ...s.inventory,
-                [def.rewardBooster]: (s.inventory[def.rewardBooster] ?? 0) + 1,
-              }
-            : s.inventory,
-        }));
-
-        return { ok: true, coins, diamonds, booster: def.rewardBooster };
-      },
-
-      claimTourFinalChest: () => {
-        const st = get();
-        const allStagesUnlocked =
-          st.tourPoints >= SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
-        if (!allStagesUnlocked || st.tourFinalChestClaimed) return { ok: false };
-
-        const seasonScale = 1 + (st.tourSeason - 1) * 0.25;
-        const vip = getVipTierForXp(st.totalXp);
-        const coinBoost = st.getActiveCoinMultiplier();
-        const coins = Math.round(
-          SLOT_TOUR_FINAL_CHEST.coins * seasonScale * vip.rewardMultiplier * coinBoost
-        );
-        const diamonds = Math.round(SLOT_TOUR_FINAL_CHEST.diamonds * seasonScale);
-
-        walletService.creditReward({
-          coins,
-          diamonds,
-          label: `Baú Final do Slot Tour (Temporada ${st.tourSeason})`,
-          gameTitle: 'Slot Tour',
-        });
-
-        // Advance smoothly into next Tour Season!
-        set((s) => ({
-          tourSeason: s.tourSeason + 1,
-          tourPoints: 0,
-          claimedTourStages: [],
-          tourFinalChestClaimed: false,
-          inventory: {
-            ...s.inventory,
-            xp_2x: (s.inventory.xp_2x ?? 0) + 1,
-            coins_50: (s.inventory.coins_50 ?? 0) + 1,
-          },
-        }));
-
-        return { ok: true, coins, diamonds };
       },
 
       toggleFavoriteGame: (gameId) => {
@@ -746,7 +714,7 @@ export const useProgressionStore = create<ProgressionState>()(
         if (!item) return { ok: false, reason: 'INVALID_ITEM' };
 
         const spend = walletService.spendDiamonds({
-          amount: item.diamondCost,
+          amount: shopPrice(item.diamondCost, get().level),
           label: `Loja VIP: ${item.name}`,
         });
         if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
@@ -768,7 +736,7 @@ export const useProgressionStore = create<ProgressionState>()(
 
       buyBonusVoucher: () => {
         const spend = walletService.spendDiamonds({
-          amount: BONUS_VOUCHER_DIAMOND_COST,
+          amount: shopPrice(BONUS_VOUCHER_DIAMOND_COST, get().level),
           label: 'Loja VIP: Voucher de Bónus Grátis (1×)',
         });
         if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
@@ -778,16 +746,17 @@ export const useProgressionStore = create<ProgressionState>()(
         return { ok: true, vouchersAfter: nextCount };
       },
 
-      consumeBonusVoucher: () => {
-        const cur = Math.max(0, Math.floor(get().bonusVouchers));
+      consumeBonusVoucher: (superBuy = false) => {
+        const key = superBuy ? 'superVouchers' : 'bonusVouchers';
+        const cur = Math.max(0, Math.floor(get()[key]));
         if (cur <= 0) return false;
-        set({ bonusVouchers: cur - 1 });
+        set({ [key]: cur - 1 });
         return true;
       },
 
       buyHighRollerRefill: () => {
         const spend = walletService.spendDiamonds({
-          amount: HIGH_ROLLER_REFILL_DIAMOND_COST,
+          amount: shopPrice(HIGH_ROLLER_REFILL_DIAMOND_COST, get().level),
           label: 'Loja VIP: Recarga High Roller (10× Stake Máx.)',
         });
         if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
@@ -818,7 +787,7 @@ export const useProgressionStore = create<ProgressionState>()(
         }
 
         const spend = walletService.spendDiamonds({
-          amount: def.diamondCost,
+          amount: shopPrice(def.diamondCost, get().level),
           label: `Loja VIP: Tema ${def.name}`,
         });
         if (!spend.ok) return { ok: false, reason: 'INSUFFICIENT_DIAMONDS' };
@@ -953,28 +922,14 @@ export const useProgressionStore = create<ProgressionState>()(
     {
       name: 'royal-sweets-progression-v1',
       version: 3,
-      migrate: (persistedState: unknown, version: number) => {
-        const state = (persistedState ?? {}) as Record<string, unknown>;
-        if (version < 3) {
-          const oldLevel = typeof state.level === 'number' ? state.level : 1;
-          const oldTotalXp = typeof state.totalXp === 'number' ? state.totalXp : 0;
-          const recalibrated = recalibrateLegacyProgression(oldLevel, oldTotalXp);
-          return {
-            ...state,
-            level: recalibrated.level,
-            xp: recalibrated.xp,
-            totalXp: recalibrated.totalXp,
-          };
-        }
-        return state;
-      },
+      migrate: (persistedState: unknown) => (persistedState ?? {}) as Partial<ProgressionState>,
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<ProgressionState>;
         const merged = { ...currentState, ...persisted };
         const safeLevel = Math.max(1, Math.floor(Number(merged.level) || 1));
         const safeXp = Math.max(0, Math.floor(Number(merged.xp) || 0));
         const minXpForLevel = cumulativeXpForLevel(safeLevel) + safeXp;
-        const safeTotalXp = Math.max(Math.floor(Number(merged.totalXp) || 0), minXpForLevel);
+        const safeTotalXp = typeof persisted.totalXp === "number" ? Math.max(0, persisted.totalXp) : minXpForLevel;
 
         const rawThemes = Array.isArray(persisted.unlockedThemes)
           ? persisted.unlockedThemes.filter((t): t is CasinoThemeId =>
@@ -993,15 +948,22 @@ export const useProgressionStore = create<ProgressionState>()(
         return {
           ...merged,
           ...restoreChallenges(persisted),
+          wheelUsed: Math.max(0, Math.floor(Number(persisted.wheelUsed) || 0)),
+          superVouchers: Math.max(0, Math.floor(Number(persisted.superVouchers) || 0)),
+          premiumSpins: Math.max(0, Math.floor(Number(persisted.premiumSpins) || 0)),
           level: safeLevel,
           xp: safeXp,
           totalXp: safeTotalXp,
           inventory: {
+            xp_3x: Math.max(0, Math.floor(Number(merged.inventory?.xp_3x) || 0)),
+            xp_5x: Math.max(0, Math.floor(Number(merged.inventory?.xp_5x) || 0)),
             xp_2x: Math.max(0, Math.floor(Number(merged.inventory?.xp_2x) || 0)),
             coins_50: Math.max(0, Math.floor(Number(merged.inventory?.coins_50) || 0)),
             rakeback_2pct: Math.max(0, Math.floor(Number(merged.inventory?.rakeback_2pct) || 0)),
           },
           activeBoosters: {
+            xp_3x: typeof merged.activeBoosters?.xp_3x === 'number' ? merged.activeBoosters.xp_3x : null,
+            xp_5x: typeof merged.activeBoosters?.xp_5x === 'number' ? merged.activeBoosters.xp_5x : null,
             xp_2x: typeof merged.activeBoosters?.xp_2x === 'number' ? merged.activeBoosters.xp_2x : null,
             coins_50: typeof merged.activeBoosters?.coins_50 === 'number' ? merged.activeBoosters.coins_50 : null,
             rakeback_2pct:
@@ -1031,6 +993,8 @@ export const useProgressionStore = create<ProgressionState>()(
         streakDay: s.streakDay,
         lastDailyClaimDate: s.lastDailyClaimDate,
         lastFreeWheelDate: s.lastFreeWheelDate,
+        wheelUsed: s.wheelUsed, superVouchers: s.superVouchers, premiumSpins: s.premiumSpins,
+        lastWeekly: s.lastWeekly, lastLegend: s.lastLegend,
         tourSeason: s.tourSeason,
         tourPoints: s.tourPoints,
         claimedTourStages: s.claimedTourStages,
@@ -1171,21 +1135,15 @@ export function initProgressionEventBus(): void {
     }));
   };
 
-  // 1) SPIN_PLACED -> XP, Level-Up, VIP, Rakeback (+ Turbo Rakeback +2%), Records, Missions, Slot Tour
+  // 1) SPIN_PLACED -> XP, Level-Up, VIP, Rakeback (+ Turbo Rakeback +2%), Records, Missions
   casinoEvents.on('SPIN_PLACED', ({ bet, gameId, isFreeSpin, isBonusBuy }) => {
     const st = useProgressionStore.getState();
     const now = Date.now();
-    const xpMult = st.isBoosterActive('xp_2x', now) ? 2 : 1;
+    const xpMult = st.isBoosterActive('xp_5x', now) ? 5 : st.isBoosterActive('xp_3x', now) ? 3 : st.isBoosterActive('xp_2x', now) ? 2 : 1;
     const rawXp = xpFromSpinBet(bet, { isFreeSpin, isBonusBuy });
-    const xpGain = rawXp * xpMult;
+    const xpGain = Math.round(rawXp * xpMult * spinXpFactor(st.level));
 
     grantXp(xpGain, isFreeSpin ? 0 : bet, now);
-
-    // Slot Tour progress per spin (sublinear so high stakes scale cleanly)
-    const tourGain = isFreeSpin
-      ? 8
-      : Math.max(10, Math.round(8 + 2.4 * Math.pow(Math.max(1, bet), 0.42)));
-    const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
 
     // Update per-slot spin count & max single bet for Records/Achievements
     const prevRec = st.records ?? createEmptyRecords();
@@ -1203,7 +1161,6 @@ export function initProgressionEventBus(): void {
     };
 
     useProgressionStore.setState({
-      tourPoints: Math.min(maxTourPts, st.tourPoints + tourGain),
       records: nextRecords,
     });
 
@@ -1217,7 +1174,7 @@ export function initProgressionEventBus(): void {
     useProgressionStore.getState().evaluateAchievements();
   });
 
-  // 2) WIN_AWARDED -> Missions, Slot Tour, Hall of Fame & Per-Slot Records, Achievements
+  // 2) WIN_AWARDED -> Missions, Hall of Fame & Per-Slot Records, Achievements
   casinoEvents.on('WIN_AWARDED', ({ win, multiplier, bet, gameId, mode }) => {
     if (win <= 0) return;
     advanceMissions((m) => {
@@ -1227,7 +1184,6 @@ export function initProgressionEventBus(): void {
     });
 
     const st = useProgressionStore.getState();
-    const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
     const prevRec = st.records ?? createEmptyRecords();
     const prevSlot = prevRec.perSlot[gameId] ?? { bestMultiplier: 0, biggestWin: 0, spins: 0 };
     const roundedMult = Math.round(multiplier * 100) / 100;
@@ -1257,8 +1213,6 @@ export function initProgressionEventBus(): void {
     };
 
     useProgressionStore.setState({
-      tourPoints:
-        multiplier >= 15 ? Math.min(maxTourPts, st.tourPoints + 35) : st.tourPoints,
       records: nextRecords,
     });
 
@@ -1271,14 +1225,12 @@ export function initProgressionEventBus(): void {
     advanceMissions((m) => (m.metric === 'tumble_combos' ? 1 : 0));
   });
 
-  // 4) BONUS_TRIGGERED -> Missions, Slot Tour bonus surge & Bonus Session Counter
+  // 4) BONUS_TRIGGERED -> Missions & Bonus Session Counter
   casinoEvents.on('BONUS_TRIGGERED', () => {
     advanceMissions((m) => (m.metric === 'bonus_triggers' ? 1 : 0));
     const st = useProgressionStore.getState();
-    const maxTourPts = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
     const prevRec = st.records ?? createEmptyRecords();
     useProgressionStore.setState({
-      tourPoints: Math.min(maxTourPts, st.tourPoints + 60),
       records: {
         ...prevRec,
         totalBonusSessions: prevRec.totalBonusSessions + 1,

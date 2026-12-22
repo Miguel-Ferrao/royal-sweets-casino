@@ -1,3 +1,4 @@
+import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
   ArrowLeft,
@@ -30,7 +31,6 @@ import { audioManager, type AudioSettings } from '../../core/audio/audioManager'
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
@@ -111,8 +111,8 @@ export function ZeusVsHadesView({
   const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
+  const superVouchers = useProgressionStore(s => s.superVouchers);
   const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
-  const tourPoints = useProgressionStore((s) => s.tourPoints);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const topChromeRef = useRef<HTMLDivElement | null>(null);
@@ -664,7 +664,7 @@ export function ZeusVsHadesView({
       const isBuy = Boolean(opts?.buyBonus);
 
       if (opts?.useVoucher) {
-        const consumed = useProgressionStore.getState().consumeBonusVoucher();
+        const consumed = useProgressionStore.getState().consumeBonusVoucher(opts.buyBonus === 'super');
         if (!consumed) {
           showTempToast('Sem Voucher de Bónus Grátis disponível.');
           return;
@@ -915,8 +915,6 @@ export function ZeusVsHadesView({
 
   const xpBoostRem = Math.max(0, (activeBoosters.xp_2x ?? 0) - nowTick);
   const coinBoostRem = Math.max(0, (activeBoosters.coins_50 ?? 0) - nowTick);
-  const maxTourPoints = SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
-  const tourPct = Math.min(100, Math.round((tourPoints / maxTourPoints) * 100));
 
   const isOlympus = godMode === 'olympus';
 
@@ -1077,7 +1075,7 @@ export function ZeusVsHadesView({
                         ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#10B981]'
                         : 'btn-ghost-dark'
                   }`}
-                  title="Missões Diárias & Slot Tour"
+                  title="Missões Diárias"
                 >
                   <Target className="h-3.5 w-3.5 shrink-0" />
                   <span className="text-[11px]">{completedMissionsCount}/3</span>
@@ -1273,7 +1271,7 @@ export function ZeusVsHadesView({
                       10 Free Spins ({modeCfg.label})
                     </div>
                     <div className="tabular mt-2 rounded-lg bg-[#E5B84B] px-2.5 py-1.5 text-center text-sm font-extrabold text-[#0B0E14]">
-                      {formatCoins(fsBuyCost)}
+                      <span title={formatCoins(fsBuyCost)}>{formatCompactCoins(fsBuyCost)}</span>
                     </div>
                   </button>
 
@@ -1302,7 +1300,7 @@ export function ZeusVsHadesView({
                       Wild Garantido na 1.ª FS
                     </div>
                     <div className="tabular mt-2 rounded-lg bg-[#080C15] px-2.5 py-1.5 text-center text-sm font-bold text-amber-300 ring-1 ring-amber-400/30">
-                      {formatCoins(superBuyCost)}
+                      <span title={formatCoins(superBuyCost)}>{formatCompactCoins(superBuyCost)}</span>
                     </div>
                   </button>
                 </>
@@ -1398,7 +1396,7 @@ export function ZeusVsHadesView({
                           <span className="text-[10px] font-semibold text-[#10B981]">Feito</span>
                         ) : (
                           <span className="tabular text-[10px] font-semibold text-[#E5B84B]">
-                            +{formatWholeCoins(m.rewardCoins)}
+                            +{formatCompactCoins(missionReward(m, useProgressionStore.getState()).coins)}
                           </span>
                         )}
                       </div>
@@ -1433,18 +1431,6 @@ export function ZeusVsHadesView({
                   <span>Abrir Baú Diário</span>
                 </button>
               )}
-              <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-[#111622] px-2.5 py-2">
-                <div className="flex items-center justify-between text-[10px] font-medium text-[#8B95A5]">
-                  <span>Slot Tour</span>
-                  <span className="tabular font-semibold text-[#E5B84B]">{tourPct}%</span>
-                </div>
-                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                  <div
-                    className="h-full rounded-full bg-[#E5B84B]"
-                    style={{ width: `${tourPct}%` }}
-                  />
-                </div>
-              </div>
             </div>
           )}
 
@@ -1546,7 +1532,7 @@ export function ZeusVsHadesView({
                       <Minus className="h-3 w-3" />
                     </button>
                     <div className="tabular min-w-[54px] text-center text-xs font-bold text-white">
-                      {formatCoins(baseBet)}
+                      <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                     </div>
                     <button
                       type="button"
@@ -1641,7 +1627,7 @@ export function ZeusVsHadesView({
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <span className="tabular min-w-[74px] text-center text-sm font-bold text-white">
-                        {formatCoins(baseBet)}
+                        <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                       </span>
                       <button
                         type="button"
@@ -1833,7 +1819,7 @@ export function ZeusVsHadesView({
                 <Minus className="h-3 w-3" />
               </button>
               <span className="tabular text-[11px] font-bold text-white">
-                {formatCoins(baseBet)}
+                <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
               </span>
               <button
                 type="button"
@@ -1881,7 +1867,7 @@ export function ZeusVsHadesView({
                   Comprar Bónus • {modeCfg.label}
                 </h2>
                 <p className="text-xs text-muted">
-                  {modeCfg.volatilityLabel} — Aposta base {formatCoins(baseBet)}
+                  {modeCfg.volatilityLabel} — Aposta base <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                 </p>
               </div>
               <button
@@ -1912,7 +1898,7 @@ export function ZeusVsHadesView({
                   </div>
                 </div>
                 <div className="tabular ml-3 shrink-0 rounded-xl bg-coral px-3.5 py-2 text-sm font-extrabold text-night">
-                  {formatCoins(fsBuyCost)}
+                  <span title={formatCoins(fsBuyCost)}>{formatCompactCoins(fsBuyCost)}</span>
                 </div>
               </button>
 
@@ -1958,9 +1944,15 @@ export function ZeusVsHadesView({
                   </div>
                 </div>
                 <div className="tabular ml-3 shrink-0 rounded-xl bg-coral px-3.5 py-2 text-sm font-extrabold text-night">
-                  {formatCoins(superBuyCost)}
+                  <span title={formatCoins(superBuyCost)}>{formatCompactCoins(superBuyCost)}</span>
                 </div>
               </button>
+              {superVouchers > 0 && (
+                <button type="button" className="btn-action w-full rounded-xl p-3 text-xs font-bold"
+                  onClick={() => void executeBaseSpin({ buyBonus: 'super', useVoucher: true })}>
+                  Usar Voucher Super Bónus · {superVouchers} disponíveis
+                </button>
+              )}
             </div>
           </div>
         </div>

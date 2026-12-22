@@ -246,7 +246,7 @@ const PROGRESSION_SYNC_KEYS = [
   'dailyChestClaimed',
   'streakDay',
   'lastDailyClaimDate',
-  'lastFreeWheelDate',
+  'lastFreeWheelDate', 'wheelUsed', 'premiumSpins', 'superVouchers', 'lastWeekly', 'lastLegend',
   'tourSeason',
   'tourPoints',
   'claimedTourStages',
@@ -415,10 +415,8 @@ function applyPlayerToStores(data: StateResponse): void {
   const pickedProg = pickTyped(p, progInit, PROGRESSION_SYNC_KEYS);
   const safeLevel = Math.max(1, Math.floor(Number(player.level) || 1));
   const safeXp = Math.max(0, Math.floor(Number(player.xp) || 0));
-  const alignedTotalXp = Math.max(
-    Math.floor(Number(pickedProg.totalXp) || 0),
-    cumulativeXpForLevel(safeLevel) + safeXp
-  );
+  const alignedTotalXp = typeof p.totalXp === 'number' ? Math.max(0, p.totalXp)
+    : cumulativeXpForLevel(safeLevel) + safeXp;
 
   const rawThemes = Array.isArray(pickedProg.unlockedThemes)
     ? (pickedProg.unlockedThemes as unknown[]).filter((t): t is CasinoThemeId =>

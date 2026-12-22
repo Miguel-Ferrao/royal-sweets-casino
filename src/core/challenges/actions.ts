@@ -1,5 +1,5 @@
 import { grantXp, useProgressionStore as store } from '../progression/progressionStore';
-import { maxBetForLevel } from '../progression/vipConfig';
+import { maxBetForLevel, getVipTierForXp } from '../progression/vipConfig';
 import { walletService } from '../wallet/walletService';
 import {
   advance,
@@ -101,18 +101,23 @@ export function completeRound(round: CompleteRound, sessionId?: string) {
     window.dispatchEvent(new CustomEvent('hunt-complete', { detail: completed.join(' · ') }));
 }
 
+function scale(value: number) {
+  const { totalXp, level } = store.getState();
+  return Math.round(value * getVipTierForXp(totalXp, level).rewardMultiplier);
+}
+
 export const huntPrize = (key: Period, bonus: boolean) => {
   const weekly = key === 'weekly';
   return bonus
-    ? { xp: 0, diamonds: weekly ? 30 : 10, voucher: weekly }
-    : { xp: weekly ? 500 : 100, diamonds: weekly ? 10 : 3, voucher: false };
+    ? { xp: 0, diamonds: scale(weekly ? 30 : 10), voucher: weekly }
+    : { xp: weekly ? 500 : 100, diamonds: scale(weekly ? 10 : 3), voucher: false };
 };
 export function prize(e: Entry, level: number) {
   const t = tier(e);
   return {
     xp: [100, 250, 500, 1000][t],
-    diamonds: [2, 5, 10, 20][t],
-    coins: maxBetForLevel(level) * [1, 2, 5, 10][t],
+    diamonds: scale([2, 5, 10, 20][t]),
+    coins: scale(maxBetForLevel(level) * [1, 2, 5, 10][t]),
     voucher: t === 3,
   };
 }

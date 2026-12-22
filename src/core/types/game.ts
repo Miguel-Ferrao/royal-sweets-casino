@@ -62,7 +62,7 @@ export interface SlotViewProps {
 
 /**
  * Global SpinArena-style bet ladder shared across all current & future slots.
- * Unlocked progressively by player level via `maxBetForLevel(level)` up to 10,000,000.
+ * Unlocked progressively by player level via `maxBetForLevel(level)` up to 2,500,000,000.
  */
 export const GLOBAL_BET_STEPS: number[] = [
   2,
@@ -88,7 +88,8 @@ export const GLOBAL_BET_STEPS: number[] = [
   1_000_000,
   2_500_000,
   5_000_000,
-  10_000_000,
+  10_000_000, 15_000_000, 25_000_000, 50_000_000, 75_000_000, 100_000_000,
+  150_000_000, 250_000_000, 500_000_000, 750_000_000, 1_000_000_000, 1_500_000_000, 2_500_000_000,
 ];
 
 /**
@@ -106,7 +107,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['WebGL PixiJS', 'Compra de Bónus', 'Bombas 2500×'],
@@ -123,7 +124,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 25000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['7×7 Cluster', 'Spots 1024×', 'Super 500×'],
@@ -140,7 +141,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: 2,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['200.704 Ways', 'Wild 40×', '7 Opções FS'],
@@ -157,7 +158,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 10000,
     volatility: 'high',
     minBet: 2,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['6×5 Cluster', 'Quadrados Ouro', '3 Modos FS'],
@@ -174,7 +175,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 15000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['Olympus & Hades', 'Wilds 100×', 'Sticky FS'],
@@ -191,7 +192,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 40000,
     volatility: 'extreme',
     minBet: 2,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['117.649 Ways', 'Raio Wild', 'Gamble FS'],
@@ -208,7 +209,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 15000,
     volatility: 'high',
     minBet: 5,
-    maxBet: 10_000_000,
+    maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS.filter((v) => v >= 5),
     status: 'coming_soon',
     tags: ['Hold & Spin', 'Jackpot'],
@@ -230,12 +231,13 @@ export function formatWholeCoins(value: number): string {
   }).format(Math.round(value));
 }
 
+const compactNumber = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2, useGrouping: false });
 export function formatCompactCoins(value: number): string {
-  if (value >= 1_000_000) {
-    return `${(value / 1_000_000).toFixed(2)}M`;
+  const units = ['', 'K', 'M', 'B', 'T'];
+  let i = 0;
+  while (Math.abs(value) >= 999.995 && i < units.length - 1) {
+    value /= 1000;
+    i++;
   }
-  if (value >= 100_000) {
-    return `${(value / 1_000).toFixed(1)}K`;
-  }
-  return formatCoins(value);
+  return compactNumber.format(value) + units[i];
 }

@@ -90,10 +90,11 @@ export function GlobalHeader({
   const xpPct = Math.min(100, Math.round((xp / xpNeeded) * 100));
 
   const refillStatus = walletService.getRefillStatus(now);
-  const xpBoostRem =
-    activeBoosters.xp_2x && activeBoosters.xp_2x > now
-      ? activeBoosters.xp_2x - now
-      : 0;
+  const xpPower = (activeBoosters.xp_5x ?? 0) > now ? 5 : (activeBoosters.xp_3x ?? 0) > now ? 3 : 2;
+  const xpBoostRem = (activeBoosters[`xp_${xpPower}x`] ?? 0) - now;
+  const xpText = <span className="tabular whitespace-nowrap text-[10px] text-muted" title={`${xp} / ${xpNeeded} XP`}>
+    {formatCompactCoins(xp)} / {formatCompactCoins(xpNeeded)} XP
+  </span>;
   const coinBoostRem =
     activeBoosters.coins_50 && activeBoosters.coins_50 > now
       ? activeBoosters.coins_50 - now
@@ -148,14 +149,12 @@ export function GlobalHeader({
             <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-reward/40 bg-reward/12 text-xs font-extrabold text-reward shadow-[0_0_12px_rgba(58,12,163,0.22)]">
               {level}
             </div>
-            <div className="w-36 xl:w-40">
+            <div className="w-48 xl:w-52">
               <div className="mb-1 flex items-center justify-between gap-1 text-[10px]">
                 <span className="font-bold uppercase tracking-wider text-reward">
-                  VIP {vip.name}
+                  {vip.id === 'lenda' ? '✦ Lenda Ferrão' : 'VIP ' + vip.name}
                 </span>
-                <span className="tabular font-medium text-muted">
-                  {xp}/{xpNeeded} XP
-                </span>
+                {xpText}
               </div>
               <div className="neo-xp-track h-1.5 overflow-hidden rounded-full">
                 <div
@@ -180,10 +179,10 @@ export function GlobalHeader({
                     onOpenShop?.('boosters');
                   }}
                   className="tabular inline-flex items-center gap-1 rounded-lg border border-coral/35 bg-coral/10 px-2 py-1 text-[11px] font-semibold text-coral shadow-[0_0_12px_rgba(58,12,163,0.12)] transition hover:bg-coral/18"
-                  title="Booster XP 2× ativo — clicar para gerir na Loja VIP"
+                  title="Booster XP ativo — clicar para gerir na Loja VIP"
                 >
                   <Zap className="h-3 w-3" />
-                  XP 2× {formatShortTimer(xpBoostRem)}
+                  XP {xpPower}× {formatShortTimer(xpBoostRem)}
                 </button>
               )}
               {rbBoostRem > 0 && (
@@ -224,7 +223,7 @@ export function GlobalHeader({
                 <span className="sm:hidden">
                   {balance >= 10_000 ? formatCompactCoins(balance) : formatCoins(balance)}
                 </span>
-                <span className="hidden sm:inline">{formatCoins(balance)}</span>
+                <span className="hidden sm:inline">{balance >= 1000000 ? formatCompactCoins(balance) : formatCoins(balance)}</span>
               </div>
             </div>
             <button
@@ -496,14 +495,15 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenVip?.();
             }}
-            className="flex min-w-36 flex-1 items-center gap-2 text-left"
+            className="flex min-w-0 flex-wrap flex-1 items-center gap-2 text-left"
           >
             <span className="tabular rounded-md border border-reward/35 bg-reward/12 px-1.5 py-0.5 text-[10px] font-bold text-reward">
               Nv.{level}
             </span>
             <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-reward">
-              VIP {vip.name}
+              {vip.id === 'lenda' ? '✦ Lenda Ferrão' : 'VIP ' + vip.name}
             </span>
+            {xpText}
             <div className="neo-xp-track h-1.5 flex-1 overflow-hidden rounded-full">
               <div
                 className="neo-xp-fill h-full rounded-full"

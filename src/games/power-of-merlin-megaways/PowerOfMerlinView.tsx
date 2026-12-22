@@ -816,7 +816,7 @@ export function PowerOfMerlinView({
                     4–9 Scatters + Roda Gamble
                   </div>
                   <div className="tabular mt-2 rounded-xl border border-[#E5B84B]/35 bg-[#060913]/85 py-1.5 text-sm font-black text-white">
-                    {formatCoins(buyBonusCost)}
+                    <span title={formatCoins(buyBonusCost)}>{formatCompactCoins(buyBonusCost)}</span>
                   </div>
                   {bonusVouchers > 0 && (
                     <div className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#00E5FF]/40 bg-[#00E5FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#7DF9FF]">
@@ -937,7 +937,7 @@ export function PowerOfMerlinView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular text-[10px] font-bold text-white">
-                  {formatCompactCoins(baseBet)}
+                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                 </span>
                 <button
                   type="button"
@@ -1097,7 +1097,7 @@ export function PowerOfMerlinView({
                     id="merlin-bet-value"
                     className="tabular text-xs font-extrabold text-white sm:text-sm"
                   >
-                    {formatCoins(baseBet)}
+                    <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                   </div>
                 </div>
                 <button
@@ -1206,7 +1206,7 @@ export function PowerOfMerlinView({
               progressivo (+1× por cascata) sem reset!
             </p>
             <div className="tabular mt-4 rounded-xl border border-reward/30 bg-night/88 py-3 text-2xl font-extrabold text-reward">
-              {formatCoins(buyBonusCost)}
+              <span title={formatCoins(buyBonusCost)}>{formatCompactCoins(buyBonusCost)}</span>
             </div>
             <div className="mt-5 flex gap-2.5">
               <button

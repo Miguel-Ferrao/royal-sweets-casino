@@ -1,10 +1,10 @@
-import type { BoosterType } from './missionsConfig';
+import { BOOSTERS, type BoosterType } from './missionsConfig';
 
 // ============================================================================
 // 1. VIP DIAMOND SHOP — BOOSTERS, VOUCHERS, HIGH ROLLER REFILL & THEMES
 // ============================================================================
 
-export type VipShopBoosterId = 'xp_2x_30' | 'xp_2x_60' | 'rakeback_2pct_30';
+export type VipShopBoosterId = 'xp_3x' | 'xp_5x' | 'xp_2x_30' | 'xp_2x_60' | 'rakeback_2pct_30';
 
 export interface VipShopBoosterItem {
   id: VipShopBoosterId;
@@ -18,7 +18,20 @@ export interface VipShopBoosterItem {
   accentHex: string;
 }
 
+export const SUPER_COST = 1000;
+export const PREMIUM_COST = 5000;
 export const VIP_SHOP_BOOSTERS: VipShopBoosterItem[] = [
+  ...(['xp_3x', 'xp_5x'] as const).map((id) => ({
+    id,
+    boosterType: id,
+    name: BOOSTERS[id].name,
+    subtitle: BOOSTERS[id].description,
+    durationMinutes: 60,
+    durationMs: BOOSTERS[id].durationMs,
+    diamondCost: BOOSTERS[id].diamondCost,
+    badgeText: BOOSTERS[id].shortLabel,
+    accentHex: '#FF856F',
+  })),
   {
     id: 'xp_2x_30',
     boosterType: 'xp_2x',
@@ -60,10 +73,7 @@ export const HIGH_ROLLER_REFILL_STAKE_MULT = 10;
 export const TURBO_RAKEBACK_BONUS_RATE = 0.02;
 
 export type CasinoThemeId =
-  | 'royal-midnight'
-  | 'obsidian-gold'
-  | 'emerald-high-roller'
-  | 'crimson-underworld';
+  'royal-midnight' | 'obsidian-gold' | 'emerald-high-roller' | 'crimson-underworld';
 
 export interface CasinoThemeDefinition {
   id: CasinoThemeId;

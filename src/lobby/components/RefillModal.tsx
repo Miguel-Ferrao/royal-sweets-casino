@@ -39,6 +39,7 @@ function formatHms(ms: number): string {
 export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
   const balance = useWalletStore((s) => s.balance);
   const totalXp = useProgressionStore((s) => s.totalXp);
+  const level = useProgressionStore(s => s.level);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
   const claimTimedRefill = useProgressionStore((s) => s.claimTimedRefill);
 
@@ -58,7 +59,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
   if (!open) return null;
 
   const status = walletService.getRefillStatus(now);
-  const vip = getVipTierForXp(totalXp);
+  const vip = getVipTierForXp(totalXp, level);
   const coinBoostActive =
     activeBoosters.coins_50 !== null && activeBoosters.coins_50 > now;
   const coinBoostMult = coinBoostActive ? 1.5 : 1.0;

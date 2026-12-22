@@ -491,7 +491,7 @@ export function VipVaultModal({
                         : 'Estatuto Supremo Atingido'}
                     </span>
                     <span className="tabular font-bold text-reward">
-                      {nextVip ? `${formatWholeCoins(Math.max(0, nextVip.minTotalXp - totalXp))} XP` : 'SOBERANO ★'}
+                      {nextVip ? `${formatWholeCoins(Math.max(0, nextVip.minTotalXp - totalXp))} XP` : 'LENDA FERRÃO ★'}
                     </span>
                   </div>
                   <div className="neo-xp-track h-1.5 overflow-hidden rounded-full">
@@ -533,7 +533,7 @@ export function VipVaultModal({
                     }}
                     className="btn-ghost-dark w-full rounded-xl py-2 text-xs font-semibold text-[#CBD5E1] hover:text-white"
                   >
-                    Ver todos os 9 Escalões VIP & Tabela de Stakes
+                    Ver todos os 12 Escalões VIP & Tabela de Stakes
                   </button>
                 )}
               </div>

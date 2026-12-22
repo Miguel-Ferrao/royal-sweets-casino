@@ -9,7 +9,10 @@ export type VipTierId =
   | 'elite'
   | 'royal'
   | 'imperial'
-  | 'soberano';
+  | 'soberano'
+  | 'mitico'
+  | 'celestial'
+  | 'lenda';
 
 export interface VipTierDefinition {
   id: VipTierId;
@@ -35,18 +38,53 @@ export interface BetTierMilestone {
   maxBet: number;
 }
 
-/**
- * Calibrated 9-Tier VIP Ladder aligned with the real `xpRequiredForLevel` cumulative XP curve:
- * - Bronze:   0 XP (Nível 1)                | 1.0% Rakeback
- * - Prata:    15.000 XP (~Nível 7)          | 1.5% Rakeback
- * - Ouro:     120.000 XP (~Nível 13)        | 2.0% Rakeback
- * - Platina:  750.000 XP (~Nível 21)        | 2.5% Rakeback
- * - Diamante: 3.500.000 XP (~Nível 33)      | 3.0% Rakeback
- * - Elite:    15.000.000 XP (~Nível 51)     | 3.5% Rakeback
- * - Royal:    52.000.000 XP (~Nível 75)     | 4.0% Rakeback
- * - Imperial: 134.000.000 XP (~Nível 100)   | 4.5% Rakeback
- * - Soberano: 500.000.000 XP (~Nível 150)   | 5.0% Rakeback
- */
+export function benefits(level: number) {
+  return {
+    freeSpins: level >= 200 ? 3 : level >= 125 ? 2 : 1,
+    discount: level >= 200 ? 20 : level >= 125 ? 10 : 0,
+    weekly: level >= 150,
+    legend: level >= 250,
+  };
+}
+
+export function shopPrice(amount: number, level: number) {
+  return Math.round((amount * (100 - benefits(level).discount)) / 100);
+}
+
+// Preserve historical XP thresholds. Ease future progress gradually from 101 to 200.
+export function spinXpFactor(level: number) {
+  return 1 + Math.min(100, Math.max(0, level - 100)) / 100;
+}
+
+function prestige(
+  id: VipTierId,
+  name: string,
+  approxLevel: number,
+  rewardMultiplier: number,
+  rakebackRate: number,
+  accentColor: string
+): VipTierDefinition {
+  const { freeSpins, discount, weekly, legend } = benefits(approxLevel);
+  return {
+    id,
+    name,
+    approxLevel,
+    minTotalXp: cumulativeXpForLevel(approxLevel),
+    rewardMultiplier,
+    rakebackRate,
+    accentColor,
+    levelUpDiamondBonus: 60,
+    badgeBg: 'from-indigo-900/60 via-slate-900 to-black/90',
+    badgeBorder: 'border-amber-300/70',
+    perks: [
+      `${freeSpins} giros grátis/dia · −${discount}% na Loja VIP`,
+      `${rewardMultiplier}× na Roda, missões, desafios e bónus · +60 ◆ por nível`,
+      ...(weekly ? ['Voucher de bónus semanal'] : []),
+      ...(legend ? ['Insígnia exclusiva e prémio diário'] : []),
+    ],
+  };
+}
+
 export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'bronze',
@@ -184,48 +222,26 @@ export const VIP_TIERS: VipTierDefinition[] = [
       '+40 Diamantes extra por Level-Up',
     ],
   },
-  {
-    id: 'soberano',
-    name: 'Soberano',
-    minTotalXp: 500_000_000,
-    approxLevel: 150,
-    rewardMultiplier: 5.0,
-    levelUpDiamondBonus: 60,
-    rakebackRate: 0.05,
-    accentColor: '#facc15',
-    badgeBg: 'from-amber-400/40 via-slate-900/90 to-black/95',
-    badgeBorder: 'border-amber-300/90',
-    perks: [
-      '5.0% Rakeback contínuo Soberano (Máximo)',
-      '5.0× em Recargas, Bónus Diário e Level-Up',
-      '+60 Diamantes extra por Level-Up • Estatuto Supremo',
-    ],
-  },
+  prestige('soberano', 'Soberano', 125, 5, 0.055, '#facc15'),
+  prestige('mitico', 'Mítico', 150, 8, 0.065, '#c084fc'),
+  prestige('celestial', 'Celestial', 200, 15, 0.08, '#67e8f9'),
+  prestige('lenda', 'Lenda Ferrão', 250, 25, 0.095, '#ff8b60'),
 ];
 
 export function getVipTierForXp(totalXp: number, level?: number): VipTierDefinition {
-  const effectiveXp =
-    typeof level === 'number' && level > 1
-      ? Math.max(totalXp, cumulativeXpForLevel(level))
-      : totalXp;
+  const effectiveXp = Math.max(totalXp, cumulativeXpForLevel(level ?? 1));
   let current = VIP_TIERS[0];
   for (const tier of VIP_TIERS) {
-    if (effectiveXp >= tier.minTotalXp) {
+    if (
+      level && tier.approxLevel >= 125 ? level >= tier.approxLevel : effectiveXp >= tier.minTotalXp
+    )
       current = tier;
-    }
   }
   return current;
 }
 
-export function getNextVipTier(totalXp: number, level?: number): VipTierDefinition | null {
-  const effectiveXp =
-    typeof level === 'number' && level > 1
-      ? Math.max(totalXp, cumulativeXpForLevel(level))
-      : totalXp;
-  for (const tier of VIP_TIERS) {
-    if (effectiveXp < tier.minTotalXp) return tier;
-  }
-  return null;
+export function getNextVipTier(totalXp: number, level?: number) {
+  return VIP_TIERS[VIP_TIERS.indexOf(getVipTierForXp(totalXp, level)) + 1] ?? null;
 }
 
 /**
@@ -287,43 +303,6 @@ export function computeLevelFromTotalXp(totalXp: number): { level: number; xp: n
 }
 
 /**
- * Safe migration from the legacy linear XP curve (schema version < 3).
- * Preserves 100% of Coins, Diamonds, and History in `walletStore`; ONLY recalibrates
- * `level`, `xp`, and `totalXp` so players previously inflated to level 40–240+ land in
- * a realistic SpinArena tier (Levels 10–15) with clean progression ahead.
- */
-export function recalibrateLegacyProgression(
-  legacyLevel: number,
-  legacyTotalXp: number
-): { level: number; xp: number; totalXp: number } {
-  const safeOldLevel = Math.max(1, Math.floor(legacyLevel || 1));
-  const safeOldTotalXp = Math.max(0, Math.floor(legacyTotalXp || 0));
-
-  if (safeOldLevel <= 1 && safeOldTotalXp <= 0) {
-    return { level: 1, xp: 0, totalXp: 0 };
-  }
-
-  if (safeOldLevel > 15) {
-    // Map inflated legacy levels (16..500+) smoothly into realistic Nível 10–15
-    const targetLevel = Math.min(
-      15,
-      Math.max(10, Math.round(10 + Math.min(5, Math.log10(Math.max(1, safeOldLevel - 10)) * 2.15)))
-    );
-    const xpInLevel = Math.round(xpRequiredForLevel(targetLevel) * 0.25);
-    const totalXp = cumulativeXpForLevel(targetLevel) + xpInLevel;
-    return { level: targetLevel, xp: xpInLevel, totalXp };
-  }
-
-  // Levels 1–15: directly recompute level & progress on the new curve from legacy totalXp
-  const recomputed = computeLevelFromTotalXp(safeOldTotalXp);
-  return {
-    level: recomputed.level,
-    xp: recomputed.xp,
-    totalXp: safeOldTotalXp,
-  };
-}
-
-/**
  * Complete progressive maximum bet milestones shared across Lobby UI & Slot engines.
  */
 export const BET_TIER_MILESTONES: BetTierMilestone[] = [
@@ -336,39 +315,30 @@ export const BET_TIER_MILESTONES: BetTierMilestone[] = [
   { range: 'Nível 40–49', minLevel: 40, maxBet: 250_000 },
   { range: 'Nível 50–74', minLevel: 50, maxBet: 500_000 },
   { range: 'Nível 75–99', minLevel: 75, maxBet: 1_000_000 },
-  { range: 'Nível 100–149', minLevel: 100, maxBet: 2_500_000 },
-  { range: 'Nível 150–199', minLevel: 150, maxBet: 5_000_000 },
-  { range: 'Nível 200+', minLevel: 200, maxBet: 10_000_000 },
+  { range: 'Nível 100–124', minLevel: 100, maxBet: 2_500_000 },
+  { range: 'Nível 125–149', minLevel: 125, maxBet: 25_000_000 },
+  { range: 'Nível 150–199', minLevel: 150, maxBet: 100_000_000 },
+  { range: 'Nível 200–249', minLevel: 200, maxBet: 500_000_000 },
+  { range: 'Nível 250+', minLevel: 250, maxBet: 2_500_000_000 },
 ];
 
-/**
- * High Roller progressive maximum bet unlocked by player level across ALL slots:
- * - Level 1–4:     1.000
- * - Level 5–9:     2.500
- * - Level 10–14:   10.000
- * - Level 15–19:   25.000
- * - Level 20–29:   50.000
- * - Level 30–39:   100.000
- * - Level 40–49:   250.000
- * - Level 50–74:   500.000
- * - Level 75–99:   1.000.000
- * - Level 100–149: 2.500.000
- * - Level 150–199: 5.000.000
- * - Level 200+:    10.000.000
- */
 export function maxBetForLevel(level: number): number {
-  if (level >= 200) return 10_000_000;
-  if (level >= 150) return 5_000_000;
-  if (level >= 100) return 2_500_000;
-  if (level >= 75) return 1_000_000;
-  if (level >= 50) return 500_000;
-  if (level >= 40) return 250_000;
-  if (level >= 30) return 100_000;
-  if (level >= 20) return 50_000;
-  if (level >= 15) return 25_000;
-  if (level >= 10) return 10_000;
-  if (level >= 5) return 2_500;
-  return 1_000;
+  return BET_TIER_MILESTONES.reduce(
+    (limit, tier) => (level >= tier.minLevel ? tier.maxBet : limit),
+    1000
+  );
+}
+
+export function missionReward(
+  m: { rewardCoins: number; rewardDiamonds: number },
+  state: { level: number; totalXp: number; getActiveCoinMultiplier(): number }
+) {
+  const factor = getVipTierForXp(state.totalXp, state.level).rewardMultiplier;
+  const floor = state.level >= 50 ? maxBetForLevel(state.level) : 0;
+  return {
+    coins: Math.round(Math.max(floor, m.rewardCoins) * factor * state.getActiveCoinMultiplier()),
+    diamonds: Math.round(m.rewardDiamonds * factor),
+  };
 }
 
 export function nextBetTierInfo(level: number): { unlockLevel: number; maxBet: number } | null {
@@ -382,9 +352,6 @@ export function nextBetTierInfo(level: number): { unlockLevel: number; maxBet: n
 
 /**
  * Balanced Level-Up coin bonus that scales seamlessly into High Roller stakes above Level 50:
- * - Levels 1–49: unchanged balanced SpinArena progression
- * - Levels 50+:  `Math.max(legacyBase, maxBetForLevel(level) * 2)` (1M at 50+, 2M at 75+,
- *   5M at 100+, 10M at 150+, 20M at 200+ base before VIP multiplier)
  */
 export function levelUpCoinRewardBase(level: number): number {
   const lvl = Math.max(1, Math.floor(level));

@@ -2107,7 +2107,7 @@ export function FiveLionsView({
             className="glass-panel relative w-full max-w-md rounded-2xl p-6 text-center"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E5B84B]/80 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-reward/80 to-transparent" />
             <img
               src={FIVE_LIONS_SPRITE_URLS.scatter}
               alt="Yin-Yang"
@@ -2116,12 +2116,12 @@ export function FiveLionsView({
             <h2 className="mt-3 text-lg font-extrabold text-white">
               Comprar Rodadas Grátis (100×)
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#94A3B8]">
+            <p className="mt-2 text-xs leading-relaxed text-muted">
               Garante 3 a 6 Medalhões Yin-Yang imediatos e abre o ecrã de escolha com{' '}
-              <strong className="text-[#FFE484]">7 Opções de Volatilidade</strong> (até 25
+              <strong className="text-reward">7 Opções de Volatilidade</strong> (até 25
               Rodadas ou Wilds até 40×).
             </p>
-            <div className="tabular mt-4 rounded-xl border border-[#E5B84B]/30 bg-[#060913]/85 py-3 text-2xl font-extrabold text-[#FFE484]">
+            <div className="tabular mt-4 rounded-xl border border-reward/30 bg-night/85 py-3 text-2xl font-extrabold text-reward">
               {formatCoins(buyBonusCost)}
             </div>
             <div className="mt-5 flex gap-2.5">
@@ -2136,7 +2136,7 @@ export function FiveLionsView({
                 id="fl-confirm-buy-bonus-btn"
                 type="button"
                 onClick={() => executeSpin(true)}
-                className="btn-vip-gold flex-1 rounded-xl py-2.5 text-xs font-bold"
+                className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold"
               >
                 Confirmar Compra
               </button>
@@ -2146,7 +2146,7 @@ export function FiveLionsView({
                 id="fl-use-voucher-btn"
                 type="button"
                 onClick={() => executeSpin(true, true)}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00E5FF]/45 bg-[#00E5FF]/12 py-2.5 text-xs font-bold text-[#7DF9FF] transition hover:bg-[#00E5FF]/20"
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-coral/45 bg-coral/12 py-2.5 text-xs font-bold text-coral transition hover:bg-coral/20"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Usar Voucher (Grátis • {bonusVouchers}{' '}

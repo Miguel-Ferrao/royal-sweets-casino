@@ -173,30 +173,30 @@ export function VipShopModal({
       onClick={onClose}
     >
       <div
-        className="glass-panel relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#00E5FF]/24 shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
+        className="glass-panel relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-coral/24 shadow-[0_24px_70px_rgba(0,0,0,0.75)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#00E5FF]/65 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-coral/65 to-transparent" />
 
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#00E5FF]/35 bg-[#00E5FF]/12 text-[#00E5FF]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-coral/35 bg-coral/12 text-coral">
               <Gem className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
                 Loja VIP de Diamantes
               </h2>
-              <p className="text-xs text-[#8B95A5]">
+              <p className="text-xs text-muted">
                 Boosters temporários, Vouchers de Bónus Grátis e Temas exclusivos
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5 rounded-xl border border-[#00E5FF]/30 bg-[#0A1224]/90 px-3 py-1.5">
-              <Gem className="h-3.5 w-3.5 text-[#00E5FF]" />
+            <div className="flex items-center gap-1.5 rounded-xl border border-coral/30 bg-night/90 px-3 py-1.5">
+              <Gem className="h-3.5 w-3.5 text-coral" />
               <span
                 id="vip-shop-diamonds-balance"
                 className="tabular text-sm font-extrabold text-white"
@@ -217,7 +217,7 @@ export function VipShopModal({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 gap-1.5 border-b border-white/[0.08] bg-[#070B17]/80 p-2 sm:px-5">
+        <div className="grid grid-cols-3 gap-1.5 border-b border-white/[0.08] bg-night/80 p-2 sm:px-5">
           {tabs.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
@@ -233,13 +233,13 @@ export function VipShopModal({
                 }}
                 className={`flex items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold transition sm:text-xs ${
                   active
-                    ? 'border border-[#00E5FF]/40 bg-[#0D1832] text-white shadow-[0_0_16px_rgba(0,229,255,0.14)]'
-                    : 'border border-transparent text-[#8B95A5] hover:bg-white/[0.04] hover:text-white'
+                    ? 'border border-coral/40 bg-panel text-white shadow-[0_0_16px_rgba(58,12,163,0.14)]'
+                    : 'border border-transparent text-muted hover:bg-white/[0.04] hover:text-white'
                 }`}
               >
                 <Icon
                   className={`h-3.5 w-3.5 shrink-0 ${
-                    active ? 'text-[#00E5FF]' : 'text-[#8B95A5]'
+                    active ? 'text-coral' : 'text-muted'
                   }`}
                 />
                 <span className="sm:hidden">{t.shortLabel}</span>
@@ -256,7 +256,7 @@ export function VipShopModal({
               id="vip-shop-feedback"
               className={`rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
                 feedback.kind === 'ok'
-                  ? 'border-[#10B981]/40 bg-[#10B981]/12 text-[#A7F3D0]'
+                  ? 'border-reward/40 bg-reward/12 text-reward'
                   : 'border-rose-500/40 bg-rose-500/12 text-rose-200'
               }`}
             >
@@ -269,16 +269,16 @@ export function VipShopModal({
             <div className="space-y-3">
               {/* Live active status bar */}
               {(xpRem > 0 || rbRem > 0) && (
-                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-[#0B1224]/80 px-3.5 py-2.5 text-xs">
-                  <span className="font-semibold text-[#8B95A5]">Ativos agora:</span>
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.08] bg-night/80 px-3.5 py-2.5 text-xs">
+                  <span className="font-semibold text-muted">Ativos agora:</span>
                   {xpRem > 0 && (
-                    <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#00E5FF]/35 bg-[#00E5FF]/12 px-2.5 py-0.5 font-bold text-[#00E5FF]">
+                    <span className="tabular inline-flex items-center gap-1 rounded-lg border border-coral/35 bg-coral/12 px-2.5 py-0.5 font-bold text-coral">
                       <Clock className="h-3 w-3" />
                       XP 2× ({formatTimer(xpRem)})
                     </span>
                   )}
                   {rbRem > 0 && (
-                    <span className="tabular inline-flex items-center gap-1 rounded-lg border border-[#10B981]/35 bg-[#10B981]/12 px-2.5 py-0.5 font-bold text-[#10B981]">
+                    <span className="tabular inline-flex items-center gap-1 rounded-lg border border-reward/35 bg-reward/12 px-2.5 py-0.5 font-bold text-reward">
                       <Clock className="h-3 w-3" />
                       Turbo Rakeback +2% ({formatTimer(rbRem)})
                     </span>
@@ -314,22 +314,22 @@ export function VipShopModal({
                           </span>
                           <h3 className="text-sm font-bold text-white">{item.name}</h3>
                           {activeRem > 0 && (
-                            <span className="tabular text-[11px] font-semibold text-[#10B981]">
+                            <span className="tabular text-[11px] font-semibold text-reward">
                               • Em curso ({formatTimer(activeRem)})
                             </span>
                           )}
                         </div>
-                        <p className="text-xs leading-relaxed text-[#8B95A5]">
+                        <p className="text-xs leading-relaxed text-muted">
                           {item.subtitle}
                         </p>
                         {item.boosterType === 'rakeback_2pct' && (
                           <div className="tabular text-[11px] text-[#CBD5E1]">
                             Taxa VIP {vip.name}:{' '}
-                            <span className="text-[#8B95A5]">
+                            <span className="text-muted">
                               {(vip.rakebackRate * 100).toFixed(1)}%
                             </span>{' '}
                             →{' '}
-                            <span className="font-bold text-[#10B981]">
+                            <span className="font-bold text-reward">
                               {((vip.rakebackRate + 0.02) * 100).toFixed(1)}%
                             </span>
                           </div>
@@ -343,7 +343,7 @@ export function VipShopModal({
                         onClick={() => handleBuyBooster(item.id, item.name)}
                         className={`tabular flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                           canAfford
-                            ? 'btn-primary-emerald'
+                            ? 'btn-action'
                             : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                         }`}
                       >
@@ -364,11 +364,11 @@ export function VipShopModal({
           {tab === 'vouchers' && (
             <div className="space-y-3">
               {/* Free Bonus Voucher */}
-              <div className="neo-glass relative overflow-hidden rounded-xl border-[#00E5FF]/28 p-4">
+              <div className="neo-glass relative overflow-hidden rounded-xl border-coral/28 p-4">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#00E5FF]/40 bg-[#00E5FF]/14 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#00E5FF]">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-coral/40 bg-coral/14 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-coral">
                         <Ticket className="h-3 w-3" />
                         Voucher Bónus
                       </span>
@@ -379,7 +379,7 @@ export function VipShopModal({
                     <h3 className="text-sm font-bold text-white">
                       Voucher de Bónus Grátis (1×)
                     </h3>
-                    <p className="text-xs leading-relaxed text-[#8B95A5]">
+                    <p className="text-xs leading-relaxed text-muted">
                       Desbloqueia o botão{' '}
                       <strong className="text-white">“Usar Voucher (Grátis)”</strong> nos
                       modais de Compra de Bónus base (75× / 100× / 150×) em qualquer slot na
@@ -394,7 +394,7 @@ export function VipShopModal({
                     onClick={handleBuyVoucher}
                     className={`tabular flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                       diamonds >= BONUS_VOUCHER_DIAMOND_COST
-                        ? 'btn-primary-emerald'
+                        ? 'btn-action'
                         : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                     }`}
                   >
@@ -405,22 +405,22 @@ export function VipShopModal({
               </div>
 
               {/* High Roller Refill */}
-              <div className="neo-glass relative overflow-hidden rounded-xl border-[#E5B84B]/28 p-4">
+              <div className="neo-glass relative overflow-hidden rounded-xl border-reward/28 p-4">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-md border border-[#E5B84B]/40 bg-[#E5B84B]/14 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E5B84B]">
+                      <span className="inline-flex items-center gap-1 rounded-md border border-reward/40 bg-reward/14 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-reward">
                         <Coins className="h-3 w-3" />
                         Recarga Imediata
                       </span>
-                      <span className="tabular text-[11px] font-semibold text-[#8B95A5]">
+                      <span className="tabular text-[11px] font-semibold text-muted">
                         10× Stake Máxima (Nv.{level})
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-white">Recarga High Roller</h3>
-                    <p className="text-xs leading-relaxed text-[#8B95A5]">
+                    <p className="text-xs leading-relaxed text-muted">
                       Credita imediatamente{' '}
-                      <strong className="tabular text-[#E5B84B]">
+                      <strong className="tabular text-reward">
                         +{formatWholeCoins(refillAmount)} moedas
                       </strong>{' '}
                       no teu saldo ativo (10× a tua stake máxima desbloqueada de{' '}
@@ -435,7 +435,7 @@ export function VipShopModal({
                     onClick={handleBuyRefill}
                     className={`tabular flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
                       diamonds >= HIGH_ROLLER_REFILL_DIAMOND_COST
-                        ? 'btn-vip-gold'
+                        ? 'btn-action'
                         : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                     }`}
                   >
@@ -460,7 +460,7 @@ export function VipShopModal({
                     key={theme.id}
                     className={`neo-glass flex flex-col justify-between gap-3 rounded-xl p-4 transition ${
                       equipped
-                        ? 'border-[#E5B84B]/55 shadow-[0_0_24px_rgba(229,184,75,0.14)]'
+                        ? 'border-reward/55 shadow-[0_0_24px_rgba(242,166,84,0.14)]'
                         : ''
                     }`}
                   >
@@ -482,7 +482,7 @@ export function VipShopModal({
                           ))}
                         </div>
                         {equipped && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-[#E5B84B]/20 px-2 py-0.5 text-[10px] font-bold text-[#E5B84B]">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-reward/20 px-2 py-0.5 text-[10px] font-bold text-reward">
                             <Check className="h-3 w-3" />
                             Ativo
                           </span>
@@ -491,7 +491,7 @@ export function VipShopModal({
 
                       <div>
                         <h3 className="text-sm font-bold text-white">{theme.name}</h3>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#8B95A5]">
+                        <p className="mt-0.5 text-xs leading-relaxed text-muted">
                           {theme.subtitle}
                         </p>
                       </div>
@@ -504,11 +504,11 @@ export function VipShopModal({
                       onClick={() => handleThemeAction(theme.id, theme.name)}
                       className={`tabular flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold transition ${
                         equipped
-                          ? 'cursor-default border border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
+                          ? 'cursor-default border border-reward/35 bg-reward/12 text-reward'
                           : unlocked
-                            ? 'btn-ghost-dark border-[#00E5FF]/35 text-white hover:border-[#00E5FF]/60'
+                            ? 'btn-ghost-dark border-coral/35 text-white hover:border-coral/60'
                             : canAfford
-                              ? 'btn-primary-emerald'
+                              ? 'btn-action'
                               : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                       }`}
                     >

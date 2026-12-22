@@ -47,7 +47,7 @@ export function ChallengeLink({ open, banner }: { open: () => void; banner?: boo
       className={
         banner
           ? 'challenge-banner'
-          : 'relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-[#75edff] hover:bg-cyan-400/10 sm:flex-row sm:gap-2 sm:px-3 sm:text-xs'
+          : 'relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-coral hover:bg-coral/10 lg:flex-row lg:gap-2 lg:px-3 lg:text-xs'
       }
     >
       <Crosshair size={banner ? 24 : 16} />

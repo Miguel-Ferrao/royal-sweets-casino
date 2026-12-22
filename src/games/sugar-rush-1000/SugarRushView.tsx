@@ -2079,10 +2079,10 @@ export function SugarRushView({
           onClick={() => setShowBuyConfirm(null)}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-[#161C2C] p-6 text-center shadow-2xl"
+            className="w-full max-w-md rounded-2xl border border-white/[0.1] bg-panel p-6 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#E5B84B]/30 bg-[#E5B84B]/10 text-[#E5B84B]">
+            <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-reward/30 bg-reward/10 text-reward">
               <Sparkles className="h-5 w-5" />
             </div>
             <h2 className="text-lg font-bold text-white">
@@ -2090,16 +2090,16 @@ export function SugarRushView({
                 ? 'Comprar Super Bónus (500×)'
                 : 'Comprar Rodadas Grátis (100×)'}
             </h2>
-            <p className="mt-2 text-xs leading-relaxed text-[#8B95A5]">
+            <p className="mt-2 text-xs leading-relaxed text-muted">
               {showBuyConfirm === 'super'
                 ? 'Garante 3 a 7 Foguetes Scatter imediatos e inicia as Rodadas Grátis com todas as 49 células pré-marcadas a 2× (fixas e a duplicar até 1024×).'
                 : 'Garante 3 a 7 Foguetes Scatter imediatos (10 a 30 Rodadas Grátis) com todas as células multiplicadoras fixas até 1024×.'}
             </p>
-            <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#111622] py-3">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
+            <div className="mt-5 rounded-xl border border-white/[0.08] bg-night py-3">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
                 Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
               </div>
-              <div className="tabular mt-1 text-2xl font-bold text-[#E5B84B]">
+              <div className="tabular mt-1 text-2xl font-bold text-reward">
                 {formatCoins(
                   showBuyConfirm === 'super' ? buySuperCost : buyNormalCost
                 )}
@@ -2117,7 +2117,7 @@ export function SugarRushView({
                 id="sr-confirm-buy-btn"
                 type="button"
                 onClick={() => executeSpin(showBuyConfirm)}
-                className="btn-primary-emerald flex-1 rounded-xl py-2.5 text-xs font-bold"
+                className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold"
               >
                 Confirmar Compra
               </button>
@@ -2127,7 +2127,7 @@ export function SugarRushView({
                 id="sr-use-voucher-btn"
                 type="button"
                 onClick={() => executeSpin('normal', true)}
-                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-[#00E5FF]/45 bg-[#00E5FF]/12 py-2.5 text-xs font-bold text-[#7DF9FF] transition hover:bg-[#00E5FF]/20"
+                className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-coral/45 bg-coral/12 py-2.5 text-xs font-bold text-coral transition hover:bg-coral/20"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Usar Voucher (Grátis • {bonusVouchers}{' '}

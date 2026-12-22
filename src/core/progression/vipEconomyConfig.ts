@@ -76,10 +76,10 @@ export interface CasinoThemeDefinition {
 export const CASINO_THEMES: CasinoThemeDefinition[] = [
   {
     id: 'royal-midnight',
-    name: 'Royal Midnight',
-    subtitle: 'Estética obsidian futurista padrão com ciano elétrico e ouro metálico.',
+    name: 'Cobalt Night',
+    subtitle: 'Azul-noite com destaques em coral e âmbar.',
     diamondCost: 0,
-    swatches: ['#060913', '#00E5FF', '#E5B84B'],
+    swatches: ['#0B132B', '#FF5E4B', '#F2A654'],
   },
   {
     id: 'obsidian-gold',

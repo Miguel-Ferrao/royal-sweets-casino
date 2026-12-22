@@ -39,11 +39,11 @@ const MODE_LABELS: Record<WinRecordMode, { label: string; cls: string }> = {
   },
   free_spins: {
     label: 'Free Spins',
-    cls: 'border-[#00E5FF]/35 bg-[#00E5FF]/12 text-[#7DF9FF]',
+    cls: 'border-coral/35 bg-coral/12 text-coral',
   },
   super_bonus: {
     label: 'Super Bónus',
-    cls: 'border-[#E5B84B]/45 bg-[#E5B84B]/15 text-[#FFE484]',
+    cls: 'border-reward/45 bg-reward/15 text-reward',
   },
 };
 
@@ -169,22 +169,22 @@ export function RecordsAchievementsModal({
       onClick={onClose}
     >
       <div
-        className="glass-panel relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-[#E5B84B]/26 shadow-[0_24px_80px_rgba(0,0,0,0.8)]"
+        className="glass-panel relative flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-reward/26 shadow-[0_24px_80px_rgba(0,0,0,0.8)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E5B84B]/70 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-reward/70 to-transparent" />
 
         {/* Header */}
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E5B84B]/38 bg-[#E5B84B]/12 text-[#E5B84B]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-reward/38 bg-reward/12 text-reward">
               <Trophy className="h-5 w-5" />
             </div>
             <div>
               <h2 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
                 Hall of Fame & Conquistas
               </h2>
-              <p className="text-xs text-[#8B95A5]">
+              <p className="text-xs text-muted">
                 Mural de recordes da tua conta e troféus permanentes com prémios em Diamantes
               </p>
             </div>
@@ -202,7 +202,7 @@ export function RecordsAchievementsModal({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-2 gap-1.5 border-b border-white/[0.08] bg-[#070B17]/80 p-2 sm:px-5">
+        <div className="grid grid-cols-2 gap-1.5 border-b border-white/[0.08] bg-night/80 p-2 sm:px-5">
           <button
             id="records-tab-records"
             type="button"
@@ -212,13 +212,13 @@ export function RecordsAchievementsModal({
             }}
             className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
               tab === 'records'
-                ? 'border border-[#E5B84B]/42 bg-[#141A2E] text-white shadow-[0_0_16px_rgba(229,184,75,0.14)]'
-                : 'border border-transparent text-[#8B95A5] hover:bg-white/[0.04] hover:text-white'
+                ? 'border border-reward/42 bg-panel text-white shadow-[0_0_16px_rgba(242,166,84,0.14)]'
+                : 'border border-transparent text-muted hover:bg-white/[0.04] hover:text-white'
             }`}
           >
             <Crown
               className={`h-3.5 w-3.5 ${
-                tab === 'records' ? 'text-[#E5B84B]' : 'text-[#8B95A5]'
+                tab === 'records' ? 'text-reward' : 'text-muted'
               }`}
             />
             <span>Hall of Fame (Recordes)</span>
@@ -233,20 +233,20 @@ export function RecordsAchievementsModal({
             }}
             className={`relative flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition ${
               tab === 'achievements'
-                ? 'border border-[#00E5FF]/42 bg-[#0D1832] text-white shadow-[0_0_16px_rgba(0,229,255,0.14)]'
-                : 'border border-transparent text-[#8B95A5] hover:bg-white/[0.04] hover:text-white'
+                ? 'border border-coral/42 bg-panel text-white shadow-[0_0_16px_rgba(58,12,163,0.14)]'
+                : 'border border-transparent text-muted hover:bg-white/[0.04] hover:text-white'
             }`}
           >
             <Award
               className={`h-3.5 w-3.5 ${
-                tab === 'achievements' ? 'text-[#00E5FF]' : 'text-[#8B95A5]'
+                tab === 'achievements' ? 'text-coral' : 'text-muted'
               }`}
             />
             <span>
               Conquistas ({completedCount}/{ACHIEVEMENTS_CATALOG.length})
             </span>
             {claimableCount > 0 && (
-              <span className="tabular flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#10B981] px-1 text-[10px] font-bold text-[#060913]">
+              <span className="tabular flex h-4 min-w-[16px] items-center justify-center rounded-full bg-reward px-1 text-[10px] font-bold text-night">
                 {claimableCount}
               </span>
             )}
@@ -258,9 +258,9 @@ export function RecordsAchievementsModal({
           {claimBanner && (
             <div
               id="achievement-claim-banner"
-              className="flex items-center gap-2 rounded-xl border border-[#10B981]/40 bg-[#10B981]/12 px-3.5 py-2.5 text-xs font-semibold text-[#A7F3D0]"
+              className="flex items-center gap-2 rounded-xl border border-reward/40 bg-reward/12 px-3.5 py-2.5 text-xs font-semibold text-reward"
             >
-              <Sparkles className="h-4 w-4 shrink-0 text-[#10B981]" />
+              <Sparkles className="h-4 w-4 shrink-0 text-reward" />
               <span>{claimBanner}</span>
             </div>
           )}
@@ -271,13 +271,13 @@ export function RecordsAchievementsModal({
               {/* Global Summary KPI Grid */}
               <section>
                 <div className="mb-2.5 flex items-center justify-between">
-                  <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#8B95A5]">
+                  <h3 className="text-[11px] font-bold uppercase tracking-[0.16em] text-muted">
                     Resumo Global da Conta
                   </h3>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
                   <div className="neo-glass rounded-xl p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Total Apostado
                     </div>
                     <div
@@ -289,19 +289,19 @@ export function RecordsAchievementsModal({
                     </div>
                   </div>
                   <div className="neo-glass rounded-xl p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Total Ganho
                     </div>
                     <div
                       id="records-total-won"
-                      className="tabular mt-1 text-sm font-bold text-[#10B981]"
+                      className="tabular mt-1 text-sm font-bold text-reward"
                       title={formatCoins(totalWon)}
                     >
                       {formatCompactCoins(totalWon)}
                     </div>
                   </div>
                   <div className="neo-glass rounded-xl p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Total de Spins
                     </div>
                     <div
@@ -312,30 +312,30 @@ export function RecordsAchievementsModal({
                     </div>
                   </div>
                   <div className="neo-glass rounded-xl p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Maior Ganho
                     </div>
                     <div
                       id="records-biggest-win"
-                      className="tabular mt-1 text-sm font-bold text-[#E5B84B]"
+                      className="tabular mt-1 text-sm font-bold text-reward"
                       title={formatCoins(biggestWin)}
                     >
                       {formatCompactCoins(biggestWin)}
                     </div>
                   </div>
                   <div className="neo-glass rounded-xl p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Maior Mult.
                     </div>
                     <div
                       id="records-best-mult"
-                      className="tabular mt-1 text-sm font-bold text-[#00E5FF]"
+                      className="tabular mt-1 text-sm font-bold text-coral"
                     >
                       {formatMult(bestOverallMultiplier)}
                     </div>
                   </div>
                   <div className="neo-glass rounded-xl p-3">
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                    <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                       Bónus Jogados
                     </div>
                     <div
@@ -352,13 +352,13 @@ export function RecordsAchievementsModal({
               <section>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Flame className="h-4 w-4 text-[#E5B84B]" />
+                    <Flame className="h-4 w-4 text-reward" />
                     <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-white">
                       Top 10 Melhores Jogadas
                     </h3>
                   </div>
 
-                  <div className="inline-flex rounded-lg border border-white/[0.1] bg-[#070B17]/90 p-0.5 text-[11px]">
+                  <div className="inline-flex rounded-lg border border-white/[0.1] bg-night/90 p-0.5 text-[11px]">
                     <button
                       id="records-sort-mult"
                       type="button"
@@ -368,8 +368,8 @@ export function RecordsAchievementsModal({
                       }}
                       className={`rounded-md px-2.5 py-1 font-semibold transition ${
                         sortBy === 'multiplier'
-                          ? 'bg-[#E5B84B]/20 text-[#FFE484]'
-                          : 'text-[#8B95A5] hover:text-white'
+                          ? 'bg-reward/20 text-reward'
+                          : 'text-muted hover:text-white'
                       }`}
                     >
                       Maior Multiplicador (×)
@@ -383,8 +383,8 @@ export function RecordsAchievementsModal({
                       }}
                       className={`rounded-md px-2.5 py-1 font-semibold transition ${
                         sortBy === 'win'
-                          ? 'bg-[#10B981]/20 text-[#6EE7B7]'
-                          : 'text-[#8B95A5] hover:text-white'
+                          ? 'bg-reward/20 text-reward'
+                          : 'text-muted hover:text-white'
                       }`}
                     >
                       Maior Valor (Moedas)
@@ -393,14 +393,14 @@ export function RecordsAchievementsModal({
                 </div>
 
                 {top10.length === 0 ? (
-                  <div className="neo-glass rounded-xl p-6 text-center text-xs text-[#8B95A5]">
+                  <div className="neo-glass rounded-xl p-6 text-center text-xs text-muted">
                     Ainda sem prémios registados nesta sessão. Faz um spin em qualquer slot
                     para inaugurar o teu Hall of Fame!
                   </div>
                 ) : (
                   <div className="neo-glass overflow-x-auto rounded-xl">
                     <table className="w-full min-w-[540px] text-left text-xs">
-                      <thead className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-[#8B95A5]">
+                      <thead className="border-b border-white/[0.08] text-[10px] uppercase tracking-wider text-muted">
                         <tr>
                           <th className="px-3.5 py-2.5">#</th>
                           <th className="px-3 py-2.5">Slot</th>
@@ -419,9 +419,9 @@ export function RecordsAchievementsModal({
                               key={entry.id}
                               className="transition hover:bg-white/[0.025]"
                             >
-                              <td className="tabular px-3.5 py-2.5 font-bold text-[#8B95A5]">
+                              <td className="tabular px-3.5 py-2.5 font-bold text-muted">
                                 {index === 0 ? (
-                                  <span className="text-[#E5B84B]">#1</span>
+                                  <span className="text-reward">#1</span>
                                 ) : index === 1 ? (
                                   <span className="text-[#CBD5E1]">#2</span>
                                 ) : index === 2 ? (
@@ -440,13 +440,13 @@ export function RecordsAchievementsModal({
                                   {modeMeta.label}
                                 </span>
                               </td>
-                              <td className="tabular px-3 py-2.5 text-right font-extrabold text-[#00E5FF]">
+                              <td className="tabular px-3 py-2.5 text-right font-extrabold text-coral">
                                 {formatMult(entry.multiplier)}
                               </td>
-                              <td className="tabular px-3 py-2.5 text-right font-bold text-[#E5B84B]">
+                              <td className="tabular px-3 py-2.5 text-right font-bold text-reward">
                                 {formatCoins(entry.win)}
                               </td>
-                              <td className="tabular px-3 py-2.5 text-right text-[#94A3B8]">
+                              <td className="tabular px-3 py-2.5 text-right text-muted">
                                 {formatCoins(entry.bet)}
                               </td>
                               <td className="tabular px-3.5 py-2.5 text-right text-[11px] text-[#64748B]">
@@ -464,7 +464,7 @@ export function RecordsAchievementsModal({
               {/* Per-Slot Compact Record Cards */}
               <section>
                 <div className="mb-2.5 flex items-center gap-2">
-                  <Coins className="h-4 w-4 text-[#00E5FF]" />
+                  <Coins className="h-4 w-4 text-coral" />
                   <h3 className="text-xs font-bold uppercase tracking-[0.14em] text-white">
                     Recordes por Slot
                   </h3>
@@ -493,22 +493,22 @@ export function RecordsAchievementsModal({
                           </div>
                           <div className="mt-1.5 grid grid-cols-3 gap-1 text-[10px]">
                             <div>
-                              <div className="text-[#8B95A5]">Melhor ×</div>
-                              <div className="tabular font-bold text-[#00E5FF]">
+                              <div className="text-muted">Melhor ×</div>
+                              <div className="tabular font-bold text-coral">
                                 {formatMult(stats.bestMultiplier)}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[#8B95A5]">Maior Prémio</div>
+                              <div className="text-muted">Maior Prémio</div>
                               <div
-                                className="tabular font-bold text-[#E5B84B]"
+                                className="tabular font-bold text-reward"
                                 title={formatCoins(stats.biggestWin)}
                               >
                                 {formatCompactCoins(stats.biggestWin)}
                               </div>
                             </div>
                             <div>
-                              <div className="text-[#8B95A5]">Spins</div>
+                              <div className="text-muted">Spins</div>
                               <div className="tabular font-bold text-white">
                                 {stats.spins.toLocaleString('pt-PT')}
                               </div>
@@ -545,9 +545,9 @@ export function RecordsAchievementsModal({
                     id={`achievement-card-${def.id}`}
                     className={`neo-glass flex flex-col justify-between gap-3 rounded-xl p-4 transition ${
                       unlocked && !claimed
-                        ? 'border-[#10B981]/50 shadow-[0_0_24px_rgba(16,185,129,0.14)]'
+                        ? 'border-reward/50 shadow-[0_0_24px_rgba(242,166,84,0.14)]'
                         : claimed
-                          ? 'border-[#E5B84B]/28 opacity-90'
+                          ? 'border-reward/28 opacity-90'
                           : ''
                     }`}
                   >
@@ -557,10 +557,10 @@ export function RecordsAchievementsModal({
                           <div
                             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${
                               claimed
-                                ? 'border-[#E5B84B]/40 bg-[#E5B84B]/14 text-[#E5B84B]'
+                                ? 'border-reward/40 bg-reward/14 text-reward'
                                 : unlocked
-                                  ? 'border-[#10B981]/45 bg-[#10B981]/16 text-[#10B981]'
-                                  : 'border-white/[0.1] bg-white/[0.04] text-[#8B95A5]'
+                                  ? 'border-reward/45 bg-reward/16 text-reward'
+                                  : 'border-white/[0.1] bg-white/[0.04] text-muted'
                             }`}
                           >
                             {claimed ? (
@@ -573,21 +573,21 @@ export function RecordsAchievementsModal({
                             <h3 className="text-xs font-bold text-white sm:text-sm">
                               {def.title}
                             </h3>
-                            <p className="text-[11px] leading-snug text-[#8B95A5]">
+                            <p className="text-[11px] leading-snug text-muted">
                               {def.description}
                             </p>
                           </div>
                         </div>
 
-                        <span className="tabular inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#00E5FF]/32 bg-[#00E5FF]/12 px-2 py-0.5 text-[11px] font-bold text-[#7DF9FF]">
-                          <Gem className="h-3 w-3 text-[#00E5FF]" />+{def.rewardDiamonds}
+                        <span className="tabular inline-flex shrink-0 items-center gap-1 rounded-lg border border-coral/32 bg-coral/12 px-2 py-0.5 text-[11px] font-bold text-coral">
+                          <Gem className="h-3 w-3 text-coral" />+{def.rewardDiamonds}
                         </span>
                       </div>
 
                       {/* Progress Bar */}
                       <div>
                         <div className="mb-1 flex items-center justify-between text-[10px]">
-                          <span className="tabular font-medium text-[#94A3B8]">
+                          <span className="tabular font-medium text-muted">
                             {formatProgressValue(def, st.progress)}
                           </span>
                           <span className="tabular font-semibold text-white">{pct}%</span>
@@ -596,9 +596,9 @@ export function RecordsAchievementsModal({
                           <div
                             className={`h-full rounded-full transition-all duration-500 ${
                               claimed
-                                ? 'bg-[#E5B84B]'
+                                ? 'bg-reward'
                                 : unlocked
-                                  ? 'bg-[#10B981]'
+                                  ? 'bg-reward'
                                   : 'neo-xp-fill'
                             }`}
                             style={{ width: `${Math.max(pct > 0 ? 4 : 0, pct)}%` }}
@@ -609,7 +609,7 @@ export function RecordsAchievementsModal({
 
                     <div className="flex items-center justify-end">
                       {claimed ? (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E5B84B]">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-reward">
                           <CheckCircle2 className="h-3.5 w-3.5" />
                           Resgatado
                         </span>
@@ -618,7 +618,7 @@ export function RecordsAchievementsModal({
                           id={`claim-achievement-${def.id}`}
                           type="button"
                           onClick={() => handleClaim(def)}
-                          className="btn-primary-emerald inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold"
+                          className="btn-action inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-bold"
                         >
                           <Gem className="h-3.5 w-3.5" />
                           <span>Resgatar +{def.rewardDiamonds}</span>

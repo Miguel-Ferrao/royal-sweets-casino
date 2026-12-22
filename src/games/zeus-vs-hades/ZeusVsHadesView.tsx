@@ -1874,13 +1874,13 @@ export function ZeusVsHadesView({
       {/* BONUS BUY MODAL (Exact Official Costs per Active Mode!) */}
       {showBuyModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
-          <div className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-[#0D1322] p-5 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-white/[0.12] bg-panel p-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-white/[0.08] pb-3">
               <div>
                 <h2 className="text-base font-extrabold text-white">
                   Comprar Bónus • {modeCfg.label}
                 </h2>
-                <p className="text-xs text-[#8B95A5]">
+                <p className="text-xs text-muted">
                   {modeCfg.volatilityLabel} — Aposta base {formatCoins(baseBet)}
                 </p>
               </div>
@@ -1898,20 +1898,20 @@ export function ZeusVsHadesView({
                 type="button"
                 disabled={balance < fsBuyCost}
                 onClick={() => handleBuyBonus('normal')}
-                className="flex w-full items-center justify-between rounded-xl border border-[#E5B84B]/45 bg-[#151D30] p-4 text-left transition hover:border-[#E5B84B] disabled:opacity-45"
+                className="flex w-full items-center justify-between rounded-xl border border-reward/45 bg-panel p-4 text-left transition hover:border-reward disabled:opacity-45"
               >
                 <div>
-                  <div className="text-[11px] font-bold uppercase tracking-wider text-[#E5B84B]">
+                  <div className="text-[11px] font-bold uppercase tracking-wider text-reward">
                     Free Spins • {modeCfg.freeSpinsBuyMultiplier}× Aposta
                   </div>
                   <div className="mt-0.5 text-sm font-bold text-white">
                     10 Rodadas Grátis ({modeCfg.label})
                   </div>
-                  <div className="mt-1 text-xs text-[#94A3B8]">
+                  <div className="mt-1 text-xs text-muted">
                     Wilds Expansíveis até 100× ficam fixos (Sticky) até ao fim!
                   </div>
                 </div>
-                <div className="tabular ml-3 shrink-0 rounded-xl bg-[#E5B84B] px-3.5 py-2 text-sm font-extrabold text-[#0B0E14]">
+                <div className="tabular ml-3 shrink-0 rounded-xl bg-coral px-3.5 py-2 text-sm font-extrabold text-night">
                   {formatCoins(fsBuyCost)}
                 </div>
               </button>
@@ -1926,10 +1926,10 @@ export function ZeusVsHadesView({
                       debitLabel: `Voucher Grátis: Free Spins ${modeCfg.label}`,
                     })
                   }
-                  className="btn-primary-emerald flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-xs font-extrabold uppercase"
+                  className="btn-action flex w-full items-center justify-between rounded-xl px-4 py-3 text-left text-xs font-extrabold uppercase"
                 >
                   <span>Usar Voucher (Grátis • 10 Free Spins {modeCfg.label})</span>
-                  <span className="tabular rounded-lg bg-[#03150E]/25 px-2 py-0.5">
+                  <span className="tabular rounded-lg bg-night/25 px-2 py-0.5">
                     {bonusVouchers}×
                   </span>
                 </button>
@@ -1941,8 +1941,8 @@ export function ZeusVsHadesView({
                 onClick={() => handleBuyBonus('super')}
                 className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition disabled:opacity-45 ${
                   isOlympus
-                    ? 'border-sky-400/55 bg-gradient-to-r from-[#0F2142] to-[#161C2C] hover:border-sky-300'
-                    : 'border-orange-500/55 bg-gradient-to-r from-[#2D1010] to-[#161C2C] hover:border-orange-400'
+                    ? 'border-sky-400/55 bg-gradient-to-r from-[#0F2142] to-panel hover:border-sky-300'
+                    : 'border-orange-500/55 bg-gradient-to-r from-[#2D1010] to-panel hover:border-orange-400'
                 }`}
               >
                 <div>
@@ -1953,11 +1953,11 @@ export function ZeusVsHadesView({
                   <div className="mt-0.5 text-sm font-bold text-white">
                     10 Rodadas + Wild Garantido na 1.ª Rodada
                   </div>
-                  <div className="mt-1 text-xs text-[#94A3B8]">
+                  <div className="mt-1 text-xs text-muted">
                     Garante pelo menos 1 Expanding Wild Sticky (2×–100×) logo na 1.ª rodada!
                   </div>
                 </div>
-                <div className="tabular ml-3 shrink-0 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-3.5 py-2 text-sm font-extrabold text-[#0B0E14]">
+                <div className="tabular ml-3 shrink-0 rounded-xl bg-coral px-3.5 py-2 text-sm font-extrabold text-night">
                   {formatCoins(superBuyCost)}
                 </div>
               </button>

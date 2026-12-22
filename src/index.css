@@ -1,25 +1,26 @@
 @import "tailwindcss";
 
 @theme {
+  --color-night: #0B132B;
+  --color-panel: #131B36;
+  --color-edge: #253163;
+  --color-glow: #3A0CA3;
+  --color-coral: #FF5E4B;
+  --color-reward: #F2A654;
+  --color-ink: #F8FAFC;
+  --color-muted: #94A3B8;
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --font-display: "Inter", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 :root {
   color-scheme: dark;
-  --bg-base: #060913;
-  --bg-elevated: #0B1120;
-  --bg-card: rgba(13, 19, 36, 0.74);
-  --border-subtle: rgba(148, 163, 184, 0.12);
-  --border-cyan: rgba(0, 229, 255, 0.24);
-  --border-violet: rgba(139, 92, 246, 0.24);
-  --border-gold: rgba(229, 184, 75, 0.34);
-  --accent-cyan: #00E5FF;
-  --accent-violet: #8B5CF6;
-  --accent-gold: #E5B84B;
-  --accent-emerald: #10B981;
-  --text-primary: #F8FAFC;
-  --text-muted: #8B95A5;
+  --bg-base: var(--color-night);
+  --bg-elevated: var(--color-panel);
+  --accent-gold: var(--color-reward);
+  --accent-cyan: var(--color-coral);
+  --text-primary: var(--color-ink);
+  --text-muted: var(--color-muted);
 }
 
 * {
@@ -54,57 +55,45 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* ============================================================================
-   FUTURISTIC LUXURY / NEO-TECH CASINO DESIGN SYSTEM
-   Deep Obsidian (#060913), Frosted Glassmorphism, Thin 1px Luminous Borders
-   Electric Cyan (#00E5FF) • Subtle Violet (#8B5CF6) • Metallic Gold (#E5B84B)
-   ============================================================================ */
-
-/* Ambient Obsidian Backdrop with subtle radial Cyan & Violet lighting */
+/* Ferrão Play · Cobalt Night & Sunset Coral */
 .neo-backdrop {
-  background-color: #060913;
-  background-image:
-    radial-gradient(ellipse 68% 42% at 14% -6%, rgba(0, 229, 255, 0.085), transparent 62%),
-    radial-gradient(ellipse 58% 44% at 88% 2%, rgba(139, 92, 246, 0.09), transparent 64%),
-    radial-gradient(ellipse 50% 36% at 50% 104%, rgba(229, 184, 75, 0.045), transparent 65%);
-  background-attachment: fixed;
+  background: var(--bg-base);
 }
 
-/* Primary Action ONLY (Spin / Play Now) — Precision Emerald #10B981 */
+button:focus-visible {
+  outline: 2px solid var(--color-reward);
+  outline-offset: 3px;
+}
+
+.btn-action,
 .btn-primary-emerald,
 .btn-candy-spin {
-  background: linear-gradient(180deg, #14C88B 0%, #0EA674 100%);
-  color: #03150E;
-  border: 1px solid rgba(52, 211, 153, 0.52);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    0 4px 18px rgba(16, 185, 129, 0.28);
-  transition: filter 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+  background: var(--color-coral);
+  color: var(--color-night);
+  border: 1px solid #ff816f;
+  box-shadow: 0 4px 16px rgb(255 94 75 / 16%);
+  transition: background-color .16s, transform .16s, box-shadow .16s;
 }
 
-.btn-primary-emerald:hover:not(:disabled),
-.btn-candy-spin:hover:not(:disabled) {
-  filter: brightness(1.06);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.32),
-    0 6px 24px rgba(16, 185, 129, 0.42);
+:is(.btn-action, .btn-primary-emerald, .btn-candy-spin):enabled:hover {
+  background: #ff7967;
+  box-shadow: 0 5px 20px rgb(255 94 75 / 30%);
   transform: translateY(-1px);
 }
 
-.btn-primary-emerald:active:not(:disabled),
-.btn-candy-spin:active:not(:disabled) {
-  transform: translateY(1px) scale(0.985);
+:is(.btn-action, .btn-primary-emerald, .btn-candy-spin):enabled:active {
+  transform: scale(.985);
 }
 
-/* VIP / Reward / Super Bonus Action — Brushed Metallic Gold #E5B84B */
+/* VIP rewards */
 .btn-vip-gold,
 .btn-candy-gold {
   background: linear-gradient(180deg, #F0CA68 0%, #D9A735 100%);
-  color: #060913;
+  color: var(--color-night);
   border: 1px solid rgba(250, 224, 145, 0.55);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.35),
-    0 4px 16px rgba(229, 184, 75, 0.22);
+    0 4px 16px rgba(242, 166, 84, 0.22);
   transition: filter 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
 }
 
@@ -113,7 +102,7 @@ body {
   filter: brightness(1.06);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    0 6px 22px rgba(229, 184, 75, 0.34);
+    0 6px 22px rgba(242, 166, 84, 0.34);
   transform: translateY(-1px);
 }
 
@@ -125,9 +114,9 @@ body {
 /* Secondary Elevated Action — Frosted Obsidian Slate with luminous edge */
 .btn-vip-surface,
 .btn-candy-rose {
-  background-color: rgba(14, 21, 38, 0.82);
+  background-color: rgba(19, 27, 54, 0.82);
   color: #F8FAFC;
-  border: 1px solid rgba(0, 229, 255, 0.18);
+  border: 1px solid rgba(255, 94, 75, 0.18);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   box-shadow:
@@ -138,11 +127,11 @@ body {
 
 .btn-vip-surface:hover:not(:disabled),
 .btn-candy-rose:hover:not(:disabled) {
-  background-color: rgba(20, 30, 52, 0.92);
-  border-color: rgba(0, 229, 255, 0.42);
+  background-color: rgba(37, 49, 99, 0.92);
+  border-color: rgba(255, 94, 75, 0.42);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 6px 20px rgba(0, 229, 255, 0.12);
+    0 6px 20px rgba(255, 94, 75, 0.12);
   transform: translateY(-1px);
 }
 
@@ -160,61 +149,31 @@ body {
 }
 
 .btn-ghost-dark:hover:not(:disabled) {
-  background-color: rgba(0, 229, 255, 0.08);
-  border-color: rgba(0, 229, 255, 0.30);
+  background-color: rgba(255, 94, 75, 0.08);
+  border-color: rgba(255, 94, 75, 0.30);
   color: #FFFFFF;
 }
 
-/* Frosted Neo-Tech Glass Surface (Cards, Panels, Modals) */
 .neo-glass,
-.vip-card {
-  background: linear-gradient(
-    180deg,
-    rgba(15, 22, 41, 0.78) 0%,
-    rgba(9, 14, 28, 0.84) 100%
-  );
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 12px 32px rgba(0, 0, 0, 0.36);
-}
-
-.neo-glass-cyan {
-  background: linear-gradient(
-    180deg,
-    rgba(13, 22, 42, 0.82) 0%,
-    rgba(8, 13, 27, 0.88) 100%
-  );
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid rgba(0, 229, 255, 0.22);
-  box-shadow:
-    inset 0 1px 0 rgba(0, 229, 255, 0.12),
-    0 12px 36px rgba(0, 0, 0, 0.42);
+.neo-glass-cyan,
+.neo-slot-card,
+.vip-card,
+.glass-panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--color-edge);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 18%);
 }
 
 .glass-panel {
-  background: linear-gradient(
-    180deg,
-    rgba(13, 20, 38, 0.92) 0%,
-    rgba(7, 11, 23, 0.96) 100%
-  );
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-  border: 1px solid rgba(0, 229, 255, 0.18);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 24px 56px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 48%);
 }
 
 .candy-hud-bar,
 .vip-hud-bar {
-  background-color: rgba(6, 9, 19, 0.88);
+  background-color: rgba(11, 19, 43, 0.88);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-top: 1px solid rgba(0, 229, 255, 0.14);
+  border-top: 1px solid rgba(255, 94, 75, 0.14);
   box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.48);
 }
 
@@ -236,14 +195,14 @@ body {
 .neo-xp-fill {
   background: linear-gradient(
     90deg,
-    var(--xp-from, #00E5FF) 0%,
-    var(--xp-mid, #8B5CF6) 48%,
-    var(--xp-to, #E5B84B) 82%,
-    var(--xp-from, #00E5FF) 100%
+    var(--xp-from, var(--color-reward)) 0%,
+    var(--xp-mid, var(--color-coral)) 48%,
+    var(--xp-to, var(--color-reward)) 82%,
+    var(--xp-from, var(--color-reward)) 100%
   );
   background-size: 200% 100%;
   animation: neo-xp-shimmer 4.5s linear infinite;
-  box-shadow: 0 0 12px var(--xp-glow, rgba(0, 229, 255, 0.5));
+  box-shadow: 0 0 12px var(--xp-glow, rgba(255, 94, 75, 0.5));
 }
 
 /* ============================================================================
@@ -362,37 +321,25 @@ body {
   border-top-color: rgba(244, 63, 94, 0.26);
 }
 
-/* Futuristic Luxury Slot Card Hover */
 .neo-slot-card {
-  background: linear-gradient(
-    180deg,
-    rgba(15, 22, 41, 0.82) 0%,
-    rgba(9, 13, 26, 0.90) 100%
-  );
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 10px 28px rgba(0, 0, 0, 0.34);
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
 }
 
 .neo-slot-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(0, 229, 255, 0.42);
+  border-color: rgba(255, 94, 75, 0.42);
   box-shadow:
-    inset 0 1px 0 rgba(0, 229, 255, 0.16),
+    inset 0 1px 0 rgba(255, 94, 75, 0.16),
     0 16px 40px rgba(0, 0, 0, 0.52),
-    0 0 24px rgba(0, 229, 255, 0.10);
+    0 0 24px color-mix(in srgb, var(--color-glow) 38%, transparent);
 }
 
 .text-stroke-gold {
-  text-shadow: 0 2px 16px rgba(229, 184, 75, 0.42);
+  text-shadow: 0 2px 16px rgba(242, 166, 84, 0.42);
 }
 
 .text-stroke-cyan {
-  text-shadow: 0 0 14px rgba(0, 229, 255, 0.45);
+  text-shadow: 0 0 14px rgba(255, 94, 75, 0.45);
 }
 
 .text-stroke-dark {
@@ -408,9 +355,9 @@ body {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(0, 229, 255, 0.18);
+  background: rgba(255, 94, 75, 0.18);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 229, 255, 0.34);
+  background: rgba(255, 94, 75, 0.34);
 }

@@ -104,3 +104,26 @@ test('five forced scatters award the existing Treasure mode', () => {
   assert.equal(result.triggeredBonus, 'treasure_rainbow');
   assert.equal(result.scatterCount, 5);
 });
+
+test('configured buy prices and natural bonus odds match the calibration report', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const report = JSON.parse(await readFile(new URL('./calibration-results.json', import.meta.url), 'utf8'));
+  const { LE_BANDIT_MATH_CONFIG: config } = await vite.ssrLoadModule('/src/games/le-bandit/config/mathConfig.ts');
+  const tolerance = 0.2; // percentage points on the calibration sample
+  const closeToTarget = rtp => assert(Math.abs(rtp - config.targetRtp) <= tolerance, `RTP estimate: ${rtp}%`);
+  const prices = [config.buyLuckCostMultiplier, config.buyGlittersCostMultiplier, config.buyTreasureCostMultiplier];
+  for (let i = 0; i < prices.length; i++) {
+    assert.equal(prices[i], report.bonusPurchases[i].suggestedPrice);
+    closeToTarget(report.bonusPurchases[i].meanPayout / prices[i] * 100);
+  }
+  const mean = report.baseBatches[0].means.map((_, i) =>
+    report.baseBatches.reduce((sum, batch) => sum + batch.means[i], 0) / report.baseBatches.length);
+  const p = config.baseScatterProbs;
+  const ordinary = mean[0] + p.s1 * (mean[1] - mean[0]) + p.s2 * (mean[2] - mean[0]);
+  const bonuses = [p.s3, p.s4, p.s5].reduce((sum, prob, i) =>
+    sum + prob * (mean[i + 3] + report.bonusPurchases[i].meanBonus - mean[0]), 0);
+  closeToTarget((ordinary + bonuses) * 100);
+  closeToTarget((ordinary + config.bonusHuntScatterMultiplier * bonuses) / config.bonusHuntCostMultiplier * 100);
+  const rainbowMean = report.baseBatches.reduce((sum, batch) => sum + batch.rainbowMean, 0) / report.baseBatches.length;
+  closeToTarget(rainbowMean / config.rainbowFeatureCostMultiplier * 100);
+});

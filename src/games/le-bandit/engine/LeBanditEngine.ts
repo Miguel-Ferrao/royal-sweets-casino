@@ -194,7 +194,7 @@ export class LeBanditEngine {
 
   private drawScatterCount(opts: LeBanditSpinOptions): number {
     if (opts.forcedScatters) return opts.forcedScatters;
-    // Rainbow FeatureSpins (50x) focuses on Rainbows & Golden Squares (no bonus trigger)
+    // Rainbow FeatureSpins focuses on Rainbows & Golden Squares (no bonus trigger)
     if (opts.rainbowFeature) return 0;
 
     if (opts.bonusMode) {
@@ -649,7 +649,7 @@ export class LeBanditEngine {
       }
     }
 
-    // Defensive invariant for Rainbow FeatureSpins (50×): guarantee at least 1 visible Rainbow
+    // Defensive invariant for Rainbow FeatureSpins: guarantee at least 1 visible Rainbow
     // on the final grid and at least 1 active Golden Square so the reveal feature NEVER fails silently.
     if (opts.rainbowFeature) {
       if (!rainbowPos) {

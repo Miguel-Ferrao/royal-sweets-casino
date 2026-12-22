@@ -22,6 +22,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 });
 window.localStorage = localStorage;
 const model = await load('core/challenges/model');
+const rip = await load('games/rip-city/round');
 const actions = await load('core/challenges/actions');
 const { createRound } = await load('core/challenges/useSlotRound');
 const { useProgressionStore: store, initProgressionEventBus } = await load(
@@ -45,17 +46,17 @@ beforeEach(() => {
   wallet.setState({ ...wallet.getInitialState(), vaultBalance: 900, rakebackBalance: 8 });
 });
 
-test('UTC boundaries, all six games and all 18 rules rotate in both pools', () => {
+test('UTC boundaries, all seven games and all 21 rules rotate in both pools', () => {
   assert.equal(model.weekUTC(monday), model.weekUTC(monday + 6));
   assert.notEqual(model.weekUTC(monday), model.weekUTC(monday - 1));
   for (const weekly of [false, true]) {
     const seen = new Set();
-    for (let day = 0; day < 18; ++day) {
+    for (let day = 0; day < 21; ++day) {
       const set = model.generate(day, weekly);
       assert.equal(new Set(set.items.map((h) => h.slotId)).size, 3);
       for (const h of set.items) seen.add(h.slotId + h.metric);
     }
-    assert.equal(seen.size, 18);
+    assert.equal(seen.size, 21);
   }
   const hunts = model.currentHunts(undefined, monday);
   for (const pool of Object.values(hunts)) pool.items[0].progress = 1;
@@ -81,7 +82,7 @@ test('legacy state and malformed optional fields default safely', () => {
 });
 
 test('one debit for an interrupted bonus, no tournament side effects, single claim', (t) => {
-  const date = today - (today % 6);
+  const date = today - (today % model.slots.length);
   t.mock.timers.enable({ apis: ['Date'], now: date * 86400000 });
   const session = actions.start('sprint');
   const { id, slotId } = session;
@@ -419,4 +420,85 @@ test('wheel draws settle the advertised amount once and charge only the selected
   assert.equal(wallet.getState().balance, normal.slice.amount * 11);
   assert.equal(s.prepareFortuneWheelSpin('premium').ok, false);
   assert.equal(s.freeRemaining(), 3);
+});
+
+test('six-slot hunts, live sessions and history retain their original assignment', () => {
+  const day = 20000;
+  const daily = model.generate(day, false, 6);
+  daily.items[0].progress = 1;
+  const legacy = {
+    day,
+    slotId: model.featured('sprint', day, 6),
+    mode: 'sprint',
+    remaining: 10,
+    bank: 20000,
+    best: 0,
+    id: 'legacy',
+  };
+  assert.notEqual(legacy.slotId, model.featured('sprint', day));
+  assert.deepEqual(model.currentHunts({ daily }, day).daily, daily);
+  const restored = model.restoreChallenges({
+    tournamentState: { tournamentSession: legacy },
+    tournamentHistory: [{ ...legacy, ended: 1, claimed: false }],
+  });
+  assert.equal(restored.tournamentState.tournamentSession.id, legacy.id);
+  assert.equal(restored.tournamentHistory[0].id, legacy.id);
+});
+
+test('RIP City debits the advertised stake once, records wins and redeems each voucher once', () => {
+  const round = createRound('rip-city');
+  const bet = 20;
+  const balance = wallet.getState().balance;
+  assert.equal(rip.placeBet(round, 'three', bet, false), true);
+  assert.equal(wallet.getState().balance, balance - 50 * bet);
+  const boards = [...rip.resolveRound(round, 'three', bet, new SeededPRNG(3))];
+  round.finish(bet);
+  assert.equal(wallet.getState().balance, balance - 50 * bet + boards.at(-1).next.paid);
+  assert.ok(store.getState().totalXp > 0);
+  assert.equal(store.getState().records.perSlot['rip-city'].spins, 1);
+  const wager = wallet.getState().totalWagered;
+  store.setState({ bonusVouchers: 1, superVouchers: 1 });
+  for (const mode of ['ross', 'maxx']) {
+    const before = wallet.getState().totalWon;
+    assert.ok(rip.placeBet(round, mode, bet, true));
+    const results = [...rip.resolveRound(round, mode, bet, new SeededPRNG(mode))];
+    round.finish(bet);
+    assert.equal(results[0].next.bonus, mode);
+    assert.ok(results.length >= 11);
+    assert.equal(wallet.getState().totalWon, before + results.at(-1).next.paid);
+    assert.equal(rip.placeBet(round, mode, bet, true), false);
+    assert.equal(wallet.getState().totalWagered, wager);
+  }
+  assert.ok(store.getState().records.topWins.some((entry) => entry.gameId === 'rip-city'));
+});
+
+test('RIP City tournament replays the saved bonus board without using the wallet or vouchers', (t) => {
+  let day = today;
+  while (model.featured('sprint', day) !== 'rip-city') day--;
+  t.mock.timers.enable({ apis: ['Date'], now: day * 86400000 });
+  const { slotId, id } = actions.start('sprint');
+  const before = wallet.getState();
+  store.setState({ bonusVouchers: 1 });
+  let round = createRound(slotId, id);
+  assert.equal(rip.placeBet(round, 'ross', 1000, true), false);
+  assert.equal(rip.placeBet(round, 'hunt', 1000, false), false);
+  assert.ok(rip.placeBet(round, 'base', 1000, false));
+  // Force only the fixture's initial scatter count, then use the real replay path.
+  const stream = rip.resolveRound(round, 'ross', 1000, new SeededPRNG('checkpoint'));
+  const entry = stream.next().value;
+  stream.next();
+  const saved = stream.next().value;
+  store.persist.rehydrate();
+  round = createRound(slotId, id);
+  assert.ok(round.recovery);
+  const resumed = [...rip.resolveRound(round, 'base', 1000, new SeededPRNG('resume'))];
+  assert.deepEqual(resumed[0], entry);
+  assert.deepEqual(resumed[1], saved);
+  round.finish(1000);
+  const session = store.getState().tournamentState.tournamentSession;
+  assert.equal(session.remaining, 24);
+  assert.equal(session.bank, 24000 + resumed.at(-1).next.paid);
+  assert.equal(store.getState().bonusVouchers, 1);
+  assert.equal(store.getState().totalXp, 0);
+  assert.equal(wallet.getState(), before);
 });

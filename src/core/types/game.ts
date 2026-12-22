@@ -6,7 +6,7 @@ import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
 import sweetBonanzaThumb from '../../lobby/assets/sweet-bonanza-2500.webp';
 import zeusVsHadesThumb from '../../lobby/assets/zeus-vs-hades.webp';
 
-export type VolatilityLevel = 'low' | 'medium' | 'high' | 'extreme';
+export type VolatilityLevel = 'low' | 'medium' | 'medium-high' | 'high' | 'extreme';
 
 export type WinTier = 'none' | 'normal' | 'big' | 'mega' | 'sensational';
 
@@ -198,6 +198,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['117.649 Ways', 'Raio Wild', 'Gamble FS'],
     accentColor: '#6366f1',
     gridLabel: '117.649 Megaways',
+  },
+  {
+    id: 'rip-city',
+    title: 'RIP City',
+    subtitle: '5×5 • Wild Cats até 200× • Ro$$ e Maxx Bonus',
+    provider: 'Ferrão Play',
+    thumbnail: import.meta.env.BASE_URL + 'assets/rip-city/banner.jpeg',
+    rtp: 96.22,
+    maxWinMultiplier: 12500,
+    volatility: 'medium-high',
+    minBet: 2,
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['19 Linhas', 'FeatureSpins™', 'Compra de Bónus'],
+    accentColor: '#b4fb45',
+    gridLabel: '19 Linhas',
   },
   {
     id: 'candy-bomb-blitz',

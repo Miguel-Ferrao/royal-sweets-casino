@@ -1,18 +1,7 @@
-import {
-  ArrowLeft,
-  Coins,
-  Gift,
-  History,
-  Info,
-  Minus,
-  Plus,
-  RotateCw,
-  Volume2,
-  VolumeX,
-  X,
-  Zap,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Lock, Minus, Plus, X } from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
+import { CoinAmount, Missions, SpinControls, TopBar, WinAmount } from './Controls';
+import { pace, reelStops } from './motion';
 import { audioManager } from '../../core/audio/audioManager';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -61,8 +50,14 @@ export function RipCityView({
   const bet = round.fixedBet ?? steps[current];
   const tier = nextBetTierInfo(level);
   const [turbo, setTurbo] = useState(false);
+  const [auto, setAuto] = useState(0);
+  const [autoMenu, setAutoMenu] = useState(false);
+  const [timing, setTiming] = useState(() => pace(false));
+  const [stops, setStops] = useState<ReturnType<typeof reelStops>>([]);
+  const [stopped, setStopped] = useState(0);
+  const turboRef = useRef(false);
   const [muted, setMuted] = useState(audioManager.getSettings().muted);
-  const [modal, setModal] = useState<'shop' | 'info' | 'summary' | 'bet' | null>(null);
+  const [modal, setModal] = useState<'shop' | 'info' | 'summary' | 'bet' | 'missions' | null>(null);
   const [selection, setSelection] = useState<Mode>('hunt');
   const [feature, setFeature] = useState<Mode>('base');
   const [busy, setBusy] = useState(false);
@@ -84,15 +79,23 @@ export function RipCityView({
   const summary = result?.next;
   const hit = phase === 'won' && result?.lines[line];
 
-  useEffect(() => onBusyChange?.(busy || modal === 'summary'), [busy, modal, onBusyChange]);
+  const locked = busy || auto > 0 || !!round.recovery;
+  const anticipating = phase === 'rolling' && stops[stopped - 1]?.scatters >= 2;
+  const free = busy && summary?.bonus && (summary.played > 0 || intro);
+  const startWin = phase === 'won' && result ? won - result.totalWin : won;
+
+  useEffect(() => onBusyChange?.(locked || modal === 'summary'), [locked, modal, onBusyChange]);
   useEffect(() => {
-    if (!modal) return;
+    if (!modal && !autoMenu) return;
     const close = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setModal(null);
+      if (event.key === 'Escape') {
+        setModal(null);
+        setAutoMenu(false);
+      }
     };
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
-  }, [modal]);
+  }, [modal, autoMenu]);
   useEffect(() => {
     mounted.current = true;
     const unsubscribe = audioManager.subscribe((settings) => setMuted(settings.muted));
@@ -123,9 +126,12 @@ export function RipCityView({
 
   useEffect(() => {
     if (phase !== 'won' || !result || result.lines.length < 2) return;
-    const timer = window.setInterval(() => setLine((i) => (i + 1) % result.lines.length), 850);
+    const timer = window.setInterval(
+      () => setLine((i) => (i + 1) % result.lines.length),
+      timing.win
+    );
     return () => window.clearInterval(timer);
-  }, [result, phase]);
+  }, [result, phase, timing]);
 
   async function play(mode: Mode = feature, voucher = false) {
     if (lock.current || !ready || (round.recovery && mode !== 'base')) return;
@@ -133,11 +139,13 @@ export function RipCityView({
     try {
       if (!placeBet(round, mode, bet, voucher)) {
         setModal(null);
+        setAuto(0);
         setMessage(voucher ? 'Voucher indisponível' : 'Saldo insuficiente');
         if (!voucher && !tournament) onOpenRefill();
         return;
       }
       setBusy(true);
+      setAutoMenu(false);
       setModal(null);
       setActive(0);
       setWon(0);
@@ -151,6 +159,12 @@ export function RipCityView({
         const prior = final?.next;
         final = board;
         const { next, newExpandingWilds: cats, totalWin } = board;
+        // Freeze the speed for this board so toggling Turbo never cuts off a reveal.
+        const speed = pace(turboRef.current);
+        const schedule = reelStops(board.grid, speed);
+        setTiming(speed);
+        setStops(schedule);
+        setStopped(0);
         const status = prior?.bonus
           ? names[prior.bonus] + ' · ' + prior.remaining + ' FS'
           : names[mode];
@@ -159,16 +173,30 @@ export function RipCityView({
         setResult(board);
         setPhase('rolling');
         audioManager.play('spin_start');
-        await wait(turbo ? 205 : 770);
-        if (!mounted.current) return;
+        const start = performance.now();
+        for (const [reel, stop] of schedule.entries()) {
+          await wait(Math.max(0, start + stop.at - performance.now()));
+          if (!mounted.current) return;
+          setStopped(reel + 1);
+          if (stop.scatter) {
+            audioManager.play('scatter_land');
+            if (stop.scatters === 2 && reel < 4) audioManager.play('anticipation');
+          } else audioManager.playDrop(reel);
+        }
         setPhase('landed');
         setActive(next.active);
-        audioManager.play(board.scatters >= 3 ? 'scatter_land' : 'drop');
+        if (next.bonus) setAuto(0);
         if (cats.length) {
-          await wait(turbo ? 55 : 250);
+          await wait(speed.impact);
+          if (!mounted.current) return;
           setPhase('expand');
-          audioManager.play(cats.some((c) => c.multiplier > 1) ? 'spot_charge' : 'spot_mark');
-          await wait(turbo ? 150 : 430);
+          audioManager.play('spot_mark');
+          await wait(speed.grow);
+          if (!mounted.current) return;
+          if (cats.some((c) => c.multiplier > 1)) {
+            audioManager.play('spot_charge');
+            await wait(speed.reveal);
+          }
         }
         if (!mounted.current) return;
         setPhase('won');
@@ -179,7 +207,7 @@ export function RipCityView({
           if (totalWin >= bet * 20)
             audioManager.playWinFanfare(totalWin >= bet * 100 ? 'mega' : 'big');
           else audioManager.play('coin_tick');
-          await wait(turbo ? 170 : 920);
+          await wait(speed.win);
         }
         if (!mounted.current) return;
         if (next.remaining && board.scatters >= 3 && next.bonus) {
@@ -192,12 +220,13 @@ export function RipCityView({
               names[next.bonus] +
               (prior?.bonus === next.bonus ? ' · +4 FS' : ' · ' + next.remaining + ' Free Spins')
           );
-          await wait(turbo ? 760 : 2000);
+          await wait(speed.bonus);
           setIntro(false);
-        } else if (next.remaining) await wait(turbo ? 55 : 340);
+        } else if (next.remaining) await wait(speed.nextFree);
         if (!mounted.current) return;
       }
       if (tournament) round.finish(bet);
+      if (auto) setAuto((n) => Math.max(0, n - 1));
       if (final?.next.bonus) {
         audioManager.switchBgmTrack('le-bandit');
         setModal('summary');
@@ -213,70 +242,117 @@ export function RipCityView({
   }
 
   useResumeRound(ready, round, () => play('base'));
+  // Only one pending start. Cancelling Auto leaves the already paid spin to finish.
+  const runAuto = useEffectEvent(() => {
+    if (!auto || busy || modal || !ready || round.recovery || document.hidden) return;
+    void play();
+  });
+  useEffect(() => {
+    if (!auto) return;
+    const stopWhenHidden = () => {
+      if (document.hidden) setAuto(0);
+    };
+    document.addEventListener('visibilitychange', stopWhenHidden);
+    const timer =
+      !busy && !modal && ready ? window.setTimeout(runAuto, pace(turbo).nextAuto) : undefined;
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', stopWhenHidden);
+    };
+  }, [auto, busy, modal, ready, turbo]);
+
   const adjust = (delta: number) => {
     setIndex(Math.min(steps.length - 1, Math.max(0, current + delta)));
     setMessage('');
   };
 
+  const featured = feature !== 'base';
   const buttons = (
-    <>
+    <div className="rc-bet">
       <button
+        className="btn-ghost-dark"
         aria-label="Diminuir aposta"
-        disabled={busy || tournament || current === 0}
+        disabled={locked || tournament || current === 0}
         onClick={() => adjust(-1)}
       >
         <Minus />
       </button>
-      <button className="rc-value" disabled={busy || tournament} onClick={() => setModal('bet')}>
-        <small>Aposta</small>
-        {compact(bet)}
+      <button
+        className="rc-value tabular"
+        aria-label="Selecionar aposta"
+        title={formatCoins(modal === 'shop' ? bet : stake)}
+        disabled={locked || tournament}
+        onClick={() => setModal('bet')}
+      >
+        {compact(modal === 'shop' ? bet : stake)}
       </button>
       <button
+        className="btn-ghost-dark"
         aria-label="Aumentar aposta"
-        disabled={busy || tournament || current === steps.length - 1}
+        disabled={locked || tournament || current === steps.length - 1}
         onClick={() => adjust(1)}
       >
-        <Plus />
+        {tier && current === steps.length - 1 ? <Lock className="text-[#E5B84B]" /> : <Plus />}
       </button>
-    </>
+    </div>
   );
+  const amount = busy ? shownBalance : balance;
+  const status = anticipating
+    ? stops[stopped - 1].scatters + ' FS • A aguardar'
+    : message ||
+      (hit
+        ? 'Linha ' +
+          (hit.line + 1) +
+          ' · ' +
+          hit.count +
+          ' iguais' +
+          (hit.multiplier > 1 ? ' · ' + hit.multiplier + '×' : '')
+        : '19 linhas fixas');
   return (
-    <div className={'rc' + (turbo ? ' rc-fast' : '')}>
-      <header inert={!!modal}>
-        <div>
-          <button aria-label="Voltar ao lobby" disabled={busy} onClick={onExitToLobby}>
-            <ArrowLeft />
-          </button>
-          <button aria-label="Regras" onClick={() => setModal('info')} disabled={busy}>
-            <Info />
-          </button>
-          <button aria-label="Som" aria-pressed={!muted} onClick={() => audioManager.toggleMute()}>
-            {muted ? <VolumeX /> : <Volume2 />}
-          </button>
-        </div>
-        <div className="rc-account">
-          <Coins />
-          <span title={formatCoins(busy ? shownBalance : balance)}>
-            {compact(busy ? shownBalance : balance)}
-          </span>
-          {!tournament && (
-            <>
-              <button aria-label="Recarga" disabled={busy} onClick={onOpenRefill}>
-                <Plus />
-              </button>
-              <button aria-label="Histórico" disabled={busy} onClick={onOpenHistory}>
-                <History />
-              </button>
-            </>
-          )}
-        </div>
+    <div
+      className="rc bg-night text-white"
+      style={
+        {
+          '--cycle': timing.cycle + 'ms',
+          '--landing': timing.landing + 'ms',
+          '--grow': timing.grow + 'ms',
+        } as CSSProperties
+      }
+    >
+      {autoMenu && <div className="absolute inset-0 z-10" onClick={() => setAutoMenu(false)} />}
+      <header
+        inert={!!modal}
+        className="flex items-center justify-between gap-1.5 border-b border-[#E5B84B]/18 bg-night px-2.5 backdrop-blur-md sm:gap-2 sm:px-5"
+      >
+        <TopBar
+          disabled={locked}
+          tournament={tournament}
+          ready={ready}
+          muted={muted}
+          anticipating={anticipating}
+          notice={anticipating ? status : free ? message : ''}
+          onExit={onExitToLobby}
+          onShop={() => setModal('shop')}
+          onInfo={() => setModal('info')}
+          onHistory={onOpenHistory}
+          onMissions={() => setModal('missions')}
+        />
       </header>
       <main>
-        <img className="rc-alley" alt="" src={path + 'bg.jpeg'} />
-        <h1>
-          RIP <em>CITY</em>
-        </h1>
-        <Board result={result} phase={phase} active={active} line={line} />
+        <img
+          className="rc-alley absolute inset-0 h-full w-full object-cover object-center"
+          alt=""
+          src={path + 'bg.jpeg'}
+        />
+        <img className="rc-panorama" alt="" src={path + 'bg.jpeg'} />
+        <Board
+          result={result}
+          phase={phase}
+          active={active}
+          line={line}
+          stops={stops}
+          stopped={stopped}
+        />
         {loaded !== 'ready' && (
           <div className="rc-notice">
             {loaded === 'failed' ? (
@@ -288,70 +364,91 @@ export function RipCityView({
         )}
         {!!intro && <div className="rc-notice">{message}</div>}
       </main>
-      <div className="rc-message" role="status">
-        {intro
-          ? 'FS · ' + result?.scatters
-          : message ||
-            (feature !== 'base'
-              ? names[feature] + ' · ' + compact(stake) + ' por rodada'
-              : hit
-                ? 'Linha ' +
-                  (hit.line + 1) +
-                  ' · ' +
-                  hit.count +
-                  ' iguais' +
-                  (hit.multiplier > 1 ? ' · ' + hit.multiplier + '×' : '')
-                : '19 linhas • Prémio máximo 12 500×')}
-        {busy && phase === 'won' && !!result?.totalWin && !intro && (
-          <b> +{compact(result.totalWin)}</b>
-        )}
-      </div>
-      <footer inert={!!modal}>
-        <button
-          className="rc-shop"
-          disabled={!ready || busy || tournament}
-          onClick={() => {
-            if (feature !== 'base') {
+      <footer inert={!!modal} className="vip-hud-bar relative z-20">
+        {featured && (
+          <button
+            className="rc-feature btn-ghost-dark"
+            disabled={locked}
+            onClick={() => {
               setFeature('base');
               setMessage('');
-            } else setModal('shop');
-          }}
-        >
-          {feature === 'base' ? <Gift /> : <X />}
-          {feature === 'base' ? 'Bónus' : 'Parar'}
-        </button>
-        <div className="rc-bet">{buttons}</div>
-        <button
-          aria-label="Rodar"
-          className="rc-spin"
-          disabled={busy || !ready || !!round.recovery}
-          onClick={() => void play()}
-        >
-          <RotateCw />
-        </button>
-        <div className="rc-win" title={formatCoins(won)}>
-          <small>Ganho</small>
-          {compact(won)}
+            }}
+          >
+            {names[feature]} · {compact(stake)} por rodada <X /> Desativar
+          </button>
+        )}
+        <div className="rc-console mx-auto max-w-6xl">
+          <div className="rc-readouts">
+            <div className="rc-balance">
+              <small>Saldo</small>
+              <button
+                className="tabular font-bold"
+                title={formatCoins(amount)}
+                disabled={locked || tournament}
+                onClick={onOpenRefill}
+              >
+                <CoinAmount value={amount} />
+              </button>
+            </div>
+            <div className="rc-stake">
+              <small>Aposta{featured ? ' (' + COST[feature] + '×)' : ''}</small>
+              {buttons}
+            </div>
+            <div className="rc-win">
+              <small role="status" className={anticipating ? 'text-anticipation' : ''}>
+                {status}
+              </small>
+              <div className="flex flex-wrap items-baseline justify-center gap-x-1.5">
+                <small>Ganho</small>
+                <WinAmount
+                  key={startWin + '-' + won}
+                  from={startWin}
+                  to={won}
+                  duration={timing.count}
+                />
+              </div>
+            </div>
+          </div>
+          <SpinControls
+            ready={ready && !round.recovery}
+            busy={busy}
+            remaining={free ? summary?.remaining : undefined}
+            turbo={turbo}
+            toggleTurbo={() => {
+              turboRef.current = !turboRef.current;
+              setTurbo(turboRef.current);
+              audioManager.play('click');
+            }}
+            auto={auto}
+            setAuto={(n) => {
+              setAutoMenu(false);
+              setAuto(n);
+            }}
+            menu={autoMenu}
+            toggleMenu={() => setAutoMenu(!autoMenu)}
+            spin={() => void play()}
+          />
         </div>
-        <button
-          className="rc-turbo"
-          aria-pressed={turbo}
-          disabled={busy}
-          onClick={() => setTurbo(!turbo)}
-        >
-          <Zap />
-          Turbo
-        </button>
       </footer>
-      {modal && (
+      {modal === 'missions' && (
+        <div className="rc-overlay" onClick={() => setModal(null)}>
+          <Missions tournament={tournament} close={() => setModal(null)} />
+        </div>
+      )}
+      {modal && modal !== 'missions' && (
         <div className="rc-overlay" onClick={() => setModal(null)}>
           <section
+            className="glass-panel"
             role="dialog"
             aria-modal="true"
             aria-labelledby="rc-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <button className="rc-close" aria-label="Fechar" onClick={() => setModal(null)}>
+            <button
+              className="rc-close btn-ghost-dark"
+              aria-label="Fechar"
+              onClick={() => setModal(null)}
+            >
               <X />
             </button>
             <h2 id="rc-title">
@@ -389,7 +486,9 @@ export function RipCityView({
             )}
             {modal === 'shop' && (
               <>
-                <div className="rc-bet">{buttons}</div>
+                <div className="mb-2 flex items-center justify-center gap-3 text-xs font-semibold">
+                  Aposta base {buttons}
+                </div>
                 {deals.map(([key, icon, description]) => (
                   <button
                     key={key}
@@ -405,7 +504,7 @@ export function RipCityView({
                   </button>
                 ))}
                 <button
-                  className="rc-confirm"
+                  className="rc-confirm btn-primary-emerald"
                   onClick={() => {
                     if (buy) void play(selection);
                     else {
@@ -420,7 +519,10 @@ export function RipCityView({
                     : 'Ativar · ' + compact(bet * COST[selection]) + ' por rodada'}
                 </button>
                 {buy && inventory > 0 && (
-                  <button className="rc-voucher" onClick={() => void play(selection, true)}>
+                  <button
+                    className="rc-voucher btn-vip-gold"
+                    onClick={() => void play(selection, true)}
+                  >
                     Usar Voucher {selection === 'maxx' ? 'Super ' : ''}(Grátis) · {inventory}
                   </button>
                 )}
@@ -433,7 +535,7 @@ export function RipCityView({
                   {summary.paid === CAP * bet ? 'Prémio máximo' : 'Total da ronda'}
                 </p>
                 <strong className="rc-total">{formatCoins(summary.paid)}</strong>
-                <button className="rc-confirm" onClick={() => setModal(null)}>
+                <button className="rc-confirm btn-primary-emerald" onClick={() => setModal(null)}>
                   Continuar
                 </button>
               </>

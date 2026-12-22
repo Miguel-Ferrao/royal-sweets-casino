@@ -1,25 +1,17 @@
 import gsap from 'gsap';
-import {
-  Calendar,
-  Check,
-  Clock,
-  Coins,
-  Gem,
-  Gift,
-  Sparkles,
-  Zap,
-} from 'lucide-react';
+import { Calendar, Check, Clock, Coins, Gem, Gift, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import {
   BOOSTERS,
   DAILY_STREAK_REWARDS,
-  FORTUNE_WHEEL_SLICES,
-  WHEEL_EXTRA_SPIN_DIAMONDS,
+  wheelSlices,
+  type WheelSlice,
+  wheelCost,
 } from '../../core/progression/missionsConfig';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { getVipTierForXp } from '../../core/progression/vipConfig';
-import { formatWholeCoins } from '../../core/types/game';
+import { maxBetForLevel, getVipTierForXp } from '../../core/progression/vipConfig';
+import { formatCompactCoins, formatWholeCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
@@ -34,21 +26,29 @@ function formatTimer(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-/** Refined dark-luxury alternating roulette palette */
-const LUXURY_SLICE_FILLS = [
-  '#131B36',
-  '#253163',
-  '#0B132B',
-  '#1E2954',
-  '#241955',
-];
+function polar(angle: number, radius: number) {
+  const radians = (angle * Math.PI) / 180;
+  return [180 + radius * Math.sin(radians), 180 - radius * Math.cos(radians)];
+}
 
 export function FortuneWheelPanel() {
   const diamonds = useWalletStore((s) => s.diamonds);
   const totalXp = useProgressionStore((s) => s.totalXp);
   const canFreeWheelSpin = useProgressionStore((s) => s.canFreeWheelSpin);
   const prepareFortuneWheelSpin = useProgressionStore((s) => s.prepareFortuneWheelSpin);
-  const applyFortuneWheelPrize = useProgressionStore((s) => s.applyFortuneWheelPrize);
+  const premiumSpins = useProgressionStore((s) => s.premiumSpins);
+  const level = useProgressionStore((s) => s.level);
+  const freeRemaining = useProgressionStore((s) => s.freeRemaining());
+  const [played, setPlayed] = useState<WheelSlice[]>();
+  const [premium, setPremium] = useState(false);
+  const pointer = useRef<SVGGElement>(null);
+  const tween = useRef<gsap.core.Tween | null>(null);
+  useEffect(
+    () => () => {
+      tween.current?.kill();
+    },
+    []
+  );
 
   const canClaimDailyStreak = useProgressionStore((s) => s.canClaimDailyStreak);
   const getNextStreakDayIndex = useProgressionStore((s) => s.getNextStreakDayIndex);
@@ -58,19 +58,20 @@ export function FortuneWheelPanel() {
   const claimTimedRefill = useProgressionStore((s) => s.claimTimedRefill);
   const getActiveCoinMultiplier = useProgressionStore((s) => s.getActiveCoinMultiplier);
 
-  const wheelRef = useRef<SVGSVGElement | null>(null);
+  const wheelRef = useRef<SVGGElement | null>(null);
   const currentAngleRef = useRef(0);
 
   const [spinning, setSpinning] = useState(false);
   const [prizeBanner, setPrizeBanner] = useState<string | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, []);
 
-  const vip = getVipTierForXp(totalXp);
+  const vip = getVipTierForXp(totalXp, level);
+  const extraCost = wheelCost(vip.rewardMultiplier);
   const coinBoost = getActiveCoinMultiplier(now);
   const freeAvailable = canFreeWheelSpin();
   const dailyAvailable = canClaimDailyStreak();
@@ -80,29 +81,32 @@ export function FortuneWheelPanel() {
     refillStatus.baseAmount * vip.rewardMultiplier * coinBoost
   );
 
-  const sliceCount = FORTUNE_WHEEL_SLICES.length;
+  const slices =
+    (spinning && played) ||
+    wheelSlices(maxBetForLevel(level), vip.rewardMultiplier, coinBoost, premium);
+  const sliceCount = slices.length;
   const sliceAngle = 360 / sliceCount;
 
   const handleSpinWheel = (useDiamonds: boolean) => {
     if (spinning) return;
     audioManager.unlockAndStartMusic();
-    const prep = prepareFortuneWheelSpin(useDiamonds);
+    const prep = prepareFortuneWheelSpin(premium ? 'premium' : useDiamonds);
     if (!prep.ok || prep.sliceIndex === undefined || !prep.slice) {
       setPrizeBanner(
         prep.reason === 'INSUFFICIENT_DIAMONDS'
-          ? `Precisas de ${WHEEL_EXTRA_SPIN_DIAMONDS} Diamantes para um giro extra.`
+          ? `Precisas de ${extraCost} Diamantes para um giro extra.`
           : 'O giro grátis de hoje já foi usado.'
       );
       return;
     }
 
+    setPlayed(prep.slices);
     setSpinning(true);
     setPrizeBanner(null);
     audioManager.play('spin_start');
 
     const sliceCenterAngle = prep.sliceIndex * sliceAngle + sliceAngle / 2;
-    const jitter = (Math.random() - 0.5) * (sliceAngle * 0.52);
-    const desiredMod = (360 - (sliceCenterAngle + jitter) + 360) % 360;
+    const desiredMod = 360 - sliceCenterAngle;
     const currentMod = ((currentAngleRef.current % 360) + 360) % 360;
     const deltaMod = (desiredMod - currentMod + 360) % 360;
     const extraSpins = 5 * 360;
@@ -111,33 +115,39 @@ export function FortuneWheelPanel() {
     let lastTickSlice = Math.floor(currentAngleRef.current / sliceAngle);
     const stateObj = { rot: currentAngleRef.current };
 
-    gsap.to(stateObj, {
+    tween.current = gsap.to(stateObj, {
       rot: targetRotation,
       duration: 4.5,
       ease: 'power4.out',
       onUpdate: () => {
         if (wheelRef.current) {
-          wheelRef.current.style.transform = `rotate(${stateObj.rot}deg)`;
+          // Rotate the label around its own origin in the opposite direction.
+          wheelRef.current.setAttribute('transform', `rotate(${stateObj.rot} 180 180)`);
+          wheelRef.current
+            .querySelectorAll('[data-label]')
+            .forEach((node) => node.setAttribute('transform', `rotate(${-stateObj.rot})`));
         }
         const curSlice = Math.floor(stateObj.rot / sliceAngle);
         if (curSlice !== lastTickSlice) {
           lastTickSlice = curSlice;
+          pointer.current?.animate(
+            [
+              { transform: 'rotate(-13deg)' },
+              { transform: 'rotate(4deg)' },
+              { transform: 'rotate(0deg)' },
+            ],
+            { duration: 150 }
+          );
           audioManager.play('click', { volumeScale: 0.45 });
         }
       },
       onComplete: () => {
         currentAngleRef.current = targetRotation;
-        const result = applyFortuneWheelPrize(prep.slice!);
         audioManager.play('free_spins_trigger');
-        if (result.coinsAwarded > 0) {
-          setPrizeBanner(`Ganhaste +${formatWholeCoins(result.coinsAwarded)} Moedas.`);
-        } else if (result.diamondsAwarded > 0) {
-          setPrizeBanner(`Ganhaste +${result.diamondsAwarded} Diamantes.`);
-        } else if (result.boosterAwarded) {
-          setPrizeBanner(
-            `Ganhaste 1× ${BOOSTERS[result.boosterAwarded].name} (guardado no Inventário).`
-          );
-        }
+        const prize = prep.slice!;
+        setPrizeBanner(
+          `Ganhaste ${formatWholeCoins(prize.amount)} ${prize.booster ? BOOSTERS[prize.booster].name + ' · Inventário' : prize.label}`
+        );
         setSpinning(false);
       },
     });
@@ -157,31 +167,13 @@ export function FortuneWheelPanel() {
     const res = claimTimedRefill();
     if (res.ok) {
       audioManager.play('free_spins_trigger');
-      setPrizeBanner(
-        `Recarga creditada: +${formatWholeCoins(res.coinsAwarded ?? 0)} Moedas.`
-      );
+      setPrizeBanner(`Recarga creditada: +${formatWholeCoins(res.coinsAwarded ?? 0)} Moedas.`);
       setNow(Date.now());
     }
   };
 
   return (
     <div className="space-y-6">
-      {prizeBanner && (
-        <div className="flex items-center justify-between rounded-xl border border-reward/35 bg-panel px-4 py-3 text-xs font-semibold text-reward">
-          <span className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-reward" />
-            {prizeBanner}
-          </span>
-          <button
-            type="button"
-            onClick={() => setPrizeBanner(null)}
-            className="text-xs text-muted hover:text-white"
-          >
-            Fechar
-          </button>
-        </div>
-      )}
-
       {/* Top Grid: Luxury Fortune Wheel + 2h Timed Refill */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <section className="vip-card flex flex-col items-center justify-between rounded-2xl p-6 lg:col-span-7">
@@ -190,128 +182,209 @@ export function FortuneWheelPanel() {
               Roda da Fortuna
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-white">
-              Moedas, Diamantes & Boosters
+              {premium ? 'Giros VIP · Prémios 10×' : 'Moedas, diamantes, boosters e vouchers'}
             </h2>
             <p className="mt-1 text-xs text-muted">
-              Prémios de moedas escalados pelo teu escalão{' '}
+              Moedas e diamantes com multiplicador{' '}
               <span className="font-semibold text-reward">
                 VIP {vip.name} ({vip.rewardMultiplier}×)
               </span>
             </p>
           </div>
 
-          <div className="relative my-6 flex items-center justify-center">
-            {/* Pointer */}
-            <div className="pointer-events-none absolute -top-2.5 left-1/2 z-20 -translate-x-1/2">
-              <div className="h-0 w-0 border-x-[10px] border-t-[20px] border-x-transparent border-t-reward" />
-            </div>
-
-            <div className="relative h-68 w-68 rounded-full border-2 border-reward/60 bg-night p-1.5 shadow-[0_12px_40px_rgba(0,0,0,0.6)] sm:h-76 sm:w-76">
-              <svg
-                ref={wheelRef}
-                viewBox="0 0 320 320"
-                className="h-full w-full will-change-transform"
-              >
-                {FORTUNE_WHEEL_SLICES.map((slice, i) => {
-                  const startDeg = i * sliceAngle - 90;
-                  const endDeg = startDeg + sliceAngle;
-                  const rad1 = (startDeg * Math.PI) / 180;
-                  const rad2 = (endDeg * Math.PI) / 180;
-                  const r = 152;
-                  const x1 = 160 + r * Math.cos(rad1);
-                  const y1 = 160 + r * Math.sin(rad1);
-                  const x2 = 160 + r * Math.cos(rad2);
-                  const y2 = 160 + r * Math.sin(rad2);
-                  const midDeg = startDeg + sliceAngle / 2;
-
-                  const isJackpot = slice.amount >= 5000 || slice.kind === 'diamonds';
-                  const fillHex = isJackpot
-                    ? '#262014'
-                    : LUXURY_SLICE_FILLS[i % LUXURY_SLICE_FILLS.length];
-                  const txtHex =
-                    slice.kind === 'booster'
-                      ? '#FF5E4B'
-                      : isJackpot
-                        ? '#F2A654'
-                        : '#F8FAFC';
-
+          <div className="relative my-3 w-full max-w-[420px]">
+            <svg
+              viewBox="0 -5 360 365"
+              className="block w-full drop-shadow-xl"
+              style={{ fontFamily: 'Inter, sans-serif' }}
+              aria-label="Roda da Fortuna"
+            >
+              <defs>
+                <linearGradient id="steel" x2="0.3" y2="1">
+                  {['#8595b6', '#273452', '#090f24', '#526187', '#162345'].map((color, i) => (
+                    <stop key={color} offset={i / 4} stopColor={color} />
+                  ))}
+                </linearGradient>
+                <linearGradient id="pin">
+                  <stop stopColor="#785334" />
+                  <stop offset=".5" stopColor="#fff4cd" />
+                  <stop offset="1" stopColor="#c18950" />
+                </linearGradient>
+                {slices.map((slice, i) => (
+                  <radialGradient
+                    key={i}
+                    id={'slice' + i}
+                    gradientUnits="userSpaceOnUse"
+                    cx="180"
+                    cy="180"
+                    r="155"
+                  >
+                    <stop stopColor="#0B132B" />
+                    <stop offset=".72" stopColor={slice.color} />
+                    <stop offset=".96" stopColor={slice.color} />
+                    <stop offset="1" stopColor="#131B36" />
+                  </radialGradient>
+                ))}
+              </defs>
+              <circle cx="180" cy="180" r="177" fill="url(#steel)" stroke="#66799a" />
+              <circle cx="180" cy="180" r="160" fill="#0b132b" stroke="#8a96b0" />
+              {Array.from({ length: 36 }, (_, i) => (
+                <circle
+                  key={i}
+                  cx="180"
+                  cy="12"
+                  r="2.6"
+                  transform={`rotate(${i * 10} 180 180)`}
+                  fill={i % 2 ? '#ff846f' : '#fff0bc'}
+                  style={{ filter: 'drop-shadow(0 0 3px #ff9c57)' }}
+                >
+                  {spinning && (
+                    <animate
+                      attributeName="opacity"
+                      values="1;.15;1"
+                      dur=".44s"
+                      begin={i % 2 ? '-.22s' : '0s'}
+                      repeatCount="indefinite"
+                    />
+                  )}
+                </circle>
+              ))}
+              <g ref={wheelRef}>
+                {slices.map((slice, i) => {
+                  const a = i * sliceAngle;
+                  const [x, y] = polar(a + sliceAngle / 2, 112);
+                  const Icon =
+                    slice.kind === 'coins'
+                      ? Coins
+                      : slice.kind === 'diamonds'
+                        ? Gem
+                        : slice.booster
+                          ? Zap
+                          : Gift;
+                  const ink = i === 8 || i === 3 ? '#0B132B' : '#fff';
                   return (
-                    <g key={slice.id}>
+                    <g key={i}>
+                      <title>
+                        {formatWholeCoins(slice.amount)} {slice.label}
+                      </title>
                       <path
-                        d={`M 160 160 L ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2} Z`}
-                        fill={fillHex}
-                        stroke="rgba(242,166,84,0.28)"
-                        strokeWidth="1.2"
+                        d={`M180 180 L${polar(a, 155)} A155 155 0 0 1 ${polar(a + sliceAngle, 155)} Z`}
+                        fill={`url(#slice${i})`}
+                        stroke="#b6c6ed"
+                        strokeWidth=".85"
                       />
-                      <text
-                        x="160"
-                        y="160"
-                        fill={txtHex}
-                        fontSize="12"
-                        fontWeight="700"
-                        textAnchor="middle"
-                        dominantBaseline="middle"
-                        transform={`rotate(${midDeg}, 160, 160) translate(102, 0)`}
-                      >
-                        {slice.label}
-                      </text>
+                      <g transform={`translate(${x} ${y})`}>
+                        <g data-label="" fill={ink} textAnchor="middle" fontWeight="800">
+                          <Icon x="-9" y="-20" width="18" height="18" color={ink} />
+                          <text y="12" fontSize={slice.booster ? 11 : 13}>
+                            {slice.booster ? slice.label : formatCompactCoins(slice.amount)}
+                          </text>
+                          <text y="23" fontSize="8.8">
+                            {slice.booster
+                              ? `${slice.amount} ${slice.amount === 1 ? 'booster' : 'boosters'}`
+                              : slice.label}
+                          </text>
+                        </g>
+                      </g>
                     </g>
                   );
                 })}
-                <circle
-                  cx="160"
-                  cy="160"
-                  r="28"
-                  fill="#0B0E14"
-                  stroke="#F2A654"
-                  strokeWidth="2.5"
-                />
-                <text
-                  x="160"
-                  y="162"
-                  fill="#F2A654"
-                  fontSize="10"
-                  fontWeight="700"
-                  letterSpacing="1"
-                  textAnchor="middle"
-                >
-                  VIP
-                </text>
-              </svg>
-            </div>
-          </div>
-
-          <div className="flex w-full max-w-md flex-col gap-2 sm:flex-row">
+                {slices.map((_, i) => (
+                  <circle
+                    key={i}
+                    cx="180"
+                    cy="25"
+                    r="4.2"
+                    transform={`rotate(${i * sliceAngle} 180 180)`}
+                    fill="url(#pin)"
+                    stroke="#352839"
+                  />
+                ))}
+              </g>
+              <circle
+                cx="180"
+                cy="180"
+                r="44"
+                fill="url(#steel)"
+                stroke="#F2A654"
+                strokeWidth="2"
+              />
+              <g
+                ref={pointer}
+                style={{ transformOrigin: '180px 9px', filter: 'drop-shadow(0 3px 3px #000b)' }}
+              >
+                <path d="M165 5 Q180 -4 195 5 L180 39Z" stroke="#fff3cd" fill="url(#pin)" />
+                <circle cx="180" cy="10" r="5" fill="#ff5e4b" stroke="#592b39" />
+              </g>
+            </svg>
             <button
-              id="btn-wheel-free-spin"
-              type="button"
-              disabled={spinning || !freeAvailable}
+              aria-label="Girar roda"
+              className="btn-action absolute left-1/2 top-[50.68%] aspect-square w-[20%] -translate-x-1/2 -translate-y-1/2 rounded-full text-xs font-black shadow-[0_0_20px_#ff5e4b77]"
+              disabled={spinning || (premium ? !premiumSpins : !freeAvailable)}
               onClick={() => handleSpinWheel(false)}
-              className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
-                freeAvailable && !spinning
-                  ? 'btn-action'
-                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
-              }`}
             >
-              <Gift className="h-4 w-4" />
-              <span>{freeAvailable ? 'Giro Grátis Diário' : 'Giro Grátis Usado'}</span>
-            </button>
-
-            <button
-              id="btn-wheel-diamond-spin"
-              type="button"
-              disabled={spinning || diamonds < WHEEL_EXTRA_SPIN_DIAMONDS}
-              onClick={() => handleSpinWheel(true)}
-              className={`tabular flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
-                diamonds >= WHEEL_EXTRA_SPIN_DIAMONDS && !spinning
-                  ? 'btn-action'
-                  : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
-              }`}
-            >
-              <Gem className="h-4 w-4" />
-              <span>Giro Extra ({WHEEL_EXTRA_SPIN_DIAMONDS}◆)</span>
+              {spinning ? '•••' : premium ? 'VIP' : 'GIRAR'}
             </button>
           </div>
+          {prizeBanner && (
+            <div role="status" className="mb-3 text-center text-sm font-bold text-reward">
+              {prizeBanner}
+            </div>
+          )}
+          {(premiumSpins > 0 || premium) && (
+            <button
+              className="mb-3 rounded-full border border-reward/50 px-4 py-2 text-xs text-reward"
+              disabled={spinning}
+              onClick={() => {
+                setPremium(!premium);
+                setPlayed(undefined);
+                setPrizeBanner(null);
+              }}
+            >
+              {premium ? 'Voltar à roda normal' : `Roda VIP · Prémios 10× · ${premiumSpins} giros`}
+            </button>
+          )}
+          {premium ? (
+            <button
+              disabled={spinning || !premiumSpins}
+              className="btn-action rounded-xl px-5 py-3 text-sm"
+              onClick={() => handleSpinWheel(false)}
+            >
+              Giro VIP · {premiumSpins} disponíveis
+            </button>
+          ) : (
+            <div className="flex w-full max-w-md flex-col gap-2 sm:flex-row">
+              <button
+                id="btn-wheel-free-spin"
+                type="button"
+                disabled={spinning || !freeAvailable}
+                onClick={() => handleSpinWheel(false)}
+                className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
+                  freeAvailable && !spinning
+                    ? 'btn-action'
+                    : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
+                }`}
+              >
+                <Gift className="h-4 w-4" />
+                <span>{freeAvailable ? `Giro grátis · ${freeRemaining}` : 'Sem giros grátis'}</span>
+              </button>
+
+              <button
+                id="btn-wheel-diamond-spin"
+                type="button"
+                disabled={spinning || diamonds < extraCost}
+                onClick={() => handleSpinWheel(true)}
+                className={`tabular flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
+                  diamonds >= extraCost && !spinning
+                    ? 'btn-action'
+                    : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
+                }`}
+              >
+                <Gem className="h-4 w-4" />
+                <span>Giro Extra ({extraCost}◆)</span>
+              </button>
+            </div>
+          )}
         </section>
 
         {/* 2h Timed Refill Card */}
@@ -334,8 +407,8 @@ export function FortuneWheelPanel() {
               Bónus de Recarga Grátis
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
-              Disponível a cada 2 horas. Se o saldo baixar da aposta mínima (2,00), o
-              Resgate de Emergência é desbloqueado automaticamente.
+              Disponível a cada 2 horas. Se o saldo baixar da aposta mínima (2,00), o Resgate de
+              Emergência é desbloqueado automaticamente.
             </p>
 
             <div className="mt-5 rounded-xl border border-white/[0.08] bg-night p-5 text-center">
@@ -366,9 +439,7 @@ export function FortuneWheelPanel() {
               <>
                 <Gift className="h-4 w-4" />
                 <span>
-                  {refillStatus.isEmergency
-                    ? 'Resgatar Emergência'
-                    : 'Resgatar Recarga 2h'}
+                  {refillStatus.isEmergency ? 'Resgatar Emergência' : 'Resgatar Recarga 2h'}
                 </span>
               </>
             ) : (
@@ -408,9 +479,7 @@ export function FortuneWheelPanel() {
                 : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
             }`}
           >
-            {dailyAvailable
-              ? `Resgatar Dia ${nextStreakIdx + 1}`
-              : `Dia ${streakDay} Resgatado ✓`}
+            {dailyAvailable ? `Resgatar Dia ${nextStreakIdx + 1}` : `Dia ${streakDay} Resgatado ✓`}
           </button>
         </div>
 
@@ -419,8 +488,7 @@ export function FortuneWheelPanel() {
             const claimedToday = !dailyAvailable && idx === streakDay - 1;
             const pastClaimed =
               lastDailyClaimDate !== null &&
-              ((!dailyAvailable && idx < streakDay) ||
-                (dailyAvailable && idx < nextStreakIdx));
+              ((!dailyAvailable && idx < streakDay) || (dailyAvailable && idx < nextStreakIdx));
             const isCurrent = dailyAvailable && idx === nextStreakIdx;
             const scaledCoins = Math.round(item.coins * vip.rewardMultiplier * coinBoost);
 

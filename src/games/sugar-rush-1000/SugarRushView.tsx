@@ -1,3 +1,4 @@
+import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
   ArrowLeft,
@@ -29,7 +30,6 @@ import { audioManager, type AudioSettings } from '../../core/audio/audioManager'
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
@@ -106,8 +106,6 @@ export function SugarRushView({
   const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
-  const tourPoints = useProgressionStore((s) => s.tourPoints);
-  const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const topChromeRef = useRef<HTMLDivElement | null>(null);
@@ -131,6 +129,7 @@ export function SugarRushView({
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [showMissionsDrawer, setShowMissionsDrawer] = useState(false);
   const [showBuyConfirm, setShowBuyConfirm] = useState<'normal' | 'super' | null>(null);
+  const bonusVouchers = useProgressionStore((s) => showBuyConfirm === 'super' ? s.superVouchers : s.bonusVouchers);
   const [nowTick, setNowTick] = useState(Date.now());
 
   // Live spin telemetry
@@ -653,8 +652,8 @@ export function SugarRushView({
             ? buyNormalCost
             : baseBet;
 
-      if (useVoucher && buyMode === 'normal') {
-        const consumed = useProgressionStore.getState().consumeBonusVoucher();
+      if (useVoucher && buyMode) {
+        const consumed = useProgressionStore.getState().consumeBonusVoucher(buyMode === 'super');
         if (!consumed) {
           showTempToast('Sem Voucher de Bónus Grátis disponível.');
           return;
@@ -887,9 +886,6 @@ export function SugarRushView({
     missions.length === 3 && missions.every((m) => m.claimed);
   const missionsReadyBadge =
     unclaimedMissionsCount + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
-  const maxTourPts =
-    SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
-  const tourPct = Math.min(100, Math.round((tourPoints / maxTourPts) * 100));
 
   const celebrationTitle =
     celebration?.tier === 'sensational'
@@ -1113,7 +1109,7 @@ export function SugarRushView({
                       ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#10B981]'
                       : 'btn-ghost-dark'
                 }`}
-                title="Missões Diárias & Slot Tour"
+                title="Missões Diárias"
               >
                 <Target className="h-3.5 w-3.5 shrink-0" />
                 <span className="text-[11px]">{completedMissionsCount}/3</span>
@@ -1276,7 +1272,7 @@ export function SugarRushView({
               </div>
               <div className="mt-0.5 text-xs font-bold text-white">Rodadas Grátis</div>
               <div className="tabular mt-2 rounded-lg bg-[#0B0E14] px-2.5 py-1.5 text-center text-sm font-bold text-white ring-1 ring-white/[0.07]">
-                {formatCoins(buyNormalCost)}
+                <span title={formatCoins(buyNormalCost)}>{formatCompactCoins(buyNormalCost)}</span>
               </div>
             </button>
 
@@ -1296,7 +1292,7 @@ export function SugarRushView({
               </div>
               <div className="mt-0.5 text-xs font-bold text-white">49 Células a 2×</div>
               <div className="tabular mt-2 rounded-lg bg-[#E5B84B] px-2.5 py-1.5 text-center text-sm font-bold text-[#0B0E14]">
-                {formatCoins(buySuperCost)}
+                <span title={formatCoins(buySuperCost)}>{formatCompactCoins(buySuperCost)}</span>
               </div>
             </button>
 
@@ -1360,7 +1356,7 @@ export function SugarRushView({
           </div>
         )}
 
-        {/* Discrete In-Slot Daily Missions & Tour Drawer */}
+        {/* Discrete In-Slot Daily Missions Drawer */}
         {showMissionsDrawer && (
           <div
             id="sr-missions-drawer"
@@ -1417,7 +1413,7 @@ export function SugarRushView({
                         </span>
                       ) : (
                         <span className="tabular text-[10px] font-semibold text-[#E5B84B]">
-                          +{formatWholeCoins(m.rewardCoins)} / +{m.rewardDiamonds}◆
+                          +{formatCompactCoins(missionReward(m, useProgressionStore.getState()).coins)} / +{missionReward(m, useProgressionStore.getState()).diamonds}◆
                         </span>
                       )}
                     </div>
@@ -1454,18 +1450,6 @@ export function SugarRushView({
               </button>
             )}
 
-            <div className="mt-2.5 rounded-xl border border-white/[0.07] bg-[#111622] px-2.5 py-2">
-              <div className="flex items-center justify-between text-[10px] font-medium text-[#8B95A5]">
-                <span>Slot Tour</span>
-                <span className="tabular font-semibold text-[#E5B84B]">{tourPct}%</span>
-              </div>
-              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
-                <div
-                  className="h-full rounded-full bg-[#E5B84B]"
-                  style={{ width: `${tourPct}%` }}
-                />
-              </div>
-            </div>
           </div>
         )}
 
@@ -1573,7 +1557,7 @@ export function SugarRushView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
-                  {formatCoins(baseBet)}
+                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                 </span>
                 <button
                   type="button"
@@ -1724,7 +1708,7 @@ export function SugarRushView({
                   id="sr-hud-bet"
                   className="tabular min-w-[60px] text-center text-sm font-bold text-white"
                 >
-                  {formatCoins(baseBet)}
+                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                 </span>
                 <button
                   id="sr-bet-plus-btn"
@@ -1971,7 +1955,7 @@ export function SugarRushView({
                   Aposta
                 </div>
                 <div className="tabular truncate text-[11px] font-bold text-white">
-                  {formatCompactCoins(baseBet)}
+                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
                 </div>
               </div>
               <button
@@ -2122,11 +2106,11 @@ export function SugarRushView({
                 Confirmar Compra
               </button>
             </div>
-            {showBuyConfirm === 'normal' && bonusVouchers > 0 && (
+            {bonusVouchers > 0 && (
               <button
                 id="sr-use-voucher-btn"
                 type="button"
-                onClick={() => executeSpin('normal', true)}
+                onClick={() => executeSpin(showBuyConfirm, true)}
                 className="mt-2.5 flex w-full items-center justify-center gap-2 rounded-xl border border-coral/45 bg-coral/12 py-2.5 text-xs font-bold text-coral transition hover:bg-coral/20"
               >
                 <Sparkles className="h-3.5 w-3.5" />
@@ -2237,7 +2221,7 @@ export function SugarRushView({
                 </h2>
                 <p className="tabular text-xs text-[#8B95A5]">
                   Valores para aposta atual de{' '}
-                  <strong className="text-white">{formatCoins(baseBet)}</strong> • RTP{' '}
+                  <strong className="text-white"><span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span></strong> • RTP{' '}
                   {game.rtp.toFixed(2)}% • Máx. 25.000×
                 </p>
               </div>

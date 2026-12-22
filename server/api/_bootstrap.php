@@ -18,7 +18,7 @@ const VIP_TIERS = [
     'elite',
     'royal',
     'imperial',
-    'soberano',
+    'soberano', 'mitico', 'celestial', 'lenda',
 ];
 const MAX_STATE_BYTES = 262144; // 256 KB
 const MAX_WINS_PER_REQUEST = 200;
@@ -39,10 +39,14 @@ function cfg(): array
         if (!is_array($loaded)) {
             fail(500, 'server_not_configured', 'config.php inválido.');
         }
+        // Upgrade the original sample ceiling. Keep bespoke deployment limits.
+        if (isset($loaded['MAX_COINS']) && (float) $loaded['MAX_COINS'] === 1000000000000.0) {
+            unset($loaded['MAX_COINS']);
+        }
         $config = $loaded + [
             'ALLOWED_ORIGINS' => [],
             'SESSION_TTL_DAYS' => 30,
-            'MAX_COINS' => 1000000000000.0,
+            'MAX_COINS' => 9000000000000000.0,
             'MAX_DIAMONDS' => 100000000,
             'MAX_LEVEL' => 1000,
             'DEBUG' => false,
@@ -412,8 +416,8 @@ function validate_state_payload(array $in): array
         if ($txId === '' || $gameId === '' || !preg_match('/^[A-Za-z0-9_\-.]+$/', $txId)) {
             continue;
         }
-        $bet = isset($w['bet']) && is_numeric($w['bet']) ? max(0.0, min(1.0e12, (float) $w['bet'])) : 0.0;
-        $win = isset($w['win']) && is_numeric($w['win']) ? max(0.0, min(1.0e13, (float) $w['win'])) : 0.0;
+        $bet = isset($w['bet']) && is_numeric($w['bet']) ? max(0.0, min(9.0e15, (float) $w['bet'])) : 0.0;
+        $win = isset($w['win']) && is_numeric($w['win']) ? max(0.0, min(9.0e15, (float) $w['win'])) : 0.0;
         $mult = isset($w['multiplier']) && is_numeric($w['multiplier']) ? max(0.0, min(1.0e9, (float) $w['multiplier'])) : 0.0;
         $ts = isset($w['ts']) && is_numeric($w['ts']) ? (int) $w['ts'] : now_ms();
         $ts = max(0, min($ts, now_ms() + 60000));

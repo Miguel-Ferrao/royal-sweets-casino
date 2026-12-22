@@ -29,7 +29,7 @@ return [
     'SESSION_TTL_DAYS' => 30,
 
     // --- Limites de segurança (valores máximos aceites no estado sincronizado) ---
-    'MAX_COINS'    => 1000000000000.0, // 1 bilião
+    'MAX_COINS'    => 9000000000000000.0, // Inclui grandes prémios VIP
     'MAX_DIAMONDS' => 100000000,
     'MAX_LEVEL'    => 1000,
 

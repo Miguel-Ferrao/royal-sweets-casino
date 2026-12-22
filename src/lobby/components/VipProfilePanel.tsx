@@ -1,15 +1,17 @@
+import { getTodayKey, weekKey, useProgressionStore } from '../../core/progression/progressionStore';
+import { formatCompactCoins } from '../../core/types/game';
 import { Award, Check, Crown, Gem, Lock, Percent, Shield, TrendingUp, Trophy, Vault, Zap } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
-import { useProgressionStore } from '../../core/progression/progressionStore';
+
 import {
   BET_TIER_MILESTONES,
-  VIP_TIERS,
+  VIP_TIERS, benefits, spinXpFactor, cumulativeXpForLevel,
   getNextVipTier,
   getVipTierForXp,
   maxBetForLevel,
   xpRequiredForLevel,
 } from '../../core/progression/vipConfig';
-import { formatCoins, formatWholeCoins } from '../../core/types/game';
+
 import { useWalletStore } from '../../core/wallet/walletStore';
 import type { VipVaultModalTab } from './VipVaultModal';
 
@@ -30,16 +32,23 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
   const xp = useProgressionStore((s) => s.xp);
   const totalXp = useProgressionStore((s) => s.totalXp);
 
+  const perks = benefits(level);
+  const claim = useProgressionStore(s => s.claimVip);
+  const weekly = useProgressionStore(s => s.lastWeekly);
+  const daily = useProgressionStore(s => s.lastLegend);
   const currentVip = getVipTierForXp(totalXp, level);
   const nextVip = getNextVipTier(totalXp, level);
   const xpNextLevel = xpRequiredForLevel(level);
   const lvlPct = Math.min(100, Math.round((xp / xpNextLevel) * 100));
 
+  const progressXp = nextVip && nextVip.approxLevel >= 125
+    ? cumulativeXpForLevel(level) + xp
+    : totalXp;
   const vipPct = nextVip
     ? Math.min(
         100,
         Math.round(
-          ((totalXp - currentVip.minTotalXp) /
+          ((progressXp - currentVip.minTotalXp) /
             Math.max(1, nextVip.minTotalXp - currentVip.minTotalXp)) *
             100
         )
@@ -59,7 +68,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-extrabold tracking-tight text-white">
-                  Clube VIP {currentVip.name}
+                  {perks.legend ? '✦ Lenda Ferrão' : 'Clube VIP ' + currentVip.name}
                 </h2>
                 <span className="tabular rounded-md border border-reward/40 bg-reward/12 px-2 py-0.5 text-[11px] font-bold text-reward">
                   {currentVip.rewardMultiplier}× Prémios
@@ -71,23 +80,23 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
               <p className="tabular mt-1 text-xs text-muted">
                 Nível <span className="font-bold text-coral">{level}</span> • XP Total:{' '}
                 <span className="font-semibold text-reward">
-                  {formatWholeCoins(totalXp)} XP
+                  {formatCompactCoins(totalXp)} XP
                 </span>{' '}
                 • Aposta Máx.:{' '}
                 <span className="font-bold text-white">
-                  {formatWholeCoins(maxBetForLevel(level))}
+                  {formatCompactCoins(maxBetForLevel(level))}
                 </span>
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 sm:w-80">
+          <div className="grid grid-cols-2 gap-3 sm:w-80 sm:shrink-0">
             <div className="rounded-xl border border-coral/18 bg-night/75 p-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">
                 Nível {level} → {level + 1}
               </div>
               <div className="tabular mt-1 text-xs font-bold text-white">
-                {formatWholeCoins(xp)}/{formatWholeCoins(xpNextLevel)} XP
+                {formatCompactCoins(xp)}/{formatCompactCoins(xpNextLevel)} XP
               </div>
               <div className="neo-xp-track mt-1.5 h-1.5 overflow-hidden rounded-full">
                 <div
@@ -103,7 +112,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
               </div>
               <div className="tabular mt-1 text-xs font-bold text-reward">
                 {nextVip
-                  ? `${formatWholeCoins(Math.max(0, nextVip.minTotalXp - totalXp))} XP`
+                  ? `${formatCompactCoins(Math.max(0, nextVip.minTotalXp - progressXp))} XP`
                   : `${currentVip.name.toUpperCase()} ★`}
               </div>
               <div className="neo-xp-track mt-1.5 h-1.5 overflow-hidden rounded-full">
@@ -137,7 +146,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                     <span>Cofre VIP Protegido</span>
                   </div>
                   <div className="tabular text-base font-extrabold text-white">
-                    {formatCoins(vaultBalance)}
+                    {formatCompactCoins(vaultBalance)}
                   </div>
                 </div>
               </div>
@@ -163,7 +172,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                     Rakeback Acumulado ({(currentVip.rakebackRate * 100).toFixed(1)}%)
                   </div>
                   <div className="tabular text-base font-extrabold text-white">
-                    {formatCoins(rakebackBalance)}
+                    {formatCompactCoins(rakebackBalance)}
                   </div>
                 </div>
               </div>
@@ -175,6 +184,15 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
         )}
 
         {/* Career Telemetry */}
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-reward/25 bg-night/80 p-3 text-xs text-reward">
+          <span>{perks.freeSpins} {perks.freeSpins === 1 ? 'giro grátis' : 'giros grátis'}/dia · {perks.discount}% desconto · XP de rodadas ×{spinXpFactor(level).toLocaleString('pt-PT')}</span>
+          {perks.weekly && <button className="btn-action rounded-lg p-2 disabled:opacity-50" disabled={weekly === weekKey()} onClick={() => claim(true)}>
+            Voucher semanal · {weekly === weekKey() ? 'Reclamado' : 'Reclamar'}
+          </button>}
+          {perks.legend && <button className="btn-action rounded-lg p-2 disabled:opacity-50" disabled={daily === getTodayKey()} onClick={() => claim(false)}>
+            {formatCompactCoins(maxBetForLevel(level) * currentVip.rewardMultiplier)} + 250 ◆ · {daily === getTodayKey() ? 'Reclamado' : 'Reclamar hoje'}
+          </button>}
+        </div>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted">
@@ -189,7 +207,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
               <span>Total Apostado</span>
             </div>
             <div className="tabular mt-1 text-lg font-bold text-white">
-              {formatWholeCoins(totalWagered)}
+              {formatCompactCoins(totalWagered)}
             </div>
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
@@ -198,7 +216,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
               <span>Maior Prémio</span>
             </div>
             <div className="tabular mt-1 text-lg font-bold text-reward">
-              {formatCoins(biggestWin)}
+              {formatCompactCoins(biggestWin)}
             </div>
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
@@ -214,7 +232,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
         </div>
       </section>
 
-      {/* High Roller Progressive Max Bet Ladder (up to 10,000,000) */}
+      {/* High Roller Progressive Max Bet Ladder */}
       <section className="neo-glass rounded-2xl p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -224,7 +242,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
             </h3>
           </div>
           <span className="tabular rounded-lg border border-coral/30 bg-coral/10 px-2.5 py-1 text-xs font-bold text-coral">
-            Atual: {formatWholeCoins(maxBetForLevel(level))}
+            Atual: {formatCompactCoins(maxBetForLevel(level))}
           </span>
         </div>
 
@@ -260,8 +278,8 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                   </span>
                   {unlocked && <Check className="h-3 w-3 text-reward" />}
                 </div>
-                <div className="tabular mt-1 text-sm font-extrabold text-white">
-                  {formatWholeCoins(m.maxBet)}
+                <div title={m.maxBet.toLocaleString("pt-PT")} className="tabular mt-1 text-sm font-extrabold text-white">
+                  {formatCompactCoins(m.maxBet)}
                 </div>
               </div>
             );
@@ -269,19 +287,19 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
         </div>
       </section>
 
-      {/* 9-Tier VIP Ladder (Bronze -> Soberano) */}
+      {/* VIP */}
       <section className="neo-glass rounded-2xl p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2">
           <Award className="h-4 w-4 text-reward" />
           <h3 className="text-lg font-bold tracking-tight text-white">
-            Escalões VIP (Bronze → Soberano)
+            Escalões VIP (Bronze → Lenda Ferrão)
           </h3>
         </div>
 
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {VIP_TIERS.map((tier) => {
             const isCurrent = tier.id === currentVip.id;
-            const unlocked = totalXp >= tier.minTotalXp || level >= tier.approxLevel;
+            const unlocked = tier.minTotalXp <= currentVip.minTotalXp;
             return (
               <div
                 key={tier.id}
@@ -311,10 +329,11 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                 <div className="tabular mt-2 text-xs text-muted">
                   Requisito:{' '}
                   <span className="font-semibold text-white">
-                    {formatWholeCoins(tier.minTotalXp)} XP
+                    {formatCompactCoins(tier.minTotalXp)} XP
                   </span>{' '}
                   <span className="text-[10px] text-muted">
-                    (~Nv.{tier.approxLevel})
+                    {tier.approxLevel < 125 ? `(≈ Nv. ${tier.approxLevel})` :
+                      `(Nv. ${tier.approxLevel} · ${formatCompactCoins(maxBetForLevel(tier.approxLevel))} máx.)`}
                   </span>
                 </div>
 

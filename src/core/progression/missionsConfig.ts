@@ -1,4 +1,4 @@
-export type BoosterType = 'xp_2x' | 'coins_50' | 'rakeback_2pct';
+export type BoosterType = 'xp_3x' | 'xp_5x' | 'xp_2x' | 'coins_50' | 'rakeback_2pct';
 
 export interface BoosterDefinition {
   id: BoosterType;
@@ -11,6 +11,24 @@ export interface BoosterDefinition {
 }
 
 export const BOOSTERS: Record<BoosterType, BoosterDefinition> = {
+  xp_3x: {
+    id: 'xp_3x',
+    name: 'XP 3× (60 min)',
+    shortLabel: 'XP 3×',
+    description: 'XP de rodadas ×3 durante uma hora. Prevalece o fator mais alto.',
+    durationMs: 3600000,
+    diamondCost: 400,
+    accentClass: 'from-indigo-500 to-orange-500',
+  },
+  xp_5x: {
+    id: 'xp_5x',
+    name: 'XP 5× (60 min)',
+    shortLabel: 'XP 5×',
+    description: 'XP de rodadas ×5 durante uma hora. Prevalece o fator mais alto.',
+    durationMs: 3600000,
+    diamondCost: 1500,
+    accentClass: 'from-indigo-500 to-orange-500',
+  },
   xp_2x: {
     id: 'xp_2x',
     name: 'XP 2× (15 min)',
@@ -41,12 +59,7 @@ export const BOOSTERS: Record<BoosterType, BoosterDefinition> = {
 };
 
 export type MissionMetric =
-  | 'spins'
-  | 'total_win'
-  | 'big_wins'
-  | 'bonus_triggers'
-  | 'tumble_combos'
-  | 'total_bet';
+  'spins' | 'total_win' | 'big_wins' | 'bonus_triggers' | 'tumble_combos' | 'total_bet';
 
 export interface MissionTemplate {
   templateId: string;
@@ -168,27 +181,53 @@ export const DAILY_STREAK_REWARDS: DailyStreakReward[] = [
 ];
 
 export interface WheelSlice {
-  id: string;
   label: string;
-  kind: 'coins' | 'diamonds' | 'booster';
+  kind: 'coins' | 'diamonds' | 'booster' | 'voucher';
   amount: number;
   booster?: BoosterType;
   weight: number;
   color: string;
-  textColor: string;
 }
 
-export const FORTUNE_WHEEL_SLICES: WheelSlice[] = [
-  { id: 'c1', label: '1.500', kind: 'coins', amount: 1_500, weight: 20, color: '#1e293b', textColor: '#fef08a' },
-  { id: 'd1', label: '10 ◆', kind: 'diamonds', amount: 10, weight: 16, color: '#0f766e', textColor: '#ccfbf1' },
-  { id: 'c2', label: '3.000', kind: 'coins', amount: 3_000, weight: 16, color: '#be123c', textColor: '#fff1f2' },
-  { id: 'b1', label: 'XP 2×', kind: 'booster', amount: 1, booster: 'xp_2x', weight: 10, color: '#0369a1', textColor: '#e0f2fe' },
-  { id: 'c3', label: '5.000', kind: 'coins', amount: 5_000, weight: 12, color: '#b45309', textColor: '#fef9c3' },
-  { id: 'd2', label: '25 ◆', kind: 'diamonds', amount: 25, weight: 9, color: '#115e59', textColor: '#99f6e4' },
-  { id: 'c4', label: '2.000', kind: 'coins', amount: 2_000, weight: 18, color: '#334155', textColor: '#fef08a' },
-  { id: 'b2', label: '+50% 🪙', kind: 'booster', amount: 1, booster: 'coins_50', weight: 8, color: '#c2410c', textColor: '#ffedd5' },
-  { id: 'c5', label: '10.000', kind: 'coins', amount: 10_000, weight: 5, color: '#eab308', textColor: '#0f172a' },
-  { id: 'd3', label: '50 ◆', kind: 'diamonds', amount: 50, weight: 3, color: '#06b6d4', textColor: '#083344' },
-];
-
-export const WHEEL_EXTRA_SPIN_DIAMONDS = 15;
+export const wheelCost = (vip: number) => Math.round(15 * vip);
+export function wheelSlices(
+  maxBet: number,
+  vip: number,
+  coinBoost: number,
+  premium: boolean
+): WheelSlice[] {
+  const factor = vip * (premium ? 10 : 1);
+  const coins = (multiple: number, weight: number, color: string): WheelSlice => ({
+    label: 'Moedas',
+    kind: 'coins',
+    amount: Math.round(maxBet * multiple * factor * coinBoost),
+    weight,
+    color,
+  });
+  const diamonds = (base: number, weight: number): WheelSlice => ({
+    label: 'Diamantes',
+    kind: 'diamonds',
+    amount: Math.round(base * factor),
+    weight,
+    color: '#3A0CA3',
+  });
+  const booster = (type: BoosterType, weight: number): WheelSlice => ({
+    label: BOOSTERS[type].shortLabel,
+    kind: 'booster',
+    amount: premium ? 10 : 1,
+    booster: type,
+    weight,
+    color: '#233f80',
+  });
+  return [
+    coins(5, 28, '#182954'),
+    diamonds(8, 18),
+    booster('xp_2x', 12),
+    { label: 'Voucher', kind: 'voucher', amount: premium ? 10 : 1, weight: 4, color: '#ff5e4b' },
+    coins(15, 16, '#182954'),
+    booster('rakeback_2pct', 8),
+    diamonds(25, 6),
+    booster('xp_3x', 6),
+    coins(100, 2, '#f2a654'),
+  ];
+}

@@ -1,3 +1,4 @@
+import { BOOSTERS } from '../../core/progression/missionsConfig';
 import {
   Check,
   Clock,
@@ -12,9 +13,9 @@ import {
 import { useEffect, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { getVipTierForXp, maxBetForLevel } from '../../core/progression/vipConfig';
+import { shopPrice, benefits, getVipTierForXp, maxBetForLevel } from '../../core/progression/vipConfig';
 import {
-  BONUS_VOUCHER_DIAMOND_COST,
+  SUPER_COST, PREMIUM_COST, BONUS_VOUCHER_DIAMOND_COST,
   CASINO_THEMES,
   HIGH_ROLLER_REFILL_DIAMOND_COST,
   HIGH_ROLLER_REFILL_STAKE_MULT,
@@ -80,16 +81,19 @@ export function VipShopModal({
     return () => window.clearInterval(id);
   }, [open]);
 
-  if (!open) return null;
 
+
+  const buySpecial = useProgressionStore(s => s.buySpecial);
+  const superCount = useProgressionStore(s => s.superVouchers);
+  const premiumCount = useProgressionStore(s => s.premiumSpins);
+  if (!open) return null;
+  const price = (cost: number) => shopPrice(cost, level);
   const vip = getVipTierForXp(totalXp, level);
   const maxStake = maxBetForLevel(level);
   const refillAmount = maxStake * HIGH_ROLLER_REFILL_STAKE_MULT;
 
-  const xpRem =
-    activeBoosters.xp_2x && activeBoosters.xp_2x > now
-      ? activeBoosters.xp_2x - now
-      : 0;
+  const xpType = (activeBoosters.xp_5x ?? 0) > now ? 'xp_5x' : (activeBoosters.xp_3x ?? 0) > now ? 'xp_3x' : 'xp_2x';
+  const xpRem = (activeBoosters[xpType] ?? 0) - now;
   const rbRem =
     activeBoosters.rakeback_2pct && activeBoosters.rakeback_2pct > now
       ? activeBoosters.rakeback_2pct - now
@@ -189,7 +193,7 @@ export function VipShopModal({
                 Loja VIP de Diamantes
               </h2>
               <p className="text-xs text-muted">
-                Boosters temporários, Vouchers de Bónus Grátis e Temas exclusivos
+                {benefits(level).discount ? `−${benefits(level).discount}% VIP já aplicado` : 'Boosters, vouchers e temas'}
               </p>
             </div>
           </div>
@@ -274,7 +278,7 @@ export function VipShopModal({
                   {xpRem > 0 && (
                     <span className="tabular inline-flex items-center gap-1 rounded-lg border border-coral/35 bg-coral/12 px-2.5 py-0.5 font-bold text-coral">
                       <Clock className="h-3 w-3" />
-                      XP 2× ({formatTimer(xpRem)})
+                      {BOOSTERS[xpType].shortLabel} ({formatTimer(xpRem)})
                     </span>
                   )}
                   {rbRem > 0 && (
@@ -288,13 +292,8 @@ export function VipShopModal({
 
               <div className="grid grid-cols-1 gap-3">
                 {VIP_SHOP_BOOSTERS.map((item) => {
-                  const canAfford = diamonds >= item.diamondCost;
-                  const activeRem =
-                    item.boosterType === 'xp_2x'
-                      ? xpRem
-                      : item.boosterType === 'rakeback_2pct'
-                        ? rbRem
-                        : 0;
+                  const canAfford = diamonds >= price(item.diamondCost);
+                  const activeRem = Math.max(0, (activeBoosters[item.boosterType] ?? 0) - now);
                   return (
                     <div
                       key={item.id}
@@ -350,7 +349,7 @@ export function VipShopModal({
                         <Gem className="h-3.5 w-3.5" />
                         <span>
                           {activeRem > 0 ? `+${item.durationMinutes}m` : 'Ativar'} •{' '}
-                          {item.diamondCost}
+                          {price(item.diamondCost)}
                         </span>
                       </button>
                     </div>
@@ -363,6 +362,21 @@ export function VipShopModal({
           {/* TAB 2: VOUCHERS & RECARGAS */}
           {tab === 'vouchers' && (
             <div className="space-y-3">
+              {[
+                { title: 'Voucher Super Bónus', info: 'Sweet Bonanza, Sugar Rush 1000 ou Zeus vs Hades', count: superCount, cost: SUPER_COST, premium: false },
+                { title: '5 giros VIP', info: 'Prémios 10× na Roda da Fortuna', count: premiumCount, cost: PREMIUM_COST, premium: true },
+              ].map(item => (
+                <div key={item.title} className="neo-glass flex flex-wrap items-center justify-between gap-3 rounded-xl border-coral/30 p-4">
+                  <div><strong className="text-sm text-white">{item.title}</strong>
+                    <p className="text-xs text-muted">{item.info}</p>
+                    <p className="mt-1 text-xs text-reward">Em carteira · {item.count}</p></div>
+                  <button className="btn-action rounded-xl px-4 py-3 text-xs disabled:opacity-40"
+                    disabled={diamonds < price(item.cost)}
+                    onClick={() => { if (buySpecial(item.premium)) showFeedback('ok', item.title + ' · Compra concluída'); }}>
+                    Comprar · {price(item.cost)} ◆
+                  </button>
+                </div>
+              ))}
               {/* Free Bonus Voucher */}
               <div className="neo-glass relative overflow-hidden rounded-xl border-coral/28 p-4">
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -390,16 +404,16 @@ export function VipShopModal({
                   <button
                     id="vip-shop-buy-voucher"
                     type="button"
-                    disabled={diamonds < BONUS_VOUCHER_DIAMOND_COST}
+                    disabled={diamonds < price(BONUS_VOUCHER_DIAMOND_COST)}
                     onClick={handleBuyVoucher}
                     className={`tabular flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                      diamonds >= BONUS_VOUCHER_DIAMOND_COST
+                      diamonds >= price(BONUS_VOUCHER_DIAMOND_COST)
                         ? 'btn-action'
                         : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                     }`}
                   >
                     <Gem className="h-3.5 w-3.5" />
-                    <span>Comprar • {BONUS_VOUCHER_DIAMOND_COST}</span>
+                    <span>Comprar • {price(BONUS_VOUCHER_DIAMOND_COST)}</span>
                   </button>
                 </div>
               </div>
@@ -431,16 +445,16 @@ export function VipShopModal({
                   <button
                     id="vip-shop-buy-refill"
                     type="button"
-                    disabled={diamonds < HIGH_ROLLER_REFILL_DIAMOND_COST}
+                    disabled={diamonds < price(HIGH_ROLLER_REFILL_DIAMOND_COST)}
                     onClick={handleBuyRefill}
                     className={`tabular flex shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
-                      diamonds >= HIGH_ROLLER_REFILL_DIAMOND_COST
+                      diamonds >= price(HIGH_ROLLER_REFILL_DIAMOND_COST)
                         ? 'btn-action'
                         : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                     }`}
                   >
                     <Gem className="h-3.5 w-3.5" />
-                    <span>Recarregar • {HIGH_ROLLER_REFILL_DIAMOND_COST}</span>
+                    <span>Recarregar • {price(HIGH_ROLLER_REFILL_DIAMOND_COST)}</span>
                   </button>
                 </div>
               </div>
@@ -453,7 +467,7 @@ export function VipShopModal({
               {CASINO_THEMES.map((theme) => {
                 const unlocked = unlockedThemes.includes(theme.id);
                 const equipped = activeTheme === theme.id;
-                const canAfford = diamonds >= theme.diamondCost;
+                const canAfford = diamonds >= price(theme.diamondCost);
 
                 return (
                   <div
@@ -522,7 +536,7 @@ export function VipShopModal({
                       ) : (
                         <>
                           <Gem className="h-3.5 w-3.5" />
-                          <span>Desbloquear • {theme.diamondCost}</span>
+                          <span>Desbloquear • {price(theme.diamondCost)}</span>
                         </>
                       )}
                     </button>

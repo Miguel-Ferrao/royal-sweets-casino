@@ -8,7 +8,6 @@ import {
   Gift,
   Heart,
   Lock,
-  Map,
   Play,
   Sparkles,
   Target,
@@ -19,7 +18,6 @@ import {
 import { useState } from 'react';
 import { audioManager } from '../core/audio/audioManager';
 import { useProgressionStore } from '../core/progression/progressionStore';
-import { SLOT_TOUR_STAGES } from '../core/progression/slotTourConfig';
 import { getVipTierForXp } from '../core/progression/vipConfig';
 import { ACHIEVEMENTS_CATALOG } from '../core/progression/vipEconomyConfig';
 import {
@@ -32,12 +30,11 @@ import { FortuneWheelPanel } from './components/FortuneWheelPanel';
 import { GlobalHeader } from './components/GlobalHeader';
 import { MissionsBoostersPanel } from './components/MissionsBoostersPanel';
 import type { RecordsModalTab } from './components/RecordsAchievementsModal';
-import { SlotTourPanel } from './components/SlotTourPanel';
 import { VipProfilePanel } from './components/VipProfilePanel';
 import type { VipShopTab } from './components/VipShopModal';
 import type { VipVaultModalTab } from './components/VipVaultModal';
 
-export type LobbyTab = 'slots' | 'missions' | 'wheel' | 'tour' | 'vip';
+export type LobbyTab = 'slots' | 'missions' | 'wheel' | 'vip';
 
 interface LobbyViewProps {
   activeTab: LobbyTab;
@@ -86,12 +83,8 @@ export function LobbyView({
   const claimMission = useProgressionStore((s) => s.claimMission);
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const canClaimDailyStreak = useProgressionStore((s) => s.canClaimDailyStreak);
-  const canFreeWheelSpin = useProgressionStore((s) => s.canFreeWheelSpin);
+  const remaining = useProgressionStore(s => s.freeRemaining());
   const lastDailyClaimDate = useProgressionStore((s) => s.lastDailyClaimDate);
-  const lastFreeWheelDate = useProgressionStore((s) => s.lastFreeWheelDate);
-  const tourPoints = useProgressionStore((s) => s.tourPoints);
-  const tourSeason = useProgressionStore((s) => s.tourSeason);
-  const claimedTourStages = useProgressionStore((s) => s.claimedTourStages);
   const favoriteGameIds = useProgressionStore((s) => s.favoriteGameIds);
   const toggleFavoriteGame = useProgressionStore((s) => s.toggleFavoriteGame);
   const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
@@ -119,19 +112,10 @@ export function LobbyView({
   const missionsBadge =
     unclaimedMissions + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
 
-  const wheelFreeReady = lastFreeWheelDate !== undefined && canFreeWheelSpin();
+  const wheelFreeReady = remaining > 0;
   const streakReady = lastDailyClaimDate !== undefined && canClaimDailyStreak();
-  const wheelBadge = (wheelFreeReady ? 1 : 0) + (streakReady ? 1 : 0);
+  const wheelBadge = remaining + (streakReady ? 1 : 0);
 
-  const unclaimedTourStages = SLOT_TOUR_STAGES.filter(
-    (st) => tourPoints >= st.pointsRequired && !claimedTourStages.includes(st.stage)
-  ).length;
-  const maxTourPoints =
-    SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired;
-  const tourBadge =
-    unclaimedTourStages + (tourPoints >= maxTourPoints ? 1 : 0);
-
-  const tourPct = Math.min(100, Math.round((tourPoints / maxTourPoints) * 100));
   const completedMissionsCount = missions.filter((m) => m.completed).length;
 
   const visibleGames =
@@ -180,13 +164,6 @@ export function LobbyView({
       icon: Sparkles,
       badge: wheelBadge,
     },
-    {
-      id: 'tour',
-      label: 'Slot Tour',
-      shortLabel: 'Tour',
-      icon: Map,
-      badge: tourBadge,
-    },
     { id: 'vip', label: 'Perfil / VIP', shortLabel: 'VIP', icon: Crown },
   ];
 
@@ -209,7 +186,7 @@ export function LobbyView({
           aria-label="Navegação do Casino"
           className="border-b border-edge bg-night/95 backdrop-blur-xl"
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-6 gap-1 px-2 py-2 lg:flex lg:items-center lg:gap-1.5 lg:px-6">
+          <div className="mx-auto grid max-w-7xl grid-cols-5 gap-1 px-2 py-2 lg:flex lg:items-center lg:gap-1.5 lg:px-6">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -289,7 +266,7 @@ export function LobbyView({
           <div className="space-y-7">
             <ChallengeLink open={onChallenges} banner />
             {/* VIP shortcuts */}
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {onOpenVault && (
                 <button
                   id="lobby-vault-rakeback-card"
@@ -353,31 +330,6 @@ export function LobbyView({
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-coral" />
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  audioManager.play('click');
-                  onChangeTab('tour');
-                }}
-                className="neo-glass group flex items-center justify-between gap-3 rounded-2xl p-4 text-left transition hover:border-coral/40 hover:shadow-[0_12px_32px_rgba(58,12,163,0.09)]"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-coral">
-                    <Map className="h-3.5 w-3.5 text-coral" />
-                    <span>Slot Tour • Temporada {tourSeason}</span>
-                  </div>
-                  <div className="tabular mt-1 text-base font-bold text-white">
-                    {tourPct}% completo
-                  </div>
-                  <div className="neo-xp-track mt-2 h-1.5 overflow-hidden rounded-full">
-                    <div
-                      className="neo-xp-fill h-full rounded-full"
-                      style={{ width: `${Math.max(4, tourPct)}%` }}
-                    />
-                  </div>
-                </div>
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted transition group-hover:translate-x-0.5 group-hover:text-coral" />
-              </button>
 
               <button
                 type="button"
@@ -397,7 +349,7 @@ export function LobbyView({
                   </div>
                   <div className="mt-0.5 text-xs text-muted">
                     {wheelFreeReady
-                      ? '1 giro grátis disponível hoje'
+                      ? remaining === 1 ? '1 giro grátis hoje' : `${remaining} giros grátis hoje`
                       : 'Giro extra com Diamantes e recarga 2h'}
                   </div>
                 </div>
@@ -759,7 +711,6 @@ export function LobbyView({
 
         {activeTab === 'missions' && <MissionsBoostersPanel />}
         {activeTab === 'wheel' && <FortuneWheelPanel />}
-        {activeTab === 'tour' && <SlotTourPanel />}
         {activeTab === 'vip' && <VipProfilePanel onOpenVault={onOpenVault} />}
       </main>
       <footer className="border-t border-edge px-5 py-7 text-center text-xs leading-6 text-muted">

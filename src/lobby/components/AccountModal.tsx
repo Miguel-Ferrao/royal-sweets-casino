@@ -153,7 +153,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
             )}
 
             <p className="text-[11px] leading-relaxed text-muted">
-              O teu saldo, diamantes, nível, VIP, missões, Slot Tour, boosters e histórico são
+              O teu saldo, diamantes, nível, VIP, missões, desafios, boosters e histórico são
               sincronizados automaticamente entre o telemóvel e o PC.
             </p>
 

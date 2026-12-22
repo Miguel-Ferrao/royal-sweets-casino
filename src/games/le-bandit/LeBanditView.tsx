@@ -1,3 +1,4 @@
+import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
   ArrowLeft,
@@ -28,7 +29,6 @@ import { audioManager, type AudioSettings } from '../../core/audio/audioManager'
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { SLOT_TOUR_STAGES } from '../../core/progression/slotTourConfig';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
@@ -111,7 +111,6 @@ export function LeBanditView({
   const dismissMissionToast = useProgressionStore((s) => s.dismissMissionToast);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
   const bonusVouchers = useProgressionStore((s) => s.bonusVouchers);
-  const tourPoints = useProgressionStore((s) => s.tourPoints);
 
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const topChromeRef = useRef<HTMLDivElement | null>(null);
@@ -1221,7 +1220,7 @@ export function LeBanditView({
                     {bonusHunt ? 'ATIVO' : 'DESATIVADO'}
                   </span>
                   <span className="tabular font-semibold text-[#E5B84B]">
-                    {formatCoins(costBonusHunt)}
+                    <span title={formatCoins(costBonusHunt)}>{formatCompactCoins(costBonusHunt)}</span>
                   </span>
                 </div>
               </button>
@@ -1356,7 +1355,7 @@ export function LeBanditView({
                       <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span className="tabular min-w-[66px] text-center text-sm font-extrabold text-white">
-                      {formatCoins(effectiveStake)}
+                      <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
                     </span>
                     <button
                       type="button"
@@ -1546,7 +1545,7 @@ export function LeBanditView({
               <div className="text-center">
                 <div className="text-[8px] uppercase text-[#8B95A5]">Aposta</div>
                 <div className="tabular text-[11px] font-bold text-white">
-                  {formatCoins(effectiveStake)}
+                  <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
                 </div>
               </div>
               <button
@@ -1607,7 +1606,7 @@ export function LeBanditView({
                   Le Bandit — Comprar Bónus (5 Modos)
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Aposta base: <span className="tabular font-bold text-reward">{formatCoins(baseBet)}</span>
+                  Aposta base: <span className="tabular font-bold text-reward"><span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span></span>
                 </p>
               </div>
               <button
@@ -1646,7 +1645,7 @@ export function LeBanditView({
                   }}
                   className="btn-ghost-dark mt-4 w-full rounded-xl py-2.5 text-xs font-bold text-white"
                 >
-                  {bonusHunt ? 'Desativar BonusHunt' : `Ativar Toggle (${formatCoins(costBonusHunt)}/spin)`}
+                  {bonusHunt ? 'Desativar BonusHunt' : `Ativar Toggle ($<span title={formatCoins(costBonusHunt)}>{formatCompactCoins(costBonusHunt)}</span>/spin)`}
                 </button>
               </div>
 
@@ -1678,7 +1677,7 @@ export function LeBanditView({
                   }
                   className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
-                  Jogar por {formatCoins(costRainbow)}
+                  Jogar por <span title={formatCoins(costRainbow)}>{formatCompactCoins(costRainbow)}</span>
                 </button>
               </div>
 
@@ -1711,7 +1710,7 @@ export function LeBanditView({
                     }
                     className="btn-action w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                   >
-                    Comprar por {formatCoins(costLuck)}
+                    Comprar por <span title={formatCoins(costLuck)}>{formatCompactCoins(costLuck)}</span>
                   </button>
                   {bonusVouchers > 0 && (
                     <button
@@ -1760,7 +1759,7 @@ export function LeBanditView({
                   }
                   className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
-                  Comprar por {formatCoins(costGlitters)}
+                  Comprar por <span title={formatCoins(costGlitters)}>{formatCompactCoins(costGlitters)}</span>
                 </button>
               </div>
 
@@ -1792,7 +1791,7 @@ export function LeBanditView({
                   }
                   className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
-                  Comprar por {formatCoins(costTreasure)}
+                  Comprar por <span title={formatCoins(costTreasure)}>{formatCompactCoins(costTreasure)}</span>
                 </button>
               </div>
             </div>
@@ -1967,7 +1966,7 @@ export function LeBanditView({
 
               <div>
                 <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#E5B84B]">
-                  Tabela de Pagamentos Cluster Pays (Aposta {formatCoins(baseBet)})
+                  Tabela de Pagamentos Cluster Pays (Aposta <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>)
                 </h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {PAYTABLE_ORDER.map((id) => {
@@ -2000,7 +1999,7 @@ export function LeBanditView({
         </div>
       )}
 
-      {/* MISSIONS & TOUR SLIDE-OVER DRAWER */}
+      {/* MISSIONS SLIDE-OVER DRAWER */}
       {showMissionsDrawer && (
         <div
           className="fixed inset-0 z-50 flex justify-end bg-[#03050C]/75 backdrop-blur-sm"
@@ -2013,7 +2012,7 @@ export function LeBanditView({
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3.5">
               <div className="flex items-center gap-2">
                 <Target className="h-4 w-4 text-[#10B981]" />
-                <h2 className="text-sm font-bold text-white">Missões & Slot Tour</h2>
+                <h2 className="text-sm font-bold text-white">Missões</h2>
               </div>
               <button
                 type="button"
@@ -2025,14 +2024,6 @@ export function LeBanditView({
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
-              <div className="rounded-xl border border-[#00E5FF]/25 bg-[#0B1224]/80 p-3">
-                <div className="flex justify-between text-[11px]">
-                  <span className="font-semibold text-[#00E5FF]">Slot Tour Pontos</span>
-                  <span className="tabular font-bold text-white">
-                    {tourPoints} / {SLOT_TOUR_STAGES[SLOT_TOUR_STAGES.length - 1].pointsRequired}
-                  </span>
-                </div>
-              </div>
 
               {missions.map((m) => {
                 const done = m.progress >= m.target;
@@ -2067,7 +2058,7 @@ export function LeBanditView({
                         }}
                         className="btn-primary-emerald mt-2 w-full rounded-lg py-1.5 text-[11px] font-bold"
                       >
-                        Resgatar +{formatWholeCoins(m.rewardCoins)}
+                        Resgatar +{formatCompactCoins(missionReward(m, useProgressionStore.getState()).coins)}
                       </button>
                     )}
                   </div>

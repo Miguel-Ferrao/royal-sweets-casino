@@ -26,7 +26,7 @@ import {
   type Session,
 } from '../../core/challenges/model';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { CASINO_GAMES, formatWholeCoins as coins, type SlotGameMeta } from '../../core/types/game';
+import { CASINO_GAMES, formatCompactCoins as coins, type SlotGameMeta } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import './challenges.css';
 
@@ -118,7 +118,7 @@ export function ChallengeToast() {
 
 function Reward({ value }: { value: ReturnType<typeof huntPrize> & { coins?: number } }) {
   return (
-    <span className="challenge-reward">
+    <span className="challenge-reward" title={value.coins?.toLocaleString("pt-PT")}>
       {value.xp > 0 && value.xp + ' XP · '}
       <Gem size={13} /> {value.diamonds}
       {value.coins && ' · ' + coins(value.coins) + ' moedas'}

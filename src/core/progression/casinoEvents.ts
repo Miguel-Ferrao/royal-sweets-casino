@@ -1,7 +1,7 @@
 /**
  * Global decoupled Casino Event Bus.
  * Every slot emits standardized gameplay events; progression systems (XP, VIP,
- * Daily Missions, Slot Tours, Analytics) subscribe centrally with zero slot coupling.
+ * Daily Missions, Analytics) subscribe centrally with zero slot coupling.
  */
 export type WinRecordMode = 'base' | 'free_spins' | 'super_bonus';
 

@@ -101,6 +101,8 @@ export interface GoldenFeatureResult {
 export interface LeBanditSpinOptions {
   baseBet: number;
   bonusMode?: LeBanditBonusMode | null;
+  /** Before the current spin, including any prior extensions or upgrades. */
+  bonusProgress?: { remaining: number; rainbowSeen: boolean };
   bonusHunt?: boolean;
   rainbowFeature?: boolean;
   forcedScatters?: 3 | 4 | 5;
@@ -221,10 +223,18 @@ export class LeBanditEngine {
     return 0;
   }
 
-  private shouldSpawnRainbow(opts: LeBanditSpinOptions): boolean {
+  private shouldSpawnRainbow(opts: LeBanditSpinOptions, scatterCount: number): boolean {
     if (opts.forcedScatters) return false;
     if (opts.rainbowFeature) return true;
-    if (opts.bonusMode) return true;
+    if (opts.bonusMode === 'treasure_rainbow') return true;
+    if (opts.bonusMode) {
+      const progress = opts.bonusProgress;
+      // Two or more scatters extend the session, so this is not its last spin.
+      if (progress?.remaining === 1 && !progress.rainbowSeen && scatterCount < 2) return true;
+      return this.rng() < (opts.bonusMode === 'luck_of_the_bandit'
+        ? LE_BANDIT_MATH_CONFIG.rainbowChanceLuck
+        : LE_BANDIT_MATH_CONFIG.rainbowChanceGlitters);
+    }
     return this.rng() < LE_BANDIT_MATH_CONFIG.rainbowChanceBase;
   }
 
@@ -271,7 +281,7 @@ export class LeBanditEngine {
     }
 
     // Place at most 1 Rainbow on an unoccupied cell (outside guaranteed cluster & scatters)
-    if (this.shouldSpawnRainbow(opts)) {
+    if (this.shouldSpawnRainbow(opts, scatterCount)) {
       const candidates: CellPos[] = [];
       for (let c = 0; c < LE_BANDIT_COLS; c++) {
         for (let r = 0; r < LE_BANDIT_ROWS; r++) {
@@ -670,7 +680,7 @@ export class LeBanditEngine {
         rainbowPos,
         opts.baseBet,
         noBronze,
-        inFs
+        inFs || Boolean(opts.rainbowFeature)
       );
     }
 

@@ -44,15 +44,19 @@ try {
     let remaining = LE_BANDIT_BONUS_MODES[mode].spins;
     let golden = createEmptyGoldenMatrix();
     let bonusWin = 0;
+    let rainbowSeen = false;
     while (remaining > 0 && bonusWin < cap) {
       remaining--;
       totalSpins++;
-      const result = engine.spin({ baseBet, bonusMode: mode, incomingGoldenSquares: golden });
+      const result = engine.spin({ baseBet, bonusMode: mode, incomingGoldenSquares: golden,
+        bonusProgress: { remaining: remaining + 1, rainbowSeen } });
+      rainbowSeen ||= result.finalGrid.some(col => col.includes('rainbow'));
       bonusWin = Math.round(Math.min(cap, bonusWin + result.totalWin) * 100) / 100;
       golden = result.outgoingGoldenSquares;
       remaining += result.retriggerSpins;
       if (result.upgradedToGlitters) mode = 'all_that_glitters';
     }
+    assert(rainbowSeen);
     const payout = trigger.totalWin + bonusWin;
     sum += payout;
     sumSq += payout * payout;
@@ -63,7 +67,10 @@ try {
   }
   const mean = sum / count;
   const target = LE_BANDIT_MATH_CONFIG.targetRtp / 100;
-  const price = Math.round(mean / target);
+  // Prefer whole prices if the sample is within 0.2 percentage points of the target.
+  const whole = Math.round(mean / target);
+  const price = Math.abs(mean / whole - target) <= 0.002
+    ? whole : Math.round(mean / target * 100) / 100;
   console.log(JSON.stringify({
     count, seed, scatters, totalSpins, meanPayout: mean, meanTrigger: triggerSum / count,
     meanBonus: (sum - triggerSum) / count, maxPayout: max, maxBonus,

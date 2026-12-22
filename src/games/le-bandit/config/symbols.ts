@@ -256,7 +256,7 @@ export const LE_BANDIT_BONUS_MODES: Record<LeBanditBonusMode, BonusModeInfo> = {
     scatters: 3,
     badgeColor: '#f59e0b',
     description:
-      'Arco-Íris garantido em cada rodada, moedas inteiras e Quadrados de Ouro reiniciados após a ativação! 4 FS evoluem para All That Glitters Is Gold.',
+      'Pelo menos um Arco-Íris por bónus, moedas inteiras e Quadrados de Ouro acumulados até à ativação. 4 FS evoluem para All That Glitters Is Gold.',
   },
   all_that_glitters: {
     id: 'all_that_glitters',
@@ -265,7 +265,7 @@ export const LE_BANDIT_BONUS_MODES: Record<LeBanditBonusMode, BonusModeInfo> = {
     scatters: 4,
     badgeColor: '#eab308',
     description:
-      'Quadrados de Ouro PERMANENTES durante todo o bónus, Arco-Íris garantido em cada rodada e moedas inteiras!',
+      'Quadrados de Ouro PERMANENTES durante todo o bónus, pelo menos um Arco-Íris por bónus e moedas inteiras!',
   },
   treasure_rainbow: {
     id: 'treasure_rainbow',

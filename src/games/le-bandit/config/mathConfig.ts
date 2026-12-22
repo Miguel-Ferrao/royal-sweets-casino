@@ -18,18 +18,18 @@ export const LE_BANDIT_MATH_CONFIG = {
   targetRtp: 96.34,
   /** Bonus Buy / FeatureSpins cost multipliers */
   bonusHuntCostMultiplier: 2.69, // 5x chance of bonus (toggleable per spin)
-  rainbowFeatureCostMultiplier: 30.4, // Guarantees >= 1 Rainbow on the spin
-  buyLuckCostMultiplier: 125, // 100,000 buys: mean 120.429167x; RTP 96.3433%
-  buyGlittersCostMultiplier: 1103, // 100,000 buys: mean 1062.550163x; RTP 96.3327%
-  buyTreasureCostMultiplier: 4299, // 5 Scatters: 100,000 buys, mean 4141.342676x, RTP 96.3327%
+  rainbowFeatureCostMultiplier: 38.23, // Guarantees >= 1 Rainbow on the spin
+  buyLuckCostMultiplier: 85.19, // 100,000 buys: mean 82.074904x; RTP 96.3434%
+  buyGlittersCostMultiplier: 206, // 100,000 buys: mean 198.843123x; RTP 96.5258%
+  buyTreasureCostMultiplier: 4338, // 100,000 buys: mean 4178.865953x; RTP 96.3316%
 
   /** Scatter landing probabilities (exact scatter count distribution per initial spin) */
   baseScatterProbs: {
     // Preserve the relative frequency of natural bonuses while scaling their combined
-    // contribution to the 96.34% target after the guaranteed-Rainbow change.
-    s5: 0.0000186322, // 5 Scatters
-    s4: 0.0001788695,  // 4 Scatters
-    s3: 0.0011551986, // 3 Scatters; all bonus triggers combined ~1 in 739 spins
+    // contribution to the 96.34% target with the per-session Rainbow guarantee.
+    s5: 0.0000363948, // 5 Scatters
+    s4: 0.0003493904,  // 4 Scatters
+    s3: 0.0022564794, // 3 Scatters; all bonus triggers combined ~1 in 378 spins
     s2: 0.052,   // 2 Scatters (tease / anticipation!)
     s1: 0.14,
   },
@@ -44,7 +44,8 @@ export const LE_BANDIT_MATH_CONFIG = {
 
   /** Rainbow probability per spin (at most 1 Rainbow on grid) */
   rainbowChanceBase: 0.068,
-  // All Free Spins modes have a guaranteed Rainbow.
+  rainbowChanceLuck: 0.22,
+  rainbowChanceGlitters: 0.16,
 
   /** Golden Square reveal category weights */
   revealWeightsStandard: {

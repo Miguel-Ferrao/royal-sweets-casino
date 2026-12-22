@@ -33,7 +33,6 @@ import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfi
 import {
   formatCoins,
   formatCompactCoins,
-  formatWholeCoins,
   type SlotViewProps,
   type WinTier,
 } from '../../core/types/game';
@@ -53,6 +52,7 @@ import {
 import {
   createEmptyGoldenMatrix,
   leBanditEngine,
+  type LeBanditSpinResult,
 } from './engine/LeBanditEngine';
 import { PixiStage } from './renderer/PixiStage';
 
@@ -479,6 +479,7 @@ export function LeBanditView({
       let totalAllocated = startSpins;
       let spinsPlayed = 0;
       let accumulatedWin = 0;
+      let rainbowSeen = false;
       let persistentGolden = createEmptyGoldenMatrix();
       const maxCap = Math.round(sessionBet * LE_BANDIT_MAX_WIN_MULT * 100) / 100;
 
@@ -505,9 +506,9 @@ export function LeBanditView({
 
       await new Promise((r) => window.setTimeout(r, turboRef.current ? 140 : 380));
 
-      ({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden } = round.restore({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden }));
+      ({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden, rainbowSeen } = round.restore({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden, rainbowSeen }));
       while (remaining > 0 && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
-        const before = { currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden };
+        const before = { currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden, rainbowSeen };
         remaining -= 1;
         spinsPlayed += 1;
         setFreeSpinsLeft(remaining);
@@ -516,10 +517,11 @@ export function LeBanditView({
         setStatusBanner(`${modeInfo.title} • Rodada ${spinsPlayed}/${totalAllocated}`);
         audioManager.play('spin_start', { volumeScale: 0.72 });
 
-        const result = round.free(before, () => leBanditEngine.spin({
+        const result: LeBanditSpinResult = round.free(before, () => leBanditEngine.spin({
           baseBet: sessionBet,
           bonusMode: currentMode,
           incomingGoldenSquares: persistentGolden,
+          bonusProgress: { remaining: before.remaining, rainbowSeen },
         }));
 
         await stageRef.current.playSpin(result, turboRef.current, {
@@ -581,6 +583,8 @@ export function LeBanditView({
         }
 
         // Update persistent Golden Squares for the next Free Spin!
+        // A visible Rainbow counts even when there were no golden squares.
+        rainbowSeen ||= result.finalGrid.some(col => col.includes('rainbow'));
         persistentGolden = result.outgoingGoldenSquares;
         stageRef.current.setGoldenSquares(persistentGolden);
 
@@ -1285,7 +1289,7 @@ export function LeBanditView({
                     <div className="text-[10px] text-[#94A3B8]">5 Modos</div>
                   </div>
                   <span className="tabular font-extrabold text-[#FFE484]">
-                    {formatWholeCoins(costLuck)}
+                    {formatCoins(costLuck)}
                   </span>
                 </button>
 
@@ -1662,7 +1666,7 @@ export function LeBanditView({
                   </div>
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante um <strong className="text-white">Arco-Íris + Quadrados de Ouro</strong>{' '}
-                    na rodada para revelar Moedas, Trevos e Potes de Ouro!
+                    para revelar moedas de valor inteiro (mínimo 1×), Trevos e Potes de Ouro.
                   </p>
                 </div>
                 <button
@@ -1694,7 +1698,7 @@ export function LeBanditView({
                   </div>
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante <strong className="text-white">3 Scatters FS (8 Rodadas Grátis)</strong>.
-                    Arco-Íris garantido em cada rodada; os Quadrados de Ouro são reiniciados após a ativação.
+                    Pelo menos um Arco-Íris por bónus. Os Quadrados de Ouro acumulam até à ativação.
                   </p>
                 </div>
                 <div className="mt-4 space-y-2">
@@ -1744,7 +1748,7 @@ export function LeBanditView({
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante <strong className="text-white">4 Scatters FS (12 Rodadas Grátis)</strong>.
                     Os Quadrados de Ouro ficam <strong className="text-reward">PERMANENTES</strong>{' '}
-                    durante todo o bónus, com Arco-Íris garantido em cada rodada!
+                    durante todo o bónus, com pelo menos um Arco-Íris por bónus.
                   </p>
                 </div>
                 <button
@@ -1921,7 +1925,7 @@ export function LeBanditView({
                 <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
                   <div className="font-bold text-[#FFE484]">Arco-Íris, Trevos & Potes de Ouro</div>
                   <p className="mt-1 text-[11px] text-[#94A3B8]">
-                    O Arco-Íris revela Moedas (Bronze 0,2×–4× no jogo base, 1×–4× nas Rodadas Grátis;
+                    O Arco-Íris revela Moedas (Bronze 0,2×–4× no jogo base, 1×–4× nas Rodadas Grátis e Rainbow FeatureSpins;
                     Prata 5×–20×, Ouro 25×–500×). Os Trevos multiplicam primeiro; os Potes recolhem
                     sucessivamente e só depois reativam os restantes Quadrados.
                   </p>
@@ -1931,7 +1935,7 @@ export function LeBanditView({
                   <p className="mt-1 text-[11px] text-[#94A3B8]">
                     3 FS = Luck of the Bandit (8 FS) · 4 FS = All That Glitters Is Gold (12 FS,
                     Ouro permanente) · 5 FS = Treasure at the End of the Rainbow (12 FS, Arco-Íris
-                    garantido, sem Bronze). Todos os bónus têm Arco-Íris garantido e moedas inteiras. RTP-alvo: {LE_BANDIT_MATH_CONFIG.targetRtp.toFixed(2)}%.
+                    em todas as rodadas, sem Bronze). Com 3 ou 4 Scatters sai pelo menos um Arco-Íris por bónus. RTP-alvo: {LE_BANDIT_MATH_CONFIG.targetRtp.toFixed(2)}%.
                   </p>
                 </div>
               </div>
@@ -1946,7 +1950,7 @@ export function LeBanditView({
                       ['WANTED WILD', LE_BANDIT_SPRITE_URLS.wild],
                       ['Polaroid FS', LE_BANDIT_SPRITE_URLS.scatter],
                       ['Arco-Íris', LE_BANDIT_SPRITE_URLS.rainbow],
-                      ['Bronze 0,2–4× / FS 1–4×', LE_BANDIT_REVEAL_URLS.coin_bronze],
+                      ['Bronze 0,2–4× / FS e Rainbow 1–4×', LE_BANDIT_REVEAL_URLS.coin_bronze],
                       ['Prata 5-20×', LE_BANDIT_REVEAL_URLS.coin_silver],
                       ['Ouro 25-500×', LE_BANDIT_REVEAL_URLS.coin_gold],
                       ['Trevo 2-10×', LE_BANDIT_REVEAL_URLS.clover],

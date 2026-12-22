@@ -52,6 +52,7 @@ interface LobbyViewProps {
 const VOLATILITY_LABELS: Record<SlotGameMeta['volatility'], string> = {
   low: 'Baixa',
   medium: 'Média',
+  'medium-high': 'Média-Alta',
   high: 'Alta',
   extreme: 'Muito Alta',
 };
@@ -130,7 +131,7 @@ export function LobbyView({
         ? 'merlin'
         : game.id === 'zeus-vs-hades'
           ? 'zeus-olympus'
-          : game.id === 'le-bandit'
+          : game.id === 'le-bandit' || game.id === 'rip-city'
             ? 'le-bandit'
             : game.id === '5-lions-megaways'
               ? 'five-lions'
@@ -628,6 +629,11 @@ export function LobbyView({
                           {/* Thumbnail scrim */}
                           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-night/95 via-night/40 to-transparent" />
 
+                          {game.id === 'rip-city' && (
+                            <span className="absolute left-2.5 top-2.5 rounded-md bg-night/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-lime-300">
+                              {game.gridLabel}
+                            </span>
+                          )}
                           {/* Top-right Minimalist Favorite Toggle */}
                           <button
                             id={`fav-toggle-${game.id}`}

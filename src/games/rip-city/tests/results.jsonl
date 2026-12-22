@@ -1,0 +1,6 @@
+{"mode":"base","seed":"rip-final","rounds":60000000,"spins":62596933,"triggers":246795,"caps":5,"entryMean":0.4935,"mean":0.9649,"rtp":96.4872,"standardError":0.1954}
+{"mode":"hunt","seed":"rip-final","rounds":20000000,"spins":24314647,"triggers":409960,"caps":8,"entryMean":0.5458,"mean":2.881,"rtp":96.0329,"standardError":0.2502}
+{"mode":"two","seed":"rip-final","rounds":3000000,"spins":3129738,"triggers":12312,"caps":4,"entryMean":18.7919,"mean":19.2637,"rtp":96.3187,"standardError":0.172}
+{"mode":"three","seed":"rip-final","rounds":3000000,"spins":3131177,"triggers":12461,"caps":14,"entryMean":47.6164,"mean":48.0919,"rtp":96.1838,"standardError":0.1283}
+{"mode":"ross","seed":"rip-final","rounds":1500000,"spins":17285196,"triggers":1500000,"caps":18,"entryMean":0.3557,"mean":105.8739,"rtp":96.249,"standardError":0.1282}
+{"mode":"maxx","seed":"rip-final","rounds":1500000,"spins":17256019,"triggers":1500000,"caps":70,"entryMean":0.3131,"mean":192.2656,"rtp":96.1328,"standardError":0.1511}

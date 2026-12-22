@@ -2,6 +2,7 @@ import type { FiveLionsTimeline } from '../../games/five-lions-megaways/engine/s
 import type { ResolvedFreeSpinChoice } from '../../games/five-lions-megaways/engine/FiveLionsEngine';
 import type { LeBanditSpinResult } from '../../games/le-bandit/engine/LeBanditEngine';
 import type { MerlinSpinTimeline } from '../../games/power-of-merlin-megaways/MerlinEngine';
+import type { RipSpin } from '../../games/rip-city/engine';
 import type { SugarRushTimeline } from '../../games/sugar-rush-1000/engine/spinResolver';
 import type { SpinTimeline } from '../../games/sweet-bonanza-2500/engine/spinResolver';
 import type { ZvhSpinResult } from '../../games/zeus-vs-hades/engine/ZeusVsHadesEngine';
@@ -12,7 +13,8 @@ export type Outcome =
   | FiveLionsTimeline
   | LeBanditSpinResult
   | ZvhSpinResult
-  | MerlinSpinTimeline;
+  | MerlinSpinTimeline
+  | RipSpin;
 export interface Mechanics {
   tumbles?: number;
   bombsWithWin?: number;
@@ -76,7 +78,10 @@ export const slots = [
   'le-bandit',
   'zeus-vs-hades',
   'power-of-merlin-megaways',
+  'rip-city',
 ];
+// Retain the assignments of saved six-slot sessions, history and unfinished hunts.
+const legacyCount = 6;
 export const formats = {
   sprint: { name: 'Sprint Diário', spins: 25, bet: 1000 },
   high: { name: 'Sessão High Roller', spins: 50, bet: 10000 },
@@ -86,8 +91,8 @@ export type Mode = keyof typeof formats;
 export const modes = Object.keys(formats) as Mode[];
 export const dayUTC = (now = Date.now()) => Math.floor(now / 86400000);
 export const weekUTC = (day: number) => Math.floor((day + 3) / 7); // Monday
-export const featured = (mode: Mode, day: number) =>
-  slots[(mode === 'high' ? weekUTC(day) : day + (mode === 'multi' ? 3 : 0)) % slots.length];
+export const featured = (mode: Mode, day: number, count = slots.length) =>
+  slots[(mode === 'high' ? weekUTC(day) : day + (mode === 'multi' ? 3 : 0)) % count];
 
 export type Period = 'daily' | 'weekly';
 export interface Hunt {
@@ -107,7 +112,7 @@ export type Hunts = Record<Period, HuntSet>;
 export const periods: Period[] = ['daily', 'weekly'];
 type Rule = [Hunt['metric'], number, string];
 
-export function generate(period: number, weekly: boolean): HuntSet {
+export function generate(period: number, weekly: boolean, count = slots.length): HuntSet {
   const cells = weekly ? 32 : 8;
   const golden = weekly ? 3 : 1;
   const bonus: Rule = ['triggeredBonus', 1, 'Ativa as Free Spins'];
@@ -134,10 +139,15 @@ export function generate(period: number, weekly: boolean): HuntSet {
       ['gambleWheelWon', 1, 'Ganha uma volta na Roda de Gamble'],
       ['maxFreeSpinMult', 5, 'Atinge 5× nas Free Spins'],
     ],
+    [
+      ['expandingWild', 1, 'Expande um Wild Cat'],
+      ['expandingWildMult', 2, 'Absorve um WILD com o Wild Cat'],
+      bonus,
+    ],
   ];
   const items = [0, 1, 2].map((i) => {
-    const n = (period + i * 2) % slots.length;
-    const [metric, target, label] = rules[n][(Math.floor(period / 6) + i) % 3];
+    const n = (period + i * 2) % count;
+    const [metric, target, label] = rules[n][(Math.floor(period / count) + i) % 3];
     return { slotId: slots[n], metric, target, label, progress: 0, claimed: false };
   });
   return { period, items, claimed: false };
@@ -147,10 +157,19 @@ export function currentHunts(saved?: Partial<Hunts>, day = dayUTC()): Hunts {
   function restore(key: Period) {
     const previous = saved?.[key];
     const period = key === 'daily' ? day : weekUTC(day);
-    const set = generate(period, key === 'weekly');
+    let set = generate(period, key === 'weekly');
     if (previous?.period === period && Array.isArray(previous.items)) {
+      const legacy = generate(period, key === 'weekly', legacyCount);
+      if (
+        legacy.items.every(
+          (h, i) => h.slotId === previous.items[i]?.slotId && h.metric === previous.items[i]?.metric
+        )
+      )
+        set = legacy;
       for (const item of set.items) {
-        const old = previous.items.find((x) => x?.slotId === item.slotId && x.metric === item.metric);
+        const old = previous.items.find(
+          (x) => x?.slotId === item.slotId && x.metric === item.metric
+        );
         if (old && Number.isFinite(old.progress)) {
           item.progress = Math.max(0, Math.min(item.target, old.progress));
           item.claimed = old.claimed === true && item.progress === item.target;
@@ -231,6 +250,18 @@ export function tier(s: Session) {
 function validPending(p: Pending, slotId: string) {
   const matches = (o: Outcome) => {
     if (!o || !Number.isFinite(o.totalWin) || o.totalWin < 0) return false;
+    if ('newExpandingWilds' in o && 'next' in o) {
+      return (
+        slotId === 'rip-city' &&
+        Array.isArray(o.grid) &&
+        o.grid.length === 25 &&
+        Array.isArray(o.lines) &&
+        Array.isArray(o.newExpandingWilds) &&
+        Number.isSafeInteger(o.next?.remaining) &&
+        o.next.remaining >= 0 &&
+        Number.isFinite(o.next.paid)
+      );
+    }
     if ('rawGrid' in o) return slotId === 'zeus-vs-hades' && Array.isArray(o.newExpandingWilds);
     if (!Array.isArray(o.cascades)) return false;
     switch (slotId) {
@@ -263,7 +294,7 @@ function valid(s: Session | null | undefined): s is Session {
     modes.includes(s.mode) &&
     Number.isSafeInteger(s.day) &&
     s.day >= 0 &&
-    s.slotId === featured(s.mode, s.day) &&
+    (s.slotId === featured(s.mode, s.day) || s.slotId === featured(s.mode, s.day, legacyCount)) &&
     Number.isInteger(s.remaining) &&
     s.remaining >= 0 &&
     s.remaining <= formats[s.mode].spins &&

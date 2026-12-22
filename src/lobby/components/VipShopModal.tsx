@@ -363,7 +363,7 @@ export function VipShopModal({
           {tab === 'vouchers' && (
             <div className="space-y-3">
               {[
-                { title: 'Voucher Super Bónus', info: 'Sweet Bonanza, Sugar Rush 1000 ou Zeus vs Hades', count: superCount, cost: SUPER_COST, premium: false },
+                { title: 'Voucher Super Bónus', info: 'Sweet Bonanza, Sugar Rush 1000, Zeus vs Hades ou RIP City', count: superCount, cost: SUPER_COST, premium: false },
                 { title: '5 giros VIP', info: 'Prémios 10× na Roda da Fortuna', count: premiumCount, cost: PREMIUM_COST, premium: true },
               ].map(item => (
                 <div key={item.title} className="neo-glass flex flex-wrap items-center justify-between gap-3 rounded-xl border-coral/30 p-4">
@@ -396,7 +396,7 @@ export function VipShopModal({
                     <p className="text-xs leading-relaxed text-muted">
                       Desbloqueia o botão{' '}
                       <strong className="text-white">“Usar Voucher (Grátis)”</strong> nos
-                      modais de Compra de Bónus base (75× / 100× / 150×) em qualquer slot na
+                      modais de Compra de Bónus base (75× / 100× / 110× / 150×) em qualquer slot na
                       tua stake atual, sem debitar moedas.
                     </p>
                   </div>

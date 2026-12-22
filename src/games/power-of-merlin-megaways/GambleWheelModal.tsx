@@ -1,3 +1,4 @@
+import './MerlinWheel.css';
 import { CheckCircle2, Flame, ShieldAlert, Sparkles, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
@@ -28,18 +29,24 @@ export function GambleWheelModal({
   onComplete,
 }: GambleWheelModalProps) {
   const [currentSpins, setCurrentSpins] = useState(initialSpins);
-  const [wheelAngle, setWheelAngle] = useState(0);
+  const disc = useRef<HTMLDivElement>(null);
+  const pointer = useRef<HTMLDivElement>(null);
+  const busy = useRef(false);
+  const angle = useRef(270);
+
   const [isSpinning, setIsSpinning] = useState(false);
   const [resultState, setResultState] = useState<'idle' | 'won' | 'lost' | 'maxed'>('idle');
   const [statusMsg, setStatusMsg] = useState('');
 
   const spinTimerRef = useRef<number | null>(null);
-  const tickTimerRef = useRef<number | null>(null);
+  const frame = useRef(0);
 
   useEffect(() => {
     if (open) {
       setCurrentSpins(initialSpins);
-      setWheelAngle(0);
+      angle.current = 270;
+      busy.current = false;
+      if (disc.current) disc.current.style.transform = 'rotate(270deg)';
       setIsSpinning(false);
       setResultState(initialSpins >= 30 ? 'maxed' : 'idle');
       setStatusMsg(
@@ -50,26 +57,29 @@ export function GambleWheelModal({
     }
     return () => {
       if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
-      if (tickTimerRef.current) window.clearInterval(tickTimerRef.current);
+      cancelAnimationFrame(frame.current);
     };
   }, [open, initialSpins]);
 
   if (!open) return null;
 
   const nextSpins = getNextGambleSpins(currentSpins);
-  const winChance = GAMBLE_WIN_PROBABILITY[currentSpins] ?? 0.65;
-  const greenDeg = Math.round(winChance * 360);
+  // The ladder only widens the green sector after a win, including the final 30 FS.
+  const displayedChance = GAMBLE_WIN_PROBABILITY[currentSpins] ?? 1;
+  const greenDeg = displayedChance * 360;
   const canGamble = !isSpinning && nextSpins !== null && resultState !== 'lost';
   const canCollect = !isSpinning && resultState !== 'lost' && currentSpins > 0;
 
   const handleCollect = () => {
-    if (!canCollect) return;
+    if (!canCollect || busy.current) return;
+    busy.current = true;
     audioManager.play('free_spins_trigger');
     onComplete(currentSpins);
   };
 
   const handleGamble = () => {
-    if (!canGamble) return;
+    if (!canGamble || busy.current) return;
+    busy.current = true;
 
     const outcome = resolveGambleWheelStep(currentSpins);
     onStep(outcome.won, outcome.nextSpins);
@@ -78,35 +88,23 @@ export function GambleWheelModal({
     setStatusMsg(`A girar para ${nextSpins} Rodadas Grátis...`);
     audioManager.play('spin_start');
 
-    // Compute forward cumulative wheel rotation so top pointer lands at `outcome.targetSectorAngleDeg`
-    // Note: top pointer sits at 0deg; when wheel rotates clockwise by `R`, sector angle under pointer is `(360 - (R % 360)) % 360`.
-    const desiredMod = (360 - (outcome.targetSectorAngleDeg % 360) + 360) % 360;
-    const currentMod = ((wheelAngle % 360) + 360) % 360;
-    const deltaMod = (desiredMod - currentMod + 360) % 360;
-    const extraTurns = (turbo ? 3 : 5) * 360;
-    const nextAngle = wheelAngle + extraTurns + deltaMod;
-    setWheelAngle(nextAngle);
+    const start = angle.current;
+    const advance = (360 - outcome.targetSectorAngleDeg - start % 360 + 360) % 360;
+    const end = start + (turbo ? 3 : 5) * 360 + advance;
+    const duration = turbo ? 1500 : 3500;
+    const started = performance.now();
+    let lastTick = -Infinity;
+    let finished = false;
 
-    // Audible tension ticks during spin
-    let tickCount = 0;
-    const maxTicks = turbo ? 10 : 18;
-    if (tickTimerRef.current) window.clearInterval(tickTimerRef.current);
-    tickTimerRef.current = window.setInterval(() => {
-      tickCount += 1;
-      audioManager.play('coin_tick');
-      if (tickCount >= maxTicks && tickTimerRef.current) {
-        window.clearInterval(tickTimerRef.current);
-        tickTimerRef.current = null;
-      }
-    }, turbo ? 110 : 165);
-
-    const spinMs = turbo ? 1500 : 3200;
-    if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
-    spinTimerRef.current = window.setTimeout(() => {
-      if (tickTimerRef.current) {
-        window.clearInterval(tickTimerRef.current);
-        tickTimerRef.current = null;
-      }
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      cancelAnimationFrame(frame.current);
+      if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
+      angle.current = end;
+      if (disc.current) disc.current.style.transform = `rotate(${end}deg)`;
+      pointer.current?.getAnimations().forEach((animation) => animation.cancel());
+      busy.current = !outcome.won;
       setIsSpinning(false);
 
       if (outcome.won) {
@@ -129,17 +127,38 @@ export function GambleWheelModal({
           onComplete(0);
         }, turbo ? 1050 : 1800);
       }
-    }, spinMs + 80);
+    };
+
+    const animate = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - started) / duration));
+      if (t >= 1) return finish();
+      // Cubic Bézier (1/3, 1, 2/3, 1). The same angle drives both pins and pointer.
+      const rotation = start + (end - start) * (1 - (1 - t) ** 3);
+      if (Math.floor(rotation / 15) > Math.floor(angle.current / 15)) {
+        pointer.current?.animate(
+          [{ transform: 'rotate(-13deg)' }, { transform: 'rotate(3deg)' }, { transform: 'rotate(0)' }],
+          { duration: 95, easing: 'ease-out' }
+        );
+        if (now - lastTick > 85) {
+          audioManager.play('coin_tick');
+          lastTick = now;
+        }
+      }
+      angle.current = rotation;
+      if (disc.current) disc.current.style.transform = `rotate(${rotation}deg)`;
+      frame.current = requestAnimationFrame(animate);
+    };
+    frame.current = requestAnimationFrame(animate);
+    spinTimerRef.current = window.setTimeout(finish, duration + 120);
   };
 
-  const transitionDuration = turbo ? '1.5s' : '3.2s';
 
   return (
     <div
       id="merlin-gamble-modal"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#040612]/88 p-3 backdrop-blur-md sm:p-4"
     >
-      <div className="glass-panel relative w-full max-w-2xl overflow-hidden rounded-2xl border border-[#38BDF8]/40 bg-[#0B1024]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.85)] sm:p-6">
+      <div className="glass-panel relative w-full max-w-2xl max-h-full overflow-y-auto rounded-2xl border border-[#38BDF8]/40 bg-[#0B1024]/96 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.85)] sm:p-6">
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#38BDF8] to-transparent" />
 
         {/* Header */}
@@ -153,7 +172,7 @@ export function GambleWheelModal({
             {currentSpins} Rodadas Grátis
           </h2>
           <p
-            id="merlin-gamble-status"
+            aria-live="polite" id="merlin-gamble-status"
             className={`mt-1 text-xs font-medium sm:text-sm ${
               resultState === 'lost'
                 ? 'text-rose-400'
@@ -204,68 +223,47 @@ export function GambleWheelModal({
 
           {/* Right: Arcane Spinning Gamble Wheel */}
           <div className="order-1 flex flex-col items-center justify-center sm:order-2 sm:col-span-8">
-            <div className="relative flex h-56 w-56 items-center justify-center sm:h-64 sm:w-64">
-              {/* Top Golden Pointer Needle */}
-              <div className="pointer-events-none absolute -top-2.5 left-1/2 z-20 -translate-x-1/2">
-                <div className="h-0 w-0 border-l-[11px] border-r-[11px] border-t-[20px] border-l-transparent border-r-transparent border-t-[#FFE484] drop-shadow-[0_3px_8px_rgba(0,0,0,0.9)]" />
+            <div className="merlin-wheel">
+              <div className="merlin-needle" ref={pointer} />
+              <div id="merlin-gamble-wheel-disc" ref={disc}>
+                <div className="merlin-sectors" style={{
+                  background: `conic-gradient(#008458 0deg ${greenDeg}deg, #a51337 ${greenDeg}deg 360deg)`,
+                }}>
+                  {nextSpins !== null && [0, greenDeg].map((deg) => (
+                    <i key={deg} style={{ transform: `rotate(${deg}deg)` }} />
+                  ))}
+                </div>
+                {Array.from({ length: 24 }, (_, i) => (
+                  <span key={i} className="merlin-pin" aria-hidden="true"
+                    style={{ transform: `rotate(${i * 15}deg)` }}>
+                    {['ᚱ', 'ᛟ', 'ᚷ', 'ᛉ'][i % 4]}
+                  </span>
+                ))}
               </div>
-
-              {/* Outer Ornate Gold Rim */}
-              <div className="relative h-full w-full rounded-full border-[5px] border-[#E5B84B] bg-[#0B1024] p-1.5 shadow-[0_0_38px_rgba(56,189,248,0.28)]">
-                {/* Rotating Conic Wheel Disc */}
-                <div
-                  id="merlin-gamble-wheel-disc"
-                  className="h-full w-full rounded-full border-2 border-white/20 shadow-inner"
-                  style={{
-                    background: `conic-gradient(from 0deg, #10B981 0deg ${greenDeg}deg, #DC2626 ${greenDeg}deg 360deg)`,
-                    transform: `rotate(${wheelAngle}deg)`,
-                    transition: isSpinning
-                      ? `transform ${transitionDuration} cubic-bezier(0.11, 0.84, 0.14, 1)`
-                      : 'none',
-                  }}
-                >
-                  {/* Subtle inner radial gloss + sector divider line */}
-                  <div
-                    className="h-full w-full rounded-full"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.22), transparent 55%)',
-                    }}
-                  />
-                </div>
-
-                {/* Center Medallion */}
-                <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-                  <div className="flex h-20 w-20 flex-col items-center justify-center rounded-full border-[3px] border-[#E5B84B] bg-[#0B1024] shadow-[0_0_24px_rgba(0,0,0,0.85)] sm:h-24 sm:w-24">
-                    <img
-                      src={MERLIN_SPRITE_URLS.scatter}
-                      alt="Livro Scatter"
-                      className="h-9 w-9 object-contain sm:h-11 sm:w-11"
-                    />
-                    <span className="tabular text-[11px] font-black text-[#FFE484]">
-                      {Math.round(winChance * 100)}%
-                    </span>
-                  </div>
-                </div>
+              <div className="merlin-medallion">
+                <img src={MERLIN_SPRITE_URLS.scatter} alt="Livro Scatter" />
+                <strong>{nextSpins === null ? 'MÁX' : displayedChance.toLocaleString('pt-PT', {
+                  style: 'percent', maximumFractionDigits: 1,
+                })}</strong>
               </div>
             </div>
 
             {/* Zone Legend */}
-            <div className="mt-3 flex items-center gap-4 text-[11px] font-semibold">
+            <div className="mt-3 flex flex-wrap justify-center items-center gap-2 text-[11px] font-semibold">
               <span className="inline-flex items-center gap-1.5 text-[#34D399]">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#10B981]" />
                 Verde: {nextSpins ? `Sobe para ${nextSpins} FS` : '30 FS Máximo'}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-rose-400">
+              {nextSpins !== null && <span className="inline-flex items-center gap-1.5 text-rose-400">
                 <span className="h-2.5 w-2.5 rounded-full bg-[#DC2626]" />
                 Vermelho: Perde Bónus
-              </span>
+              </span>}
             </div>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-2 gap-2">
           <button
             id="merlin-gamble-collect-btn"
             type="button"
@@ -278,7 +276,7 @@ export function GambleWheelModal({
             }`}
           >
             <CheckCircle2 className="h-4 w-4" />
-            <span>RECOLHER ({currentSpins} RODADAS)</span>
+            <span>RECOLHER {currentSpins} FS</span>
           </button>
 
           {nextSpins !== null ? (
@@ -301,7 +299,7 @@ export function GambleWheelModal({
               ) : (
                 <>
                   <Flame className="h-4 w-4" />
-                  <span>ARRISCAR PARA {nextSpins} FS</span>
+                  <span>ARRISCAR • {nextSpins} FS</span>
                 </>
               )}
             </button>

@@ -642,7 +642,7 @@ export function LeBanditView({
   const executeBaseSpin = useCallback(
     async (opts?: {
       rainbowFeature?: boolean;
-      forcedScatters?: 3 | 4;
+      forcedScatters?: 3 | 4 | 5;
       costOverride?: number;
       debitLabel?: string;
       useVoucher?: boolean;
@@ -893,6 +893,7 @@ export function LeBanditView({
   const costRainbow = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier * 100) / 100;
   const costLuck = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier * 100) / 100;
   const costGlitters = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier * 100) / 100;
+  const costTreasure = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier * 100) / 100;
 
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#110e0b] text-[#F8FAFC] select-none">
@@ -1171,12 +1172,12 @@ export function LeBanditView({
         <div className="relative flex-1">
           {!isMobileLandscape && !inFreeSpins && (
             <div className="pointer-events-auto absolute left-3 top-1/2 hidden w-[188px] -translate-y-1/2 flex-col gap-2.5 xl:flex">
-              {/* Bonus Buy 4-Modes Trigger Card */}
+              {/* Bonus Buy 5-Modes Trigger Card */}
               <div className="rounded-xl border border-[#E5B84B]/35 bg-[#0B0E14]/82 p-3 backdrop-blur-md shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#E5B84B]">
                   Comprar Bónus
                 </div>
-                <div className="mt-0.5 text-xs font-bold text-white">4 Modos Especiais</div>
+                <div className="mt-0.5 text-xs font-bold text-white">5 Modos Especiais</div>
                 <button
                   id="lb-open-buy-modal-btn"
                   type="button"
@@ -1282,7 +1283,7 @@ export function LeBanditView({
                     <div className="text-[10px] font-bold uppercase text-[#E5B84B]">
                       Comprar Bónus
                     </div>
-                    <div className="text-[10px] text-[#94A3B8]">4 Modos</div>
+                    <div className="text-[10px] text-[#94A3B8]">5 Modos</div>
                   </div>
                   <span className="tabular font-extrabold text-[#FFE484]">
                     {formatWholeCoins(costLuck)}
@@ -1497,7 +1498,7 @@ export function LeBanditView({
                 className="flex w-full items-center justify-between rounded-lg border border-[#E5B84B]/45 bg-[#1B160D]/90 px-2.5 py-1.5 text-[10px] font-bold text-[#FFE484] disabled:opacity-40"
               >
                 <span>BÓNUS</span>
-                <span>4 Modos</span>
+                <span>5 Modos</span>
               </button>
               <button
                 type="button"
@@ -1589,7 +1590,7 @@ export function LeBanditView({
         </aside>
       )}
 
-      {/* 4-MODE BONUS BUY MODAL */}
+      {/* 5-MODE BONUS BUY MODAL */}
       {showBuyModal && (
         <div
           id="lb-buy-modal"
@@ -1603,11 +1604,10 @@ export function LeBanditView({
             <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
               <div>
                 <h2 className="text-base font-extrabold text-white">
-                  Le Bandit — Comprar Bónus (4 Modos)
+                  Le Bandit — Comprar Bónus (5 Modos)
                 </h2>
                 <p className="text-[11px] text-[#94A3B8]">
-                  Aposta base: <span className="tabular font-bold text-[#E5B84B]">{formatCoins(baseBet)}</span> •
-                  O super bónus de 5 Scatters só pode ser ganho naturalmente!
+                  Aposta base: <span className="tabular font-bold text-[#E5B84B]">{formatCoins(baseBet)}</span>
                 </p>
               </div>
               <button
@@ -1695,7 +1695,7 @@ export function LeBanditView({
                   </div>
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante <strong className="text-white">3 Scatters FS (8 Rodadas Grátis)</strong>.
-                    Os Quadrados de Ouro ficam ativos entre rodadas até cair um Arco-Íris!
+                    Arco-Íris garantido em cada rodada; os Quadrados de Ouro são reiniciados após a ativação.
                   </p>
                 </div>
                 <div className="mt-4 space-y-2">
@@ -1745,7 +1745,7 @@ export function LeBanditView({
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante <strong className="text-white">4 Scatters FS (12 Rodadas Grátis)</strong>.
                     Os Quadrados de Ouro ficam <strong className="text-[#FFE484]">PERMANENTES</strong>{' '}
-                    durante todo o bónus, mesmo depois do Arco-Íris!
+                    durante todo o bónus, com Arco-Íris garantido em cada rodada!
                   </p>
                 </div>
                 <button
@@ -1761,6 +1761,38 @@ export function LeBanditView({
                   className="btn-vip-gold mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
                   Comprar por {formatCoins(costGlitters)}
+                </button>
+              </div>
+
+              {/* 5. Treasure at the End of the Rainbow */}
+              <div className="flex flex-col justify-between rounded-xl border border-[#22c55e]/45 bg-[#0B1224]/85 p-4 sm:col-span-2">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase text-[#86EFAC]">
+                      Treasure at the End of the Rainbow
+                    </span>
+                    <span className="shrink-0 rounded bg-[#22c55e]/15 px-2 py-0.5 text-[10px] font-bold text-[#86EFAC]">
+                      {LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier}× Aposta
+                    </span>
+                  </div>
+                  <p className="mt-2 text-xs text-[#CBD5E1]">
+                    Garante <strong className="text-white">5 Scatters FS (12 Rodadas Grátis)</strong>.
+                    Quadrados de Ouro permanentes, Arco-Íris em todas as rodadas e só moedas de Prata e Ouro.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={tournament || isSpinning || balance < costTreasure}
+                  onClick={() =>
+                    void executeBaseSpin({
+                      forcedScatters: 5,
+                      costOverride: costTreasure,
+                      debitLabel: `Compra Bónus: Treasure at the End of the Rainbow (${LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier}×)`,
+                    })
+                  }
+                  className="btn-primary-emerald mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
+                >
+                  Comprar por {formatCoins(costTreasure)}
                 </button>
               </div>
             </div>
@@ -1890,9 +1922,9 @@ export function LeBanditView({
                 <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
                   <div className="font-bold text-[#FFE484]">Arco-Íris, Trevos & Potes de Ouro</div>
                   <p className="mt-1 text-[11px] text-[#94A3B8]">
-                    O Arco-Íris revela Moedas (Bronze 0.2×–4×, Prata 5×–20×, Ouro 25×–500×), Trevos
-                    (2×–10× nas 8 adjacentes) e Potes de Ouro que absorvem tudo e reativam os
-                    restantes Quadrados!
+                    O Arco-Íris revela Moedas (Bronze 0,2×–4× no jogo base, 1×–4× nas Rodadas Grátis;
+                    Prata 5×–20×, Ouro 25×–500×). Os Trevos multiplicam primeiro; os Potes recolhem
+                    sucessivamente e só depois reativam os restantes Quadrados.
                   </p>
                 </div>
                 <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
@@ -1900,7 +1932,7 @@ export function LeBanditView({
                   <p className="mt-1 text-[11px] text-[#94A3B8]">
                     3 FS = Luck of the Bandit (8 FS) · 4 FS = All That Glitters Is Gold (12 FS,
                     Ouro permanente) · 5 FS = Treasure at the End of the Rainbow (12 FS, Arco-Íris
-                    garantido, sem Bronze). RTP: {game.rtp.toFixed(2)}%.
+                    garantido, sem Bronze). Todos os bónus têm Arco-Íris garantido e moedas inteiras. RTP: {game.rtp.toFixed(2)}%.
                   </p>
                 </div>
               </div>
@@ -1915,7 +1947,7 @@ export function LeBanditView({
                       ['WANTED WILD', LE_BANDIT_SPRITE_URLS.wild],
                       ['Polaroid FS', LE_BANDIT_SPRITE_URLS.scatter],
                       ['Arco-Íris', LE_BANDIT_SPRITE_URLS.rainbow],
-                      ['Bronze 0.2-4×', LE_BANDIT_REVEAL_URLS.coin_bronze],
+                      ['Bronze 0,2–4× / FS 1–4×', LE_BANDIT_REVEAL_URLS.coin_bronze],
                       ['Prata 5-20×', LE_BANDIT_REVEAL_URLS.coin_silver],
                       ['Ouro 25-500×', LE_BANDIT_REVEAL_URLS.coin_gold],
                       ['Trevo 2-10×', LE_BANDIT_REVEAL_URLS.clover],

@@ -846,7 +846,7 @@ export class GridRenderer {
         await this.wait(turbo ? 40 : 110);
       }
 
-      // Step 3: Activate newly revealed Pots of Gold ONE BY ONE (~600ms+ each in Normal) with climbing counter!
+      // Step 3: Await every collection before the next Pot; never start the next reveal mid-transfer.
       for (const potAct of cycle.pots) {
         const potPos = this.getCellCenter(potAct.col, potAct.row);
         const potKey = `${potAct.col}:${potAct.row}`;
@@ -877,7 +877,9 @@ export class GridRenderer {
             return { x: p.x, y: p.y, color: colHex };
           });
 
-          let runningTotal = potTile ? potTile.value : 0;
+          // Use the engine ledger rather than potentially stale animated tile state.
+          const incomingTotal = potAct.sources.reduce((sum, src) => sum + src.value, 0);
+          let runningTotal = Math.round((potAct.totalAfter - incomingTotal) * 100) / 100;
 
           await this.effects.flyCoinsIntoPot(flySources, potPos.x, potPos.y, turbo, {
             onCoinLaunch: (idx) => {
@@ -926,7 +928,7 @@ export class GridRenderer {
 
         if (potTile) {
           potTile.value = potAct.totalAfter;
-          potTile.label.text = formatMultBadge(potAct.totalAfter);
+          potTile.label.text = potAct.totalAfter > 0 ? formatMultBadge(potAct.totalAfter) : '';
           this.trackTween(
             gsap.fromTo(
               potTile.wrap.scale,

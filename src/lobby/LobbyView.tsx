@@ -138,7 +138,7 @@ export function LobbyView({
               : game.id === 'sugar-rush-1000'
                 ? 'sugar-rush'
                 : 'sweet-bonanza';
-    if (game.id !== 'forja-da-aurora') audioManager.enterSlotAudio(track);
+    audioManager.enterSlotAudio(track);
     audioManager.play('click');
     onSelectGame(game);
   };
@@ -626,12 +626,6 @@ export function LobbyView({
                               isPlayable ? 'group-hover:scale-[1.05]' : 'grayscale-[45%]'
                             }`}
                           />
-                          {game.id === 'forja-da-aurora' && (
-                            <div className="absolute inset-0 grid place-content-center text-center font-serif text-3xl font-black tracking-wider text-amber-200 [text-shadow:0_3px_2px_#2f1107,0_0_12px_#020617]">
-                              <span className="text-sm tracking-[.3em] text-white">FORJA DA</span>
-                              AURORA
-                            </div>
-                          )}
                           {/* Thumbnail scrim */}
                           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-night/95 via-night/40 to-transparent" />
 

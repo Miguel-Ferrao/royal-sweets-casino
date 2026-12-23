@@ -9,7 +9,6 @@ import type { SlotGameMeta } from './core/types/game';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
 import { LeBanditView } from './games/le-bandit/LeBanditView';
 import { PowerOfMerlinView } from './games/power-of-merlin-megaways/PowerOfMerlinView';
-import { AuroraView } from './games/forja-da-aurora/AuroraView';
 import { RipCityView } from './games/rip-city/RipCityView';
 import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
@@ -41,7 +40,6 @@ const slotViews: Record<string, typeof SweetBonanzaView> = {
   '5-lions-megaways': FiveLionsView,
   'le-bandit': LeBanditView,
   'rip-city': RipCityView,
-  'forja-da-aurora': AuroraView,
   'zeus-vs-hades': ZeusVsHadesView,
   'power-of-merlin-megaways': PowerOfMerlinView,
 };

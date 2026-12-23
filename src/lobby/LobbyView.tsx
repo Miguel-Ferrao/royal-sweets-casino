@@ -138,7 +138,7 @@ export function LobbyView({
               : game.id === 'sugar-rush-1000'
                 ? 'sugar-rush'
                 : 'sweet-bonanza';
-    audioManager.enterSlotAudio(track);
+    if (game.id !== 'sol-de-cobre') audioManager.enterSlotAudio(track);
     audioManager.play('click');
     onSelectGame(game);
   };

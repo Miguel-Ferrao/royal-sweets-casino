@@ -1,3 +1,4 @@
+import { cover as copperThumb } from '../../games/sol-de-cobre/landscape';
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
 import leBanditThumb from '../../lobby/assets/le-bandit.webp';
@@ -215,6 +216,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['19 Linhas', 'FeatureSpins™', 'Compra de Bónus'],
     accentColor: '#b4fb45',
     gridLabel: '19 Linhas',
+  },
+  {
+    id: 'sol-de-cobre',
+    title: 'Sol de Cobre',
+    subtitle: 'Sóis em X • Wilds fixos • Mina de Jade',
+    provider: 'Ferrão Play',
+    thumbnail: copperThumb,
+    rtp: 96.70,
+    maxWinMultiplier: 12500,
+    volatility: 'high',
+    minBet: 2,
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['15 Linhas', 'Sóis até 75×', '3 Bónus'],
+    accentColor: '#ff8335',
+    gridLabel: '5×5 • 15 Linhas',
   },
   {
     id: 'candy-bomb-blitz',

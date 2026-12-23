@@ -9,6 +9,7 @@ import type { SlotGameMeta } from './core/types/game';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
 import { LeBanditView } from './games/le-bandit/LeBanditView';
 import { PowerOfMerlinView } from './games/power-of-merlin-megaways/PowerOfMerlinView';
+import { CopperView } from './games/sol-de-cobre/CopperView';
 import { RipCityView } from './games/rip-city/RipCityView';
 import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
@@ -39,6 +40,7 @@ const slotViews: Record<string, typeof SweetBonanzaView> = {
   'sugar-rush-1000': SugarRushView,
   '5-lions-megaways': FiveLionsView,
   'le-bandit': LeBanditView,
+  'sol-de-cobre': CopperView,
   'rip-city': RipCityView,
   'zeus-vs-hades': ZeusVsHadesView,
   'power-of-merlin-megaways': PowerOfMerlinView,
@@ -190,7 +192,10 @@ export function App() {
         initialTab={recordsTab}
         onClose={() => setRecordsOpen(false)}
       />
-      <AchievementToast onOpenAchievements={() => handleOpenRecords('achievements')} />
+      {/* This slot settles the full bonus up front. Delay spoilers until playback ends. */}
+      {!(activeGame?.id === 'sol-de-cobre' && slotBusy) && (
+        <AchievementToast onOpenAchievements={() => handleOpenRecords('achievements')} />
+      )}
       <ImportLocalModal />
       <LevelUpModal suppress={slotBusy} />
     </>

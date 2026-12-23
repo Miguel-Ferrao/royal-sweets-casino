@@ -1,3 +1,4 @@
+import { showMaxWin } from '../../core/PrizeDialog';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -597,7 +598,13 @@ export function ZeusVsHadesView({
             animateWinCounter(accumulatedWin);
           }
 
-          if (result.winTier !== 'none' && result.winTier !== 'normal') {
+          if (accumulatedWin >= maxCap) {
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, ZVH_MAX_WIN_MULT, accumulatedWin, true);
+            if (!mountedRef.current) return;
+            break;
+          } else if (result.winTier !== 'none' && result.winTier !== 'normal') {
             await showCelebrationOverlay(
               result.winTier,
               boostedSpinWin,
@@ -630,7 +637,9 @@ export function ZeusVsHadesView({
         setInFreeSpins(false);
         setIsSuperBonus(false);
         setFreeSpinsLeft(0);
-        await openFreeSpinsSummary(sessionMode, superMode, spinsPlayed, accumulatedWin);
+        if (accumulatedWin < maxCap) {
+          await openFreeSpinsSummary(sessionMode, superMode, spinsPlayed, accumulatedWin);
+        }
         setStatusBanner('15 Linhas • Wilds Expansíveis até 100× • Olympus & Hades');
       }
     },
@@ -763,7 +772,15 @@ export function ZeusVsHadesView({
           });
           animateWinCounter(finalWin);
 
-          if (result.winTier !== 'none' && result.winTier !== 'normal') {
+          if (finalWin >= baseBet * ZVH_MAX_WIN_MULT) {
+            setAutoSpinsLeft(0);
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, ZVH_MAX_WIN_MULT, finalWin, false);
+            if (!mountedRef.current) return;
+            round.finish(baseBet);
+            return;
+          } else if (result.winTier !== 'none' && result.winTier !== 'normal') {
             await showCelebrationOverlay(
               result.winTier,
               finalWin,

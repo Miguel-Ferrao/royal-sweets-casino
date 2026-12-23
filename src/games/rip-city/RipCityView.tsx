@@ -1,7 +1,9 @@
 import { Lock, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { CoinAmount, Missions, SpinControls, TopBar, WinAmount } from './Controls';
-import { pace, reelStops } from './motion';
+import { flushSync } from 'react-dom';
+import { showMaxWin, showPrize } from '../../core/PrizeDialog';
+import { pace, reelStops, visibleCats, winTitle } from './motion';
 import { audioManager } from '../../core/audio/audioManager';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -57,10 +59,13 @@ export function RipCityView({
   const [stopped, setStopped] = useState(0);
   const turboRef = useRef(false);
   const [muted, setMuted] = useState(audioManager.getSettings().muted);
-  const [modal, setModal] = useState<'shop' | 'info' | 'summary' | 'bet' | 'missions' | null>(null);
+  const [modal, setModal] = useState<'shop' | 'info' | 'bet' | 'missions' | null>(null);
   const [selection, setSelection] = useState<Mode>('hunt');
   const [feature, setFeature] = useState<Mode>('base');
   const [busy, setBusy] = useState(false);
+  const [cats, setCats] = useState<RipSpin['newExpandingWilds']>([]);
+  const [entryWin, setEntryWin] = useState<number>();
+  const nextAuto = useRef(0);
   const [intro, setIntro] = useState(false);
   const [message, setMessage] = useState('');
   const [result, setResult] = useState<RipSpin>();
@@ -81,10 +86,10 @@ export function RipCityView({
 
   const locked = busy || auto > 0 || !!round.recovery;
   const anticipating = phase === 'rolling' && stops[stopped - 1]?.scatters >= 2;
-  const free = busy && summary?.bonus && (summary.played > 0 || intro);
+  const free = busy && entryWin !== undefined;
   const startWin = phase === 'won' && result ? won - result.totalWin : won;
 
-  useEffect(() => onBusyChange?.(locked || modal === 'summary'), [locked, modal, onBusyChange]);
+  useEffect(() => onBusyChange?.(locked), [locked, modal, onBusyChange]);
   useEffect(() => {
     if (!modal && !autoMenu) return;
     const close = (event: KeyboardEvent) => {
@@ -152,26 +157,43 @@ export function RipCityView({
       const afterBet = balance - (voucher ? 0 : COST[mode] * bet);
       setShownBalance(afterBet);
       const stream = resolveRound(round, mode, bet);
-      const boards = tournament ? stream : Array.from(stream);
-      if (!tournament) round.finish(bet);
+      // Preserve immediate settlement for ordinary paid spins. Hold the last
+      // generator step (completion event) for a capped bonus until confirmation.
+      const prepared: RipSpin[] = [];
+      if (!tournament) {
+        for (let step = stream.next(); !step.done; step = stream.next()) {
+          prepared.push(step.value);
+          if (step.value.next.paid >= CAP * bet) break;
+        }
+        if (prepared.at(-1)?.next.paid !== CAP * bet) round.finish(bet);
+      }
+      const boards = tournament ? stream : prepared;
+      let entry = 0;
+      setEntryWin(undefined);
       let final: RipSpin | undefined;
       for (const board of boards) {
         const prior = final?.next;
         final = board;
-        const { next, newExpandingWilds: cats, totalWin } = board;
+        const { next, totalWin } = board;
+        if (!prior) entry = totalWin;
+        const capped = next.paid >= CAP * bet;
+        const expansions = visibleCats(board);
         // Freeze the speed for this board so toggling Turbo never cuts off a reveal.
         const speed = pace(turboRef.current);
         const schedule = reelStops(board.grid, speed);
-        setTiming(speed);
-        setStops(schedule);
-        setStopped(0);
-        const status = prior?.bonus
-          ? names[prior.bonus] + ' · ' + prior.remaining + ' FS'
-          : names[mode];
-        setMessage(status);
-        setLine(0);
-        setResult(board);
-        setPhase('rolling');
+        flushSync(() => {
+          setCats([]);
+          setTiming(speed);
+          setStops(schedule);
+          setStopped(0);
+          const status = prior?.bonus
+            ? names[prior.bonus] + ' · ' + prior.remaining + ' FS'
+            : names[mode];
+          setMessage(status);
+          setLine(0);
+          setResult(board);
+          setPhase('rolling');
+        });
         audioManager.play('spin_start');
         const start = performance.now();
         for (const [reel, stop] of schedule.entries()) {
@@ -185,51 +207,87 @@ export function RipCityView({
         }
         setPhase('landed');
         setActive(next.active);
-        if (next.bonus) setAuto(0);
-        if (cats.length) {
-          await wait(speed.impact);
-          if (!mounted.current) return;
-          setPhase('expand');
+        if (next.bonus || capped) setAuto(0);
+        await wait(speed.impact);
+        if (!mounted.current) return;
+        for (const cat of expansions) {
+          flushSync(() => {
+            setPhase('expand');
+            setCats((shown) => [...shown, cat]);
+          });
           audioManager.play('spot_mark');
           await wait(speed.grow);
           if (!mounted.current) return;
-          if (cats.some((c) => c.multiplier > 1)) {
+          if (cat.multiplier > 1) {
             audioManager.play('spot_charge');
             await wait(speed.reveal);
+            if (!mounted.current) return;
           }
         }
-        if (!mounted.current) return;
-        setPhase('won');
-        setWon(next.paid);
-        setShownBalance(afterBet + next.paid);
-        setMessage(prior?.bonus ? names[prior.bonus] + ' · ' + next.remaining + ' FS' : '');
-        if (totalWin > 0) {
-          if (totalWin >= bet * 20)
-            audioManager.playWinFanfare(totalWin >= bet * 100 ? 'mega' : 'big');
-          else audioManager.play('coin_tick');
-          await wait(speed.win);
-        }
+        flushSync(() => {
+          setPhase('won');
+          setWon(next.paid);
+          setShownBalance(afterBet + next.paid);
+          setMessage(
+            prior?.bonus ? names[next.bonus ?? prior.bonus] + ' · ' + next.remaining + ' FS' : ''
+          );
+        });
+        const title = winTitle(totalWin / bet);
+        if (title && !capped) audioManager.playWinFanfare(totalWin >= 35 * bet ? 'mega' : 'big');
+        else if (totalWin > 0) audioManager.play('coin_tick');
+        if (capped) {
+          await wait(speed.count);
+          if (!mounted.current) return;
+          await showMaxWin(game.title, CAP, next.paid, !!prior?.bonus, speed.celebration);
+        } else if (title) {
+          await showPrize({
+            title,
+            label: game.title + ' · ' + formatCoins(totalWin / bet) + '×',
+            amount: totalWin,
+            message: prior?.bonus
+              ? 'Total do bónus · ' + formatCoins(next.paid - entry)
+              : undefined,
+            duration: speed.celebration,
+            hold: speed.win,
+          });
+        } else if (totalWin > 0) await wait(speed.win);
         if (!mounted.current) return;
         if (next.remaining && board.scatters >= 3 && next.bonus) {
           const upgrade = prior?.bonus && prior.bonus !== next.bonus;
           if (!prior?.bonus) audioManager.switchBgmTrack('le-bandit-fs');
           audioManager.play('free_spins_trigger');
+          setEntryWin(entry);
           setIntro(true);
           setMessage(
-            (upgrade ? 'Upgrade · ' : '') +
+            (upgrade ? 'Upgrade · Ro$$ Bonus → ' : '') +
               names[next.bonus] +
               (prior?.bonus === next.bonus ? ' · +4 FS' : ' · ' + next.remaining + ' Free Spins')
           );
           await wait(speed.bonus);
           setIntro(false);
-        } else if (next.remaining) await wait(speed.nextFree);
+          setMessage(names[next.bonus] + ' · ' + next.remaining + ' FS');
+        }
+        const pause = totalWin > 0 ? speed.afterWin : speed.afterLoss;
+        if (next.remaining) await wait(pause);
+        else nextAuto.current = pause;
         if (!mounted.current) return;
       }
-      if (tournament) round.finish(bet);
+      const maxWin = final?.next.paid === CAP * bet;
+      if (!tournament && maxWin) stream.next();
+      if (tournament || maxWin) round.finish(bet);
       if (auto) setAuto((n) => Math.max(0, n - 1));
       if (final?.next.bonus) {
         audioManager.switchBgmTrack('le-bandit');
-        setModal('summary');
+        if (!maxWin) {
+          const amount = Math.round((final.next.paid - entry) * 100) / 100;
+          await showPrize({
+            title: 'GANHO TOTAL',
+            label: names[final.next.bonus] + ' · ' + final.next.played + ' Free Spins',
+            amount,
+            message: formatCoins(amount / bet) + '× a aposta',
+            duration: pace(turboRef.current).celebration,
+          });
+        }
         setActive(0);
         setMessage('');
       } else if (final?.next.paid === CAP * bet) setMessage('Prémio máximo!');
@@ -254,12 +312,12 @@ export function RipCityView({
     };
     document.addEventListener('visibilitychange', stopWhenHidden);
     const timer =
-      !busy && !modal && ready ? window.setTimeout(runAuto, pace(turbo).nextAuto) : undefined;
+      !busy && !modal && ready ? window.setTimeout(runAuto, nextAuto.current) : undefined;
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', stopWhenHidden);
     };
-  }, [auto, busy, modal, ready, turbo]);
+  }, [auto, busy, modal, ready]);
 
   const adjust = (delta: number) => {
     setIndex(Math.min(steps.length - 1, Math.max(0, current + delta)));
@@ -315,6 +373,7 @@ export function RipCityView({
         {
           '--cycle': timing.cycle + 'ms',
           '--landing': timing.landing + 'ms',
+          '--reveal': timing.reveal + 'ms',
           '--grow': timing.grow + 'ms',
         } as CSSProperties
       }
@@ -352,6 +411,7 @@ export function RipCityView({
           line={line}
           stops={stops}
           stopped={stopped}
+          cats={cats}
         />
         {loaded !== 'ready' && (
           <div className="rc-notice">
@@ -362,7 +422,12 @@ export function RipCityView({
             )}
           </div>
         )}
-        {!!intro && <div className="rc-notice">{message}</div>}
+        {!!intro && (
+          <div className="rc-notice rc-intro" role="status">
+            <small>RODADAS GRÁTIS</small>
+            {message}
+          </div>
+        )}
       </main>
       <footer inert={!!modal} className="vip-hud-bar relative z-20">
         {featured && (
@@ -396,17 +461,22 @@ export function RipCityView({
             </div>
             <div className="rc-win">
               <small role="status" className={anticipating ? 'text-anticipation' : ''}>
-                {status}
+                {free ? message : status}
               </small>
               <div className="flex flex-wrap items-baseline justify-center gap-x-1.5">
-                <small>Ganho</small>
+                <small>{free ? 'Rodada' : 'Ganho'}</small>
                 <WinAmount
-                  key={startWin + '-' + won}
-                  from={startWin}
-                  to={won}
+                  key={phase + '-' + startWin + '-' + won + '-' + !!free}
+                  from={free ? 0 : startWin}
+                  to={free ? (phase === 'won' ? (result?.totalWin ?? 0) : 0) : won}
                   duration={timing.count}
                 />
               </div>
+              {free && (
+                <div className="rc-running-total">
+                  Total · <CoinAmount value={Math.max(0, won - entryWin)} />
+                </div>
+              )}
             </div>
           </div>
           <SpinControls
@@ -422,6 +492,7 @@ export function RipCityView({
             auto={auto}
             setAuto={(n) => {
               setAutoMenu(false);
+              nextAuto.current = 0;
               setAuto(n);
             }}
             menu={autoMenu}
@@ -456,9 +527,7 @@ export function RipCityView({
                 ? 'Como jogar'
                 : modal === 'bet'
                   ? 'Aposta base'
-                  : modal === 'summary' && summary?.bonus
-                    ? names[summary.bonus]
-                    : 'FeatureSpins™ & Bónus'}
+                  : 'FeatureSpins™ & Bónus'}
             </h2>
             {modal === 'info' && <Rules />}
             {modal === 'bet' && (
@@ -526,18 +595,6 @@ export function RipCityView({
                     Usar Voucher {selection === 'maxx' ? 'Super ' : ''}(Grátis) · {inventory}
                   </button>
                 )}
-              </>
-            )}
-            {modal === 'summary' && summary && (
-              <>
-                <p>
-                  {summary.played} Free Spins ·{' '}
-                  {summary.paid === CAP * bet ? 'Prémio máximo' : 'Total da ronda'}
-                </p>
-                <strong className="rc-total">{formatCoins(summary.paid)}</strong>
-                <button className="rc-confirm btn-primary-emerald" onClick={() => setModal(null)}>
-                  Continuar
-                </button>
               </>
             )}
           </section>

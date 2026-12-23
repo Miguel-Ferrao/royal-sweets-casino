@@ -1,3 +1,4 @@
+import { showMaxWin } from '../../core/PrizeDialog';
 import {
   ArrowLeft,
   Coins,
@@ -382,7 +383,12 @@ export function PowerOfMerlinView({
             mode: 'free_spins',
           });
 
-          if (
+          if (accumulatedWin >= sessionBet * MERLIN_MAX_WIN_MULTIPLIER) {
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, MERLIN_MAX_WIN_MULTIPLIER, accumulatedWin, true);
+            if (!mountedRef.current) return;
+            break;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'
@@ -421,8 +427,10 @@ export function PowerOfMerlinView({
         });
       }
 
-      audioManager.play('big_win');
-      await openFsSummary(totalSpinsPlayed, accumulatedWin, progressiveMult);
+      if (accumulatedWin < sessionBet * MERLIN_MAX_WIN_MULTIPLIER) {
+        audioManager.play('big_win');
+        await openFsSummary(totalSpinsPlayed, accumulatedWin, progressiveMult);
+      }
 
       if (mountedRef.current) {
         audioManager.switchBgmTrack('merlin');
@@ -559,7 +567,14 @@ export function PowerOfMerlinView({
             mode: 'base',
           });
 
-          if (
+          if (timeline.totalWin >= baseBet * MERLIN_MAX_WIN_MULTIPLIER) {
+            setAutoSpinsLeft(0);
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, MERLIN_MAX_WIN_MULTIPLIER, timeline.totalWin, false);
+            if (!mountedRef.current) return;
+            round.finish(baseBet);
+            return;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'

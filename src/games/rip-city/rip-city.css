@@ -221,9 +221,9 @@
 /* The repeated strip ends at the first frame of the landing animation. */
 .rc-rolling .rc-strip {
   animation:
-    rc-cycle var(--cycle) linear var(--cycles),
-    rc-land var(--landing) calc(var(--cycle) * var(--cycles)) cubic-bezier(0.15, 0.57, 0.33, 1)
-      forwards;
+    rc-cycle var(--strip-cycle) linear var(--cycles),
+    rc-land var(--landing) calc(var(--strip-cycle) * var(--cycles))
+      cubic-bezier(0.15, 0.57, 0.33, 1) forwards;
 }
 @keyframes rc-cycle {
   from {
@@ -307,7 +307,7 @@
   inset: 0;
   opacity: 0;
   background: #9aff5d;
-  animation: rc-flash var(--grow) var(--grow) ease-out;
+  animation: rc-flash var(--reveal) var(--grow) ease-out;
 }
 @keyframes rc-flash {
   from {
@@ -329,7 +329,7 @@
   text-shadow:
     0 3px 0 #0b1904,
     0 0 8px #26f60b;
-  animation: rc-pop var(--grow) var(--grow) backwards;
+  animation: rc-pop var(--reveal) var(--grow) backwards;
 }
 @keyframes rc-pop {
   from {
@@ -438,14 +438,6 @@
   margin: 12px 0;
   font-size: 14px;
   text-align: center;
-}
-.rc-total {
-  font-weight: 800;
-  text-align: center;
-  font-size: clamp(22px, 5vw, 36px);
-  color: var(--gold);
-  display: block;
-  overflow-wrap: anywhere;
 }
 .rc .rc-rules p {
   text-align: left;
@@ -737,4 +729,21 @@
     width: auto;
     margin: 0 auto 3px;
   }
+}
+.rc-intro {
+  box-shadow: 0 0 0 100vmax #04091ba8;
+  max-width: 90%;
+  pointer-events: none;
+}
+.rc-intro small {
+  display: block;
+  letter-spacing: 0.18em;
+  color: white;
+  font-size: 11px;
+  margin-bottom: 6px;
+}
+.rc-running-total {
+  font-weight: 800;
+  color: #ffe484;
+  font-size: clamp(10px, 1.2vw, 15px);
 }

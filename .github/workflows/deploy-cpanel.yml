@@ -10,6 +10,9 @@ concurrency:
   group: deploy-cpanel
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   build-and-deploy:
     name: Build & FTP Deploy (cPanel)
@@ -28,6 +31,17 @@ jobs:
       - name: Instalar dependências (npm ci)
         run: npm ci
 
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Testes (desafios e slots)
+        run: >-
+          node --test
+          scripts/challenges.test.mjs
+          src/games/le-bandit/tests/engine.test.mjs
+          src/games/rip-city/tests/engine.test.mjs
+          src/games/rip-city/tests/motion.test.mjs
+
       - name: Build de produção para a raiz do domínio (/)
         env:
           VITE_BASE_PATH: /
@@ -43,8 +57,11 @@ jobs:
           # 1. Frontend compilado (inclui index.html, assets/, audio/, .htaccess)
           cp -a dist/. deploy/
 
-          # 2. Garantir .htaccess da raiz com regras MIME para JS/MJS e CSS
-          cp .htaccess deploy/.htaccess
+          # 2. Validar .htaccess vindo de public/.htaccess (copiado pelo Vite para dist/)
+          if [ ! -f deploy/.htaccess ]; then
+            echo "::error::deploy/.htaccess em falta: public/.htaccess não chegou ao dist/"
+            exit 1
+          fi
           grep -q "AddType application/javascript .js .mjs" deploy/.htaccess
           grep -q "AddType text/css .css" deploy/.htaccess
 
@@ -71,6 +88,7 @@ jobs:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
           local-dir: ./deploy/
           server-dir: ./
           # Mantém ficheiros não geridos no servidor intactos e limpa automaticamente

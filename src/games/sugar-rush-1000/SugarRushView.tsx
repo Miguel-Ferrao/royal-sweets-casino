@@ -1,3 +1,4 @@
+import { showMaxWin } from '../../core/PrizeDialog';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -573,7 +574,13 @@ export function SugarRushView({
             mode: mode === 'super_free_spin' ? 'super_bonus' : 'free_spins',
           });
 
-          if (
+          if (accumulatedWin >= maxWinCap) {
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, SUGAR_RUSH_MAX_WIN_CAP_MULT, accumulatedWin, true);
+            if (!mountedRef.current) return;
+            break;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'
@@ -609,8 +616,10 @@ export function SugarRushView({
         });
       }
 
-      audioManager.play('big_win');
-      await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
+      if (accumulatedWin < maxWinCap) {
+        audioManager.play('big_win');
+        await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
+      }
 
       if (mountedRef.current) {
         audioManager.switchBgmTrack('sugar-rush');
@@ -756,7 +765,15 @@ export function SugarRushView({
             gameId: game.id,
           });
 
-          if (
+          if (timeline.totalWin >= baseBet * SUGAR_RUSH_MAX_WIN_CAP_MULT) {
+            setAutoSpinsLeft(0);
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, SUGAR_RUSH_MAX_WIN_CAP_MULT, timeline.totalWin, false);
+            if (!mountedRef.current) return;
+            round.finish(baseBet);
+            return;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'

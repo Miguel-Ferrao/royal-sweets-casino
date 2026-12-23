@@ -34,8 +34,9 @@ export function Rules() {
       </table>
       <p>
         <img src={images[CAT]} alt="Wild Cat" /> O Wild Cat substitui símbolos como o WILD, exceto
-        FS. Só desce se participar num ganho abaixo da cabeça. Ao absorver WILD, multiplica a zona
-        expandida por 2× a 200×. Os multiplicadores na mesma linha somam-se.
+        FS. Desce até à base quando a cabeça ou o corpo participa num ganho. Se só a cabeça ganhar,
+        a descida é visual. Quando o corpo participa e absorve um WILD, multiplica a zona expandida
+        por 2× a 200×. Os multiplicadores na mesma linha somam-se.
       </p>
       <p>
         <img src={images[FS]} alt="FS" /> 3 FS dão 10 rodadas Ro$$ com mais Wild Cats e WILDs. 4 FS

@@ -1,3 +1,4 @@
+import { showMaxWin } from '../../core/PrizeDialog';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -430,6 +431,7 @@ export function SweetBonanzaView({
     ) => {
       let remaining = initialSpins;
       let totalSpinsPlayed = initialSpins;
+      let reachedMax = false;
       let accumulatedWin = initialScatterWin;
 
       setFreeSpinMode(mode);
@@ -517,7 +519,14 @@ export function SweetBonanzaView({
             mode: mode === 'super_free_spin' ? 'super_bonus' : 'free_spins',
           });
 
-          if (
+          if (timeline.cappedAtMaxWin) {
+            reachedMax = true;
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, MATH_CONFIG.maxWinMultiplier, accumulatedWin, true);
+            if (!mountedRef.current) return;
+            break;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'
@@ -548,8 +557,10 @@ export function SweetBonanzaView({
         });
       }
 
-      audioManager.play('big_win');
-      await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
+      if (!reachedMax) {
+        audioManager.play('big_win');
+        await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
+      }
 
       stageRef.current?.setFreeSpinMode(false);
       setFreeSpinMode(null);
@@ -685,7 +696,15 @@ export function SweetBonanzaView({
             gameId: game.id,
           });
 
-          if (
+          if (timeline.cappedAtMaxWin) {
+            setAutoSpinsLeft(0);
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, MATH_CONFIG.maxWinMultiplier, timeline.totalWin, false);
+            if (!mountedRef.current) return;
+            round.finish(baseBet);
+            return;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'

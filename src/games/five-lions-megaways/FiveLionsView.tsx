@@ -1,3 +1,4 @@
+import { showMaxWin } from '../../core/PrizeDialog';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -578,7 +579,13 @@ export function FiveLionsView({
             mode: 'free_spins',
           });
 
-          if (
+          if (accumulatedWin >= maxWinCap) {
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, FIVE_LIONS_MAX_WIN_CAP_MULT, accumulatedWin, true);
+            if (!mountedRef.current) return;
+            break;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'
@@ -611,8 +618,10 @@ export function FiveLionsView({
         });
       }
 
-      audioManager.play('gong');
-      await openFreeSpinsSummary(totalSpinsPlayed, accumulatedWin, choice.multipliers);
+      if (accumulatedWin < maxWinCap) {
+        audioManager.play('gong');
+        await openFreeSpinsSummary(totalSpinsPlayed, accumulatedWin, choice.multipliers);
+      }
 
       if (mountedRef.current) {
         audioManager.switchBgmTrack('five-lions');
@@ -758,7 +767,15 @@ export function FiveLionsView({
             gameId: game.id,
           });
 
-          if (
+          if (timeline.totalWin >= baseBet * FIVE_LIONS_MAX_WIN_CAP_MULT) {
+            setAutoSpinsLeft(0);
+            await winCountTweenRef.current?.then();
+            if (!mountedRef.current) return;
+            await showMaxWin(game.title, FIVE_LIONS_MAX_WIN_CAP_MULT, timeline.totalWin, false);
+            if (!mountedRef.current) return;
+            round.finish(baseBet);
+            return;
+          } else if (
             timeline.winTier === 'big' ||
             timeline.winTier === 'mega' ||
             timeline.winTier === 'sensational'

@@ -1,0 +1,35 @@
+.fp-prize {
+  margin: auto;
+  outline: none;
+  width: min(92vw, 34rem);
+  max-height: 92dvh;
+  border: 1px solid #e5b84b;
+  border-radius: 24px;
+  color: white;
+  background: radial-gradient(ellipse at top, #354571, #0b132b 72%);
+  box-shadow:
+    0 0 65px #e5b84b33,
+    inset 0 0 0 5px #e5b84b11;
+  text-align: center;
+  animation: fp-arrive 0.26s ease-out;
+}
+.fp-prize::backdrop {
+  background: #030818bf;
+  backdrop-filter: blur(5px);
+}
+.fp-prize section {
+  padding: clamp(16px, 5vh, 40px) 16px;
+}
+.fp-prize strong {
+  display: block;
+  margin: 14px 0;
+  font-size: clamp(25px, 7.6vw, 46px);
+  overflow-wrap: anywhere;
+  text-shadow: 0 0 20px #ffd56a44;
+}
+@keyframes fp-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}

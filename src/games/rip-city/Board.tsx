@@ -15,6 +15,7 @@ export function Board({
   line,
   stops,
   stopped,
+  cats,
 }: {
   result?: RipSpin;
   phase: Phase;
@@ -22,6 +23,7 @@ export function Board({
   line: number;
   stops: ReturnType<typeof reelStops>;
   stopped: number;
+  cats: RipSpin['newExpandingWilds'];
 }) {
   const grid = result?.grid ?? idle;
   const lines = phase === 'won' && result ? result.lines : [];
@@ -32,11 +34,16 @@ export function Board({
     <div className="rc-frame">
       <div className={'rc-grid rc-' + phase}>
         {[0, 1, 2, 3, 4].map((reel) => {
-          const cat = expanded && result?.newExpandingWilds.find((c) => c.reel === reel);
+          const cat = expanded && cats.find((c) => c.reel === reel);
           return (
             <div
               key={reel}
-              style={{ '--cycles': stops[reel]?.cycles } as CSSProperties}
+              style={
+                {
+                  '--cycles': stops[reel]?.cycles,
+                  '--strip-cycle': stops[reel] && stops[reel].cycle + 'ms',
+                } as CSSProperties
+              }
               className={
                 'rc-reel' +
                 (active & (1 << reel) ? ' rc-lit' : '') +

@@ -16,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useState } from 'react';
-import { audioManager } from '../core/audio/audioManager';
+import { audioManager, bgmTrackForGame } from '../core/audio/audioManager';
 import { useProgressionStore } from '../core/progression/progressionStore';
 import { getVipTierForXp } from '../core/progression/vipConfig';
 import { ACHIEVEMENTS_CATALOG } from '../core/progression/vipEconomyConfig';
@@ -126,19 +126,8 @@ export function LobbyView({
 
   const handleLaunch = (game: SlotGameMeta) => {
     if (game.status !== 'playable') return;
-    const track =
-      game.id === 'power-of-merlin-megaways'
-        ? 'merlin'
-        : game.id === 'zeus-vs-hades'
-          ? 'zeus-olympus'
-          : game.id === 'le-bandit' || game.id === 'rip-city'
-            ? 'le-bandit'
-            : game.id === '5-lions-megaways'
-              ? 'five-lions'
-              : game.id === 'sugar-rush-1000'
-                ? 'sugar-rush'
-                : 'sweet-bonanza';
-    audioManager.enterSlotAudio(track);
+    const track = bgmTrackForGame(game.id);
+    if (track) audioManager.enterSlotAudio(track);
     audioManager.play('click');
     onSelectGame(game);
   };

@@ -37,6 +37,9 @@ const { casinoEvents } = await load('core/progression/casinoEvents');
 const vip = await load('core/progression/progressionConfig');
 const { getTodayKey, grantXp } = await load('core/progression/progressionStore');
 const { GLOBAL_BET_STEPS, formatCompactCoins } = await load('core/types/game');
+const registry = await load('core/challenges/registry');
+const { CASINO_GAMES } = await load('core/types/game');
+const { SLOT_BGM, bgmTrackForGame } = await load('core/audio/slotBgm');
 
 const today = model.dayUTC();
 const monday = today - ((today + 3) % 7);
@@ -501,4 +504,316 @@ test('RIP City tournament replays the saved bonus board without using the wallet
   assert.equal(store.getState().bonusVouchers, 1);
   assert.equal(store.getState().totalXp, 0);
   assert.equal(wallet.getState(), before);
+});
+
+// Literal snapshot of the seven-slot catalog in model.ts before CHALLENGE_SLOTS.
+// Backward-compatibility reference: never edit these copies to make a test pass.
+const OLD_SLOTS = [
+  'sweet-bonanza-2500',
+  'sugar-rush-1000',
+  '5-lions-megaways',
+  'le-bandit',
+  'zeus-vs-hades',
+  'power-of-merlin-megaways',
+  'rip-city',
+];
+const oldFeatured = (ids, mode, day, count) =>
+  ids[(mode === 'high' ? model.weekUTC(day) : day + (mode === 'multi' ? 3 : 0)) % count];
+function oldRules(weekly) {
+  const cells = weekly ? 32 : 8;
+  const golden = weekly ? 3 : 1;
+  const bonus = ['triggeredBonus', 1, 'Ativa as Free Spins'];
+  const tumbles = ['tumbles', 3, 'Faz 3 cascatas seguidas'];
+  const win = (x) => ['multiplier', x, 'Ganha ' + x + '× numa rodada'];
+  return [
+    [tumbles, ['bombsWithWin', 2, 'Ganha com 2 bombas no mesmo ecrã'], win(25)],
+    [['maxCellMult', cells, 'Cria uma célula de ' + cells + '×'], tumbles, bonus],
+    [['wildMult', 5, 'Ganha com Wild de 5× ou mais'], win(20), bonus],
+    [
+      ['goldenSquaresTriggered', golden, 'Ativa os Quadrados de Ouro ' + golden + '×'],
+      ['rainbowTriggered', 1, 'Ativa o Arco-Íris'],
+      win(30),
+    ],
+    [
+      ['expandingWild', 1, 'Apanha um Expanding Wild'],
+      ['expandingWildMult', 10, 'Apanha um Expanding Wild de 10×'],
+      win(25),
+    ],
+    [
+      weekly
+        ? ['lightningBoltRetrigger', 1, 'Volta a disparar o raio numa cascata']
+        : ['lightningBoltTriggered', 1, 'Dispara o raio no rolo superior'],
+      ['gambleWheelWon', 1, 'Ganha uma volta na Roda de Gamble'],
+      ['maxFreeSpinMult', 5, 'Atinge 5× nas Free Spins'],
+    ],
+    [
+      ['expandingWild', 1, 'Expande um Wild Cat'],
+      ['expandingWildMult', 2, 'Absorve um WILD com o Wild Cat'],
+      bonus,
+    ],
+  ];
+}
+function oldGenerate(period, weekly, count, ids = OLD_SLOTS, rules = oldRules(weekly)) {
+  const items = [0, 1, 2].map((i) => {
+    const n = (period + i * 2) % count;
+    const [metric, target, label] = rules[n][(Math.floor(period / count) + i) % 3];
+    return { slotId: ids[n], metric, target, label, progress: 0, claimed: false };
+  });
+  return { period, items, claimed: false };
+}
+function oldMatches(o, slotId) {
+  if (!o || !Number.isFinite(o.totalWin) || o.totalWin < 0) return false;
+  if ('newExpandingWilds' in o && 'next' in o) {
+    return (
+      slotId === 'rip-city' &&
+      Array.isArray(o.grid) &&
+      o.grid.length === 25 &&
+      Array.isArray(o.lines) &&
+      Array.isArray(o.newExpandingWilds) &&
+      Number.isSafeInteger(o.next?.remaining) &&
+      o.next.remaining >= 0 &&
+      Number.isFinite(o.next.paid)
+    );
+  }
+  if ('rawGrid' in o) return slotId === 'zeus-vs-hades' && Array.isArray(o.newExpandingWilds);
+  if (!Array.isArray(o.cascades)) return false;
+  switch (slotId) {
+    case 'sweet-bonanza-2500':
+      return 'bombs' in o && Array.isArray(o.bombs) && !!o.scatterResult;
+    case 'sugar-rush-1000':
+      return 'finalSpots' in o && !!o.scatterResult;
+    case '5-lions-megaways':
+      return 'maxWildMultiplierInSpin' in o && !!o.scatterResult;
+    case 'le-bandit':
+      return 'goldenFeature' in o;
+    case 'power-of-merlin-megaways':
+      return 'scatterSummary' in o && !!o.scatterSummary;
+    default:
+      return false;
+  }
+}
+// Fixed reference day (2026-01-01 UTC), so these tests never depend on the clock.
+const refDay = model.dayUTC(Date.UTC(2026, 0, 1));
+const around = (center, before, after) =>
+  Array.from({ length: before + after + 1 }, (_, i) => center - before + i);
+// Current catalog = literal seven-slot snapshot plus anything appended after it.
+const currentIds = () => [...OLD_SLOTS, ...model.slots.slice(OLD_SLOTS.length)];
+const currentRules = (weekly) => [
+  ...oldRules(weekly),
+  ...registry.CHALLENGE_SLOTS.slice(OLD_SLOTS.length).map((e) => e.rules(weekly)),
+];
+
+test('challenge catalog keeps the seven IDs and the UTC rotation', () => {
+  assert.deepEqual(model.slots.slice(0, 7), OLD_SLOTS);
+  assert.deepEqual(registry.CHALLENGE_SLOTS.map((e) => e.id), model.slots);
+  const ids = currentIds();
+  for (const mode of model.modes)
+    for (const day of around(refDay, 200, 199)) {
+      assert.equal(model.featured(mode, day, 7), oldFeatured(OLD_SLOTS, mode, day, 7));
+      assert.equal(model.featured(mode, day, 6), oldFeatured(OLD_SLOTS, mode, day, 6));
+      assert.equal(model.featured(mode, day), oldFeatured(ids, mode, day, ids.length));
+      assert.equal(model.featured(mode, day), model.featured(mode, day, model.slots.length));
+    }
+});
+
+test('hunt generation matches the original rules table for 7 and 6 slots', () => {
+  const periods = new Set([
+    ...around(30, 30, 29),
+    ...around(refDay, 30, 30),
+    ...around(model.weekUTC(refDay), 30, 30),
+  ]);
+  assert.ok(periods.size >= 180);
+  const ids = currentIds();
+  for (const weekly of [false, true]) {
+    const rules = currentRules(weekly);
+    for (const period of periods) {
+      assert.deepEqual(model.generate(period, weekly, 7), oldGenerate(period, weekly, 7));
+      assert.deepEqual(model.generate(period, weekly, 6), oldGenerate(period, weekly, 6));
+      assert.deepEqual(
+        model.generate(period, weekly),
+        oldGenerate(period, weekly, ids.length, ids, rules)
+      );
+    }
+  }
+});
+
+test('six- and seven-slot sessions, history and hunts restore in every mode', () => {
+  for (const mode of model.modes)
+    for (const day of around(refDay, 14, 13)) {
+      const eras = [7, 6].map((n) => oldFeatured(OLD_SLOTS, mode, day, n));
+      for (const [i, slotId] of eras.entries()) {
+        const session = {
+          id: mode + day + 'era' + i,
+          mode,
+          day,
+          slotId,
+          remaining: 1,
+          bank: model.formats[mode].bet,
+          best: 0,
+        };
+        const restored = model.restoreChallenges({
+          tournamentState: { tournamentSession: session },
+          tournamentHistory: [{ ...session, ended: 1, claimed: false }],
+        });
+        assert.equal(restored.tournamentState.tournamentSession?.id, session.id);
+        assert.equal(restored.tournamentState.tournamentSession.slotId, slotId);
+        assert.equal(restored.tournamentHistory.length, 1);
+        assert.equal(restored.tournamentHistory[0].id, session.id);
+      }
+      const wrong = OLD_SLOTS.find((id) => !eras.includes(id));
+      const bank = model.formats[mode].bet;
+      const session = { id: 'wrong', mode, day, slotId: wrong, remaining: 1, bank, best: 0 };
+      const rejected = model.restoreChallenges({
+        tournamentState: { tournamentSession: session },
+        tournamentHistory: [{ ...session, ended: 1, claimed: false }],
+      });
+      assert.equal(rejected.tournamentState.tournamentSession, null);
+      assert.deepEqual(rejected.tournamentHistory, []);
+    }
+  for (const day of around(refDay, 30, 30))
+    for (const key of model.periods)
+      for (const n of [7, 6]) {
+        const weekly = key === 'weekly';
+        const saved = oldGenerate(weekly ? model.weekUTC(day) : day, weekly, n);
+        saved.items[0].progress = 1;
+        assert.deepEqual(model.currentHunts({ [key]: saved }, day)[key], saved);
+      }
+});
+
+test('pending outcome validation matches the original per-slot checks', () => {
+  const own = {
+    'sweet-bonanza-2500': { totalWin: 0, cascades: [], bombs: [], scatterResult: {} },
+    'sugar-rush-1000': { totalWin: 0, cascades: [], finalSpots: [], scatterResult: {} },
+    '5-lions-megaways': {
+      totalWin: 0,
+      cascades: [],
+      maxWildMultiplierInSpin: 1,
+      scatterResult: {},
+    },
+    'le-bandit': { totalWin: 0, cascades: [], goldenFeature: null },
+    'zeus-vs-hades': { totalWin: 0, rawGrid: [], newExpandingWilds: [] },
+    'power-of-merlin-megaways': { totalWin: 0, cascades: [], scatterSummary: {} },
+    'rip-city': {
+      totalWin: 0,
+      grid: Array(25).fill(0),
+      lines: [],
+      newExpandingWilds: [],
+      next: { remaining: 0, paid: 0 },
+    },
+  };
+  const lines = own['rip-city'];
+  const fixtures = [
+    ...Object.values(own),
+    { totalWin: 0, cascades: [], bombs: [] },
+    { totalWin: 0, bombs: [], scatterResult: {} },
+    { ...own['sweet-bonanza-2500'], totalWin: -1 },
+    { ...own['sweet-bonanza-2500'], totalWin: null },
+    { totalWin: 0, rawGrid: [], cascades: [], bombs: [], scatterResult: {} },
+    { ...lines, rawGrid: [] },
+    { ...lines, grid: Array(24).fill(0) },
+    { ...lines, next: { remaining: -1, paid: 0 } },
+    { totalWin: 0, rawGrid: [] },
+    { totalWin: 0, cascades: [], bombs: [], finalSpots: [], scatterResult: {} },
+    { totalWin: 0, cascades: [], newExpandingWilds: [], goldenFeature: null },
+  ];
+  const accepted = (slotId, pending) => {
+    let day = 20000;
+    while (oldFeatured(OLD_SLOTS, 'sprint', day, 7) !== slotId) day++;
+    const session = { id: 'p-' + slotId, mode: 'sprint', day, slotId, remaining: 1, bank: 1000 };
+    const restored = model.restoreChallenges({
+      tournamentState: { tournamentSession: { ...session, best: 0, pending } },
+    });
+    return restored.tournamentState.tournamentSession?.id === session.id;
+  };
+  for (const slotId of OLD_SLOTS) {
+    let hits = 0;
+    for (const o of fixtures) {
+      const expected = oldMatches(o, slotId);
+      hits += Number(expected);
+      assert.equal(accepted(slotId, { base: o }), expected, slotId + ' ' + JSON.stringify(o));
+      const free = { before: {}, result: o, events: {}, win: 0 };
+      assert.equal(accepted(slotId, { base: own[slotId], free }), expected);
+    }
+    assert.ok(hits > 0, slotId);
+    // Each registry entry takes its own minimal fixture and rejects every other slot's one.
+    const entry = registry.CHALLENGE_SLOTS.find((e) => e.id === slotId);
+    for (const [id, o] of Object.entries(own)) {
+      assert.equal(entry.pending(o), id === slotId, slotId + ' pending ' + id);
+      assert.equal(registry.outcomeShape(o) === entry.shape && entry.pending(o), id === slotId);
+    }
+  }
+});
+
+test('an eighth registered slot keeps six- and seven-slot data valid', () => {
+  assert.deepEqual(registry.catalogSizes(6), [6]);
+  assert.deepEqual(registry.catalogSizes(7), [7, 6]);
+  assert.deepEqual(registry.catalogSizes(8), [8, 7, 6]);
+  assert.deepEqual(registry.CATALOG_SIZES, registry.catalogSizes(model.slots.length));
+  assert.ok(registry.CATALOG_SIZES.includes(7) && registry.CATALOG_SIZES.includes(6));
+  assert.equal(new Set(model.slots).size, model.slots.length);
+  for (const entry of registry.CHALLENGE_SLOTS) {
+    const game = CASINO_GAMES.find((g) => g.id === entry.id);
+    assert.equal(game?.status, 'playable', entry.id);
+    for (const weekly of [false, true])
+      assert.equal(new Set(entry.rules(weekly).map(([metric]) => metric)).size, 3, entry.id);
+  }
+  const seven = model.slots.slice(0, 7);
+  for (const weekly of [false, true])
+    for (const period of around(refDay, 30, 30))
+      for (const h of model.generate(period, weekly, 7).items) assert.ok(seven.includes(h.slotId));
+  // Pure model of an eighth appended ID: the registry itself is never mutated.
+  const extended = [...OLD_SLOTS, 'eighth-test-slot'];
+  for (const mode of model.modes) {
+    let changed = 0;
+    for (const day of around(refDay, 200, 199)) {
+      const index = mode === 'high' ? model.weekUTC(day) : day + (mode === 'multi' ? 3 : 0);
+      const at7 = model.featured(mode, day, 7);
+      const at6 = model.featured(mode, day, 6);
+      assert.ok(seven.includes(at7));
+      // valid() accepts a slotId featured for any size in catalogSizes(total).
+      for (const saved of [at7, at6]) {
+        const sizes = registry.catalogSizes(8);
+        assert.ok(sizes.some((n) => oldFeatured(extended, mode, day, n) === saved));
+      }
+      const at8 = oldFeatured(extended, mode, day, 8);
+      assert.equal(at8 !== at7, index % 8 !== index % 7, mode + ' ' + day);
+      assert.equal(at8 === 'eighth-test-slot', index % 8 === 7);
+      changed += Number(at8 !== at7);
+    }
+    assert.ok(changed > 0 && changed < 400, mode);
+  }
+});
+
+test('slot music map keeps the seven tracks and has no fallback track', async () => {
+  // Literal copy of the old LobbyView.handleLaunch chain (its 'sweet-bonanza' fallback was
+  // only reachable by sweet-bonanza-2500, since non-playable games return earlier).
+  const OLD_BGM = {
+    'sweet-bonanza-2500': 'sweet-bonanza',
+    'sugar-rush-1000': 'sugar-rush',
+    '5-lions-megaways': 'five-lions',
+    'le-bandit': 'le-bandit',
+    'rip-city': 'le-bandit',
+    'zeus-vs-hades': 'zeus-olympus',
+    'power-of-merlin-megaways': 'merlin',
+  };
+  assert.deepEqual({ ...SLOT_BGM }, OLD_BGM);
+  assert.ok(Object.isFrozen(SLOT_BGM));
+  for (const [id, track] of Object.entries(OLD_BGM)) assert.equal(bgmTrackForGame(id), track, id);
+  for (const id of ['candy-bomb-blitz', 'nova-slot', '', 'constructor', '__proto__', 'toString'])
+    assert.equal(bgmTrackForGame(id), null, JSON.stringify(id));
+  for (const game of CASINO_GAMES.filter((g) => g.status === 'playable'))
+    assert.notEqual(bgmTrackForGame(game.id), null, game.id);
+  for (const id of Object.keys(SLOT_BGM)) assert.ok(CASINO_GAMES.some((g) => g.id === id), id);
+  // audioManager.ts creates Howler and imports .wav files on load, so the BgmTrackId union is
+  // read from its source text instead of importing it in Node.
+  const { readFile } = await import('node:fs/promises');
+  const source = await readFile(new URL('../src/core/audio/audioManager.ts', import.meta.url), 'utf8');
+  const union = source.match(/export type BgmTrackId =([^;]+);/)?.[1] ?? '';
+  const tracks = [...union.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  assert.deepEqual(tracks, [
+    'sweet-bonanza', 'sugar-rush', 'sugar-rush-fs', 'five-lions', 'five-lions-fs',
+    'le-bandit', 'le-bandit-fs', 'zeus-olympus', 'zeus-olympus-fs', 'zeus-hades',
+    'zeus-hades-fs', 'merlin', 'merlin-fs',
+  ]);
+  for (const track of Object.values(SLOT_BGM)) assert.ok(tracks.includes(track), track);
 });

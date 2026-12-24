@@ -711,14 +711,14 @@ export function SugarRushView({
 
       audioManager.play('spin_start');
 
-      const timeline = round.base(() => resolveSugarRushSpin({
-        baseBet,
-        mode: 'base',
-        forceBonusBuyScatters: Boolean(buyMode),
-      }));
-      setLastTimeline(timeline);
-
       try {
+        const timeline = round.base(() => resolveSugarRushSpin({
+          baseBet,
+          mode: 'base',
+          forceBonusBuyScatters: Boolean(buyMode),
+        }));
+        setLastTimeline(timeline);
+
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin, highestMult) => {
             if (highestMult > 0) {

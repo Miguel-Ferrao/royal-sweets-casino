@@ -25,3 +25,6 @@ server/api/config.php
 cpanel-upload/
 royal-sweets-cpanel-upload.zip
 deploy/
+
+# Kiro specs (locais)
+.kiro/

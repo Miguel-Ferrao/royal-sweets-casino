@@ -45,7 +45,7 @@ import { SYMBOL_SPRITE_URLS } from './assets';
 import { MATH_CONFIG } from './config/mathConfig';
 import { PAYTABLE_ORDER, SYMBOLS } from './config/symbols';
 import { sweetBonanzaEngine, type SpinMode } from './engine/SweetBonanzaEngine';
-import { resolveSpin, type SpinTimeline } from './engine/spinResolver';
+import { remainingSessionCap, resolveSpin, type SpinTimeline } from './engine/spinResolver';
 import { PixiStage } from './renderer/PixiStage';
 
 interface SweetBonanzaViewProps extends SlotViewProps {
@@ -433,6 +433,7 @@ export function SweetBonanzaView({
       let totalSpinsPlayed = initialSpins;
       let reachedMax = false;
       let accumulatedWin = initialScatterWin;
+      const maxWinCap = remainingSessionCap(sessionBet, 0);
 
       setFreeSpinMode(mode);
       setFreeSpinsLeft(remaining);
@@ -445,7 +446,7 @@ export function SweetBonanzaView({
       stageRef.current?.setFreeSpinMode(true);
 
       ({ remaining, totalSpinsPlayed, accumulatedWin } = round.restore({ remaining, totalSpinsPlayed, accumulatedWin }));
-      while (remaining > 0 && mountedRef.current) {
+      while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
         const before = { remaining, totalSpinsPlayed, accumulatedWin };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
@@ -470,6 +471,7 @@ export function SweetBonanzaView({
           baseBet: sessionBet,
           mode,
           anteBet: false,
+          remainingWinCap: remainingSessionCap(sessionBet, accumulatedWin),
         }));
         setLastTimeline(timeline);
 
@@ -519,7 +521,7 @@ export function SweetBonanzaView({
             mode: mode === 'super_free_spin' ? 'super_bonus' : 'free_spins',
           });
 
-          if (timeline.cappedAtMaxWin) {
+          if (timeline.cappedAtMaxWin || accumulatedWin >= maxWinCap) {
             reachedMax = true;
             await winCountTweenRef.current?.then();
             if (!mountedRef.current) return;
@@ -644,15 +646,15 @@ export function SweetBonanzaView({
       audioManager.play('spin_start');
 
       const spinMode: SpinMode = 'base';
-      const timeline = round.base(() => resolveSpin({
-        baseBet,
-        mode: spinMode,
-        anteBet: buyMode ? false : anteBet,
-        forceScatters: buyMode ? 4 : 0,
-      }));
-      setLastTimeline(timeline);
-
       try {
+        const timeline = round.base(() => resolveSpin({
+          baseBet,
+          mode: spinMode,
+          anteBet: buyMode ? false : anteBet,
+          forceScatters: buyMode ? 4 : 0,
+        }));
+        setLastTimeline(timeline);
+
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin) => {
             setCascadeCombo(idx + 1);

@@ -95,15 +95,32 @@ export interface SpinTimeline {
   finalGrid: GridCell[][];
 }
 
+export interface ResolveSpinOptions extends SpinOptions {
+  /**
+   * Remaining win cap of the Free Spins session, in coins. Applied only to the final
+   * payout, never to generation. Omitted (or NaN): only the per-round cap applies, as before.
+   */
+  remainingWinCap?: number;
+}
+
 function roundCoins(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+/**
+ * Remaining cap of a Free Spins session: `maxWinMultiplier` × base bet minus what the
+ * session has already won, in coins, never negative.
+ */
+export function remainingSessionCap(baseBet: number, accumulatedWin: number): number {
+  const sessionCap = roundCoins(baseBet * MATH_CONFIG.maxWinMultiplier);
+  return roundCoins(Math.max(0, sessionCap - accumulatedWin));
 }
 
 /**
  * Resolves an entire Sweet Bonanza 2500 spin synchronously into a full playback timeline:
  * Initial drop -> N cascades (remove + gravity fall + top refill) -> Bomb detonation -> Final totals.
  */
-export function resolveSpin(options: SpinOptions): SpinTimeline {
+export function resolveSpin(options: ResolveSpinOptions): SpinTimeline {
   const prng = new SeededPRNG(options.seed);
   const { baseBet, mode, anteBet = false } = options;
 
@@ -257,8 +274,17 @@ export function resolveSpin(options: SpinOptions): SpinTimeline {
 
   const rawTotalWin = roundCoins(tumbleWin * totalMultiplier + scatterPayout);
   const maxWinCap = roundCoins(baseBet * MATH_CONFIG.maxWinMultiplier);
-  const cappedAtMaxWin = rawTotalWin >= maxWinCap;
-  const totalWin = cappedAtMaxWin ? maxWinCap : rawTotalWin;
+  // Session cap is applied after the last PRNG draw, so generation never depends on it.
+  // NaN is treated as "not provided" (it would otherwise disable the cap); negatives and
+  // -Infinity clamp to 0; values above the round cap (incl. +Infinity) clamp to maxWinCap.
+  // A cap of 0 reports cappedAtMaxWin = true even for a zero-win round (requirements 4.4, 6.4).
+  const { remainingWinCap } = options;
+  const effectiveCap =
+    remainingWinCap === undefined || Number.isNaN(remainingWinCap)
+      ? maxWinCap
+      : roundCoins(Math.min(maxWinCap, Math.max(0, remainingWinCap)));
+  const cappedAtMaxWin = rawTotalWin >= effectiveCap;
+  const totalWin = cappedAtMaxWin ? effectiveCap : rawTotalWin;
 
   return {
     seed: prng.getSeed(),

@@ -703,15 +703,15 @@ export function FiveLionsView({
 
       audioManager.play('spin_start');
 
-      const timeline = round.base(() => resolveFiveLionsSpin({
-        baseBet,
-        mode: 'base',
-        anteBet: buyBonus ? false : anteBet,
-        forceBonusBuyScatters: buyBonus,
-      }));
-      setLastTimeline(timeline);
-
       try {
+        const timeline = round.base(() => resolveFiveLionsSpin({
+          baseBet,
+          mode: 'base',
+          anteBet: buyBonus ? false : anteBet,
+          forceBonusBuyScatters: buyBonus,
+        }));
+        setLastTimeline(timeline);
+
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onMegawaysReveal: (ways) => setCurrentMegaways(ways),
           onCascadeWin: (idx, _stepWin, cumWin, wildMult) => {

@@ -54,6 +54,7 @@ export type BgmTrackId =
   | 'zeus-hades-fs'
   | 'merlin'
   | 'merlin-fs';
+export { SLOT_BGM, bgmTrackForGame } from './slotBgm';
 
 export interface AudioSettings {
   muted: boolean;

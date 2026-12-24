@@ -6,6 +6,7 @@ import type { RipSpin } from '../../games/rip-city/engine';
 import type { SugarRushTimeline } from '../../games/sugar-rush-1000/engine/spinResolver';
 import type { SpinTimeline } from '../../games/sweet-bonanza-2500/engine/spinResolver';
 import type { ZvhSpinResult } from '../../games/zeus-vs-hades/engine/ZeusVsHadesEngine';
+import { CATALOG_SIZES, CHALLENGE_SLOTS, outcomeShape } from './registry';
 
 export type Outcome =
   | SpinTimeline
@@ -71,17 +72,7 @@ export function observe(events: Mechanics, spin: Outcome) {
   }
 }
 
-export const slots = [
-  'sweet-bonanza-2500',
-  'sugar-rush-1000',
-  '5-lions-megaways',
-  'le-bandit',
-  'zeus-vs-hades',
-  'power-of-merlin-megaways',
-  'rip-city',
-];
-// Retain the assignments of saved six-slot sessions, history and unfinished hunts.
-const legacyCount = 6;
+export const slots = CHALLENGE_SLOTS.map((s) => s.id);
 export const formats = {
   sprint: { name: 'Sprint Diário', spins: 25, bet: 1000 },
   high: { name: 'Sessão High Roller', spins: 50, bet: 10000 },
@@ -110,44 +101,12 @@ export interface HuntSet {
 }
 export type Hunts = Record<Period, HuntSet>;
 export const periods: Period[] = ['daily', 'weekly'];
-type Rule = [Hunt['metric'], number, string];
 
 export function generate(period: number, weekly: boolean, count = slots.length): HuntSet {
-  const cells = weekly ? 32 : 8;
-  const golden = weekly ? 3 : 1;
-  const bonus: Rule = ['triggeredBonus', 1, 'Ativa as Free Spins'];
-  const tumbles: Rule = ['tumbles', 3, 'Faz 3 cascatas seguidas'];
-  const win = (x: number): Rule => ['multiplier', x, 'Ganha ' + x + '× numa rodada'];
-  const rules: Rule[][] = [
-    [tumbles, ['bombsWithWin', 2, 'Ganha com 2 bombas no mesmo ecrã'], win(25)],
-    [['maxCellMult', cells, 'Cria uma célula de ' + cells + '×'], tumbles, bonus],
-    [['wildMult', 5, 'Ganha com Wild de 5× ou mais'], win(20), bonus],
-    [
-      ['goldenSquaresTriggered', golden, 'Ativa os Quadrados de Ouro ' + golden + '×'],
-      ['rainbowTriggered', 1, 'Ativa o Arco-Íris'],
-      win(30),
-    ],
-    [
-      ['expandingWild', 1, 'Apanha um Expanding Wild'],
-      ['expandingWildMult', 10, 'Apanha um Expanding Wild de 10×'],
-      win(25),
-    ],
-    [
-      weekly
-        ? ['lightningBoltRetrigger', 1, 'Volta a disparar o raio numa cascata']
-        : ['lightningBoltTriggered', 1, 'Dispara o raio no rolo superior'],
-      ['gambleWheelWon', 1, 'Ganha uma volta na Roda de Gamble'],
-      ['maxFreeSpinMult', 5, 'Atinge 5× nas Free Spins'],
-    ],
-    [
-      ['expandingWild', 1, 'Expande um Wild Cat'],
-      ['expandingWildMult', 2, 'Absorve um WILD com o Wild Cat'],
-      bonus,
-    ],
-  ];
   const items = [0, 1, 2].map((i) => {
     const n = (period + i * 2) % count;
-    const [metric, target, label] = rules[n][(Math.floor(period / count) + i) % 3];
+    const [metric, target, label] =
+      CHALLENGE_SLOTS[n].rules(weekly)[(Math.floor(period / count) + i) % 3];
     return { slotId: slots[n], metric, target, label, progress: 0, claimed: false };
   });
   return { period, items, claimed: false };
@@ -159,13 +118,19 @@ export function currentHunts(saved?: Partial<Hunts>, day = dayUTC()): Hunts {
     const period = key === 'daily' ? day : weekUTC(day);
     let set = generate(period, key === 'weekly');
     if (previous?.period === period && Array.isArray(previous.items)) {
-      const legacy = generate(period, key === 'weekly', legacyCount);
-      if (
-        legacy.items.every(
-          (h, i) => h.slotId === previous.items[i]?.slotId && h.metric === previous.items[i]?.metric
-        )
-      )
-        set = legacy;
+      // Earlier catalog sizes, newest first: the first one matching the saved items wins.
+      for (const n of CATALOG_SIZES.slice(1)) {
+        const legacy = generate(period, key === 'weekly', n);
+        if (
+          legacy.items.every(
+            (h, i) =>
+              h.slotId === previous.items[i]?.slotId && h.metric === previous.items[i]?.metric
+          )
+        ) {
+          set = legacy;
+          break;
+        }
+      }
       for (const item of set.items) {
         const old = previous.items.find(
           (x) => x?.slotId === item.slotId && x.metric === item.metric
@@ -248,36 +213,10 @@ export function tier(s: Session) {
 }
 
 function validPending(p: Pending, slotId: string) {
+  const entry = CHALLENGE_SLOTS.find((e) => e.id === slotId);
   const matches = (o: Outcome) => {
     if (!o || !Number.isFinite(o.totalWin) || o.totalWin < 0) return false;
-    if ('newExpandingWilds' in o && 'next' in o) {
-      return (
-        slotId === 'rip-city' &&
-        Array.isArray(o.grid) &&
-        o.grid.length === 25 &&
-        Array.isArray(o.lines) &&
-        Array.isArray(o.newExpandingWilds) &&
-        Number.isSafeInteger(o.next?.remaining) &&
-        o.next.remaining >= 0 &&
-        Number.isFinite(o.next.paid)
-      );
-    }
-    if ('rawGrid' in o) return slotId === 'zeus-vs-hades' && Array.isArray(o.newExpandingWilds);
-    if (!Array.isArray(o.cascades)) return false;
-    switch (slotId) {
-      case 'sweet-bonanza-2500':
-        return 'bombs' in o && Array.isArray(o.bombs) && !!o.scatterResult;
-      case 'sugar-rush-1000':
-        return 'finalSpots' in o && !!o.scatterResult;
-      case '5-lions-megaways':
-        return 'maxWildMultiplierInSpin' in o && !!o.scatterResult;
-      case 'le-bandit':
-        return 'goldenFeature' in o;
-      case 'power-of-merlin-megaways':
-        return 'scatterSummary' in o && !!o.scatterSummary;
-      default:
-        return false;
-    }
+    return !!entry && outcomeShape(o) === entry.shape && entry.pending(o);
   };
   return (
     matches(p.base) &&
@@ -294,7 +233,7 @@ function valid(s: Session | null | undefined): s is Session {
     modes.includes(s.mode) &&
     Number.isSafeInteger(s.day) &&
     s.day >= 0 &&
-    (s.slotId === featured(s.mode, s.day) || s.slotId === featured(s.mode, s.day, legacyCount)) &&
+    CATALOG_SIZES.some((n) => s.slotId === featured(s.mode, s.day, n)) &&
     Number.isInteger(s.remaining) &&
     s.remaining >= 0 &&
     s.remaining <= formats[s.mode].spins &&

@@ -43,6 +43,25 @@ import { resolveMerlinSpin, type MerlinSpinTimeline } from './MerlinEngine';
 import { MerlinStage } from './MerlinStage';
 import { MERLIN_SYMBOLS, REGULAR_MERLIN_SYMBOLS } from './symbols';
 
+function VictoryAmount({ amount, turbo }: { amount: number; turbo: boolean }) {
+  const output = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, Math.max(0, now - start) / (turbo ? 380 : 1050));
+      if (output.current) output.current.textContent = formatCoins(amount * (1 - (1 - progress) ** 3));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    tick(start);
+    return () => cancelAnimationFrame(frame);
+  }, [amount, turbo]);
+  return <div ref={output} className="mt-2 text-[clamp(1.4rem,7vw,3rem)] font-black tabular-nums text-[#FFE484]">
+    {formatCoins(amount)}
+  </div>;
+}
+
 interface PowerOfMerlinViewProps {
   game: SlotGameMeta;
   onExitToLobby: () => void;
@@ -657,7 +676,15 @@ export function PowerOfMerlinView({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !e.repeat && !showInfoModal && !showBuyConfirm && !gamblePrompt) {
         const tag = (e.target as HTMLElement | null)?.tagName;
-        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return;
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+        if (celebration || fsSummary || spinningRef.current || inFreeSpins) {
+          e.preventDefault();
+          if (celebration) celebration.resolveWait();
+          else if (fsSummary) fsSummary.resolveWait();
+          else stageRef.current?.requestSkip();
+          return;
+        }
+        if (tag === 'BUTTON') return;
         e.preventDefault();
         if (!spinningRef.current && !inFreeSpins && stageReady) {
           executeSpin(false);
@@ -666,7 +693,7 @@ export function PowerOfMerlinView({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [executeSpin, gamblePrompt, inFreeSpins, showBuyConfirm, showInfoModal, stageReady]);
+  }, [celebration, executeSpin, fsSummary, gamblePrompt, inFreeSpins, showBuyConfirm, showInfoModal, stageReady]);
 
   const unclaimedMissions = missions.filter((m) => m.completed && !m.claimed).length;
   const allMissionsClaimed = missions.length === 3 && missions.every((m) => m.claimed);
@@ -1312,11 +1339,11 @@ export function PowerOfMerlinView({
           className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
           onClick={celebration.resolveWait}
         >
-          <div className="glass-panel max-w-md rounded-3xl border border-[#E5B84B]/70 bg-gradient-to-b from-[#1E1442]/95 to-[#090D1F]/95 px-8 py-7 text-center shadow-[0_0_70px_rgba(229,184,75,0.35)]">
+          <div className="relative max-w-full rounded-3xl border border-[#E5B84B]/70 bg-gradient-to-b from-[#1E1442]/95 to-[#090D1F]/95 px-8 py-7 text-center shadow-[0_0_70px_rgba(229,184,75,0.35)]">
             <img
               src={MERLIN_SPRITE_URLS.lightning}
               alt="Vitória"
-              className="mx-auto h-16 w-16 animate-bounce object-contain"
+              className="mx-auto h-24 w-24 motion-safe:animate-pulse object-contain drop-shadow-[0_0_24px_#37dfff]"
             />
             <div className="mt-2 text-xs font-black uppercase tracking-[0.25em] text-[#7DF9FF]">
               {celebration.tier === 'sensational'
@@ -1325,13 +1352,11 @@ export function PowerOfMerlinView({
                   ? 'MEGA VITÓRIA!'
                   : 'GRANDE VITÓRIA!'}
             </div>
-            <div className="tabular mt-2 text-4xl font-black text-[#FFE484]">
-              {formatCoins(celebration.amount)}
-            </div>
+            <VictoryAmount amount={celebration.amount} turbo={turbo} />
             <div className="tabular mt-1 text-sm font-bold text-[#34D399]">
               {celebration.multiplier.toFixed(1)}× Aposta
             </div>
-            <div className="mt-3 text-[10px] text-[#94A3B8]">Clica para continuar</div>
+            <div className="mt-3 text-[10px] text-[#94A3B8]">Clica ou prime Espaço para continuar</div>
           </div>
         </div>
       )}

@@ -350,7 +350,7 @@ export function HandOfAnubisView({
             audioManager.play('spin_start');
 
             const uwSteps = buildUnderworldSpinSteps(uwSpin, runningBonus);
-            const ok = await runner.run(uwSteps, async (step, ctx) => {
+            const ok = await runner.runBonusSpin(uwSteps, async (step, ctx) => {
               await stage.playStep(step, ctx.profile, {
                 formatAmount: (v) => formatCoins(v * coinBoost),
                 onCascadeWin: (_sw, cum) => {
@@ -364,18 +364,16 @@ export function HandOfAnubisView({
                   showRemaining();
                 },
               });
-              if (step.kind === 'cascade_win') {
-                await ctx.wait(ctx.profile.betweenCascades);
-              }
+            }, async () => {
+              if (!mountedRef.current) return;
+              runningBonus = Math.round((runningBonus + uwSpin.totalWin) * 100) / 100;
+              const boostedRun = Math.round(runningBonus * coinBoost * 100) / 100;
+              setBonusTotal(boostedRun);
+              setWon(baseWin + boostedRun);
+              setShownBalance(afterBet + baseWin + boostedRun);
+              await announce('underworld', Math.round(uwSpin.totalWin * coinBoost * 100) / 100);
             });
             if (!ok || !mountedRef.current) return;
-            runningBonus = Math.round((runningBonus + uwSpin.totalWin) * 100) / 100;
-            const boostedRun = Math.round(runningBonus * coinBoost * 100) / 100;
-            setBonusTotal(boostedRun);
-            setWon(baseWin + boostedRun);
-            setShownBalance(afterBet + baseWin + boostedRun);
-            await announce('underworld', Math.round(uwSpin.totalWin * coinBoost * 100) / 100);
-            await runner.wait(runner.currentProfile().betweenSpins);
           }
         } else {
           // Judgment Hold & Win: always enters with [1, 1, 1, 1, 1] tops and 0x board before Respin 1
@@ -390,7 +388,7 @@ export function HandOfAnubisView({
             audioManager.play('spin_start');
 
             const jdSteps = buildJudgmentRespinSteps(respin);
-            const ok = await runner.run(jdSteps, async (step, ctx) => {
+            const ok = await runner.runBonusSpin(jdSteps, async (step, ctx) => {
               await stage.playStep(step, ctx.profile, {
                 formatAmount: (v) => formatCoins(v * coinBoost),
                 onBoardMultiplier: (mult) => {
@@ -406,7 +404,6 @@ export function HandOfAnubisView({
               });
             });
             if (!ok || !mountedRef.current) return;
-            await runner.wait(runner.currentProfile().betweenSpins);
           }
         }
 

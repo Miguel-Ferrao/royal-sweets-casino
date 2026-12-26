@@ -110,16 +110,28 @@ export class StepRunner {
     });
   }
 
+  /** Keep the post-settle pause after any win presentation, including on blank spins. */
+  public async runBonusSpin<TStep>(
+    steps: readonly TStep[],
+    execute: StepExecutor<TStep>,
+    settled?: () => Promise<void>,
+  ): Promise<boolean> {
+    if (!await this.run(steps, execute, { bonus: true })) return false;
+    if (settled) await settled();
+    await this.wait(getMotionProfile(this.currentMode(), true).betweenSpins);
+    return !this.disposed;
+  }
+
   /** Executes a sequence of steps in order, stopping cleanly if disposed. */
   public async run<TStep>(
     steps: readonly TStep[],
     execute: StepExecutor<TStep>,
-    options: { resetSkip?: boolean } = {},
+    options: { resetSkip?: boolean; bonus?: boolean } = {},
   ): Promise<boolean> {
     if (options.resetSkip !== false) {
       this.beginSpin();
     }
-    const getProfile = () => this.currentProfile();
+    const getProfile = () => getMotionProfile(this.currentMode(), options.bonus);
     const getSkipped = () => this.skipCurrentSpin;
     const getDisposed = () => this.disposed;
     const wait = (ms: number) => this.wait(ms);

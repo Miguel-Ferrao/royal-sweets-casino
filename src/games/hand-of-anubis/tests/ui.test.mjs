@@ -686,3 +686,53 @@ test('Underworld timeline: nunca emite eventos duplicados de green_orb para a me
   }
 });
 
+
+test('Bónus: tempo de ponta a ponta da timeline Pixi, incluindo espera após assentar', async t => {
+  const { AnubisStage } = await vite.ssrLoadModule('/src/games/hand-of-anubis/renderer/AnubisStage.ts');
+  async function measure(steps, turbo = false) {
+    const grid = await makeGrid(t);
+    const runner = new StepRunner(turbo);
+    const clock = [];
+    runner.wait = async ms => { clock.push(['pause', ms]); };
+    await runner.runBonusSpin(steps, async (step, ctx) => {
+      const playing = AnubisStage.prototype.playStep.call({ ready: true, grid }, step, ctx.profile, { formatAmount: String });
+      let elapsed = 0;
+      // Advance to each actual Pixi tween boundary, including delayed and sequential work.
+      while (grid.tweens.length) {
+        const dt = Math.max(...grid.tweens.map(tw => tw.delay + tw.duration - tw.elapsed));
+        grid.update(dt);
+        elapsed += dt;
+        await Promise.resolve();
+        await Promise.resolve();
+      }
+      await playing;
+      clock.push([step.kind, elapsed]);
+    }, async () => { clock.push(['settled', 0]); });
+    assert.equal(clock.at(-2)[0], 'settled');
+    return clock.reduce((total, [, ms]) => total + ms, 0);
+  }
+  const session = engine.resolveUnderworldSession({ baseBet: 1, seed: 'timing' });
+  const empty = session.spins.map(spin => timeline.buildUnderworldSpinSteps(spin)).find(steps => steps.length === 1);
+  const jd = drops => timeline.buildJudgmentRespinSteps(engine.resolveJudgmentRespin(engine.createJudgmentState(), drops).step);
+  for (const steps of [empty, jd(Array(5).fill(null))]) {
+    assert.equal(await measure(steps), 1800);
+    assert.ok(await measure(steps, true) < 700);
+  }
+  assert.equal(await measure(jd([{ kind: 'ice' }, { kind: 'ice' }, { kind: 'skull', value: 2 },
+    { kind: 'epic_skull', value: 2 }, null])), 1800 + 4 * 850);
+  const pair = kind => [{ kind }, { kind }, null, null, null];
+  const first = engine.resolveJudgmentRespin(engine.createJudgmentState(), pair('ice'));
+  const second = engine.resolveJudgmentRespin(first.state, pair('ice'));
+  const crushers = engine.resolveJudgmentRespin(second.state, pair('crusher'));
+  assert.equal(await measure(timeline.buildJudgmentRespinSteps(crushers.step)), 1800 + 2 * 850);
+  let spin;
+  for (let i = 0; i < 500; i++) {
+    spin = engine.resolveUnderworldSpin({ baseBet: 1, seed: 'multi-' + i });
+    if (spin.cascades.some(c => c.clusters.length > 1)) break;
+  }
+  assert.ok(spin.cascades.some(c => c.clusters.length > 1));
+  const clusters = spin.cascades.reduce((n, c) => n + c.clusters.length, 0);
+  const specials = spin.cascades.reduce((n, c) => n + c.underworld.specialsApplied.length, spin.trailingSpecials.length);
+  assert.equal(await measure(timeline.buildUnderworldSpinSteps(spin)),
+    1800 + clusters * 770 + (specials + spin.cascades.length) * 750);
+});

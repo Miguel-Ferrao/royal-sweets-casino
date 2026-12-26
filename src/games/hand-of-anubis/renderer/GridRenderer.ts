@@ -421,7 +421,7 @@ export class GridRenderer {
     columns?: readonly ColumnState[],
   ): Promise<void> {
     this.skipping = profile.mode === 'skip';
-    // Exit runs underneath the staggered entry, inside its 600 ms budget.
+    // Exit runs underneath the staggered entry, inside the same drop budget.
     if (this.cells.size > 0 && profile.mode !== 'skip') {
       const exiting = [...this.cells.values()];
       this.cells.clear();
@@ -902,9 +902,9 @@ export class GridRenderer {
   /** Solidifies landed Ice blocks into persistent blocks carrying their column top multiplier. */
   public async animateJudgmentIce(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
     if (respin.ice.length === 0) return;
-    anubisSfx.iceFreeze();
     let iceAdded = 0;
     for (const ev of respin.ice) {
+      anubisSfx.iceFreeze();
       iceAdded += ev.value;
       const pt = this.cellCenter(ev.col, ev.toRow);
       this.effects.emitBurst(pt.x, pt.y, 0x67e8f9, 10, { speed: 160, gravity: 180, size: 4, life: 360 });
@@ -912,23 +912,23 @@ export class GridRenderer {
       const temp = this.judgmentTempNodes.get(ev.col);
       if (temp) temp.visible = false;
       this.addOrUpdateJudgmentPersistent(ev.col, ev.toRow, { uid: ev.uid, value: ev.value, origin: 'ice' });
-    }
-    const boardMultAfterIce = sumJudgmentBlocks(respin.blocksBefore) + iceAdded;
-    this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, boardMultAfterIce);
-    await this.addTween(0, profile.iceFreeze, t => {
-      for (const ice of respin.ice) {
-        const node = this.judgmentNodes.get(ice.uid);
+      const boardMultAfterIce = sumJudgmentBlocks(respin.blocksBefore) + iceAdded;
+      this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, boardMultAfterIce);
+      const node = this.judgmentNodes.get(ev.uid);
+      await this.addTween(0, profile.iceFreeze, t => {
         if (node) node.container.scale.set(1 + 0.16 * Math.sin(t * Math.PI));
-      }
-    });
+      });
+    }
   }
 
   /** Animates volcanic Crusher slam compressing all column blocks into one molten sum block at row 5. */
   public async animateJudgmentCrushers(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
     if (respin.crushers.length === 0) return;
     const descent = Math.round(profile.crusherSlam * 0.55);
-    await this.addTween(0, descent, t => {
-      for (const cr of respin.crushers) {
+    const visible = respin.blocksAfter.map((column, col) =>
+      respin.crushers.some(cr => cr.col === col) ? respin.blocksBefore[col] : column);
+    for (const cr of respin.crushers) {
+      await this.addTween(0, descent, t => {
         const temp = this.judgmentTempNodes.get(cr.col);
         const start = this.cellCenter(cr.col, respin.drops[cr.col]?.landingRow ?? 0);
         const end = this.cellCenter(cr.col, GRID_ROWS - 1);
@@ -941,23 +941,20 @@ export class GridRenderer {
           const node = this.judgmentNodes.get(block.uid);
           if (node) node.container.y = Math.max(node.container.y, y);
         }
-      }
-    });
-    anubisSfx.crusherSlam();
-    this.onShake(punchIntensity('crusher'));
-    this.onEyePulse('both', 1.65);
-
-    for (const cr of respin.crushers) {
+      });
+      anubisSfx.crusherSlam();
+      this.onShake(punchIntensity('crusher'));
+      this.onEyePulse('both', 1.65);
       const bottom = this.cellCenter(cr.col, GRID_ROWS - 1);
       this.effects.emitShockwave(bottom.x, bottom.y, 0xff5a1f, 76, 420);
       this.effects.emitBurst(bottom.x, bottom.y, 0xff7b29, 16, { speed: 240, gravity: 480, size: 4.8, life: 430 });
       if (cr.result) {
         this.effects.showPopup(bottom.x, bottom.y - 16, `CRUSH ${cr.result.value}×`, 0xffa94d, 23, profile.crusherSlam - descent);
       }
+      visible[cr.col] = respin.blocksAfter[cr.col];
+      this.syncJudgmentPersistent(visible);
+      await this.addTween(0, profile.crusherSlam - descent, () => undefined);
     }
-
-    this.syncJudgmentPersistent(respin.blocksAfter);
-    await this.addTween(0, profile.crusherSlam - descent, () => undefined);
   }
 
   /** Cleans transient non-persistent drops and updates final respin counters & board sum. */

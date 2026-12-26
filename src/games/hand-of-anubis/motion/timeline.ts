@@ -307,13 +307,24 @@ export function buildUnderworldSpinSteps(
         freeSpinsAwarded: uw.specialsApplied.reduce((s, a) => s + a.freeSpinsAwarded, 0),
       });
     }
-    running = Math.round((running + cascade.stepWin) * 100) / 100;
-    steps.push({
-      kind: 'cascade_win',
-      mode: 'underworld',
-      step: cascade,
-      cumulativeWin: running,
-    });
+    // Each cluster gets its own highlight and shatter. Apply the shared column
+    // increments once, then refill the entire cascade from the engine snapshot.
+    for (const [index, cluster] of cascade.clusters.entries()) {
+      const ids = new Set(cluster.positions.map(p => cascade.gridBefore[p.col][p.row].uid));
+      running = Math.round((running + cluster.win) * 100) / 100;
+      steps.push({
+        kind: 'cascade_win',
+        mode: 'underworld',
+        step: {
+          ...cascade,
+          clusters: [cluster],
+          stepWin: cluster.win,
+          removed: cascade.removed.filter(cell => ids.has(cell.uid)),
+          underworld: index === cascade.clusters.length - 1 ? uw : undefined,
+        },
+        cumulativeWin: running,
+      });
+    }
     steps.push({
       kind: 'cascade_gravity',
       mode: 'underworld',

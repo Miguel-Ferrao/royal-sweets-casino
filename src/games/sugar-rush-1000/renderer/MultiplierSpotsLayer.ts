@@ -23,10 +23,10 @@ interface SpotVisualStyle {
 }
 
 /**
- * Progressive candy-wrapper visual scale calibrated for the soft dark translucent
- * berry-plum glass playfield so 3D glossy candies AND multiplier emblems pop cleanly
+ * Progressive candy-wrapper visual scale calibrated for the translucent
+ * pastel glass playfield so 3D glossy candies AND multiplier emblems pop cleanly
  * across desktop & mobile — even with all 49 cells active in Super Free Spins:
- * - Unmarked (0 hits): subtle frosted plum glass tile with delicate pearl-rose divider
+ * - Unmarked (0 hits): frosted glass tile with a fine pearl divider
  * - Marked (1 hit): luminous cotton-candy pink translucent wrapper highlight
  * - 2x: bubblegum rose-pink foil + crisp magenta-gold pill
  * - 4x: juicy coral-raspberry foil + vivid berry-gold pill
@@ -39,10 +39,10 @@ interface SpotVisualStyle {
 function getStyleForHits(hits: number): SpotVisualStyle {
   if (hits <= 0) {
     return {
-      fill: 0x3b154d,
-      fillAlpha: 0.26,
-      border: 0xf9a8d4,
-      borderAlpha: 0.18,
+      fill: 0xffffff,
+      fillAlpha: 0.13,
+      border: 0xffffff,
+      borderAlpha: 0.74,
       borderWidth: 1,
       glow: 0xffffff,
       glowAlpha: 0,
@@ -469,6 +469,8 @@ export class MultiplierSpotsLayer {
         alpha: mult <= 4 ? 0.65 : 0.95,
       });
 
+    node.label.scale.set(1);
+    if (node.label.width > pillW - 2) node.label.scale.x = (pillW - 2) / node.label.width;
     node.label.position.set(px, py);
     node.label.visible = true;
     node.overlayNode.visible = true;

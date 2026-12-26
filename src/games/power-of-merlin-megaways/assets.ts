@@ -1,4 +1,5 @@
-import bgForestUrl from './assets/bg-forest.webp';
+import bgChamberUrl from './assets/bg-chamber.webp';
+import bgStormUrl from './assets/bg-storm.webp';
 import cabinetFrameUrl from './assets/cabinet-frame.webp';
 import merlinCharUrl from './assets/merlin-char.webp';
 import aceUrl from './assets/symbols/ace.webp';
@@ -33,7 +34,8 @@ export const MERLIN_SPRITE_URLS: Record<MerlinSymbolId, string> = {
 };
 
 export const MERLIN_STAGE_ASSETS = {
-  bgForestUrl,
+  bgChamberUrl,
+  bgStormUrl,
   cabinetFrameUrl,
   merlinCharUrl,
 };

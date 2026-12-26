@@ -138,6 +138,28 @@ export class EffectsLayer {
     return animation;
   }
 
+  flashGrid(rect: EffectRect, turbo: boolean): void {
+    const glow = new Graphics().roundRect(rect.x, rect.y, rect.w, rect.h, 8)
+      .fill({ color: 0xb5faff, alpha: this.reducedMotion ? 0.07 : 0.28 })
+      .stroke({ color: 0xe7ffff, alpha: 0.9, width: 3 });
+    this.transient(glow).to(glow, { alpha: 0, duration: turbo ? 0.12 : 0.28, ease: 'power2.out' });
+  }
+
+  traceWins(paths: Point2D[][], turbo: boolean): void {
+    const lines = new Graphics();
+    for (const [i, points] of paths.entries()) {
+      if (points.length < 2) continue;
+      const tint = i % 2 ? 0x5cfaff : 0xffbb35;
+      for (const [width, alpha] of [[9, 0.21], [3, 0.84], [1, 1]]) {
+        lines.moveTo(points[0].x, points[0].y);
+        for (const pt of points.slice(1)) lines.lineTo(pt.x, pt.y);
+        lines.stroke({ width, color: width === 1 ? 0xffffff : tint, alpha, join: 'round' });
+      }
+      for (const pt of points) lines.circle(pt.x, pt.y, 3).fill(0xfffee2);
+    }
+    this.transient(lines).to(lines, { alpha: 0, duration: turbo ? 0.11 : 0.4 }, turbo ? 0.07 : 0.42);
+  }
+
   private drawBolt(gfx: Graphics, from: Point2D, to: Point2D, scale: number, color: number): void {
     const dx = to.x - from.x;
     const dy = to.y - from.y;
@@ -162,21 +184,25 @@ export class EffectsLayer {
       gfx.stroke({ width: width * scale, color: tint, alpha, cap: 'round', join: 'round' });
     };
 
-    path(points, 13, color, 0.10);
+    path(points, 22, color, 0.12);
+    path(points, 12, color, 0.28);
     path(points, 7, color, 0.24);
     path(points, 3.4, color, 0.85);
-    path(points, 1.4, 0xf8fbff, 0.98);
+    path(points, 2, 0xffffff, 1);
 
-    for (const t of [0.32, 0.65]) {
+    for (const t of [0.22, 0.46, 0.72]) {
       const joint = points[Math.floor(segments * t)];
-      const spread = (t < 0.5 ? 1 : -1) * Math.min(42 * scale, length * 0.23);
+      const spread = (t < 0.5 ? 1 : -1) * Math.min(65 * scale, length * 0.31);
       const branch = [
         joint,
         { x: joint.x + dx * 0.07 + normalX * spread * 0.35, y: joint.y + dy * 0.07 + normalY * spread * 0.35 },
         { x: joint.x + dx * 0.11 + normalX * spread * 0.31, y: joint.y + dy * 0.11 + normalY * spread * 0.31 },
         { x: joint.x + dx * 0.18 + normalX * spread, y: joint.y + dy * 0.18 + normalY * spread },
       ];
-      path(branch, 4, color, 0.20);
+      const tip = branch[3];
+      path([branch[2], { x: tip.x - normalX * spread * 0.55, y: tip.y - normalY * spread * 0.55 },
+        { x: tip.x + dx * 0.12, y: tip.y + dy * 0.12 }], 1.1, color, 0.86);
+      path(branch, 5, color, 0.46);
       path(branch, 0.95, 0xe0f2fe, 0.74);
     }
   }
@@ -219,6 +245,24 @@ export class EffectsLayer {
         .to(layer, { alpha: 0, duration: duration * 0.23 }, duration * 0.77);
 
       if (!this.reducedMotion) {
+        // Prebuild sparse impact fans. Animate transforms only, never redraw per frame.
+        for (let i = 0; i < points.length; i += stride) {
+          const fan = new Graphics();
+          fan.position.set(points[i].x, points[i].y);
+          fan.circle(0, 0, 22).stroke({ width: 1.5, color, alpha: 0.7 });
+          for (let j = 0; j < 12; j++) {
+            const angle = j * Math.PI / 6 + i;
+            const dx = Math.cos(angle);
+            const dy = Math.sin(angle);
+            const r = 26 + (j % 4) * 6;
+            fan.moveTo(dx * r, dy * r).lineTo(dx * (r + 9), dy * (r + 9))
+              .stroke({ width: 2, color: j % 2 ? color : 0xffffff, cap: 'round' });
+          }
+          layer.addChild(fan);
+          animation.fromTo(fan.scale, { x: 0.12, y: 0.12 },
+            { x: scale, y: scale, duration: duration * 0.72, ease: 'power2.out' }, 0.03)
+            .to(fan, { alpha: 0, duration: duration * 0.46 }, duration * 0.28);
+        }
         animation.fromTo(afterimage, { alpha: 0.56 }, {
           alpha: 0, duration: duration * 0.45, ease: 'power2.out',
         }, 0.09);
@@ -333,9 +377,14 @@ export class EffectsLayer {
       .to(txt, { alpha: 0, duration: dur * 0.35, ease: 'power1.in' }, dur * 0.65);
   }
 
-  destroy(): void {
-    gsap.killTweensOf(this.flashGfx);
+  finish(): void {
     for (const animation of this.transients) animation.kill();
+    gsap.killTweensOf(this.flashGfx);
+    this.flashGfx.alpha = 0;
+  }
+
+  destroy(): void {
+    this.finish();
     for (const m of this.motes) m.gfx.destroy();
     this.motes = [];
     this.ambientContainer.destroy({ children: true });

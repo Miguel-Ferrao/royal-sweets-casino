@@ -41,7 +41,7 @@ import {
 } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
-import { SUGAR_RUSH_LOGO_URL, SUGAR_RUSH_SPRITE_URLS } from './assets';
+import { SUGAR_RUSH_SPRITE_URLS } from './assets';
 import {
   SUGAR_RUSH_MATH_CONFIG,
   SUGAR_RUSH_MAX_WIN_CAP_MULT,
@@ -200,7 +200,7 @@ export function SugarRushView({
     const host = canvasHostRef.current;
     if (!host) return;
 
-    const stage = new PixiStage(host);
+    const stage = new PixiStage(host, game.title);
     stageRef.current = stage;
 
     const initialGrid = sugarRushEngine.generateIdleGrid();
@@ -235,7 +235,7 @@ export function SugarRushView({
       stage.destroy();
       stageRef.current = null;
     };
-  }, []);
+  }, [game.title]);
 
   // Keep full-screen WebGL stage centered between translucent glass HUD chrome (Portrait, Desktop & Mobile Landscape)
   useEffect(() => {
@@ -1053,7 +1053,7 @@ export function SugarRushView({
 
               <div className="flex min-w-0 items-center gap-1.5">
                 <h1 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
-                  SUPER RUSH{' '}
+                  {game.title}{' '}
                   <span className="ml-1 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
                     1024×
                   </span>
@@ -1262,7 +1262,7 @@ export function SugarRushView({
             <div className="pointer-events-auto absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0E14]/90 backdrop-blur-sm">
               <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/[0.1] border-t-[#E5B84B]" />
               <p className="mt-3 text-xs font-medium text-[#8B95A5]">
-                A carregar Super Rush (WebGL 7×7)...
+                A carregar {game.title} (WebGL 7×7)...
               </p>
             </div>
           )}
@@ -2152,11 +2152,9 @@ export function SugarRushView({
       {fsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
           <div className="w-full max-w-md rounded-2xl border border-pink-300/35 bg-gradient-to-b from-[#250f36]/95 to-[#140a24]/95 p-7 text-center shadow-[0_0_50px_rgba(236,72,153,0.28)]">
-            <img
-              src={SUGAR_RUSH_LOGO_URL}
-              alt="Super Rush"
-              className="mx-auto mb-2 h-14 w-auto object-contain drop-shadow-[0_4px_14px_rgba(236,72,153,0.45)]"
-            />
+            <h2 className="mb-3 text-3xl font-black tracking-tight text-pink-100 drop-shadow-[0_3px_0_#be185d]">
+              {game.title}
+            </h2>
             <img
               src={
                 fsModal.kind === 'intro'
@@ -2248,7 +2246,7 @@ export function SugarRushView({
             <div className="flex items-center justify-between border-b border-white/[0.08] bg-[#111622] px-6 py-4">
               <div>
                 <h2 className="text-base font-bold text-white sm:text-lg">
-                  Super Rush — Tabela de Pagamentos (7×7 Cluster)
+                  {game.title} — Tabela de Pagamentos (7×7 Cluster)
                 </h2>
                 <p className="tabular text-xs text-[#8B95A5]">
                   Valores para aposta atual de{' '}

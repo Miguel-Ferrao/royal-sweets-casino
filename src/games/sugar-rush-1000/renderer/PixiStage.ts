@@ -4,6 +4,7 @@ import {
   Assets,
   Container,
   Graphics,
+  FillGradient,
   Sprite,
   Text,
   TextStyle,
@@ -59,7 +60,7 @@ interface DriftingCloud {
  * Renders full-bleed behind translucent glassmorphic casino controls:
  *  - Desktop (>= 640px): Full Physical 3D Candy Machine Cabinet (`sugar-machine-cabinet-desktop.webp`)
  *  - Mobile (< 640px): Ultra-slim 10px 3D pearl-white & candy-pink bezel (~94% screen width for huge 7x7 symbols)
- *    + compact sliced 3D dripping icing & "SUPER RUSH" canopy + integrated mechanical base Win Display
+ *    + compact sliced 3D dripping icing canopy + integrated mechanical base Win Display
  *  - Living Candyland Background: smooth crossfade between Base pastel Candy World and magical twilight Free Spins world
  */
 export class PixiStage {
@@ -120,7 +121,20 @@ export class PixiStage {
   private destroyed = false;
   private ambientTickFn: ((t: Ticker) => void) | null = null;
 
-  constructor(hostEl: HTMLElement) {
+  private readonly glass = new FillGradient({
+    type: 'linear', start: { x: 0, y: 0 }, end: { x: 0, y: 1 },
+    colorStops: [{ offset: 0, color: 0x86dbff }, { offset: 0.55, color: 0xcddcff }, { offset: 1, color: 0xffbade }],
+  });
+  private readonly plaque = new Graphics();
+  private readonly title = new Text({ style: {
+    fontFamily: 'Arial Black, Arial, sans-serif', fontSize: 60, fontWeight: '900',
+    fill: 0xe83279, stroke: { color: 0xffffff, width: 5, join: 'round' },
+    dropShadow: { color: 0x972053, distance: 4, angle: Math.PI / 2, blur: 1 },
+  } });
+
+  constructor(hostEl: HTMLElement, title: string) {
+    this.title.text = title;
+    this.title.anchor.set(0.5);
     this.hostEl = hostEl;
   }
 
@@ -198,6 +212,8 @@ export class PixiStage {
       this.cabinetSprite,
       this.desktopCabinetSprite,
       this.mobileCanopySprite,
+      this.plaque,
+      this.title,
       this.winDisplayContainer,
       this.fsBannerContainer,
       this.effectsLayer.container
@@ -369,6 +385,17 @@ export class PixiStage {
     this.fsBannerContainer.visible = false;
   }
 
+  // The original canopy has lettering baked into it. Keep the icing and use the live lobby title.
+  private fitTitle(x: number, y: number, w: number, h: number): void {
+    this.plaque.clear().roundRect(x - w / 2, y - h / 2, w, h, h * 0.41)
+      .fill(0xfff3da).stroke({ color: 0xe29a79, width: 2 })
+      .roundRect(x - w / 2 + 2, y - h / 2 + 2, w - 4, h - 4, h * 0.38)
+      .stroke({ color: 0xffffff, width: 2 });
+    this.title.position.set(x, y - h * 0.035);
+    this.title.scale.set(1);
+    this.title.scale.set(Math.min(w * 0.91 / this.title.width, h * 0.93 / this.title.height));
+  }
+
   private updateAmbientLife(dt: number): void {
     this.ambientTime += dt;
     const w = this.stageW;
@@ -376,7 +403,9 @@ export class PixiStage {
 
     // 1. Subtle slow living breeze on both Base & Free Spins Candyland backgrounds
     const breathe = 1.0 + 0.015 * Math.sin(this.ambientTime * 0.35);
-    const bgX = w * 0.5 + Math.sin(this.ambientTime * 0.22) * 8;
+    // Bias portrait framing towards the lollipop hill instead of cropping both sides.
+    const overflow = (this.bgSprite?.width ?? w) - w;
+    const bgX = w * 0.5 + (w < h ? overflow * 0.38 : 0) + Math.sin(this.ambientTime * 0.22) * 8;
     const bgY = h * 0.5 + Math.cos(this.ambientTime * 0.18) * 4;
     if (this.bgSprite) {
       this.bgSprite.scale.set(this.bgBaseScale * breathe);
@@ -483,8 +512,8 @@ export class PixiStage {
   /**
    * MOBILE EDGE-TO-EDGE LAYOUT (< 640px portrait):
    * Ultra-slim 10px sculpted 3D pearl-white & candy-pink side bezel (~94% screen width for huge 7x7 candies)
-   * + compact sliced 3D dripping icing & "SUPER RUSH" canopy on top
-   * + soft dark translucent berry-plum glass cell backing + integrated mechanical base Win Display.
+   * + compact sliced 3D dripping icing canopy on top
+   * + translucent pastel glass cell backing + integrated mechanical base Win Display.
    */
   private layoutMobileEdgeToEdge(w: number, playTop: number, playH: number): void {
     if (!this.spotsLayer || !this.gridRenderer) return;
@@ -518,16 +547,14 @@ export class PixiStage {
     const frameW = boardW + sideBezel * 2;
     this.cabinetWidth = frameW;
 
-    // 1. Soft dark translucent berry-plum glass backing behind 7x7 grid so 3D candies & multipliers pop!
-    const backingColor = this.freeSpinMood ? 0x160728 : 0x220c2e;
-    const backingAlpha = this.freeSpinMood ? 0.85 : 0.78;
+    // 1. Translucent candy glass
     this.windowBackingGfx.clear();
     this.windowBackingGfx
       .roundRect(frameX - 3, boardY - 8, frameW + 6, boardH + baseBarH + 22, 18)
-      .fill({ color: 0x1a0624, alpha: 0.36 });
+      .fill({ color: 0xffefff, alpha: 0.27 });
     this.windowBackingGfx
       .roundRect(boardX - 3, boardY - 3, boardW + 6, boardH + 6, 10)
-      .fill({ color: backingColor, alpha: backingAlpha });
+      .fill({ fill: this.glass, alpha: 0.86 });
     this.windowBackingGfx
       .roundRect(boardX, boardY, boardW, 10, 5)
       .fill({ color: 0xf9a8d4, alpha: 0.10 });
@@ -585,13 +612,14 @@ export class PixiStage {
       .fill({ color: 0xf472b6 })
       .stroke({ color: 0xd99b84, width: 1.2 });
 
-    // 3. Compact 3D Dripping Icing & "SUPER RUSH" Canopy perched cleanly on top
+    // 3. Compact 3D Dripping Icing Canopy perched cleanly on top
     if (this.mobileCanopySprite) {
       const texW = this.mobileCanopySprite.texture.width || 840;
       const texH = this.mobileCanopySprite.texture.height || 172;
       const scale = Math.min((frameW * 0.84) / texW, (canopyTargetH * 1.08) / texH);
       this.mobileCanopySprite.scale.set(scale);
       this.mobileCanopySprite.position.set(w * 0.5, boardY + 1);
+      this.fitTitle(w / 2, boardY - texH * scale * 0.44, texW * scale * 0.74, texH * scale * 0.65);
     }
 
     // 4. Layout 7x7 spots & symbols inside the wide mobile window
@@ -605,7 +633,8 @@ export class PixiStage {
     this.redrawWinDisplay();
 
     // 6. Decorative Free Spins Ribbon Banner tucked neatly along top bezel rim
-    this.fsBannerContainer.position.set(w * 0.5, boardY - 2);
+    // Keep the first row clear. On short screens the ribbon occupies the title plaque.
+    this.fsBannerContainer.position.set(w / 2, topStartY - playTop >= 34 ? topStartY - 18 : this.title.y);
     this.redrawFsBanner();
   }
 
@@ -614,7 +643,7 @@ export class PixiStage {
    *  - Desktop (!isMobileLandscape): Wide-window 3D Candy Dispenser (`sugar-machine-cabinet-desktop.webp`)
    *    filling ~86–88% of usable vertical height between top & bottom HUD bars with a huge, razor-sharp 7x7 grid
    *    and guaranteed clearance from the left side Bonus Buy panel.
-   *  - Mobile Landscape: Preserves the original compact full-height 3D cabinet intact!
+   *  - Mobile Landscape: choose the larger window when the dock leaves enough room.
    */
   private layoutDesktopCabinet(
     playLeft: number,
@@ -628,7 +657,7 @@ export class PixiStage {
     this.mobileFrameGfx.visible = false;
     if (this.mobileCanopySprite) this.mobileCanopySprite.visible = false;
 
-    const useWideDesktop = !isMobileLandscape && Boolean(this.desktopCabinetSprite);
+    const useWideDesktop = (!isMobileLandscape || playW >= playH) && Boolean(this.desktopCabinetSprite);
     const activeSprite = useWideDesktop ? this.desktopCabinetSprite : this.cabinetSprite;
     const metrics = useWideDesktop
       ? SUGAR_RUSH_DESKTOP_CABINET_METRICS
@@ -644,7 +673,7 @@ export class PixiStage {
     let cabX: number;
     let cabY: number;
 
-    if (useWideDesktop) {
+    if (useWideDesktop && !isMobileLandscape) {
       // Desktop: target ~87% of usable vertical height (comfortably within 82%–88%), matching 5 Lions & Le Bandit!
       const sideMargin = 16;
       const maxCabW = Math.max(260, playW - sideMargin * 2);
@@ -664,7 +693,7 @@ export class PixiStage {
       cabX = Math.round(Math.max(minLeftX, Math.min(maxRightX, idealCenterX)));
       cabY = Math.round(playTop + (playH - cabH) * 0.5);
     } else {
-      // Mobile Landscape: preserve exact original layout untouched
+      // Mobile landscape uses the full height between safe insets
       const padX = 8;
       const padTop = 4;
       const padBottom = 4;
@@ -689,6 +718,9 @@ export class PixiStage {
       activeSprite.width = cabW;
       activeSprite.height = cabH;
     }
+
+    this.fitTitle(cabX + cabW / 2, cabY + cabH * (useWideDesktop ? 0.116 : 0.115),
+      cabW * (useWideDesktop ? 0.62 : 0.59), cabH * (useWideDesktop ? 0.119 : 0.177));
 
     const winM = metrics.window;
     const winX = cabX + winM.x * cabW;
@@ -755,11 +787,9 @@ export class PixiStage {
         Math.max(40, shadowBottom - shadowTop),
         22
       )
-      .fill({ color: 0x1e0726, alpha: 0.28 });
+      .fill({ color: 0xffefff, alpha: 0.27 });
 
-    // Soft dark translucent berry-plum glass backing behind the 7x7 grid so 3D candies & multipliers pop!
-    const backingColor = this.freeSpinMood ? 0x160728 : 0x220c2e;
-    const backingAlpha = this.freeSpinMood ? 0.85 : 0.78;
+    // Translucent candy glass
     const bleed = 7;
     this.windowBackingGfx
       .roundRect(
@@ -769,7 +799,7 @@ export class PixiStage {
         winH + bleed * 2,
         14
       )
-      .fill({ color: backingColor, alpha: backingAlpha });
+      .fill({ fill: this.glass, alpha: 0.86 });
 
     // Soft glossy glass top specular reflection inside window
     this.windowBackingGfx
@@ -832,6 +862,7 @@ export class PixiStage {
 
   private redrawFsBanner(): void {
     if (!this.fsBannerText) return;
+    this.title.visible = !this.fsBannerActive || this.fsBannerContainer.y !== this.title.y;
     this.fsBannerContainer.visible = this.fsBannerActive;
     if (!this.fsBannerActive) return;
 
@@ -994,6 +1025,7 @@ export class PixiStage {
     if (this.app && this.ambientTickFn) {
       this.app.ticker.remove(this.ambientTickFn);
     }
+    this.glass.destroy();
     this.spotsLayer?.destroy();
     this.gridRenderer?.destroy();
     this.effectsLayer?.destroy();

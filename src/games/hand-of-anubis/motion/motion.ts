@@ -84,6 +84,23 @@ const NORMAL_PROFILE: MotionProfile = Object.freeze({
   afterLossPause: 270,
 });
 
+// Both last landings include stagger and bounce (365+260+40+85 or 405+260+85).
+const BONUS_PROFILE: MotionProfile = Object.freeze({
+  ...NORMAL_PROFILE,
+  dropDuration: 365,
+  judgmentDrop: 405,
+  betweenSpins: 1050,
+  clusterHighlight: 520,
+  clusterPop: 250,
+  betweenCascades: 0,
+  gravityDuration: 750,
+  orbBeamDuration: 750,
+  specialPulse: 750,
+  judgmentResolve: 850,
+  iceFreeze: 850,
+  crusherSlam: 850,
+});
+
 export const TURBO_FACTOR = 0.375;
 const TURBO_PROFILE: MotionProfile = Object.freeze({
   ...NORMAL_PROFILE,
@@ -121,10 +138,10 @@ const SKIP_PROFILE: MotionProfile = Object.freeze({
   afterLossPause: 30,
 });
 
-export function getMotionProfile(mode: PaceMode): MotionProfile {
+export function getMotionProfile(mode: PaceMode, bonus = false): MotionProfile {
   if (mode === 'skip') return SKIP_PROFILE;
   if (mode === 'turbo') return TURBO_PROFILE;
-  return NORMAL_PROFILE;
+  return bonus ? BONUS_PROFILE : NORMAL_PROFILE;
 }
 
 export function clamp01(t: number): number {

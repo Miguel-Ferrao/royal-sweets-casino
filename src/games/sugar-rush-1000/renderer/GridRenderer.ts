@@ -814,6 +814,9 @@ export class GridRenderer {
     this.activeWaitResolve = null;
     this.ticker.remove(this.tickFn);
     this.clearSymbols();
+    for (const glint of this.shineLayer.children) {
+      gsap.killTweensOf([glint, glint.scale]);
+    }
     this.shineLayer.destroy({ children: true });
     this.spritesheet?.destroy(false);
     this.container.destroy({ children: true });

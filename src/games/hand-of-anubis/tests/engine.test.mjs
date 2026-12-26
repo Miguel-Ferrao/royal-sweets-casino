@@ -1086,6 +1086,35 @@ test("Judgment: Sessão com drops em guião — 'grid_full', 'safety_limit' e 'm
   assert.deepStrictEqual([small.endReason, small.respins.length, small.totalWin, small.sessionCap], ['max_win', 1, 7.5, 7.5]);
 });
 
+test('Judgment: os 5 multiplicadores de topo começam sempre em [1, 1, 1, 1, 1] (sessão, compra e estado inicial)', () => {
+  const defaultState = createJudgmentState();
+  assert.deepStrictEqual(defaultState.tops, [1, 1, 1, 1, 1]);
+  assert.equal(defaultState.respinsLeft, MATH_CONFIG.judgmentRespins);
+  assert.equal(boardMultiplier(defaultState), 0);
+
+  // 200 sessões livres de Judgment: sempre [1, 1, 1, 1, 1] no arranque e antes do Respin 1
+  for (let i = 0; i < 200; i++) {
+    const sess = resolveJudgmentSession({ baseBet: BET, seed: `hoa-jd-init-1x-${i}` });
+    assert.deepStrictEqual(sess.initialTops, [1, 1, 1, 1, 1], `seed ${i}: initialTops`);
+    assert.deepStrictEqual(sess.respins[0].topsBefore, [1, 1, 1, 1, 1], `seed ${i}: respin 0 topsBefore`);
+    if (sess.respins[0].topUpdates.length === 0) {
+      assert.deepStrictEqual(
+        sess.respins[0].topsAfter,
+        [1, 1, 1, 1, 1],
+        `seed ${i}: sem modificadores no Respin 1, topos têm de continuar [1, 1, 1, 1, 1]`,
+      );
+    }
+  }
+
+  // Compras Judgment (200×) via resolveRound começam sempre em [1, 1, 1, 1, 1]
+  for (let i = 0; i < 50; i++) {
+    const r = resolveRound({ baseBet: BET, seed: `hoa-jd-buy-1x-${i}`, buy: 'judgment' });
+    assert.equal(r.bonus.kind, 'judgment_session');
+    assert.deepStrictEqual(r.bonus.initialTops, [1, 1, 1, 1, 1], `buy ${i}: initialTops`);
+    assert.deepStrictEqual(r.bonus.respins[0].topsBefore, [1, 1, 1, 1, 1], `buy ${i}: respin 0 topsBefore`);
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Teto, validação e Ronda
 // ---------------------------------------------------------------------------
@@ -1574,7 +1603,7 @@ test('Property 7: Respin de Judgment coerente', () => {
     const label = `sessão ${s.seed}`;
     assert.deepStrictEqual(s.respins[0].topsBefore, s.initialTops, label);
     assert.equal(s.respins[0].respinsBefore, MATH_CONFIG.judgmentRespins, label);
-    assert.ok(s.initialTops.length === 5 && s.initialTops.every((t) => Number.isFinite(t) && t >= 0), label);
+    assert.deepStrictEqual(s.initialTops, [1, 1, 1, 1, 1], label);
     for (let k = 0; k < s.respins.length; k++) {
       const r = s.respins[k];
       if (k > 0) {

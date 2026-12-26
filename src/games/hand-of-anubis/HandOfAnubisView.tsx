@@ -348,13 +348,14 @@ export function HandOfAnubisView({
             await runner.wait(runner.currentProfile().betweenSpins);
           }
         } else {
-          // Judgment Hold & Win
+          // Judgment Hold & Win: always enters with [1, 1, 1, 1, 1] tops and 0x board before Respin 1
           stage.enterJudgmentBoard(full.bonus.initialTops, MATH_CONFIG.judgmentRespins);
+          let displayedBoardMult = 0;
           for (const respin of full.bonus.respins) {
             if (!mountedRef.current || runner.isDisposed()) return;
             setBonusCounter(`JD · ${respin.respinsBefore}/3`);
             setStatusMessage(
-              `Judgment · Respin ${respin.respinIndex + 1} · Tabuleiro ${respin.boardMultiplier}×`,
+              `Judgment · Respin ${respin.respinIndex + 1} · Tabuleiro ${displayedBoardMult}×`,
             );
             audioManager.play('spin_start');
 
@@ -363,6 +364,10 @@ export function HandOfAnubisView({
               await stage.playStep(step, ctx.profile, {
                 formatAmount: (v) => formatCoins(v * coinBoost),
                 onBoardMultiplier: (mult) => {
+                  displayedBoardMult = mult;
+                  setStatusMessage(
+                    `Judgment · Respin ${respin.respinIndex + 1} · Tabuleiro ${mult}×`,
+                  );
                   const currentWin = Math.round(mult * full.baseBet * coinBoost * 100) / 100;
                   setBonusTotal(currentWin);
                   setWon(baseWin + currentWin);

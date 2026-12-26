@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { formatHudAmount } from '../../core/formatMoney';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -42,6 +43,7 @@ import {
 } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { ZVH_SPRITE_URLS } from './assets';
 import { ZVH_FREE_SPINS_COUNT, ZVH_MAX_WIN_MULT } from './config/mathConfig';
 import {
@@ -121,7 +123,7 @@ export function ZeusVsHadesView({
   const rightDockRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
 
-  const { isMobileLandscape } = useViewportMode();
+  const { isMobileLandscape, isCompactFooter } = useViewportMode();
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
@@ -158,15 +160,12 @@ export function ZeusVsHadesView({
   // Overlays
   const [bonusIntro, setBonusIntro] = useState<BonusIntroState | null>(null);
   const [fsSummary, setFsSummary] = useState<FreeSpinsSummaryState | null>(null);
-  const [fsSummaryDisplay, setFsSummaryDisplay] = useState(0);
   const [celebration, setCelebration] = useState<CelebrationState | null>(null);
-  const [celebrationDisplay, setCelebrationDisplay] = useState(0);
 
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
   const modeRef = useRef<GodMode>(godMode);
   const mountedRef = useRef(true);
-  const celebrationTweenRef = useRef<gsap.core.Tween | null>(null);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
 
   turboRef.current = turbo;
@@ -231,7 +230,6 @@ export function ZeusVsHadesView({
 
     return () => {
       mountedRef.current = false;
-      celebrationTweenRef.current?.kill();
       winCountTweenRef.current?.kill();
       stage.destroy();
       stageRef.current = null;
@@ -261,7 +259,7 @@ export function ZeusVsHadesView({
       window.removeEventListener('resize', syncInsets);
       ro.disconnect();
     };
-  }, [stageReady, isMobileLandscape, inFreeSpins, anticipationActive]);
+  }, [stageReady, isMobileLandscape, isCompactFooter, inFreeSpins, anticipationActive]);
 
   const handleSwitchMode = useCallback(
     (nextMode: GodMode) => {
@@ -321,43 +319,14 @@ export function ZeusVsHadesView({
         stageRef.current?.triggerShake(
           isMaxWin ? 12 : tier === 'sensational' ? 10 : tier === 'mega' ? 8 : 6
         );
-        setCelebrationDisplay(0);
-
-        const isTurbo = turboRef.current;
-        const openedAt = performance.now();
-        let finishedCounting = false;
-        let autoCloseTimer: number | null = null;
         let closed = false;
 
         const closeOverlay = () => {
           if (closed) return;
           closed = true;
-          if (autoCloseTimer !== null) {
-            window.clearTimeout(autoCloseTimer);
-            autoCloseTimer = null;
-          }
-          celebrationTweenRef.current?.kill();
           stageRef.current?.stopCelebrationShower();
           setCelebration(null);
           resolve();
-        };
-
-        const handleOverlayClick = () => {
-          if (performance.now() - openedAt < 480) return;
-          if (!finishedCounting) {
-            finishedCounting = true;
-            celebrationTweenRef.current?.kill();
-            setCelebrationDisplay(targetAmount);
-            if (autoCloseTimer !== null) window.clearTimeout(autoCloseTimer);
-            autoCloseTimer = window.setTimeout(
-              () => {
-                if (mountedRef.current) closeOverlay();
-              },
-              isTurbo ? 950 : 2100
-            );
-            return;
-          }
-          closeOverlay();
         };
 
         setCelebration({
@@ -365,36 +334,7 @@ export function ZeusVsHadesView({
           targetAmount,
           multiplier: betForMult > 0 ? targetAmount / betForMult : 0,
           isMaxWin,
-          resolveWait: handleOverlayClick,
-        });
-
-        const counter = { val: 0 };
-        let lastTick = 0;
-        const baseDur = isMaxWin ? 5.0 : tier === 'sensational' ? 4.2 : tier === 'mega' ? 3.4 : 2.7;
-        const duration = isTurbo ? baseDur * 0.44 : baseDur;
-
-        celebrationTweenRef.current = gsap.to(counter, {
-          val: targetAmount,
-          duration,
-          ease: 'power2.out',
-          onUpdate: () => {
-            setCelebrationDisplay(counter.val);
-            const now = performance.now();
-            if (now - lastTick > 95) {
-              lastTick = now;
-              audioManager.play('coin_tick', { volumeScale: 0.65 });
-            }
-          },
-          onComplete: () => {
-            finishedCounting = true;
-            setCelebrationDisplay(targetAmount);
-            autoCloseTimer = window.setTimeout(
-              () => {
-                if (mountedRef.current) closeOverlay();
-              },
-              isTurbo ? 950 : 2100
-            );
-          },
+          resolveWait: closeOverlay,
         });
       });
     },
@@ -435,60 +375,16 @@ export function ZeusVsHadesView({
           resolve();
           return;
         }
-        setFsSummaryDisplay(0);
-        const isTurbo = turboRef.current;
-        const openedAt = performance.now();
-        let finished = false;
-        let autoTimer: number | null = null;
         let closed = false;
 
         const close = () => {
           if (closed) return;
           closed = true;
-          if (autoTimer !== null) window.clearTimeout(autoTimer);
-          celebrationTweenRef.current?.kill();
           setFsSummary(null);
           resolve();
         };
 
-        const handleClick = () => {
-          if (performance.now() - openedAt < 520) return;
-          if (!finished) {
-            finished = true;
-            celebrationTweenRef.current?.kill();
-            setFsSummaryDisplay(totalWin);
-            return;
-          }
-          close();
-        };
-
-        setFsSummary({ mode, isSuper, spinsPlayed, totalWin, resolveClose: handleClick });
-
-        if (totalWin <= 0) {
-          finished = true;
-          autoTimer = window.setTimeout(close, isTurbo ? 1500 : 3000);
-          return;
-        }
-
-        const counter = { val: 0 };
-        let lastTick = 0;
-        celebrationTweenRef.current = gsap.to(counter, {
-          val: totalWin,
-          duration: isTurbo ? 1.15 : 2.7,
-          ease: 'power2.out',
-          onUpdate: () => {
-            setFsSummaryDisplay(counter.val);
-            const now = performance.now();
-            if (now - lastTick > 95) {
-              lastTick = now;
-              audioManager.play('coin_tick', { volumeScale: 0.55 });
-            }
-          },
-          onComplete: () => {
-            finished = true;
-            setFsSummaryDisplay(totalWin);
-          },
-        });
+        setFsSummary({ mode, isSuper, spinsPlayed, totalWin, resolveClose: close });
       });
     },
     []
@@ -1517,31 +1413,41 @@ export function ZeusVsHadesView({
               </div>
             )}
 
-            <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5">
-              {/* MOBILE 2-ROW CONSOLE (< sm) */}
-              <div className="flex flex-col gap-1.5 sm:hidden">
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5">
+            <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] lg:px-6 lg:py-2.5">
+              {(() => {
+                const hudBalCompact = formatHudAmount(balance, { compact: true });
+                const hudBalDesktop = formatHudAmount(balance, { compact: false });
+                const hudWinCompact = formatHudAmount(displayWin, { compact: true });
+                const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
+                return isCompactFooter ? (
+              /* MOBILE & TABLET PORTRAIT 2-ROW CONSOLE */
+              <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5">
                   <div className="min-w-0">
                     <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Saldo
                     </div>
-                    <div className="tabular truncate text-xs font-bold text-white">
-                      {formatCoins(balance)}
+                    <div
+                      className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
+                      title={hudBalCompact.full}
+                    >
+                      {hudBalCompact.display}
                     </div>
                   </div>
-                  <div className="text-center">
+                  <div className="min-w-0 text-center">
                     <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Ganho
                     </div>
                     <div
-                      className={`tabular text-xs font-bold ${
+                      className={`tabular truncate whitespace-nowrap text-xs font-bold sm:text-sm ${
                         displayWin > 0 ? 'text-[#10B981]' : 'text-white/75'
                       }`}
+                      title={hudWinCompact.full}
                     >
-                      {formatCoins(displayWin)}
+                      {hudWinCompact.display}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       disabled={tournament || isSpinning || inFreeSpins || safeBetIndex <= 0}
@@ -1569,14 +1475,14 @@ export function ZeusVsHadesView({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5">
+                <div className="relative flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       audioManager.play('click');
                       setTurbo((t) => !t);
                     }}
-                    className={`flex h-10 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold transition ${
+                    className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl border px-3 text-xs font-semibold transition ${
                       turbo
                         ? 'border-[#E5B84B]/55 bg-[#E5B84B]/18 text-[#E5B84B]'
                         : 'btn-ghost-dark'
@@ -1590,7 +1496,7 @@ export function ZeusVsHadesView({
                     <button
                       type="button"
                       onClick={() => setAutoSpinsLeft(0)}
-                      className="flex h-10 items-center justify-center gap-1 rounded-xl border border-rose-500/45 bg-rose-500/20 px-3 text-xs font-bold text-rose-200"
+                      className="flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl border border-rose-500/45 bg-rose-500/20 px-3 text-xs font-bold text-rose-200"
                     >
                       <Square className="h-3 w-3 fill-current" />
                       <span className="tabular">{autoSpinsLeft}</span>
@@ -1600,11 +1506,35 @@ export function ZeusVsHadesView({
                       type="button"
                       disabled={isSpinning || inFreeSpins}
                       onClick={() => setShowAutoMenu((v) => !v)}
-                      className="btn-ghost-dark flex h-10 items-center justify-center gap-1 rounded-xl px-3 text-xs font-semibold disabled:opacity-40"
+                      className="btn-ghost-dark flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl px-3 text-xs font-semibold disabled:opacity-40"
                     >
                       <Repeat className="h-3.5 w-3.5" />
                       <span>Auto</span>
                     </button>
+                  )}
+
+                  {showAutoMenu && (
+                    <div className="absolute bottom-12 left-16 z-40 w-44 rounded-xl border border-white/[0.12] bg-[#0F1524]/98 p-2 shadow-2xl backdrop-blur-xl">
+                      <div className="mb-1.5 px-1 text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                        Rodadas Automáticas
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {[10, 25, 50, 100].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => {
+                              audioManager.play('click');
+                              setShowAutoMenu(false);
+                              setAutoSpinsLeft(n);
+                            }}
+                            className="tabular rounded-lg border border-white/[0.08] bg-[#161C2C] py-1.5 text-xs font-bold text-white hover:border-[#10B981]/50 hover:text-[#10B981]"
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   )}
 
                   <button
@@ -1612,27 +1542,30 @@ export function ZeusVsHadesView({
                     type="button"
                     disabled={isSpinning || inFreeSpins || !stageReady}
                     onClick={() => void executeBaseSpin()}
-                    className="btn-primary-emerald flex h-10 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-extrabold tracking-wide disabled:opacity-50"
+                    className="btn-primary-emerald flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-extrabold tracking-wide disabled:opacity-50"
                   >
-                    <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
-                    <span>{inFreeSpins ? `FS ${freeSpinsLeft}` : 'RODAR'}</span>
+                    <RotateCw className={`h-4 w-4 shrink-0 ${isSpinning ? 'animate-spin' : ''}`} />
+                    <span className="truncate">{inFreeSpins ? `FS ${freeSpinsLeft}` : 'RODAR'}</span>
                   </button>
                 </div>
               </div>
-
-              {/* DESKTOP SINGLE-ROW CONSOLE (>= sm) */}
-              <div className="mx-auto hidden max-w-6xl items-center justify-between gap-4 sm:flex">
-                <div className="flex items-center gap-6">
-                  <div>
+                ) : (
+              /* DESKTOP & TABLET LANDSCAPE SINGLE-ROW CONSOLE */
+              <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
+                <div className="flex min-w-0 items-center gap-5 lg:gap-6">
+                  <div className="min-w-0">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                       Saldo
                     </div>
-                    <div className="tabular text-base font-bold text-white">
-                      {formatCoins(balance)}
+                    <div
+                      className="tabular truncate whitespace-nowrap text-base font-bold text-white"
+                      title={hudBalDesktop.full}
+                    >
+                      {hudBalDesktop.display}
                     </div>
                   </div>
 
-                  <div>
+                  <div className="shrink-0">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                       Aposta
                     </div>
@@ -1666,20 +1599,21 @@ export function ZeusVsHadesView({
                   </div>
                 </div>
 
-                <div className="text-center">
+                <div className="min-w-0 text-center">
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Ganho
                   </div>
                   <div
-                    className={`tabular text-lg font-extrabold ${
+                    className={`tabular truncate whitespace-nowrap text-lg font-extrabold ${
                       displayWin > 0 ? 'text-[#10B981]' : 'text-white/75'
                     }`}
+                    title={hudWinDesktop.full}
                   >
-                    {formatCoins(displayWin)}
+                    {hudWinDesktop.display}
                   </div>
                 </div>
 
-                <div className="relative flex items-center gap-2">
+                <div className="relative flex shrink-0 items-center gap-2">
                   <button
                     id="zvh-turbo-btn"
                     type="button"
@@ -1755,6 +1689,8 @@ export function ZeusVsHadesView({
                   </button>
                 </div>
               </div>
+                );
+              })()}
             </footer>
           </div>
         )}
@@ -2016,64 +1952,43 @@ export function ZeusVsHadesView({
         </div>
       )}
 
-      {/* FREE SPINS SUMMARY OVERLAY */}
+      {/* FREE SPINS SUMMARY THEMATIC OVERLAY (Adaptive Olympus / Hades) */}
       {fsSummary && (
-        <div
-          onClick={fsSummary.resolveClose}
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/80 p-4 backdrop-blur-md"
-        >
-          <div
-            className={`w-full max-w-md rounded-3xl border p-6 text-center shadow-2xl ${
-              fsSummary.mode === 'olympus'
-                ? 'border-sky-400/55 bg-gradient-to-b from-[#0F2347] to-[#080D18]'
-                : 'border-orange-500/55 bg-gradient-to-b from-[#33100E] to-[#0E090B]'
-            }`}
-          >
-            <div className="text-xs font-extrabold uppercase tracking-widest text-[#E5B84B]">
-              {fsSummary.isSuper ? 'SUPER FREE SPINS CONCLUÍDO' : 'GANHO TOTAL DO BÓNUS'}
-            </div>
-            <div className="tabular mt-3 text-4xl font-black text-[#FEF08A]">
-              {formatCoins(fsSummaryDisplay)}
-            </div>
-            <p className="mt-2 text-xs text-[#94A3B8]">
-              {fsSummary.spinsPlayed} Rodadas Grátis • Modo{' '}
-              {fsSummary.mode === 'olympus' ? 'OLYMPUS' : 'HADES'}
-            </p>
-            <button
-              type="button"
-              onClick={fsSummary.resolveClose}
-              className="btn-vip-gold mt-5 rounded-xl px-7 py-2.5 text-sm font-extrabold"
-            >
-              CONTINUAR
-            </button>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="zeus-vs-hades"
+          themeVariant={fsSummary.mode}
+          kind="bonus_summary"
+          amount={fsSummary.totalWin}
+          multiplier={baseBet > 0 ? fsSummary.totalWin / baseBet : 0}
+          badgeOverride={
+            fsSummary.isSuper
+              ? `SUPER FREE SPINS • ${fsSummary.mode === 'olympus' ? 'OLYMPUS' : 'HADES'}`
+              : `FREE SPINS • ${fsSummary.mode === 'olympus' ? 'OLYMPUS' : 'HADES'}`
+          }
+          titleOverride="GANHO TOTAL DO BÓNUS"
+          metaLine={`${fsSummary.spinsPlayed} Rodadas Grátis • Modo ${fsSummary.mode === 'olympus' ? 'OLYMPUS' : 'HADES'}`}
+          emblemSrc={ZVH_SPRITE_URLS[fsSummary.mode].god}
+          emblemAlt={fsSummary.mode === 'olympus' ? 'Zeus' : 'Hades'}
+          ctaLabel="Continuar"
+          turbo={turbo}
+          onClose={fsSummary.resolveClose}
+        />
       )}
 
-      {/* BIG / MEGA / SUPER MEGA / MAX WIN CELEBRATION OVERLAY */}
+      {/* BIG / MEGA / SUPER / LEGENDARY WIN THEMATIC OVERLAY (Adaptive Olympus / Hades) */}
       {celebration && (
-        <div
-          onClick={celebration.resolveWait}
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/68 p-4 backdrop-blur-sm"
-        >
-          <div className="text-center">
-            <div className="text-sm font-black uppercase tracking-[0.22em] text-amber-300">
-              {celebration.isMaxWin
-                ? 'MAX WIN 15.000×!'
-                : celebration.tier === 'sensational'
-                  ? 'SUPER MEGA WIN'
-                  : celebration.tier === 'mega'
-                    ? 'MEGA WIN'
-                    : 'BIG WIN'}
-            </div>
-            <div className="tabular mt-2 text-5xl font-black text-[#FEF08A] drop-shadow-[0_4px_24px_rgba(250,204,21,0.65)] sm:text-6xl">
-              {formatCoins(celebrationDisplay)}
-            </div>
-            <div className="tabular mt-2 text-sm font-bold text-white/85">
-              {celebration.multiplier.toFixed(1)}× APOSTA • Toca para continuar
-            </div>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="zeus-vs-hades"
+          themeVariant={godMode}
+          kind="celebration"
+          amount={celebration.targetAmount}
+          multiplier={celebration.multiplier}
+          isMaxWin={celebration.isMaxWin}
+          emblemSrc={ZVH_SPRITE_URLS[godMode].god}
+          emblemAlt={godMode === 'olympus' ? 'Zeus' : 'Hades'}
+          turbo={turbo}
+          onClose={celebration.resolveWait}
+        />
       )}
 
       {/* INFO / PAYTABLE MODAL */}

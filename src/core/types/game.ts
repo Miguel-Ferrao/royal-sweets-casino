@@ -253,26 +253,5 @@ export const CASINO_GAMES: SlotGameMeta[] = [
   },
 ];
 
-export function formatCoins(value: number): string {
-  return new Intl.NumberFormat('pt-PT', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(value);
-}
+export { formatCoins, formatCompactCoins, formatWholeCoins } from '../formatMoney';
 
-export function formatWholeCoins(value: number): string {
-  return new Intl.NumberFormat('pt-PT', {
-    maximumFractionDigits: 0,
-  }).format(Math.round(value));
-}
-
-const compactNumber = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 2, useGrouping: false });
-export function formatCompactCoins(value: number): string {
-  const units = ['', 'K', 'M', 'B', 'T'];
-  let i = 0;
-  while (Math.abs(value) >= 999.995 && i < units.length - 1) {
-    value /= 1000;
-    i++;
-  }
-  return compactNumber.format(value) + units[i];
-}

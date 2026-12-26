@@ -19,13 +19,26 @@
 }
 .fp-prize section {
   padding: clamp(16px, 5vh, 40px) 16px;
+  container-type: inline-size;
+  max-width: 100%;
+  overflow: hidden;
 }
-.fp-prize strong {
+.fp-prize .fp-prize-amount {
   display: block;
-  margin: 14px 0;
-  font-size: clamp(25px, 7.6vw, 46px);
+  margin: 14px 0 4px;
+  max-width: 100%;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   text-shadow: 0 0 20px #ffd56a44;
+}
+.fp-prize .fp-prize-exact {
+  margin: 0 auto 8px;
+  max-width: 100%;
+  color: rgba(255, 240, 194, 0.82);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 @keyframes fp-arrive {
   from {

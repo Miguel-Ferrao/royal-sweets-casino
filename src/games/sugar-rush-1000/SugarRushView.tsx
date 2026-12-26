@@ -28,6 +28,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { formatHudAmount } from '../../core/formatMoney';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -41,7 +42,8 @@ import {
 } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
-import { SUGAR_RUSH_SPRITE_URLS } from './assets';
+import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
+import { SUGAR_RUSH_LOGO_URL, SUGAR_RUSH_SPRITE_URLS } from './assets';
 import {
   SUGAR_RUSH_MATH_CONFIG,
   SUGAR_RUSH_MAX_WIN_CAP_MULT,
@@ -114,7 +116,7 @@ export function SugarRushView({
   const rightDockRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
 
-  const { isMobileLandscape } = useViewportMode();
+  const { isMobileLandscape, isCompactFooter } = useViewportMode();
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
@@ -151,14 +153,11 @@ export function SugarRushView({
 
   // Overlays
   const [celebration, setCelebration] = useState<CelebrationState | null>(null);
-  const [celebrationDisplay, setCelebrationDisplay] = useState(0);
   const [fsModal, setFsModal] = useState<FreeSpinsModalState | null>(null);
-  const [fsSummaryDisplay, setFsSummaryDisplay] = useState(0);
 
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
   const mountedRef = useRef(true);
-  const celebrationTweenRef = useRef<gsap.core.Tween | null>(null);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
 
   turboRef.current = turbo;
@@ -230,7 +229,6 @@ export function SugarRushView({
 
     return () => {
       mountedRef.current = false;
-      celebrationTweenRef.current?.kill();
       winCountTweenRef.current?.kill();
       stage.destroy();
       stageRef.current = null;
@@ -260,7 +258,7 @@ export function SugarRushView({
       window.removeEventListener('resize', syncInsets);
       ro.disconnect();
     };
-  }, [stageReady, isMobileLandscape, freeSpinMode, anticipationActive]);
+  }, [stageReady, isMobileLandscape, isCompactFooter, freeSpinMode, anticipationActive]);
 
   const animateWinCounter = useCallback((target: number) => {
     winCountTweenRef.current?.kill();
@@ -290,73 +288,21 @@ export function SugarRushView({
         }
         audioManager.playWinFanfare(tier);
         stageRef.current?.startCelebrationShower();
-        setCelebrationDisplay(0);
-
-        const isTurbo = turboRef.current;
-        const openedAt = performance.now();
-        let finishedCounting = false;
-        let autoCloseTimer: number | null = null;
         let closed = false;
 
         const closeOverlay = () => {
           if (closed) return;
           closed = true;
-          if (autoCloseTimer !== null) {
-            window.clearTimeout(autoCloseTimer);
-            autoCloseTimer = null;
-          }
-          celebrationTweenRef.current?.kill();
           stageRef.current?.stopCelebrationShower();
           setCelebration(null);
           resolve();
-        };
-
-        const handleOverlayClick = () => {
-          if (performance.now() - openedAt < 350) return;
-          if (!finishedCounting) {
-            finishedCounting = true;
-            celebrationTweenRef.current?.kill();
-            setCelebrationDisplay(targetAmount);
-            if (autoCloseTimer !== null) window.clearTimeout(autoCloseTimer);
-            autoCloseTimer = window.setTimeout(() => {
-              if (mountedRef.current) closeOverlay();
-            }, isTurbo ? 950 : 1800);
-            return;
-          }
-          closeOverlay();
         };
 
         setCelebration({
           tier,
           targetAmount,
           multiplier: betForMult > 0 ? targetAmount / betForMult : 0,
-          resolveWait: handleOverlayClick,
-        });
-
-        const counter = { val: 0 };
-        let lastTick = 0;
-        const baseDuration = tier === 'sensational' ? 4.1 : tier === 'mega' ? 3.2 : 2.5;
-        const duration = isTurbo ? baseDuration * 0.45 : baseDuration;
-
-        celebrationTweenRef.current = gsap.to(counter, {
-          val: targetAmount,
-          duration,
-          ease: 'power2.out',
-          onUpdate: () => {
-            setCelebrationDisplay(counter.val);
-            const now = performance.now();
-            if (now - lastTick > 95) {
-              lastTick = now;
-              audioManager.play('coin_tick', { volumeScale: 0.65 });
-            }
-          },
-          onComplete: () => {
-            finishedCounting = true;
-            setCelebrationDisplay(targetAmount);
-            autoCloseTimer = window.setTimeout(() => {
-              if (mountedRef.current) closeOverlay();
-            }, isTurbo ? 850 : 1650);
-          },
+          resolveWait: closeOverlay,
         });
       });
     },
@@ -375,27 +321,13 @@ export function SugarRushView({
           resolve();
           return;
         }
-        const isTurbo = turboRef.current;
-        let summaryTween: gsap.core.Tween | null = null;
-        let finishedCounting = kind === 'intro';
         let closed = false;
 
         const closeModal = () => {
           if (closed) return;
           closed = true;
-          summaryTween?.kill();
           setFsModal(null);
           resolve();
-        };
-
-        const handleAction = () => {
-          if (kind === 'summary' && !finishedCounting) {
-            finishedCounting = true;
-            summaryTween?.kill();
-            setFsSummaryDisplay(totalWin);
-            return;
-          }
-          closeModal();
         };
 
         setFsModal({
@@ -403,31 +335,8 @@ export function SugarRushView({
           mode,
           spinsCount,
           totalWin,
-          resolveWait: handleAction,
+          resolveWait: closeModal,
         });
-
-        if (kind === 'summary') {
-          setFsSummaryDisplay(0);
-          const obj = { val: 0 };
-          let lastTick = 0;
-          summaryTween = gsap.to(obj, {
-            val: totalWin,
-            duration: isTurbo ? 1.0 : 2.3,
-            ease: 'power2.out',
-            onUpdate: () => {
-              setFsSummaryDisplay(obj.val);
-              const now = performance.now();
-              if (totalWin > 0 && now - lastTick > 100) {
-                lastTick = now;
-                audioManager.play('coin_tick', { volumeScale: 0.55 });
-              }
-            },
-            onComplete: () => {
-              finishedCounting = true;
-              setFsSummaryDisplay(totalWin);
-            },
-          });
-        }
       });
     },
     []
@@ -910,12 +819,10 @@ export function SugarRushView({
   const missionsReadyBadge =
     unclaimedMissionsCount + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
 
-  const celebrationTitle =
-    celebration?.tier === 'sensational'
-      ? 'SENSATIONAL WIN!'
-      : celebration?.tier === 'mega'
-        ? 'MEGA WIN!'
-        : 'BIG WIN!';
+  const hudBalanceCompact = formatHudAmount(balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
+  const hudWinCompact = formatHudAmount(displayWin, { compact: true });
+  const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#060913] text-[#F8FAFC] select-none">
@@ -1057,7 +964,7 @@ export function SugarRushView({
                 <h1 className="truncate text-xs font-bold tracking-tight text-white sm:text-sm">
                   {game.title}{' '}
                   <span className="ml-1 rounded bg-[#E5B84B]/15 px-1.5 py-0.5 text-[10px] font-bold text-[#E5B84B] ring-1 ring-[#E5B84B]/30">
-                    1024×
+                    1000
                   </span>
                 </h1>
               </div>
@@ -1544,33 +1451,38 @@ export function SugarRushView({
           )}
 
           {/* Sleek Compact VIP Bottom HUD Console */}
-          <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5">
-            {/* MOBILE 2-ROW COMPACT CONSOLE (< sm) */}
-            <div className="flex flex-col gap-1.5 sm:hidden">
-              <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/68 px-2.5 py-1.5 backdrop-blur-sm">
+          <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] lg:px-6 lg:py-2.5">
+            {isCompactFooter ? (
+            /* MOBILE & TABLET PORTRAIT 2-ROW COMPACT CONSOLE */
+            <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/68 px-2.5 py-1.5 backdrop-blur-sm">
             <div className="min-w-0">
               <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Saldo
               </div>
-              <div className="tabular truncate text-xs font-bold text-white">
-                {formatCoins(balance)}
+              <div
+                className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
+                title={hudBalanceCompact.full}
+              >
+                {hudBalanceCompact.display}
               </div>
             </div>
 
-            <div className="text-center">
+            <div className="min-w-0 text-center">
               <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Prémio
               </div>
               <div
-                className={`tabular text-xs font-bold ${
+                className={`tabular truncate whitespace-nowrap text-xs font-bold sm:text-sm ${
                   displayWin > 0 ? 'text-[#10B981]' : 'text-[#8B95A5]'
                 }`}
+                title={hudWinCompact.full}
               >
-                {formatCoins(displayWin)}
+                {hudWinCompact.display}
               </div>
             </div>
 
-            <div className="flex flex-col items-end">
+            <div className="flex shrink-0 flex-col items-end">
               <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Aposta
               </div>
@@ -1621,7 +1533,7 @@ export function SugarRushView({
                 audioManager.play('click');
                 setTurbo((t) => !t);
               }}
-              className={`flex h-10 items-center justify-center gap-1 rounded-lg border px-3 text-xs font-semibold transition ${
+              className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-3 text-xs font-semibold transition ${
                 turbo
                   ? 'border-[#E5B84B]/45 bg-[#E5B84B]/12 text-[#E5B84B]'
                   : 'btn-ghost-dark'
@@ -1631,7 +1543,7 @@ export function SugarRushView({
               <span>Turbo</span>
             </button>
 
-            <div className="relative">
+            <div className="relative shrink-0">
               {autoSpinsLeft > 0 ? (
                 <button
                   type="button"
@@ -1690,34 +1602,35 @@ export function SugarRushView({
               type="button"
               disabled={!stageReady || isSpinning || Boolean(freeSpinMode)}
               onClick={() => executeSpin()}
-              className="btn-primary-emerald flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
+              className="btn-primary-emerald flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
             >
-              <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
-              <span className="tabular">
+              <RotateCw className={`h-4 w-4 shrink-0 ${isSpinning ? 'animate-spin' : ''}`} />
+              <span className="tabular truncate">
                 {freeSpinMode ? `FS (${freeSpinsLeft})` : 'RODAR'}
               </span>
             </button>
           </div>
         </div>
-
-        {/* DESKTOP COMPACT SINGLE-ROW CONSOLE (sm+) */}
-        <div className="mx-auto hidden max-w-6xl items-center justify-between gap-3 sm:flex">
-          <div className="flex items-center gap-4">
-            <div>
+            ) : (
+        /* DESKTOP & TABLET LANDSCAPE SINGLE-ROW CONSOLE */
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="min-w-0">
               <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Saldo
               </div>
               <div
                 id="sr-hud-balance"
-                className="tabular text-sm font-bold text-white md:text-base"
+                className="tabular truncate whitespace-nowrap text-sm font-bold text-white md:text-base"
+                title={hudBalanceDesktop.full}
               >
-                {formatCoins(balance)}
+                {hudBalanceDesktop.display}
               </div>
             </div>
 
-            <div className="h-7 w-px bg-white/[0.08]" />
+            <div className="h-7 w-px shrink-0 bg-white/[0.08]" />
 
-            <div>
+            <div className="shrink-0">
               <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 Aposta
               </div>
@@ -1771,21 +1684,22 @@ export function SugarRushView({
             </div>
           </div>
 
-          <div className="flex flex-col items-center text-center">
+          <div className="flex min-w-0 flex-col items-center text-center">
             <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
               {freeSpinMode ? 'Prémio da Rodada Grátis' : 'Último Prémio'}
             </div>
             <div
               id="sr-hud-win"
-              className={`tabular text-lg font-bold transition md:text-xl ${
+              className={`tabular max-w-full truncate whitespace-nowrap text-lg font-bold transition md:text-xl ${
                 displayWin > 0 ? 'text-[#10B981]' : 'text-[#8B95A5]'
               }`}
+              title={hudWinDesktop.full}
             >
-              {formatCoins(displayWin)}
+              {hudWinDesktop.display}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               id="sr-turbo-btn"
               type="button"
@@ -1801,7 +1715,7 @@ export function SugarRushView({
               title="Modo Turbo"
             >
               <Zap className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Turbo</span>
+              <span className="hidden lg:inline">Turbo</span>
             </button>
 
             <div className="relative">
@@ -1829,7 +1743,7 @@ export function SugarRushView({
                   className="btn-ghost-dark flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-40"
                 >
                   <Repeat className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">Auto</span>
+                  <span className="hidden lg:inline">Auto</span>
                 </button>
               )}
 
@@ -1872,6 +1786,7 @@ export function SugarRushView({
             </button>
           </div>
         </div>
+            )}
       </footer>
         </div>
         )}
@@ -2150,19 +2065,15 @@ export function SugarRushView({
         </div>
       )}
 
-      {/* Free Spins Intro & Summary Modal */}
-      {fsModal && (
+      {/* Free Spins Intro Modal */}
+      {fsModal && fsModal.kind === 'intro' && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
           <div className="w-full max-w-md rounded-2xl border border-pink-300/35 bg-gradient-to-b from-[#250f36]/95 to-[#140a24]/95 p-7 text-center shadow-[0_0_50px_rgba(236,72,153,0.28)]">
             <h2 className="mb-3 text-3xl font-black tracking-tight text-pink-100 drop-shadow-[0_3px_0_#be185d]">
               {game.title}
             </h2>
             <img
-              src={
-                fsModal.kind === 'intro'
-                  ? SUGAR_RUSH_SPRITE_URLS.scatter
-                  : SUGAR_RUSH_SPRITE_URLS.round_pink
-              }
+              src={SUGAR_RUSH_SPRITE_URLS.scatter}
               alt="Bónus"
               className="mx-auto h-20 w-20 object-contain drop-shadow-2xl"
             />
@@ -2172,28 +2083,13 @@ export function SugarRushView({
                 : 'Rodadas Grátis'}
             </div>
             <h2 className="tabular mt-1 text-2xl font-bold text-white sm:text-3xl">
-              {fsModal.kind === 'intro'
-                ? `Conseguiste ${fsModal.spinsCount} Rodadas Grátis!`
-                : 'Ganho Total do Bónus'}
+              Conseguiste {fsModal.spinsCount} Rodadas Grátis!
             </h2>
-
-            {fsModal.kind === 'intro' ? (
-              <p className="mt-2.5 text-xs leading-relaxed text-[#8B95A5]">
-                {fsModal.mode === 'super_free_spin'
-                  ? 'Todas as 49 células começam pré-marcadas a 2× e duplicam até 1024× em cada explosão.'
-                  : 'Todas as células multiplicadoras permanecem fixas durante o bónus e duplicam até 1024×.'}
-              </p>
-            ) : (
-              <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#111622] py-4">
-                <div className="text-[11px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                  Ganho Total em {fsModal.spinsCount} Rodadas
-                </div>
-                <div className="tabular mt-1 text-3xl font-extrabold text-[#E5B84B] sm:text-4xl">
-                  {formatCoins(fsSummaryDisplay)}
-                </div>
-              </div>
-            )}
-
+            <p className="mt-2.5 text-xs leading-relaxed text-[#8B95A5]">
+              {fsModal.mode === 'super_free_spin'
+                ? 'Todas as 49 células começam pré-marcadas a 2× e duplicam até 1024× em cada explosão.'
+                : 'Todas as células multiplicadoras permanecem fixas durante o bónus e duplicam até 1024×.'}
+            </p>
             <button
               id="sr-fs-modal-continue-btn"
               type="button"
@@ -2204,35 +2100,46 @@ export function SugarRushView({
               className="btn-primary-emerald mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-bold"
             >
               <Play className="h-4 w-4 fill-current" />
-              <span>
-                {fsModal.kind === 'intro' ? 'Começar' : 'Recolher Prémio'}
-              </span>
+              <span>Começar</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Big / Mega / Sensational Win Celebration Overlay */}
+      {/* Free Spins Summary Thematic Modal */}
+      {fsModal && fsModal.kind === 'summary' && (
+        <WinCelebrationModal
+          gameId="sugar-rush-1000"
+          kind="bonus_summary"
+          amount={fsModal.totalWin}
+          multiplier={baseBet > 0 ? fsModal.totalWin / baseBet : 0}
+          badgeOverride={
+            fsModal.mode === 'super_free_spin'
+              ? 'SUPER RODADAS GRÁTIS'
+              : 'RODADAS GRÁTIS CONCLUÍDAS'
+          }
+          titleOverride="GANHO TOTAL DO BÓNUS"
+          metaLine={`${fsModal.spinsCount} Rodadas Grátis`}
+          emblemSrc={SUGAR_RUSH_SPRITE_URLS.round_pink}
+          emblemAlt="Sugar Rush 1000"
+          ctaLabel="Recolher Prémio"
+          turbo={turbo}
+          onClose={fsModal.resolveWait}
+        />
+      )}
+
+      {/* Big / Mega / Super / Legendary Win Thematic Celebration Overlay */}
       {celebration && (
-        <div
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/45 p-4 backdrop-blur-[2px]"
-          onClick={() => celebration.resolveWait()}
-        >
-          <div className="w-full max-w-md rounded-2xl border border-[#E5B84B]/55 bg-[#111622]/96 px-8 py-7 text-center shadow-[0_24px_80px_rgba(0,0,0,0.8)]">
-            <div className="text-xs font-bold uppercase tracking-[0.22em] text-[#E5B84B]">
-              {celebrationTitle}
-            </div>
-            <div className="tabular mt-3 text-4xl font-extrabold text-white sm:text-5xl">
-              {formatCoins(celebrationDisplay)}
-            </div>
-            <div className="tabular mt-3 inline-block rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/12 px-3.5 py-1 text-sm font-bold text-[#E5B84B]">
-              {celebration.multiplier.toFixed(1)}× Aposta
-            </div>
-            <div className="mt-5 text-[11px] text-[#8B95A5]">
-              Clica em qualquer lugar para continuar
-            </div>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="sugar-rush-1000"
+          kind="celebration"
+          amount={celebration.targetAmount}
+          multiplier={celebration.multiplier}
+          emblemSrc={SUGAR_RUSH_LOGO_URL}
+          emblemAlt="Sugar Rush 1000"
+          turbo={turbo}
+          onClose={celebration.resolveWait}
+        />
       )}
 
       {/* Paytable, Cluster Rules & PRNG Audit Modal */}

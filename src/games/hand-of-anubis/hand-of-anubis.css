@@ -72,7 +72,9 @@
   transform: translate(-50%, -50%);
   z-index: 6;
   min-width: min(360px, calc(100% - 32px));
-  padding: 18px 28px;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  padding: 18px 24px;
   border-radius: 16px;
   border: 1px solid rgba(229, 184, 75, 0.55);
   background: rgba(8, 11, 18, 0.94);
@@ -104,10 +106,11 @@
 
 .hoa-banner strong {
   display: block;
-  font-size: clamp(20px, 3vw, 32px);
+  font-size: clamp(18px, 3vw, 30px);
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #ffe484;
+  overflow-wrap: anywhere;
 }
 
 @keyframes hoa-pop {
@@ -303,9 +306,9 @@
   color: #ffe484;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px), (orientation: portrait) and (max-width: 1099px) {
   .hoa footer {
-    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   }
 
   .hoa-console {
@@ -314,13 +317,14 @@
   }
 
   .hoa-readouts {
-    grid-template-columns: auto auto minmax(0, 1fr);
-    gap: 8px;
+    grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(0, 1fr);
+    gap: 10px;
     min-width: 0;
   }
 
   .hoa-balance {
-    padding-right: 8px;
+    padding-right: 10px;
+    min-width: 0;
   }
 
   .hoa-bet {
@@ -328,18 +332,18 @@
   }
 
   .hoa-bet button:not(.hoa-value) {
-    width: 24px;
-    height: 24px;
+    width: 26px;
+    height: 26px;
   }
 
   .hoa-value {
-    min-width: 36px;
-    height: 24px;
+    min-width: 40px;
+    height: 26px;
     font-size: 13px;
   }
 
   .hoa-amount {
-    font-size: 15px;
+    font-size: 16px;
   }
 
   .hoa-actions {
@@ -385,10 +389,12 @@
 
 .hoa-celebration-panel {
   position: relative;
-  width: min(90%, 590px);
+  width: min(92%, 590px);
+  max-width: 100%;
   container-type: inline-size;
   box-sizing: border-box;
-  padding: min(5cqh, 32px) 10px;
+  overflow: hidden;
+  padding: min(5cqh, 32px) clamp(12px, 3vw, 22px);
   text-align: center;
   background: linear-gradient(100deg, #0a090ce6, #22130bfa, #0a090ce6);
   border-block: 2px solid var(--light);
@@ -398,7 +404,7 @@
 }
 
 .hoa-celebration.is-regular .hoa-celebration-panel {
-  width: min(86%, 375px);
+  width: min(88%, 390px);
   padding-block: min(4cqh, 18px);
   background: linear-gradient(100deg, #061211ea, #06231ffc, #061211ea);
 }
@@ -430,15 +436,25 @@
 
 .hoa-celebration-amount {
   display: block;
+  max-width: 100%;
   color: #fff;
-  font-size: min(11cqw, 15cqh, 62px, calc(145cqw / var(--digits)));
-  line-height: 1.1;
+  line-height: 1.08;
   font-weight: 950;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
   text-shadow: 0 0 16px var(--aura);
 }
 
-.is-regular .hoa-celebration-amount { font-size: min(10cqw, 13cqh, 38px, calc(145cqw / var(--digits))); }
+.hoa-celebration-exact {
+  display: block;
+  margin-top: 6px;
+  max-width: 100%;
+  color: color-mix(in srgb, var(--light) 86%, #ffffff);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  opacity: 0.88;
+}
 
 .hoa-rays {
   position: absolute;

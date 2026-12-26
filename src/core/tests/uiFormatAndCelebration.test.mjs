@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  formatCoins,
+  formatCompactCoins,
+  formatHudAmount,
+  formatPopupAmount,
+  getResponsiveAmountFontSize,
+  POPUP_COMPACT_THRESHOLD,
+} from '../formatMoney.ts';
+import { computeViewportMode } from '../hooks/useViewportMode.ts';
+import {
+  getWinCelebrationTheme,
+  getWinCelebrationTierMeta,
+  resolveWinCelebrationTier,
+} from '../winCelebration/winCelebrationConfig.ts';
+
+test('formatCompactCoins handles K, M, B, T, and Q up to 15+ digits', () => {
+  assert.equal(formatCompactCoins(950), '950');
+  assert.equal(formatCompactCoins(12_500), '12,5K');
+  assert.equal(formatCompactCoins(12_500_000), '12,5M');
+  assert.equal(formatCompactCoins(4_982_141_042), '4,98B');
+  assert.equal(formatCompactCoins(4_982_141_042_898), '4,98T');
+  assert.equal(formatCompactCoins(999_999_999_999_999), '1Q');
+});
+
+test('formatPopupAmount keeps full display below 1B and switches to compact + secondary line at >= 1B', () => {
+  const below = formatPopupAmount(999_999_999);
+  assert.equal(below.isCompact, false);
+  assert.equal(below.secondary, null);
+  assert.equal(below.primary, formatCoins(999_999_999));
+  assert.match(below.fontSizeCss, /^clamp\(/);
+
+  const atThreshold = formatPopupAmount(POPUP_COMPACT_THRESHOLD);
+  assert.equal(atThreshold.isCompact, true);
+  assert.equal(atThreshold.primary, '1B');
+  assert.equal(atThreshold.secondary, formatCoins(POPUP_COMPACT_THRESHOLD));
+
+  // 13-digit payout like 4 982 141 042 898,00
+  const huge13 = formatPopupAmount(4_982_141_042_898);
+  assert.equal(huge13.isCompact, true);
+  assert.equal(huge13.primary, '4,98T');
+  assert.equal(huge13.secondary, formatCoins(4_982_141_042_898));
+  assert.equal(huge13.full, formatCoins(4_982_141_042_898));
+  assert.ok(huge13.primary.length <= 7, `compact hero must stay short, got "${huge13.primary}"`);
+  assert.match(huge13.fontSizeCss, /^clamp\(/);
+  assert.match(huge13.secondaryFontSizeCss, /^clamp\(/);
+
+  // 15-digit extreme payout
+  const huge15 = formatPopupAmount(987_654_321_987_654);
+  assert.equal(huge15.isCompact, true);
+  assert.equal(huge15.primary, '987,65T');
+  assert.equal(huge15.secondary, formatCoins(987_654_321_987_654));
+  assert.ok(huge15.primary.length <= 8);
+
+  // Locking scaleReferenceValue keeps compact mode consistent during count-up from 0
+  const midCountUp = formatPopupAmount(150_000, { scaleReferenceValue: 4_982_141_042_898 });
+  assert.equal(midCountUp.isCompact, true);
+  assert.equal(midCountUp.primary, '150K');
+  assert.equal(midCountUp.secondary, formatCoins(150_000));
+});
+
+test('getResponsiveAmountFontSize scales down denominator as character count grows', () => {
+  const shortCss = getResponsiveAmountFontSize('120,00', 'hero');
+  const longCss = getResponsiveAmountFontSize('999 999 999,00', 'hero');
+  assert.match(shortCss, /calc\(128cqw \/ 6\)/);
+  assert.match(longCss, /calc\(128cqw \/ 14\)/);
+});
+
+test('formatHudAmount compacts large HUD balances while preserving full exact tooltip value', () => {
+  const huge = 4_982_141_042_898;
+  const desktop = formatHudAmount(huge, { compact: false });
+  assert.equal(desktop.isCompact, true);
+  assert.equal(desktop.display, '4,98T');
+  assert.equal(desktop.full, formatCoins(huge));
+
+  const mobileMid = formatHudAmount(25_400, { compact: true });
+  assert.equal(mobileMid.isCompact, true);
+  assert.equal(mobileMid.display, '25,4K');
+  assert.equal(mobileMid.full, formatCoins(25_400));
+
+  const desktopMid = formatHudAmount(25_400, { compact: false });
+  assert.equal(desktopMid.isCompact, false);
+  assert.equal(desktopMid.display, formatCoins(25_400));
+});
+
+test('computeViewportMode enables 2-row compact footer on mobile & tablet portrait and 1-row on landscape/desktop', () => {
+  // Mobile portrait
+  assert.equal(computeViewportMode(360, 800).isCompactFooter, true);
+  assert.equal(computeViewportMode(390, 844).isCompactFooter, true);
+
+  // Tablet portrait (720px–1099px portrait)
+  for (const [w, h] of [
+    [720, 1024],
+    [768, 1024],
+    [820, 1180],
+    [1024, 1366],
+  ]) {
+    const mode = computeViewportMode(w, h);
+    assert.equal(mode.isTabletPortrait, true, `expected ${w}x${h} to be tablet portrait`);
+    assert.equal(mode.isCompactFooter, true, `expected ${w}x${h} to use compact 2-row footer`);
+  }
+
+  // Tablet landscape & PC desktop
+  for (const [w, h] of [
+    [1024, 768],
+    [1180, 820],
+    [1280, 800],
+    [1440, 900],
+    [1920, 1080],
+  ]) {
+    const mode = computeViewportMode(w, h);
+    assert.equal(mode.isTabletPortrait, false, `expected ${w}x${h} not to be tablet portrait`);
+    assert.equal(mode.isCompactFooter, false, `expected ${w}x${h} to use desktop 1-row footer`);
+  }
+
+  // Mobile landscape uses dedicated side dock
+  const phoneLand = computeViewportMode(844, 390);
+  assert.equal(phoneLand.isMobileLandscape, true);
+  assert.equal(phoneLand.isCompactFooter, false);
+});
+
+test('resolveWinCelebrationTier maps exact thresholds (15x, 35x, 75x, 150x, max_win)', () => {
+  assert.equal(resolveWinCelebrationTier(10), 'summary');
+  assert.equal(resolveWinCelebrationTier(14.99), 'summary');
+
+  assert.equal(resolveWinCelebrationTier(15), 'big');
+  assert.equal(getWinCelebrationTierMeta('big').title, 'GRANDE GANHO');
+
+  assert.equal(resolveWinCelebrationTier(35), 'mega');
+  assert.equal(getWinCelebrationTierMeta('mega').title, 'MEGA GANHO');
+
+  assert.equal(resolveWinCelebrationTier(75), 'super');
+  assert.equal(getWinCelebrationTierMeta('super').title, 'SUPER GANHO');
+
+  assert.equal(resolveWinCelebrationTier(150), 'legendary');
+  assert.equal(getWinCelebrationTierMeta('legendary').title, 'GANHO LENDÁRIO');
+
+  assert.equal(resolveWinCelebrationTier(500, true), 'max_win');
+  assert.equal(getWinCelebrationTierMeta('max_win').title, 'GANHO MÁXIMO!');
+});
+
+test('getWinCelebrationTheme provides distinct thematic presets for all 5 slots and Zeus/Hades modes', () => {
+  const anubis = getWinCelebrationTheme('hand-of-anubis');
+  const sugar = getWinCelebrationTheme('sugar-rush-1000');
+  const bandit = getWinCelebrationTheme('le-bandit');
+  const olympus = getWinCelebrationTheme('zeus-vs-hades', 'olympus');
+  const hades = getWinCelebrationTheme('zeus-vs-hades', 'hades');
+  const merlin = getWinCelebrationTheme('power-of-merlin-megaways');
+
+  const all = [anubis, sugar, bandit, olympus, hades, merlin];
+  assert.equal(new Set(all.map((t) => t.id)).size, 6);
+  assert.equal(new Set(all.map((t) => t.cssClass)).size, 6);
+  assert.equal(new Set(all.map((t) => t.badgeLabel)).size, 6);
+  assert.equal(new Set(all.map((t) => t.particleStyle)).size, 6);
+
+  assert.equal(anubis.cssClass, 'wcm-theme-anubis');
+  assert.equal(sugar.cssClass, 'wcm-theme-sugar');
+  assert.equal(bandit.cssClass, 'wcm-theme-bandit');
+  assert.equal(olympus.cssClass, 'wcm-theme-olympus');
+  assert.equal(hades.cssClass, 'wcm-theme-hades');
+  assert.equal(merlin.cssClass, 'wcm-theme-merlin');
+});

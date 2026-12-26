@@ -19,7 +19,6 @@ import {
   Sparkles,
   Square,
   Target,
-  Trophy,
   Volume2,
   VolumeX,
   X,
@@ -27,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { formatHudAmount } from '../../core/formatMoney';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -39,6 +39,7 @@ import {
 } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { LE_BANDIT_REVEAL_URLS, LE_BANDIT_SPRITE_URLS } from './assets';
 import {
   LE_BANDIT_MATH_CONFIG,
@@ -119,7 +120,7 @@ export function LeBanditView({
   const rightDockRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
 
-  const { isMobileLandscape } = useViewportMode();
+  const { isMobileLandscape, isCompactFooter } = useViewportMode();
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
@@ -154,14 +155,11 @@ export function LeBanditView({
   // Overlays
   const [bonusIntro, setBonusIntro] = useState<BonusIntroState | null>(null);
   const [fsSummary, setFsSummary] = useState<FreeSpinsSummaryState | null>(null);
-  const [fsSummaryDisplay, setFsSummaryDisplay] = useState(0);
   const [celebration, setCelebration] = useState<CelebrationState | null>(null);
-  const [celebrationDisplay, setCelebrationDisplay] = useState(0);
 
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
   const mountedRef = useRef(true);
-  const celebrationTweenRef = useRef<gsap.core.Tween | null>(null);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
 
   turboRef.current = turbo;
@@ -226,7 +224,6 @@ export function LeBanditView({
 
     return () => {
       mountedRef.current = false;
-      celebrationTweenRef.current?.kill();
       winCountTweenRef.current?.kill();
       stage.destroy();
       stageRef.current = null;
@@ -256,7 +253,7 @@ export function LeBanditView({
       window.removeEventListener('resize', syncInsets);
       ro.disconnect();
     };
-  }, [stageReady, isMobileLandscape, inFreeSpins, anticipationActive]);
+  }, [stageReady, isMobileLandscape, isCompactFooter, inFreeSpins, anticipationActive]);
 
   const animateWinCounter = useCallback((target: number) => {
     winCountTweenRef.current?.kill();
@@ -297,43 +294,14 @@ export function LeBanditView({
         stageRef.current?.triggerCelebrationShake(
           isMaxWin ? 12 : tier === 'sensational' ? 10 : tier === 'mega' ? 8 : 6
         );
-        setCelebrationDisplay(0);
-
-        const isTurbo = turboRef.current;
-        const openedAt = performance.now();
-        let finishedCounting = false;
-        let autoCloseTimer: number | null = null;
         let closed = false;
 
         const closeOverlay = () => {
           if (closed) return;
           closed = true;
-          if (autoCloseTimer !== null) {
-            window.clearTimeout(autoCloseTimer);
-            autoCloseTimer = null;
-          }
-          celebrationTweenRef.current?.kill();
           stageRef.current?.stopCelebrationShower();
           setCelebration(null);
           resolve();
-        };
-
-        const handleOverlayClick = () => {
-          if (performance.now() - openedAt < 500) return;
-          if (!finishedCounting) {
-            finishedCounting = true;
-            celebrationTweenRef.current?.kill();
-            setCelebrationDisplay(targetAmount);
-            if (autoCloseTimer !== null) window.clearTimeout(autoCloseTimer);
-            autoCloseTimer = window.setTimeout(
-              () => {
-                if (mountedRef.current) closeOverlay();
-              },
-              isTurbo ? 950 : 2200
-            );
-            return;
-          }
-          closeOverlay();
         };
 
         setCelebration({
@@ -341,36 +309,7 @@ export function LeBanditView({
           targetAmount,
           multiplier: betForMult > 0 ? targetAmount / betForMult : 0,
           isMaxWin,
-          resolveWait: handleOverlayClick,
-        });
-
-        const counter = { val: 0 };
-        let lastTick = 0;
-        const baseDur = isMaxWin ? 5.0 : tier === 'sensational' ? 4.3 : tier === 'mega' ? 3.5 : 2.8;
-        const duration = isTurbo ? baseDur * 0.44 : baseDur;
-
-        celebrationTweenRef.current = gsap.to(counter, {
-          val: targetAmount,
-          duration,
-          ease: 'power2.out',
-          onUpdate: () => {
-            setCelebrationDisplay(counter.val);
-            const now = performance.now();
-            if (now - lastTick > 95) {
-              lastTick = now;
-              audioManager.play('coin_tick', { volumeScale: 0.65 });
-            }
-          },
-          onComplete: () => {
-            finishedCounting = true;
-            setCelebrationDisplay(targetAmount);
-            autoCloseTimer = window.setTimeout(
-              () => {
-                if (mountedRef.current) closeOverlay();
-              },
-              isTurbo ? 950 : 2200
-            );
-          },
+          resolveWait: closeOverlay,
         });
       });
     },
@@ -411,60 +350,16 @@ export function LeBanditView({
           resolve();
           return;
         }
-        setFsSummaryDisplay(0);
-        const isTurbo = turboRef.current;
-        const openedAt = performance.now();
-        let finished = false;
-        let autoTimer: number | null = null;
         let closed = false;
 
         const close = () => {
           if (closed) return;
           closed = true;
-          if (autoTimer !== null) window.clearTimeout(autoTimer);
-          celebrationTweenRef.current?.kill();
           setFsSummary(null);
           resolve();
         };
 
-        const handleClick = () => {
-          if (performance.now() - openedAt < 550) return;
-          if (!finished) {
-            finished = true;
-            celebrationTweenRef.current?.kill();
-            setFsSummaryDisplay(totalWin);
-            return;
-          }
-          close();
-        };
-
-        setFsSummary({ mode, spinsPlayed, totalWin, resolveClose: handleClick });
-
-        if (totalWin <= 0) {
-          finished = true;
-          autoTimer = window.setTimeout(close, isTurbo ? 1500 : 3200);
-          return;
-        }
-
-        const counter = { val: 0 };
-        let lastTick = 0;
-        celebrationTweenRef.current = gsap.to(counter, {
-          val: totalWin,
-          duration: isTurbo ? 1.15 : 2.8,
-          ease: 'power2.out',
-          onUpdate: () => {
-            setFsSummaryDisplay(counter.val);
-            const now = performance.now();
-            if (now - lastTick > 95) {
-              lastTick = now;
-              audioManager.play('coin_tick', { volumeScale: 0.55 });
-            }
-          },
-          onComplete: () => {
-            finished = true;
-            setFsSummaryDisplay(totalWin);
-          },
-        });
+        setFsSummary({ mode, spinsPlayed, totalWin, resolveClose: close });
       });
     },
     []
@@ -905,13 +800,10 @@ export function LeBanditView({
       : 0;
   const nextBetUnlock = nextBetTierInfo(playerLevel);
 
-  const celebrationTitle = celebration?.isMaxWin
-    ? 'MAX WIN 10.000×!'
-    : celebration?.tier === 'sensational'
-      ? 'EPIC WIN!'
-      : celebration?.tier === 'mega'
-        ? 'MEGA WIN!'
-        : 'BIG WIN!';
+  const hudBalanceCompact = formatHudAmount(balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
+  const hudWinCompact = formatHudAmount(displayWin, { compact: true });
+  const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
   const costBonusHunt = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100;
   const costRainbow = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier * 100) / 100;
@@ -1342,22 +1234,174 @@ export function LeBanditView({
               </div>
             )}
 
-            <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 sm:flex-nowrap sm:gap-4">
+            {isCompactFooter ? (
+              <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5">
+                  <div className="min-w-0">
+                    <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                      Saldo
+                    </div>
+                    <div
+                      id="lb-balance-value"
+                      className="tabular truncate whitespace-nowrap text-xs font-extrabold text-white sm:text-sm"
+                      title={hudBalanceCompact.full}
+                    >
+                      {hudBalanceCompact.display}
+                    </div>
+                  </div>
+
+                  <div className="min-w-0 text-center">
+                    <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                      {inFreeSpins ? 'Ganho Bónus' : 'Ganho'}
+                    </div>
+                    <div
+                      id="lb-win-value"
+                      className={`tabular truncate whitespace-nowrap text-xs font-black sm:text-sm ${
+                        displayWin > 0 ? 'text-[#E5B84B]' : 'text-white'
+                      }`}
+                      title={hudWinCompact.full}
+                    >
+                      {hudWinCompact.display}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col items-end">
+                    <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
+                      <span>Aposta {bonusHunt ? `(${LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier}×)` : ''}</span>
+                      {nextBetUnlock && safeBetIndex === maxAllowedBetIndex && (
+                        <span className="inline-flex items-center gap-0.5 text-[#E5B84B]">
+                          <Lock className="h-2.5 w-2.5" /> Nv.{nextBetUnlock.unlockLevel}
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={tournament || isSpinning || inFreeSpins || safeBetIndex <= 0}
+                        onClick={() => {
+                          audioManager.play('click');
+                          setBetIndex((i) => Math.max(0, i - 1));
+                        }}
+                        className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
+                        aria-label="Diminuir aposta"
+                      >
+                        <Minus className="h-3 w-3" />
+                      </button>
+                      <span className="tabular min-w-[48px] text-center text-xs font-extrabold text-white">
+                        <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                      </span>
+                      <button
+                        type="button"
+                        disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
+                        onClick={() => {
+                          audioManager.play('click');
+                          setBetIndex((i) => Math.min(maxAllowedBetIndex, i + 1));
+                        }}
+                        className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
+                        aria-label="Aumentar aposta"
+                      >
+                        <Plus className="h-3 w-3" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="relative flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      audioManager.play('click');
+                      setTurbo((t) => !t);
+                    }}
+                    className={`flex h-10 shrink-0 items-center gap-1 rounded-xl border px-3 text-xs font-bold transition ${
+                      turbo
+                        ? 'border-[#00E5FF]/55 bg-[#00E5FF]/15 text-[#00E5FF]'
+                        : 'btn-ghost-dark'
+                    }`}
+                  >
+                    <Zap className="h-3.5 w-3.5" />
+                    <span>Turbo</span>
+                  </button>
+
+                  <div className="relative shrink-0">
+                    {autoSpinsLeft > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          audioManager.play('click');
+                          setAutoSpinsLeft(0);
+                        }}
+                        className="flex h-10 items-center gap-1.5 rounded-xl border border-[#F43F5E]/55 bg-[#F43F5E]/15 px-3 text-xs font-bold text-[#FDA4AF]"
+                      >
+                        <Square className="h-3 w-3 fill-current" />
+                        <span className="tabular">{autoSpinsLeft}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={inFreeSpins}
+                        onClick={() => {
+                          audioManager.play('click');
+                          setShowAutoMenu((p) => !p);
+                        }}
+                        className="btn-ghost-dark flex h-10 items-center gap-1 rounded-xl px-3 text-xs font-bold disabled:opacity-40"
+                      >
+                        <Repeat className="h-3.5 w-3.5" />
+                        <span>Auto</span>
+                      </button>
+                    )}
+
+                    {showAutoMenu && (
+                      <div className="glass-panel absolute bottom-12 left-0 z-40 w-36 rounded-xl p-1.5 shadow-2xl">
+                        {[10, 25, 50, 100].map((cnt) => (
+                          <button
+                            key={cnt}
+                            type="button"
+                            onClick={() => {
+                              audioManager.play('click');
+                              setShowAutoMenu(false);
+                              setAutoSpinsLeft(cnt);
+                            }}
+                            className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-bold text-white hover:bg-white/[0.08]"
+                          >
+                            <span>{cnt} Rodadas</span>
+                            <Play className="h-3 w-3 text-[#10B981]" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    id="lb-spin-btn"
+                    type="button"
+                    disabled={!stageReady || isSpinning || inFreeSpins}
+                    onClick={() => void executeBaseSpin()}
+                    className="btn-primary-emerald flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-4 text-sm font-black uppercase tracking-wider disabled:opacity-45"
+                  >
+                    <RotateCw className={`h-4 w-4 shrink-0 ${isSpinning ? 'animate-spin' : ''}`} />
+                    <span className="truncate">{inFreeSpins ? `FS ${freeSpinsLeft}` : 'RODAR'}</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-4">
               {/* Balance + Bet */}
-              <div className="flex items-center gap-3 sm:gap-5">
-                <div>
+              <div className="flex min-w-0 items-center gap-4 lg:gap-5">
+                <div className="min-w-0">
                   <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Saldo
                   </div>
                   <div
                     id="lb-balance-value"
-                    className="tabular text-sm font-extrabold text-white sm:text-base"
+                    className="tabular truncate whitespace-nowrap text-sm font-extrabold text-white lg:text-base"
+                    title={hudBalanceDesktop.full}
                   >
-                    {formatCoins(balance)}
+                    {hudBalanceDesktop.display}
                   </div>
                 </div>
 
-                <div>
+                <div className="shrink-0">
                   <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     <span>Aposta {bonusHunt ? `(${LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier}×)` : ''}</span>
                     {nextBetUnlock && safeBetIndex === maxAllowedBetIndex && (
@@ -1399,22 +1443,23 @@ export function LeBanditView({
               </div>
 
               {/* Center Win Display */}
-              <div className="text-center">
+              <div className="min-w-0 text-center">
                 <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                   {inFreeSpins ? 'Ganho Bónus' : 'Ganho'}
                 </div>
                 <div
                   id="lb-win-value"
-                  className={`tabular text-base font-black sm:text-lg ${
+                  className={`tabular truncate whitespace-nowrap text-base font-black lg:text-lg ${
                     displayWin > 0 ? 'text-[#E5B84B]' : 'text-white'
                   }`}
+                  title={hudWinDesktop.full}
                 >
-                  {formatCoins(displayWin)}
+                  {hudWinDesktop.display}
                 </div>
               </div>
 
               {/* Right Controls: Turbo, Auto, SPIN */}
-              <div className="relative flex items-center gap-2">
+              <div className="relative flex shrink-0 items-center gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -1492,6 +1537,7 @@ export function LeBanditView({
                 </button>
               </div>
             </div>
+            )}
           </div>
         )}
       </div>
@@ -1856,56 +1902,37 @@ export function LeBanditView({
         </div>
       )}
 
-      {/* FREE SPINS SUMMARY OVERLAY */}
+      {/* FREE SPINS SUMMARY THEMATIC OVERLAY */}
       {fsSummary && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060c]/82 p-4 backdrop-blur-md"
-          onClick={fsSummary.resolveClose}
-        >
-          <div className="glass-panel max-w-md rounded-3xl border-[#E5B84B]/60 p-7 text-center shadow-[0_0_70px_rgba(229,184,75,0.32)]">
-            <Trophy className="mx-auto h-9 w-9 text-[#FFE484]" />
-            <div className="mt-2 text-xs font-bold uppercase tracking-widest text-[#E5B84B]">
-              {LE_BANDIT_BONUS_MODES[fsSummary.mode].title}
-            </div>
-            <h2 className="mt-1 text-2xl font-black text-white">GANHO TOTAL DO BÓNUS</h2>
-            <div className="tabular mt-3 text-4xl font-black text-[#FFE484]">
-              {formatCoins(fsSummaryDisplay)}
-            </div>
-            <p className="mt-2 text-xs text-[#94A3B8]">
-              {fsSummary.spinsPlayed} rodadas grátis jogadas
-            </p>
-            <button
-              type="button"
-              onClick={fsSummary.resolveClose}
-              className="btn-primary-emerald mt-5 inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-xs font-black uppercase tracking-wider"
-            >
-              <Play className="h-4 w-4 fill-current" />
-              Continuar
-            </button>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="le-bandit"
+          kind="bonus_summary"
+          amount={fsSummary.totalWin}
+          multiplier={baseBet > 0 ? fsSummary.totalWin / baseBet : 0}
+          badgeOverride={LE_BANDIT_BONUS_MODES[fsSummary.mode].title}
+          titleOverride="GANHO TOTAL DO BÓNUS"
+          metaLine={`${fsSummary.spinsPlayed} rodadas grátis jogadas`}
+          emblemSrc={LE_BANDIT_REVEAL_URLS.pot}
+          emblemAlt="Pote de Ouro"
+          ctaLabel="Continuar"
+          turbo={turbo}
+          onClose={fsSummary.resolveClose}
+        />
       )}
 
-      {/* BIG / MEGA / EPIC / MAX WIN CELEBRATION OVERLAY */}
+      {/* BIG / MEGA / SUPER / LEGENDARY WIN THEMATIC OVERLAY */}
       {celebration && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#04060c]/72 p-4 backdrop-blur-xs"
-          onClick={celebration.resolveWait}
-        >
-          <div className="glass-panel relative w-full max-w-md rounded-3xl border-[#E5B84B]/65 p-7 text-center shadow-[0_0_80px_rgba(229,184,75,0.4)]">
-            <Sparkles className="mx-auto h-9 w-9 text-[#FFE484]" />
-            <div className="mt-2 text-3xl font-black tracking-tight text-[#FFE484] sm:text-4xl">
-              {celebrationTitle}
-            </div>
-            <div className="tabular mt-3 text-4xl font-black text-white sm:text-5xl">
-              {formatCoins(celebrationDisplay)}
-            </div>
-            <div className="tabular mt-2 inline-block rounded-full border border-[#E5B84B]/45 bg-[#E5B84B]/15 px-3 py-1 text-xs font-bold text-[#FFE484]">
-              {celebration.multiplier.toFixed(1)}× Aposta
-            </div>
-            <p className="mt-4 text-[11px] text-[#94A3B8]">Clica para avançar</p>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="le-bandit"
+          kind="celebration"
+          amount={celebration.targetAmount}
+          multiplier={celebration.multiplier}
+          isMaxWin={celebration.isMaxWin}
+          emblemSrc={LE_BANDIT_REVEAL_URLS.pot}
+          emblemAlt="Le Bandit"
+          turbo={turbo}
+          onClose={celebration.resolveWait}
+        />
       )}
 
       {/* PAYTABLE & RULES MODAL */}

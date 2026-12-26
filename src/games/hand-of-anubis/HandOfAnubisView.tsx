@@ -16,9 +16,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
+import { formatHudAmount, formatPopupAmount } from '../../core/formatMoney';
 import { showMaxWin } from '../../core/PrizeDialog';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel, missionReward, nextBetTierInfo } from '../../core/progression/vipConfig';
@@ -77,12 +78,13 @@ const BUY_DEALS: ReadonlyArray<{
 ];
 
 function CoinText({ value }: { value: number }) {
-  if (value < 100_000) return <>{formatCoins(value)}</>;
+  const narrow = formatHudAmount(value, { compact: true });
+  const wide = formatHudAmount(value, { compact: false });
   return (
-    <>
-      <span className="md:hidden">{compact(value)}</span>
-      <span className="hidden md:inline">{formatCoins(value)}</span>
-    </>
+    <span className="whitespace-nowrap" title={wide.full}>
+      <span className="lg:hidden">{narrow.display}</span>
+      <span className="hidden lg:inline">{wide.display}</span>
+    </span>
   );
 }
 
@@ -130,6 +132,7 @@ export function HandOfAnubisView({
 
   const [alert, setAlert] = useState<ReturnType<typeof winAlert>>(null);
   const amountRef = useRef<HTMLSpanElement>(null);
+  const exactAmountRef = useRef<HTMLSpanElement>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<AnubisStage | null>(null);
   const runnerRef = useRef<StepRunner>(new StepRunner(false));
@@ -280,9 +283,19 @@ export function HandOfAnubisView({
             anubisSfx.bonusTransition('judgment');
             break;
         }
+        const targetDisplay = formatPopupAmount(amount, {
+          variant: feedback.tier === 'regular' ? 'regular' : 'hero',
+          scaleReferenceValue: amount,
+        });
         await runner.present(feedback.duration, elapsed => {
+          const current = amount * easeOutCubic(elapsed / feedback.countDuration);
           if (amountRef.current) {
-            amountRef.current.textContent = formatCoins(amount * easeOutCubic(elapsed / feedback.countDuration));
+            amountRef.current.textContent = targetDisplay.isCompact
+              ? compact(current)
+              : formatCoins(current);
+          }
+          if (exactAmountRef.current && targetDisplay.isCompact) {
+            exactAmountRef.current.textContent = formatCoins(current);
           }
         });
         if (mountedRef.current) setAlert(null);
@@ -408,6 +421,9 @@ export function HandOfAnubisView({
                   setShownBalance(afterBet + baseWin + currentWin);
                 },
               });
+              if (step.kind === 'judgment_settle') {
+                setBonusCounter(`JD · ${respin.respinsAfter}/3`);
+              }
             });
             if (!ok || !mountedRef.current) return;
           }
@@ -431,7 +447,7 @@ export function HandOfAnubisView({
         setBanner({
           kind: bonusKind,
           subtitle: `${bonusKind} · ${summary}`,
-          title: `Total do bónus · ${formatCoins(bonusWin)}`,
+          title: `Total do bónus · ${formatPopupAmount(bonusWin).primary}`,
         });
         await runner.wait(exitDuration);
         if (!mountedRef.current) return;
@@ -669,29 +685,47 @@ export function HandOfAnubisView({
             <strong>{banner.title}</strong>
           </div>
         )}
-        {alert && (
-          <div className={`hoa-celebration is-${alert.tier}`} role="status" aria-live="polite">
-            {alert.tier !== 'regular' && (
-              <div className="hoa-rays" aria-hidden="true">
-                {Array.from({ length: 20 }, (_, i) => (
-                  <i key={i} style={{ transform: `rotate(${18 * i}deg)`, animationDelay: `-${i * 137}ms` }} />
-                ))}
+        {alert && (() => {
+          const popupFmt = formatPopupAmount(alert.amount, {
+            variant: alert.tier === 'regular' ? 'regular' : 'hero',
+            scaleReferenceValue: alert.amount,
+          });
+          return (
+            <div className={`hoa-celebration is-${alert.tier}`} role="status" aria-live="polite">
+              {alert.tier !== 'regular' && (
+                <div className="hoa-rays" aria-hidden="true">
+                  {Array.from({ length: 20 }, (_, i) => (
+                    <i key={i} style={{ transform: `rotate(${18 * i}deg)`, animationDelay: `-${i * 137}ms` }} />
+                  ))}
+                </div>
+              )}
+              <div className="hoa-celebration-panel" title={popupFmt.full}>
+                {alert.tier === 'legendary' && <img src={SYMBOL_ART.epic_anubis_mult} alt="" />}
+                <small>{alert.label}</small>
+                <strong>{alert.title}</strong>
+                <span
+                  className="hoa-celebration-amount"
+                  style={{ fontSize: popupFmt.fontSizeCss }}
+                  aria-hidden="true"
+                  ref={amountRef}
+                >
+                  {popupFmt.isCompact ? '0' : '0,00'}
+                </span>
+                {popupFmt.isCompact && (
+                  <span
+                    className="hoa-celebration-exact"
+                    style={{ fontSize: popupFmt.secondaryFontSizeCss }}
+                    aria-hidden="true"
+                    ref={exactAmountRef}
+                  >
+                    0,00
+                  </span>
+                )}
+                <span className="sr-only">{popupFmt.full}</span>
               </div>
-            )}
-            <div className="hoa-celebration-panel">
-              {alert.tier === 'legendary' && <img src={SYMBOL_ART.epic_anubis_mult} alt="" />}
-              <small>{alert.label}</small>
-              <strong>{alert.title}</strong>
-              <span
-                className="hoa-celebration-amount"
-                style={{ '--digits': formatCoins(alert.amount).length } as CSSProperties}
-                aria-hidden="true"
-                ref={amountRef}
-              >0,00</span>
-              <span className="sr-only">{formatCoins(alert.amount)}</span>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </main>
 
       {/* Bottom HUD Bar */}

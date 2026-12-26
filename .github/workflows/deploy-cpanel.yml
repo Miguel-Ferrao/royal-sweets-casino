@@ -39,6 +39,7 @@ jobs:
           node --test
           scripts/challenges.test.mjs
           scripts/battles.test.mjs
+          src/core/tests/uiFormatAndCelebration.test.mjs
           src/games/le-bandit/tests/engine.test.mjs
           src/games/rip-city/tests/engine.test.mjs
           src/games/rip-city/tests/motion.test.mjs

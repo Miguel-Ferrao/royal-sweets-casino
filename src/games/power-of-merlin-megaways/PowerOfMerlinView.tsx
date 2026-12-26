@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { formatHudAmount } from '../../core/formatMoney';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -30,6 +31,7 @@ import {
   type WinTier,
 } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { MERLIN_SPRITE_URLS } from './assets';
 import { GambleWheelModal } from './GambleWheelModal';
 import {
@@ -42,25 +44,6 @@ import {
 import { resolveMerlinSpin, type MerlinSpinTimeline } from './MerlinEngine';
 import { MerlinStage } from './MerlinStage';
 import { MERLIN_SYMBOLS, REGULAR_MERLIN_SYMBOLS } from './symbols';
-
-function VictoryAmount({ amount, turbo }: { amount: number; turbo: boolean }) {
-  const output = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const start = performance.now();
-    let frame = 0;
-    const tick = (now: number) => {
-      const progress = Math.min(1, Math.max(0, now - start) / (turbo ? 380 : 1050));
-      if (output.current) output.current.textContent = formatCoins(amount * (1 - (1 - progress) ** 3));
-      if (progress < 1) frame = requestAnimationFrame(tick);
-    };
-    tick(start);
-    return () => cancelAnimationFrame(frame);
-  }, [amount, turbo]);
-  return <div ref={output} className="mt-2 text-[clamp(1.4rem,7vw,3rem)] font-black tabular-nums text-[#FFE484]">
-    {formatCoins(amount)}
-  </div>;
-}
 
 interface PowerOfMerlinViewProps {
   game: SlotGameMeta;
@@ -110,7 +93,7 @@ export function PowerOfMerlinView({
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<MerlinStage | null>(null);
 
-  const { isMobileLandscape } = useViewportMode();
+  const { isMobileLandscape, isCompactFooter } = useViewportMode();
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
@@ -257,8 +240,6 @@ export function PowerOfMerlinView({
           multiplier: bet > 0 ? amount / bet : 0,
           resolveWait: finish,
         });
-
-        window.setTimeout(finish, turboRef.current ? 1600 : 3400);
       });
     },
     []
@@ -673,22 +654,28 @@ export function PowerOfMerlinView({
     return () => window.clearTimeout(id);
   }, [autoSpinsLeft, executeSpin, gamblePrompt, inFreeSpins, isSpinning, stageReady, turbo]);
 
-  // Keyboard Space to spin
+  // Keyboard Space to spin or skip active spin waits (WinCelebrationModal handles Space when open)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' && !e.repeat && !showInfoModal && !showBuyConfirm && !gamblePrompt) {
+      if (
+        e.code === 'Space' &&
+        !e.repeat &&
+        !showInfoModal &&
+        !showBuyConfirm &&
+        !gamblePrompt &&
+        !celebration &&
+        !fsSummary
+      ) {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-        if (celebration || fsSummary || spinningRef.current || inFreeSpins) {
+        if (spinningRef.current || inFreeSpins) {
           e.preventDefault();
-          if (celebration) celebration.resolveWait();
-          else if (fsSummary) fsSummary.resolveWait();
-          else stageRef.current?.requestSkip();
+          stageRef.current?.requestSkip();
           return;
         }
         if (tag === 'BUTTON') return;
         e.preventDefault();
-        if (!spinningRef.current && !inFreeSpins && stageReady) {
+        if (stageReady) {
           executeSpin(false);
         }
       }
@@ -703,6 +690,10 @@ export function PowerOfMerlinView({
     unclaimedMissions + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
 
   const controlsDisabled = isSpinning || inFreeSpins || !stageReady;
+  const hudBalanceCompact = formatHudAmount(balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
+  const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
+  const hudFsWinCompact = formatHudAmount(fsTotalWin, { compact: true });
 
   return (
     <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060913] text-[#F8FAFC] select-none">
@@ -734,17 +725,16 @@ export function PowerOfMerlinView({
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="flex items-center gap-1.5 rounded-xl border border-[#E5B84B]/28 bg-[#0A1020]/90 px-2.5 py-1">
-            <Coins className="h-3.5 w-3.5 text-[#E5B84B]" />
+        <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 rounded-xl border border-[#E5B84B]/28 bg-[#0A1020]/90 px-2.5 py-1">
+            <Coins className="h-3.5 w-3.5 shrink-0 text-[#E5B84B]" />
             <span
               id="merlin-balance-value"
-              className="tabular text-xs font-bold text-white sm:text-sm"
+              className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
+              title={hudBalanceDesktop.full}
             >
-              <span className="sm:hidden">
-                {balance >= 10_000 ? formatCompactCoins(balance) : formatCoins(balance)}
-              </span>
-              <span className="hidden sm:inline">{formatCoins(balance)}</span>
+              <span className="lg:hidden">{hudBalanceCompact.display}</span>
+              <span className="hidden lg:inline">{hudBalanceDesktop.display}</span>
             </span>
           </div>
 
@@ -886,20 +876,27 @@ export function PowerOfMerlinView({
 
         {/* Mobile Free Spins Pill (top-center over stage) */}
         {inFreeSpins && (
-          <div className="pointer-events-none absolute left-1/2 top-2 z-20 flex -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[#38BDF8]/55 bg-[#0A1028]/92 px-3.5 py-1.5 text-xs font-extrabold shadow-xl backdrop-blur-md lg:hidden">
-            <span className="tabular text-white">
+          <div className="pointer-events-none absolute left-1/2 top-2 z-20 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-2.5 rounded-xl border border-[#38BDF8]/55 bg-[#0A1028]/92 px-3.5 py-1.5 text-xs font-extrabold shadow-xl backdrop-blur-md lg:hidden">
+            <span className="tabular shrink-0 text-white">
               FS: {freeSpinsLeft}/{freeSpinsTotal}
             </span>
             <span className="text-[#38BDF8]">•</span>
-            <span className="tabular text-[#FFE484]">×{fsMultiplier}</span>
+            <span className="tabular shrink-0 text-[#FFE484]">×{fsMultiplier}</span>
             <span className="text-[#38BDF8]">•</span>
-            <span className="tabular text-[#10B981]">{formatCoins(fsTotalWin)}</span>
+            <span className="tabular truncate text-[#10B981]" title={hudFsWinCompact.full}>
+              {hudFsWinCompact.display}
+            </span>
           </div>
         )}
 
         {/* PixiJS WebGL Canvas Host */}
         <div
           ref={canvasHostRef}
+          onClick={() => {
+            if (spinningRef.current) {
+              stageRef.current?.requestSkip();
+            }
+          }}
           className="relative h-full min-h-0 flex-1 overflow-hidden"
         />
 
@@ -1010,21 +1007,36 @@ export function PowerOfMerlinView({
         )}
       </div>
 
-      {/* Bottom Compact VIP Betting Bar (Desktop single-row + Mobile Portrait 2-row zero-overflow) */}
+      {/* Bottom Compact VIP Betting Bar (Desktop single-row + Mobile/Tablet Portrait 2-row zero-overflow) */}
       {!isMobileLandscape && (
-        <footer className="relative z-30 shrink-0 border-t border-[#38BDF8]/18 bg-[#060913]/92 px-2.5 py-2 backdrop-blur-xl sm:px-5 sm:py-2.5">
+        <footer className="relative z-30 shrink-0 border-t border-[#38BDF8]/18 bg-[#060913]/92 px-2.5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-xl lg:px-5 lg:py-2.5">
           {/* Status ticker */}
-          <div className="mb-1.5 hidden items-center justify-between text-[11px] sm:flex">
-            <span className="truncate font-medium text-[#94A3B8]">{statusBanner}</span>
-            <span className="tabular shrink-0 font-bold text-[#FFE484]">
-              {displayWin > 0 ? `Último Prémio: ${formatCoins(displayWin)}` : 'RTP 96,56%'}
-            </span>
-          </div>
+          {!isCompactFooter && (
+            <div className="mx-auto mb-1.5 flex max-w-6xl items-center justify-between gap-3 text-[11px]">
+              <span className="min-w-0 truncate font-medium text-[#94A3B8]">{statusBanner}</span>
+              <span
+                className="tabular shrink-0 font-bold text-[#FFE484]"
+                title={displayWin > 0 ? hudWinDesktop.full : undefined}
+              >
+                {displayWin > 0 ? `Último Prémio: ${hudWinDesktop.display}` : 'RTP 96,56%'}
+              </span>
+            </div>
+          )}
 
-          <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            {/* Secondary controls row (compact row 1 on mobile < sm, left group on sm+) */}
-            <div className="relative flex items-center justify-between gap-1.5 sm:justify-start">
-              <div className="flex items-center gap-1.5">
+          <div
+            className={`mx-auto flex max-w-6xl ${
+              isCompactFooter
+                ? 'max-w-2xl flex-col gap-2'
+                : 'flex-row items-center justify-between gap-3'
+            }`}
+          >
+            {/* Secondary controls row (row 1 on mobile & tablet portrait, left group on desktop/landscape) */}
+            <div
+              className={`relative flex items-center gap-1.5 ${
+                isCompactFooter ? 'justify-between' : 'justify-start'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-1.5">
                 <button
                   id="merlin-info-btn"
                   type="button"
@@ -1032,7 +1044,7 @@ export function PowerOfMerlinView({
                     audioManager.play('click');
                     setShowInfoModal(true);
                   }}
-                  className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9"
+                  className="btn-ghost-dark flex h-8 w-8 shrink-0 items-center justify-center rounded-xl sm:h-9 sm:w-9"
                   title="Tabela de Pagamentos & Regras"
                 >
                   <Info className="h-4 w-4" />
@@ -1047,7 +1059,7 @@ export function PowerOfMerlinView({
                       audioManager.play('click');
                       setShowBuyConfirm(true);
                     }}
-                    className="flex h-8 items-center gap-1 rounded-xl border border-[#E5B84B]/50 bg-[#E5B84B]/15 px-2.5 text-[11px] font-bold text-[#FFE484] disabled:opacity-40 sm:h-9 lg:hidden"
+                    className="flex h-8 shrink-0 items-center gap-1 rounded-xl border border-[#E5B84B]/50 bg-[#E5B84B]/15 px-2.5 text-[11px] font-bold text-[#FFE484] disabled:opacity-40 sm:h-9 lg:hidden"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     <span>Bónus 150×</span>
@@ -1061,7 +1073,7 @@ export function PowerOfMerlinView({
                     audioManager.play('click');
                     setTurbo((prev) => !prev);
                   }}
-                  className={`flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold transition sm:h-9 sm:text-xs ${
+                  className={`flex h-8 shrink-0 items-center gap-1 rounded-xl px-2.5 text-[11px] font-bold transition sm:h-9 sm:text-xs ${
                     turbo
                       ? 'border border-[#00E5FF]/55 bg-[#00E5FF]/15 text-[#7DF9FF]'
                       : 'btn-ghost-dark'
@@ -1072,54 +1084,60 @@ export function PowerOfMerlinView({
                 </button>
               </div>
 
-              {/* Mobile Autoplay right-aligned on row 1 (< sm) */}
-              <div className="relative sm:hidden">
-                {autoSpinsLeft > 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => setAutoSpinsLeft(0)}
-                    className="tabular flex h-8 items-center gap-1 rounded-xl border border-rose-500/50 bg-rose-500/20 px-2.5 text-[11px] font-bold text-rose-200"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                    <span>Parar ({autoSpinsLeft})</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={controlsDisabled}
-                    onClick={() => setShowAutoMenu((p) => !p)}
-                    className="btn-ghost-dark flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold disabled:opacity-40"
-                  >
-                    <Repeat className="h-3.5 w-3.5" />
-                    <span>Auto</span>
-                  </button>
-                )}
+              {/* Compact Autoplay right-aligned on row 1 (mobile & tablet portrait) */}
+              {isCompactFooter && (
+                <div className="relative shrink-0">
+                  {autoSpinsLeft > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setAutoSpinsLeft(0)}
+                      className="tabular flex h-8 items-center gap-1 rounded-xl border border-rose-500/50 bg-rose-500/20 px-2.5 text-[11px] font-bold text-rose-200 sm:h-9"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                      <span>Parar ({autoSpinsLeft})</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={controlsDisabled}
+                      onClick={() => setShowAutoMenu((p) => !p)}
+                      className="btn-ghost-dark flex h-8 items-center gap-1 rounded-xl px-2.5 text-[11px] font-semibold disabled:opacity-40 sm:h-9"
+                    >
+                      <Repeat className="h-3.5 w-3.5" />
+                      <span>Auto</span>
+                    </button>
+                  )}
 
-                {showAutoMenu && (
-                  <div className="glass-panel absolute bottom-10 right-0 z-40 flex gap-1.5 rounded-xl border border-white/[0.12] p-2 shadow-2xl">
-                    {[10, 25, 50, 100].map((n) => (
-                      <button
-                        key={n}
-                        type="button"
-                        onClick={() => {
-                          audioManager.play('click');
-                          setShowAutoMenu(false);
-                          setAutoSpinsLeft(n);
-                        }}
-                        className="tabular rounded-lg border border-white/[0.1] bg-[#0B1224] px-2.5 py-1.5 text-xs font-bold text-white hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
-                      >
-                        {n}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+                  {showAutoMenu && (
+                    <div className="glass-panel absolute bottom-10 right-0 z-40 flex gap-1.5 rounded-xl border border-white/[0.12] p-2 shadow-2xl">
+                      {[10, 25, 50, 100].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => {
+                            audioManager.play('click');
+                            setShowAutoMenu(false);
+                            setAutoSpinsLeft(n);
+                          }}
+                          className="tabular rounded-lg border border-white/[0.1] bg-[#0B1224] px-2.5 py-1.5 text-xs font-bold text-white hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
+                        >
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Primary row on mobile (< sm): Stake Selector + RODAR; center & right on sm+ */}
-            <div className="flex items-center justify-between gap-2 sm:contents">
+            {/* Primary row on mobile & tablet portrait: Stake Selector + RODAR; center & right on desktop/landscape */}
+            <div className={isCompactFooter ? 'flex items-center justify-between gap-2' : 'contents'}>
               {/* Stake selector */}
-              <div className="flex flex-1 items-center justify-between gap-1.5 rounded-xl border border-white/[0.1] bg-[#0B1224]/95 px-2 py-1 sm:flex-none sm:gap-2.5 sm:px-3">
+              <div
+                className={`flex items-center justify-between rounded-xl border border-white/[0.1] bg-[#0B1224]/95 py-1 ${
+                  isCompactFooter ? 'min-w-0 flex-1 gap-1.5 px-2.5' : 'flex-none gap-2.5 px-3'
+                }`}
+              >
                 <button
                   id="merlin-bet-minus-btn"
                   type="button"
@@ -1128,12 +1146,12 @@ export function PowerOfMerlinView({
                     audioManager.play('click');
                     setBetIndex((i) => Math.max(0, i - 1));
                   }}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.06] text-white transition hover:bg-white/[0.12] disabled:opacity-30"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white transition hover:bg-white/[0.12] disabled:opacity-30"
                   aria-label="Diminuir Aposta"
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <div className="min-w-[68px] text-center sm:min-w-[96px]">
+                <div className="min-w-[68px] text-center lg:min-w-[96px]">
                   <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Aposta
                   </div>
@@ -1152,7 +1170,7 @@ export function PowerOfMerlinView({
                     audioManager.play('click');
                     setBetIndex((i) => Math.min(availableBetSteps.length - 1, i + 1));
                   }}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.06] text-white transition hover:bg-white/[0.12] disabled:opacity-30"
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white transition hover:bg-white/[0.12] disabled:opacity-30"
                   aria-label="Aumentar Aposta"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -1161,55 +1179,57 @@ export function PowerOfMerlinView({
 
               {/* Right: Desktop Autoplay + Primary SPIN Button */}
               <div className="relative flex shrink-0 items-center gap-1.5 sm:gap-2">
-                <div className="hidden sm:block">
-                  {autoSpinsLeft > 0 ? (
-                    <button
-                      type="button"
-                      onClick={() => setAutoSpinsLeft(0)}
-                      className="tabular flex h-9 items-center gap-1 rounded-xl border border-rose-500/50 bg-rose-500/20 px-3 text-xs font-bold text-rose-200"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      <span>Parar ({autoSpinsLeft})</span>
-                    </button>
-                  ) : (
-                    <button
-                      id="merlin-auto-btn"
-                      type="button"
-                      disabled={controlsDisabled}
-                      onClick={() => setShowAutoMenu((p) => !p)}
-                      className="btn-ghost-dark flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold disabled:opacity-40"
-                    >
-                      <Repeat className="h-3.5 w-3.5" />
-                      <span>Auto</span>
-                    </button>
-                  )}
+                {!isCompactFooter && (
+                  <div>
+                    {autoSpinsLeft > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setAutoSpinsLeft(0)}
+                        className="tabular flex h-9 items-center gap-1 rounded-xl border border-rose-500/50 bg-rose-500/20 px-3 text-xs font-bold text-rose-200"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        <span>Parar ({autoSpinsLeft})</span>
+                      </button>
+                    ) : (
+                      <button
+                        id="merlin-auto-btn"
+                        type="button"
+                        disabled={controlsDisabled}
+                        onClick={() => setShowAutoMenu((p) => !p)}
+                        className="btn-ghost-dark flex h-9 items-center gap-1 rounded-xl px-2.5 text-xs font-semibold disabled:opacity-40"
+                      >
+                        <Repeat className="h-3.5 w-3.5" />
+                        <span>Auto</span>
+                      </button>
+                    )}
 
-                  {showAutoMenu && (
-                    <div className="glass-panel absolute bottom-12 right-12 z-40 flex gap-1.5 rounded-xl border border-white/[0.12] p-2 shadow-2xl">
-                      {[10, 25, 50, 100].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => {
-                            audioManager.play('click');
-                            setShowAutoMenu(false);
-                            setAutoSpinsLeft(n);
-                          }}
-                          className="tabular rounded-lg border border-white/[0.1] bg-[#0B1224] px-2.5 py-1.5 text-xs font-bold text-white hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
-                        >
-                          {n}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                    {showAutoMenu && (
+                      <div className="glass-panel absolute bottom-12 right-12 z-40 flex gap-1.5 rounded-xl border border-white/[0.12] p-2 shadow-2xl">
+                        {[10, 25, 50, 100].map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => {
+                              audioManager.play('click');
+                              setShowAutoMenu(false);
+                              setAutoSpinsLeft(n);
+                            }}
+                            className="tabular rounded-lg border border-white/[0.1] bg-[#0B1224] px-2.5 py-1.5 text-xs font-bold text-white hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
+                          >
+                            {n}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <button
                   id="merlin-spin-btn"
                   type="button"
                   disabled={controlsDisabled}
                   onClick={() => executeSpin(false)}
-                  className="btn-primary-emerald flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold shadow-[0_0_24px_rgba(16,185,129,0.35)] transition active:scale-95 disabled:opacity-50 sm:h-11 sm:px-7"
+                  className="btn-primary-emerald flex h-10 items-center justify-center gap-2 rounded-xl px-5 text-sm font-extrabold shadow-[0_0_24px_rgba(16,185,129,0.35)] transition active:scale-95 disabled:opacity-50 lg:h-11 lg:px-7"
                 >
                   {isSpinning ? (
                     <RotateCw className="h-4 w-4 animate-spin" />
@@ -1295,72 +1315,36 @@ export function PowerOfMerlinView({
         onComplete={(finalSpins) => gamblePrompt?.resolveChoice(finalSpins)}
       />
 
-      {/* Free Spins Total Summary Modal */}
+      {/* Free Spins Total Summary Thematic Modal */}
       {fsSummary && (
-        <div
-          id="merlin-fs-summary-modal"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#03050C]/85 p-4 backdrop-blur-md"
-          onClick={fsSummary.resolveWait}
-        >
-          <div
-            className="glass-panel relative w-full max-w-md rounded-2xl border border-[#E5B84B]/55 bg-[#0B1024] p-6 text-center shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <img
-              src={MERLIN_SPRITE_URLS.merlin}
-              alt="Merlin"
-              className="mx-auto h-20 w-20 object-contain"
-            />
-            <div className="mt-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#7DD3FC]">
-              Rodadas Grátis Concluídas
-            </div>
-            <h2 className="mt-1 text-2xl font-black text-white">Prémio Total do Bónus</h2>
-            <div className="tabular mt-4 rounded-xl border border-[#E5B84B]/40 bg-[#060913]/90 py-4 text-3xl font-black text-[#FFE484]">
-              {formatCoins(fsSummary.totalWin)}
-            </div>
-            <div className="tabular mt-3 flex justify-center gap-4 text-xs text-[#94A3B8]">
-              <span>{fsSummary.totalSpinsPlayed} Rodadas</span>
-              <span>•</span>
-              <span className="text-[#7DF9FF]">Mult. Final ×{fsSummary.finalMultiplier}</span>
-            </div>
-            <button
-              id="merlin-fs-summary-close"
-              type="button"
-              onClick={fsSummary.resolveWait}
-              className="btn-primary-emerald mt-5 w-full rounded-xl py-3 text-sm font-extrabold"
-            >
-              Continuar
-            </button>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="power-of-merlin-megaways"
+          kind="bonus_summary"
+          amount={fsSummary.totalWin}
+          multiplier={baseBet > 0 ? fsSummary.totalWin / baseBet : 0}
+          badgeOverride="RODADAS GRÁTIS CONCLUÍDAS"
+          titleOverride="PRÉMIO TOTAL DO BÓNUS"
+          metaLine={`${fsSummary.totalSpinsPlayed} Rodadas • Mult. Final ×${fsSummary.finalMultiplier}`}
+          emblemSrc={MERLIN_SPRITE_URLS.merlin}
+          emblemAlt="Merlin"
+          ctaLabel="Continuar"
+          turbo={turbo}
+          onClose={fsSummary.resolveWait}
+        />
       )}
 
-      {/* Big / Mega / Sensational Win Celebration Overlay */}
+      {/* Big / Mega / Super / Legendary Win Thematic Celebration Overlay */}
       {celebration && (
-        <div
-          className="fixed inset-0 z-50 flex cursor-pointer items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-          onClick={celebration.resolveWait}
-        >
-          <div className="relative max-w-full rounded-3xl border border-[#E5B84B]/70 bg-gradient-to-b from-[#1E1442]/95 to-[#090D1F]/95 px-8 py-7 text-center shadow-[0_0_70px_rgba(229,184,75,0.35)]">
-            <img
-              src={MERLIN_SPRITE_URLS.lightning}
-              alt="Vitória"
-              className="mx-auto h-24 w-24 motion-safe:animate-pulse object-contain drop-shadow-[0_0_24px_#37dfff]"
-            />
-            <div className="mt-2 text-xs font-black uppercase tracking-[0.25em] text-[#7DF9FF]">
-              {celebration.tier === 'sensational'
-                ? 'VITÓRIA LENDÁRIA!'
-                : celebration.tier === 'mega'
-                  ? 'MEGA VITÓRIA!'
-                  : 'GRANDE VITÓRIA!'}
-            </div>
-            <VictoryAmount amount={celebration.amount} turbo={turbo} />
-            <div className="tabular mt-1 text-sm font-bold text-[#34D399]">
-              {celebration.multiplier.toFixed(1)}× Aposta
-            </div>
-            <div className="mt-3 text-[10px] text-[#94A3B8]">Clica ou prime Espaço para continuar</div>
-          </div>
-        </div>
+        <WinCelebrationModal
+          gameId="power-of-merlin-megaways"
+          kind="celebration"
+          amount={celebration.amount}
+          multiplier={celebration.multiplier}
+          emblemSrc={MERLIN_SPRITE_URLS.lightning}
+          emblemAlt="Raio de Merlin"
+          turbo={turbo}
+          onClose={celebration.resolveWait}
+        />
       )}
 
       {/* Info / Paytable Modal */}

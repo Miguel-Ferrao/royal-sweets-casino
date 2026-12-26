@@ -212,18 +212,18 @@ export function GlobalHeader({
         {/* Right: Dual-Currency Wallet + Records + History + Audio */}
         <div className="contents items-center sm:flex sm:gap-1 md:gap-2">
           {/* Wallet */}
-          <div className="col-span-3 flex items-center justify-self-end gap-1 rounded-xl border border-reward/22 bg-night/90 py-0.5 pl-2 pr-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:gap-2 sm:py-1 md:pl-3 sm:pr-1">
+          <div className="col-span-3 flex min-w-0 max-w-full items-center justify-self-end gap-1 rounded-xl border border-reward/22 bg-night/90 py-0.5 pl-2 pr-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:gap-2 sm:py-1 md:pl-3 sm:pr-1">
             <Coins className="h-3.5 w-3.5 shrink-0 text-reward" />
-            <div className="pr-0.5">
+            <div className="min-w-0 pr-0.5">
               <div
                 id="header-balance-value"
-                className="tabular text-xs font-bold leading-none text-reward sm:text-sm"
+                className="tabular truncate whitespace-nowrap text-xs font-bold leading-none text-reward sm:text-sm"
                 title={formatCoins(balance)}
               >
                 <span className="sm:hidden">
                   {balance >= 10_000 ? formatCompactCoins(balance) : formatCoins(balance)}
                 </span>
-                <span className="hidden sm:inline">{balance >= 1000000 ? formatCompactCoins(balance) : formatCoins(balance)}</span>
+                <span className="hidden sm:inline">{balance >= 1_000_000 ? formatCompactCoins(balance) : formatCoins(balance)}</span>
               </div>
             </div>
             <button

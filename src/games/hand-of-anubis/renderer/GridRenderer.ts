@@ -346,7 +346,9 @@ export class GridRenderer {
 
   public update(deltaMs: number): void {
     if (this.destroyed) return;
-    for (let i = this.tweens.length - 1; i >= 0; i--) {
+    // Skip/turbo can start several specials on the same frame. Preserve engine order,
+    // just like snapTweens(), so an earlier multiplier cannot undo a later Green Orb.
+    for (let i = 0; i < this.tweens.length; i++) {
       const tw = this.tweens[i];
       tw.elapsed += deltaMs;
       if (tw.elapsed < tw.delay) continue;
@@ -354,6 +356,7 @@ export class GridRenderer {
       tw.update(t);
       if (t >= 1) {
         this.tweens.splice(i, 1);
+        i -= 1;
         tw.done?.();
         tw.resolve?.();
       }
@@ -474,8 +477,8 @@ export class GridRenderer {
   public async animateUnderworldSpecials(
     specials: readonly SpecialApplication[],
     columnsBefore: readonly ColumnState[],
-    columnsAfter: readonly ColumnState[],
     profile: MotionProfile,
+    onFreeSpinsAwarded?: (added: number) => void,
   ): Promise<void> {
     if (specials.length === 0) return;
 
@@ -502,6 +505,7 @@ export class GridRenderer {
         this.renderUnderworldPedestals(workingCols);
 
         if (fx.kind === 'green_activate') {
+          onFreeSpinsAwarded?.(sp.freeSpinsAwarded);
           anubisSfx.greenOrbActivate();
           this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration + 65);
           this.effects.emitShockwave(to.x, to.y, 0x2dff9e, 58, 380);
@@ -518,20 +522,6 @@ export class GridRenderer {
           }
           this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
           this.onShake(punchIntensity('anubis_mult'));
-        } else if (fx.kind === 'mult_inactive') {
-          // Dormant stored-value update only: muted slate-bronze cue, never activation glow/shake
-          anubisSfx.columnBoost(false);
-          this.effects.shootBeam(
-            from.x,
-            from.y,
-            to.x,
-            to.y,
-            0x64748b,
-            Math.round(profile.orbBeamDuration * 0.78),
-          );
-          if (fx.popupText) {
-            this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0x94a3b8, 17, 640);
-          }
         }
       };
 
@@ -541,15 +531,8 @@ export class GridRenderer {
           pulseDur,
           (t) => {
             fireEffect();
-            if (node) {
-              const amp =
-                fx.kind === 'green_activate'
-                  ? 0.22
-                  : fx.kind === 'mult_active'
-                    ? 0.2
-                    : fx.kind === 'mult_inactive'
-                      ? 0.12
-                      : 0.06;
+            if (node && (fx.kind === 'green_activate' || fx.kind === 'mult_active')) {
+              const amp = fx.kind === 'green_activate' ? 0.22 : 0.2;
               node.container.scale.set(1 + Math.sin(t * Math.PI) * amp);
             }
           },
@@ -562,7 +545,6 @@ export class GridRenderer {
     }
 
     await Promise.all(anims);
-    this.renderUnderworldPedestals(columnsAfter);
   }
 
   /**
@@ -667,17 +649,11 @@ export class GridRenderer {
       if (step.underworld.increments.length > 0) {
         anubisSfx.columnBoost(false);
         for (const inc of step.underworld.increments) {
+          // Even a muted beam adds a white highlight and sparks at its destination.
+          if (!step.underworld.columnsAfter[inc.col].active) continue;
           const to = this.pedestalCenter(inc.col);
           const from = this.cellCenter(inc.col, 1);
-          const isActive = step.underworld.columnsAfter[inc.col]?.active === true;
-          this.effects.shootBeam(
-            from.x,
-            from.y,
-            to.x,
-            to.y,
-            isActive ? 0x2dff9e : 0xb45309,
-            isActive ? profile.orbBeamDuration : Math.round(profile.orbBeamDuration * 0.8),
-          );
+          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration);
         }
         this.renderUnderworldPedestals(step.underworld.columnsAfter);
       }

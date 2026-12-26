@@ -1977,3 +1977,69 @@ test('Distribuição: os cinco premium formam clusters na Base e em jogadas grá
     for (const [symbol, n] of premium) assert.ok(n > 30, `${symbol}: ${n}`);
   }
 });
+
+test('Underworld: 20.000 sessões completas têm no máximo 1 green_orb por coluna em todo o bónus (nunca 2 na mesma rodada/coluna nem red/blue)', () => {
+  const sessions = 20_000;
+  for (let i = 0; i < sessions; i++) {
+    const session = resolveUnderworldSession({ baseBet: BET, seed: `uw-unique-orb-${i}` });
+    const greenOrbsByCol = [0, 0, 0, 0, 0];
+    for (const spin of session.spins) {
+      const seenGreenUidsInSpin = new Set();
+      // Initial grid check
+      for (let c = 0; c < GRID_COLS; c++) {
+        let colInitGreens = 0;
+        for (let r = 0; r < GRID_ROWS; r++) {
+          const cell = spin.initialGrid[c][r];
+          assert.notEqual(cell.symbol, 'red_orb', 'red_orb proibido no Underworld');
+          assert.notEqual(cell.symbol, 'blue_orb', 'blue_orb proibido no Underworld');
+          if (cell.symbol === 'green_orb') {
+            assert.equal(spin.columnsBefore[c].active, false, `green_orb em coluna já ativa ${c}`);
+            colInitGreens++;
+            greenOrbsByCol[c]++;
+            seenGreenUidsInSpin.add(cell.uid);
+          }
+        }
+        assert.ok(colInitGreens <= 1, `Sessão ${i} spin ${spin.spinIndex} col ${c}: ${colInitGreens} green_orbs na grelha inicial`);
+      }
+
+      // Cascade refills + applied specials check
+      const appliedUids = new Set();
+      for (const step of spin.cascades) {
+        const stepCols = new Set();
+        for (const sp of step.underworld?.specialsApplied ?? []) {
+          assert.ok(!appliedUids.has(sp.uid), `Especial duplicado uid ${sp.uid}`);
+          appliedUids.add(sp.uid);
+          if (sp.symbol === 'green_orb') {
+            assert.ok(!stepCols.has(sp.col), `2 green_orbs aplicados na mesma coluna ${sp.col}`);
+            stepCols.add(sp.col);
+            assert.equal(sp.activated, true, 'Toda green_orb no Underworld deve ativar coluna inativa');
+          }
+        }
+        for (const spawn of step.spawns) {
+          assert.notEqual(spawn.symbol, 'red_orb');
+          assert.notEqual(spawn.symbol, 'blue_orb');
+          if (spawn.symbol === 'green_orb') {
+            assert.ok(!seenGreenUidsInSpin.has(spawn.uid));
+            seenGreenUidsInSpin.add(spawn.uid);
+            greenOrbsByCol[spawn.col]++;
+          }
+        }
+      }
+      for (const sp of spin.trailingSpecials) {
+        assert.ok(!appliedUids.has(sp.uid), `Trailing especial duplicado uid ${sp.uid}`);
+        appliedUids.add(sp.uid);
+        if (sp.symbol === 'green_orb') {
+          assert.equal(sp.activated, true, 'Trailing green_orb deve ativar coluna inativa');
+        }
+      }
+    }
+
+    for (let c = 0; c < GRID_COLS; c++) {
+      assert.ok(
+        greenOrbsByCol[c] <= 1,
+        `Sessão ${i} coluna ${c} recebeu ${greenOrbsByCol[c]} green_orbs no mesmo bónus`,
+      );
+    }
+  }
+});
+

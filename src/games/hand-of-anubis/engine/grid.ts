@@ -167,13 +167,14 @@ export function applyGravity(
     const emptySlots = rows - survivors.length;
     const nextColumn: Cell[] = new Array<Cell>(rows);
     let columnHasScatter = false;
-    const columnActive = mode === 'underworld' && columns?.[col]?.active === true;
+    let columnActive = mode === 'underworld' && columns?.[col]?.active === true;
 
     for (let i = 0; i < survivors.length; i++) {
       const toRow = emptySlots + i;
       const { cell, fromRow } = survivors[i];
       nextColumn[toRow] = { ...cell };
       if (cell.symbol === 'scatter') columnHasScatter = true;
+      if (mode === 'underworld' && cell.symbol === 'green_orb') columnActive = true;
       if (fromRow !== toRow) {
         falls.push({ uid: cell.uid, col, fromRow, toRow, symbol: cell.symbol });
       }
@@ -192,6 +193,7 @@ export function applyGravity(
       if (spawned.symbol === 'red_orb') redOrbs += 1;
       else if (spawned.symbol === 'blue_orb') blueOrbs += 1;
       if (spawned.symbol === 'scatter') columnHasScatter = true;
+      if (mode === 'underworld' && spawned.symbol === 'green_orb') columnActive = true;
       nextColumn[toRow] = createCell(uid, spawned);
 
       const spawn: CellSpawn = {

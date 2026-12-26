@@ -52,10 +52,6 @@ const PREMIUM_SHINE_SET = new Set<SugarRushSymbolId>([
   'scatter',
 ]);
 
-function waitMs(ms: number): Promise<void> {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
-}
-
 export class GridRenderer {
   public readonly container: Container;
   private readonly ticker: Ticker;
@@ -74,10 +70,41 @@ export class GridRenderer {
   private boardY = 0;
   private cellSize = 64;
   private isPlayingSpin = false;
+  private skipRequested = false;
+  private activeWaitResolve: (() => void) | null = null;
+  private activeWaitTimer: number | null = null;
   private idleClock = 0;
   private nextShineAt = 1.1;
   private destroyed = false;
   private readonly tickFn: (t: Ticker) => void;
+
+  public requestSkip(): void {
+    if (!this.isPlayingSpin || this.destroyed) return;
+    this.skipRequested = true;
+    if (this.activeWaitTimer !== null) {
+      window.clearTimeout(this.activeWaitTimer);
+      this.activeWaitTimer = null;
+    }
+    if (this.activeWaitResolve) {
+      const resolve = this.activeWaitResolve;
+      this.activeWaitResolve = null;
+      resolve();
+    }
+  }
+
+  private waitInterruptible(ms: number): Promise<void> {
+    if (this.skipRequested || ms <= 0 || this.destroyed) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.activeWaitResolve = resolve;
+      this.activeWaitTimer = window.setTimeout(() => {
+        this.activeWaitTimer = null;
+        this.activeWaitResolve = null;
+        resolve();
+      }, ms);
+    });
+  }
 
   constructor(
     spotsLayer: MultiplierSpotsLayer,
@@ -341,13 +368,15 @@ export class GridRenderer {
   ): Promise<void> {
     if (this.destroyed) return;
     this.isPlayingSpin = true;
-    // Normal = 1.0 (readable, juicy cadence); Turbo = 0.42 (~58% faster)
-    const speed = turbo ? 0.42 : 1.0;
+    this.skipRequested = false;
+    // Normal = 1.0 (readable, juicy cadence); Turbo = 0.42 (~58% faster); Skip = 0.18 (snappy fast-forward)
+    const getSpeed = () => (this.skipRequested ? 0.18 : turbo ? 0.42 : 1.0);
 
     try {
       // 1) Sweep old symbols out downward
       const oldPromises: Promise<void>[] = [];
       const boardH = this.cellSize * SUGAR_RUSH_GRID_ROWS;
+      const sweepSpeed = getSpeed();
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
         for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
           const node = this.cells[c][r];
@@ -356,8 +385,8 @@ export class GridRenderer {
             gsap.to(node.sprite, {
               y: node.sprite.y + boardH + this.cellSize * 1.4,
               alpha: 0.35,
-              duration: 0.26 * speed,
-              delay: c * 0.022 * speed,
+              duration: 0.26 * sweepSpeed,
+              delay: c * 0.022 * sweepSpeed,
               ease: 'power2.in',
               onComplete: () => {
                 node.sprite.destroy();
@@ -380,7 +409,9 @@ export class GridRenderer {
 
       const dropPromises: Promise<void>[] = [];
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-        const isAnticipatedCol = hasAnticipation && c >= anticipationStartCol && !turbo;
+        const dropSpeed = getSpeed();
+        const isAnticipatedCol =
+          hasAnticipation && c >= anticipationStartCol && !turbo && !this.skipRequested;
 
         if (isAnticipatedCol && !anticipationOn) {
           anticipationOn = true;
@@ -390,7 +421,7 @@ export class GridRenderer {
 
         if (isAnticipatedCol) {
           this.showAnticipationColumn(c);
-          await waitMs(440);
+          await this.waitInterruptible(440);
           if (this.destroyed) return;
         }
 
@@ -410,10 +441,10 @@ export class GridRenderer {
           this.cells[c][r] = node;
 
           const delaySec = isAnticipatedCol
-            ? (6 - r) * 0.022 * speed
-            : (c * 0.052 + (6 - r) * 0.018) * speed;
+            ? (6 - r) * 0.022 * dropSpeed
+            : (c * 0.052 + (6 - r) * 0.018) * dropSpeed;
 
-          const dur = (isAnticipatedCol ? 0.42 : 0.36) * speed;
+          const dur = (isAnticipatedCol ? 0.42 : 0.36) * dropSpeed;
           const dp = new Promise<void>((resolve) => {
             gsap.to(node.sprite, {
               y: targetY,
@@ -422,7 +453,7 @@ export class GridRenderer {
               ease: 'power2.in',
               onComplete: () => {
                 if (!this.destroyed) {
-                  this.triggerSquashStretch(node, speed);
+                  this.triggerSquashStretch(node, getSpeed());
                 }
                 resolve();
               },
@@ -457,7 +488,7 @@ export class GridRenderer {
       await Promise.all(dropPromises);
       if (this.destroyed) return;
       // Let landing squash-stretch settle cleanly before evaluating clusters
-      await waitMs(Math.round(190 * speed));
+      await this.waitInterruptible(Math.round(190 * getSpeed()));
       if (this.destroyed) return;
 
       if (anticipationOn) {
@@ -468,6 +499,7 @@ export class GridRenderer {
       // 3) Play cascading cluster wins with clear reading pause, high-impact pop, spot upgrades & tumble cadence
       for (let stepIdx = 0; stepIdx < timeline.cascades.length; stepIdx++) {
         if (this.destroyed) return;
+        const speed = getSpeed();
         const step = timeline.cascades[stepIdx];
         const winningKeySet = new Set(step.removedCells.map((x) => `${x.col},${x.row}`));
 
@@ -559,7 +591,7 @@ export class GridRenderer {
         }
 
         // Pausa de leitura (~500ms Normal / ~210ms Turbo) so player clearly sees the winning cluster!
-        await waitMs(Math.round(500 * speed));
+        await this.waitInterruptible(Math.round(500 * getSpeed()));
         highlightGfx.destroy();
         if (this.destroyed) return;
 
@@ -570,6 +602,7 @@ export class GridRenderer {
           callbacks.onBigHitShake?.(3.8);
         }
 
+        const popSpeed = getSpeed();
         // 3c) Burst winning candies into vibrant droplets & stars + upgrade multiplier spots!
         const popPromises: Promise<void>[] = [];
         for (const cell of step.removedCells) {
@@ -578,18 +611,18 @@ export class GridRenderer {
           const wx = this.boardX + this.cellCenterX(cell.col);
           const wy = this.boardY + this.cellCenterY(cell.row);
           const accent = SUGAR_RUSH_SYMBOLS[node.symbolId].accentHex;
-          this.effects.spawnCandyBurst(wx, wy, accent, 12);
+          this.effects.spawnCandyBurst(wx, wy, accent, 14);
 
           const p = new Promise<void>((resolve) => {
             gsap.to(node.sprite.scale, {
               x: 0.04,
               y: 0.04,
-              duration: 0.16 * speed,
+              duration: 0.16 * popSpeed,
               ease: 'back.in(2.2)',
             });
             gsap.to(node.sprite, {
               alpha: 0,
-              duration: 0.16 * speed,
+              duration: 0.16 * popSpeed,
               onComplete: () => {
                 node.sprite.destroy();
                 resolve();
@@ -606,7 +639,7 @@ export class GridRenderer {
             if (node) {
               gsap.to(node.sprite, {
                 alpha: 1,
-                duration: 0.16 * speed,
+                duration: 0.16 * popSpeed,
                 ease: 'power2.out',
               });
             }
@@ -637,9 +670,10 @@ export class GridRenderer {
         if (this.destroyed) return;
 
         // Tumble cascade & multiplier-charge pause (~300ms Normal, ~420ms when multiplier doubles!)
-        await waitMs(Math.round((hadCharge ? 420 : 300) * speed));
+        await this.waitInterruptible(Math.round((hadCharge ? 420 : 300) * getSpeed()));
         if (this.destroyed) return;
 
+        const tumbleSpeed = getSpeed();
         // 3d) Gravity drop for surviving candies + new candies refilling from top with Squash & Stretch!
         const tumblePromises: Promise<void>[] = [];
         for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
@@ -661,11 +695,11 @@ export class GridRenderer {
               const p = new Promise<void>((resolve) => {
                 gsap.to(surv.sprite, {
                   y: destY,
-                  duration: 0.25 * speed,
+                  duration: 0.25 * tumbleSpeed,
                   ease: 'power2.in',
                   onComplete: () => {
                     if (!this.destroyed) {
-                      this.triggerSquashStretch(surv, speed);
+                      this.triggerSquashStretch(surv, getSpeed());
                     }
                     resolve();
                   },
@@ -689,12 +723,12 @@ export class GridRenderer {
             const p = new Promise<void>((resolve) => {
               gsap.to(node.sprite, {
                 y: destY,
-                duration: 0.3 * speed,
-                delay: (targetRow - r) * 0.026 * speed,
+                duration: 0.3 * tumbleSpeed,
+                delay: (targetRow - r) * 0.026 * tumbleSpeed,
                 ease: 'power2.in',
                 onComplete: () => {
                   if (!this.destroyed) {
-                    this.triggerSquashStretch(node, speed);
+                    this.triggerSquashStretch(node, getSpeed());
                     if (sym === 'scatter') {
                       audioManager.play('scatter_land');
                       this.spawnSymbolShineGlint(c, r, true);
@@ -712,7 +746,7 @@ export class GridRenderer {
         if (this.destroyed) return;
         audioManager.playDrop(2);
 
-        await waitMs(Math.round(240 * speed));
+        await this.waitInterruptible(Math.round(240 * getSpeed()));
       }
 
       // 4) Celebrate Scatter Trigger / Retrigger rockets if 3+ Scatters on final grid!
@@ -749,6 +783,7 @@ export class GridRenderer {
       }
     } finally {
       this.isPlayingSpin = false;
+      this.skipRequested = false;
     }
   }
 
@@ -772,6 +807,11 @@ export class GridRenderer {
 
   public destroy(): void {
     this.destroyed = true;
+    if (this.activeWaitTimer !== null) {
+      window.clearTimeout(this.activeWaitTimer);
+      this.activeWaitTimer = null;
+    }
+    this.activeWaitResolve = null;
     this.ticker.remove(this.tickFn);
     this.clearSymbols();
     this.shineLayer.destroy({ children: true });

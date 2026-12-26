@@ -654,3 +654,35 @@ test('Judgment Pixi: o gelo assenta e o Crusher desce antes do impacto, com skip
     state = result.state;
   }
 });
+
+test('Underworld timeline: nunca emite eventos duplicados de green_orb para a mesma célula/coluna na mesma rodada', () => {
+  for (let i = 0; i < 400; i++) {
+    const session = engine.resolveUnderworldSession({ baseBet: 1, seed: `uw-tl-orb-${i}` });
+    const sessionGreenCols = new Set();
+    for (const spin of session.spins) {
+      const steps = timeline.buildUnderworldSpinSteps(spin, 0);
+      const seenUids = new Set();
+      const seenGreenColsInSpin = new Set();
+      const seenCellKeysInStep = new Set();
+      for (const st of steps) {
+        if (st.kind !== 'underworld_specials') continue;
+        seenCellKeysInStep.clear();
+        for (const sp of st.specials) {
+          assert.ok(!seenUids.has(sp.uid), `Evento duplicado na timeline para uid ${sp.uid}`);
+          seenUids.add(sp.uid);
+          const cellKey = `${sp.col}:${sp.row}`;
+          assert.ok(!seenCellKeysInStep.has(cellKey), `2 especiais na mesma célula ${cellKey} no mesmo passo`);
+          seenCellKeysInStep.add(cellKey);
+          if (sp.symbol === 'green_orb') {
+            assert.ok(!seenGreenColsInSpin.has(sp.col), `2 eventos green_orb na coluna ${sp.col} na mesma rodada`);
+            assert.ok(!sessionGreenCols.has(sp.col), `2 eventos green_orb na coluna ${sp.col} no mesmo bónus`);
+            seenGreenColsInSpin.add(sp.col);
+            sessionGreenCols.add(sp.col);
+            assert.equal(sp.activated, true);
+          }
+        }
+      }
+    }
+  }
+});
+

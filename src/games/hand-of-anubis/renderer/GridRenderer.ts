@@ -765,6 +765,11 @@ export class GridRenderer {
     // Newly spawned cells drop from above the grid
     for (const sp of step.spawns) {
       const cell = step.gridAfter[sp.col][sp.toRow];
+      const existing = this.cells.get(cell.uid);
+      if (existing) {
+        existing.container.destroy({ children: true });
+        this.cells.delete(cell.uid);
+      }
       const node = this.createCellNode(cell, sp.col, sp.toRow);
       const target = this.cellCenter(sp.col, sp.toRow);
       const startY = this.rect.y + sp.spawnRow * this.rect.cellH - this.rect.cellH * 0.4;

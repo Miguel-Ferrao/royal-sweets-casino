@@ -23,23 +23,26 @@ interface SpotVisualStyle {
 }
 
 /**
- * Progressive visual intensity scale calibrated for the bright frosted cream
- * glass playfield (`rgba(255, 245, 250, 0.88)`) so even ALL 49 active cells
- * in Super Free Spins stay crystal-clear and candy symbols pop with contrast:
- * - Unmarked (0 hits): airy frosted cream cell with delicate pastel-rose divider
- * - Marked (1 hit): soft candy-pink translucent wrapper highlight
- * - 2x–4x: vibrant yet translucent rose/magenta wrapper + compact crisp bottom-right badge
- * - 8x–16x: rich royal violet translucent glow
- * - 32x–64x: radiant golden-amber glow
- * - 128x–1024x: blazing electric purple/magenta & neon gold energy
+ * Progressive candy-wrapper visual scale calibrated for the soft dark translucent
+ * berry-plum glass playfield so 3D glossy candies AND multiplier emblems pop cleanly
+ * across desktop & mobile — even with all 49 cells active in Super Free Spins:
+ * - Unmarked (0 hits): subtle frosted plum glass tile with delicate pearl-rose divider
+ * - Marked (1 hit): luminous cotton-candy pink translucent wrapper highlight
+ * - 2x: bubblegum rose-pink foil + crisp magenta-gold pill
+ * - 4x: juicy coral-raspberry foil + vivid berry-gold pill
+ * - 8x: royal violet foil + luminous lavender-gold rim
+ * - 16x: electric aqua-cyan foil + crisp teal-gold pill
+ * - 32x: radiant tangerine-gold foil + glowing amber pill
+ * - 64x: blazing ruby-crimson & gold foil
+ * - 128x–1024x: supercharged electric neon magenta/cyan-gold aura
  */
 function getStyleForHits(hits: number): SpotVisualStyle {
   if (hits <= 0) {
     return {
-      fill: 0xffffff,
-      fillAlpha: 0.34,
-      border: 0xe3b4cc,
-      borderAlpha: 0.55,
+      fill: 0x3b154d,
+      fillAlpha: 0.26,
+      border: 0xf9a8d4,
+      borderAlpha: 0.18,
       borderWidth: 1,
       glow: 0xffffff,
       glowAlpha: 0,
@@ -54,12 +57,12 @@ function getStyleForHits(hits: number): SpotVisualStyle {
   if (hits === 1) {
     return {
       fill: 0xf472b6,
-      fillAlpha: 0.16,
-      border: 0xec4899,
-      borderAlpha: 0.55,
-      borderWidth: 1.3,
+      fillAlpha: 0.22,
+      border: 0xf9a8d4,
+      borderAlpha: 0.62,
+      borderWidth: 1.35,
       glow: 0xf472b6,
-      glowAlpha: 0.14,
+      glowAlpha: 0.18,
       pillFill: 0x9d174d,
       pillAlpha: 0,
       pillBorder: 0xf9a8d4,
@@ -71,17 +74,16 @@ function getStyleForHits(hits: number): SpotVisualStyle {
 
   const mult = spotHitsToMultiplier(hits);
   if (mult === 2) {
-    // Clean, soft translucent candy-pink wrapper so all 49 cells in Super Bonus keep candies 100% legible!
     return {
-      fill: 0xf472b6,
-      fillAlpha: 0.22,
-      border: 0xdb2777,
-      borderAlpha: 0.62,
-      borderWidth: 1.3,
+      fill: 0xec4899,
+      fillAlpha: 0.30,
+      border: 0xf9a8d4,
+      borderAlpha: 0.78,
+      borderWidth: 1.45,
       glow: 0xf472b6,
-      glowAlpha: 0.12,
+      glowAlpha: 0.22,
       pillFill: 0x9d174d,
-      pillAlpha: 0.92,
+      pillAlpha: 0.96,
       pillBorder: 0xfde68a,
       textColor: 0xffffff,
       pulseSpeed: 1.8,
@@ -90,72 +92,104 @@ function getStyleForHits(hits: number): SpotVisualStyle {
   }
   if (mult === 4) {
     return {
-      fill: 0xec4899,
-      fillAlpha: 0.31,
-      border: 0xbe185d,
-      borderAlpha: 0.78,
-      borderWidth: 1.5,
-      glow: 0xf43f5e,
-      glowAlpha: 0.22,
-      pillFill: 0x831843,
-      pillAlpha: 0.95,
+      fill: 0xf43f5e,
+      fillAlpha: 0.36,
+      border: 0xfda4af,
+      borderAlpha: 0.86,
+      borderWidth: 1.6,
+      glow: 0xfb7185,
+      glowAlpha: 0.30,
+      pillFill: 0x9f1239,
+      pillAlpha: 0.97,
       pillBorder: 0xfde047,
       textColor: 0xffffff,
       pulseSpeed: 2.3,
       isElectric: false,
     };
   }
-  if (mult <= 16) {
-    // 8x–16x: Vivid Royal Violet Glow
+  if (mult === 8) {
     return {
       fill: 0x8b5cf6,
-      fillAlpha: mult === 16 ? 0.44 : 0.36,
-      border: 0x6d28d9,
-      borderAlpha: 0.88,
+      fillAlpha: 0.40,
+      border: 0xd8b4fe,
+      borderAlpha: 0.90,
       borderWidth: 1.8,
       glow: 0xa855f7,
-      glowAlpha: mult === 16 ? 0.38 : 0.28,
-      pillFill: 0x4c1d95,
-      pillAlpha: 0.96,
+      glowAlpha: 0.36,
+      pillFill: 0x581c87,
+      pillAlpha: 0.97,
       pillBorder: 0xfde047,
       textColor: 0xffffff,
-      pulseSpeed: 3.2,
+      pulseSpeed: 3.0,
       isElectric: false,
     };
   }
-  if (mult <= 64) {
-    // 32x–64x: Radiant Golden-Amber Glow
+  if (mult === 16) {
+    return {
+      fill: 0x06b6d4,
+      fillAlpha: 0.44,
+      border: 0xa5f3fc,
+      borderAlpha: 0.94,
+      borderWidth: 2.0,
+      glow: 0x22d3ee,
+      glowAlpha: 0.44,
+      pillFill: 0x155e75,
+      pillAlpha: 0.98,
+      pillBorder: 0xfef08a,
+      textColor: 0xffffff,
+      pulseSpeed: 3.6,
+      isElectric: false,
+    };
+  }
+  if (mult === 32) {
     return {
       fill: 0xf59e0b,
-      fillAlpha: mult === 64 ? 0.56 : 0.46,
-      border: 0xb45309,
+      fillAlpha: 0.48,
+      border: 0xfef08a,
       borderAlpha: 0.96,
       borderWidth: 2.2,
       glow: 0xfbbf24,
-      glowAlpha: mult === 64 ? 0.56 : 0.44,
-      pillFill: 0x78350f,
+      glowAlpha: 0.50,
+      pillFill: 0x92400e,
       pillAlpha: 0.98,
       pillBorder: 0xfef08a,
-      textColor: 0xfef08a,
-      pulseSpeed: 4.4,
+      textColor: 0xfef9c3,
+      pulseSpeed: 4.3,
       isElectric: false,
     };
   }
-  // 128x–1024x: Blazing Electric Neon Purple & Golden Fire!
+  if (mult === 64) {
+    return {
+      fill: 0xe11d48,
+      fillAlpha: 0.55,
+      border: 0xfde047,
+      borderAlpha: 0.98,
+      borderWidth: 2.4,
+      glow: 0xfb7185,
+      glowAlpha: 0.58,
+      pillFill: 0x881337,
+      pillAlpha: 0.98,
+      pillBorder: 0xfef08a,
+      textColor: 0xfef08a,
+      pulseSpeed: 5.0,
+      isElectric: false,
+    };
+  }
+  // 128x–1024x: Supercharged Electric Neon Magenta & Cyan-Gold Aura!
   const isMaxTier = mult >= 512;
   return {
-    fill: isMaxTier ? 0x9333ea : 0xe11d48,
-    fillAlpha: isMaxTier ? 0.72 : 0.62,
-    border: isMaxTier ? 0xfde047 : 0xfbbf24,
+    fill: isMaxTier ? 0xc026d3 : 0xd946ef,
+    fillAlpha: isMaxTier ? 0.68 : 0.60,
+    border: isMaxTier ? 0x38bdf8 : 0xfde047,
     borderAlpha: 1.0,
     borderWidth: 2.6,
-    glow: isMaxTier ? 0xd946ef : 0xf43f5e,
-    glowAlpha: isMaxTier ? 0.75 : 0.62,
-    pillFill: isMaxTier ? 0x3b0764 : 0x4c0519,
-    pillAlpha: 0.98,
+    glow: isMaxTier ? 0x38bdf8 : 0xf472b6,
+    glowAlpha: isMaxTier ? 0.76 : 0.66,
+    pillFill: isMaxTier ? 0x3b0764 : 0x581c87,
+    pillAlpha: 0.99,
     pillBorder: isMaxTier ? 0x38bdf8 : 0xfde047,
-    textColor: 0xffffff,
-    pulseSpeed: 6.0,
+    textColor: 0xfef9c3,
+    pulseSpeed: 6.2,
     isElectric: true,
   };
 }

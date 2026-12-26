@@ -558,7 +558,7 @@ function generateUnderworldInitialGrid(
   let uid = 1;
 
   for (let col = 0; col < GRID_COLS; col++) {
-    const columnActive = columns[col]?.active === true;
+    let columnActiveOrHasGreenOrb = columns[col]?.active === true;
     const column: Cell[] = [];
     for (let row = 0; row < GRID_ROWS; row++) {
       const spawned = fill({
@@ -568,8 +568,11 @@ function generateUnderworldInitialGrid(
         columnHasScatter: false,
         redOrbOnGrid: false,
         blueOrbOnGrid: false,
-        columnActive,
+        columnActive: columnActiveOrHasGreenOrb,
       });
+      if (spawned.symbol === 'green_orb') {
+        columnActiveOrHasGreenOrb = true;
+      }
       column.push(createCell(uid, spawned));
       uid += 1;
     }

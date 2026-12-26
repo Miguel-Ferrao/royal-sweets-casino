@@ -62,31 +62,60 @@ export class EffectsLayer {
     this.stageH = h;
   }
 
-  public spawnCandyBurst(x: number, y: number, colorHex: number, count = 12): void {
+  public spawnCandyBurst(x: number, y: number, colorHex: number, count = 14): void {
+    // Crisp glossy pop ring expanding cleanly from burst center
+    const popRing = new Graphics();
+    popRing
+      .circle(0, 0, 14)
+      .fill({ color: 0xffffff, alpha: 0.35 })
+      .stroke({ color: colorHex, width: 3, alpha: 0.92 });
+    popRing.blendMode = 'add';
+    popRing.position.set(x, y);
+    popRing.scale.set(0.45);
+    this.particleLayer.addChild(popRing);
+
+    gsap.to(popRing.scale, {
+      x: 2.35,
+      y: 2.35,
+      duration: 0.28,
+      ease: 'power2.out',
+    });
+    gsap.to(popRing, {
+      alpha: 0,
+      duration: 0.28,
+      ease: 'power2.out',
+      onComplete: () => {
+        popRing.destroy();
+      },
+    });
+
     for (let i = 0; i < count; i++) {
       const g = new Graphics();
       const isStar = i % 3 === 0;
-      const r = isStar ? 5.5 : 3.5 + Math.random() * 3.5;
+      const isShard = i % 3 === 1;
+      const r = isStar ? 6.2 : 3.6 + Math.random() * 3.8;
       if (isStar) {
-        g.star(0, 0, 4, r, r * 0.45).fill({ color: 0xffffff, alpha: 0.95 });
+        g.star(0, 0, 4, r, r * 0.42).fill({ color: i % 6 === 0 ? 0xfef08a : 0xffffff, alpha: 0.96 });
+      } else if (isShard) {
+        g.roundRect(-r * 0.9, -r * 0.5, r * 1.8, r, r * 0.45).fill({ color: colorHex, alpha: 0.95 });
       } else {
-        g.circle(0, 0, r).fill({ color: i % 2 === 0 ? colorHex : 0xfff5f9, alpha: 0.92 });
+        g.circle(0, 0, r).fill({ color: i % 2 === 0 ? colorHex : 0xfff5fa, alpha: 0.92 });
       }
       g.blendMode = 'add';
       g.position.set(x, y);
       this.particleLayer.addChild(g);
 
       const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
-      const speed = 95 + Math.random() * 210;
+      const speed = 105 + Math.random() * 225;
       this.particles.push({
         gfx: g,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 65,
-        gravity: 390,
+        vy: Math.sin(angle) * speed - 72,
+        gravity: 410,
         life: 0,
         maxLife: 0.42 + Math.random() * 0.28,
-        rotSpeed: (Math.random() - 0.5) * 11,
-        scale0: 0.8 + Math.random() * 0.5,
+        rotSpeed: (Math.random() - 0.5) * 12,
+        scale0: 0.85 + Math.random() * 0.52,
       });
     }
   }

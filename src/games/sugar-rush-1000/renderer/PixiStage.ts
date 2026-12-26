@@ -17,6 +17,7 @@ import {
   SUGAR_RUSH_CABINET_URL,
   SUGAR_RUSH_DESKTOP_CABINET_METRICS,
   SUGAR_RUSH_DESKTOP_CABINET_URL,
+  SUGAR_RUSH_FS_BG_URL,
   SUGAR_RUSH_MOBILE_CANOPY_URL,
 } from '../assets';
 import {
@@ -54,12 +55,12 @@ interface DriftingCloud {
 }
 
 /**
- * PixiJS v8 WebGL Stage for Sugar Rush 1000 (7x7 Cluster Pays).
+ * PixiJS v8 WebGL Stage for Super Rush (7x7 Cluster Pays).
  * Renders full-bleed behind translucent glassmorphic casino controls:
- *  - Desktop (>= 640px): Full Physical 3D Candy Machine Cabinet PNG (`sugar-machine-cabinet.webp`)
- *  - Mobile (< 640px): Ultra-slim 10px 3D metallic-purple/gold bezel (~94% screen width for huge 7x7 symbols!)
- *    + compact sliced 3D dripping icing & "Sugar Rush 1000" canopy + integrated mechanical base Win Display
- *  - Living Candyland Background: breathing breeze zoom, drifting cotton-candy clouds, rotating sunbeams & sparkles
+ *  - Desktop (>= 640px): Full Physical 3D Candy Machine Cabinet (`sugar-machine-cabinet-desktop.webp`)
+ *  - Mobile (< 640px): Ultra-slim 10px 3D pearl-white & candy-pink bezel (~94% screen width for huge 7x7 symbols)
+ *    + compact sliced 3D dripping icing & "SUPER RUSH" canopy + integrated mechanical base Win Display
+ *  - Living Candyland Background: smooth crossfade between Base pastel Candy World and magical twilight Free Spins world
  */
 export class PixiStage {
   private readonly hostEl: HTMLElement;
@@ -68,7 +69,9 @@ export class PixiStage {
 
   private rootContainer = new Container();
   private bgSprite: Sprite | null = null;
+  private bgFsSprite: Sprite | null = null;
   private bgBaseScale = 1;
+  private bgFsBaseScale = 1;
   private ambientBgLayer = new Container();
   private sunRaysGfx = new Graphics();
   private ambientClouds: DriftingCloud[] = [];
@@ -146,9 +149,10 @@ export class PixiStage {
     app.canvas.style.height = '100%';
     this.hostEl.appendChild(app.canvas);
 
-    // Load Vibrant Candyland background + Desktop wide 3D Cabinet + Mobile Landscape Cabinet + Mobile Canopy in parallel
-    const [bgTex, cabTex, desktopCabTex, mobileCanopyTex] = await Promise.all([
+    // Load Base + Free Spins Candyland backgrounds + Desktop 3D Cabinet + Compact Cabinet + Mobile Canopy in parallel
+    const [bgTex, bgFsTex, cabTex, desktopCabTex, mobileCanopyTex] = await Promise.all([
       Assets.load<Texture>(SUGAR_RUSH_BG_URL),
+      Assets.load<Texture>(SUGAR_RUSH_FS_BG_URL),
       Assets.load<Texture>(SUGAR_RUSH_CABINET_URL),
       Assets.load<Texture>(SUGAR_RUSH_DESKTOP_CABINET_URL),
       Assets.load<Texture>(SUGAR_RUSH_MOBILE_CANOPY_URL),
@@ -157,6 +161,10 @@ export class PixiStage {
 
     this.bgSprite = new Sprite(bgTex);
     this.bgSprite.anchor.set(0.5);
+
+    this.bgFsSprite = new Sprite(bgFsTex);
+    this.bgFsSprite.anchor.set(0.5);
+    this.bgFsSprite.alpha = this.freeSpinMood ? 1 : 0;
 
     this.cabinetSprite = new Sprite(cabTex);
     this.cabinetSprite.anchor.set(0, 0);
@@ -179,6 +187,7 @@ export class PixiStage {
 
     this.rootContainer.addChild(
       this.bgSprite,
+      this.bgFsSprite,
       this.ambientBgLayer,
       this.moodOverlay,
       this.windowBackingGfx,
@@ -365,20 +374,24 @@ export class PixiStage {
     const w = this.stageW;
     const h = this.stageH;
 
-    // 1. Subtle slow living breeze on Candyland background (never feels like a frozen image!)
+    // 1. Subtle slow living breeze on both Base & Free Spins Candyland backgrounds
+    const breathe = 1.0 + 0.015 * Math.sin(this.ambientTime * 0.35);
+    const bgX = w * 0.5 + Math.sin(this.ambientTime * 0.22) * 8;
+    const bgY = h * 0.5 + Math.cos(this.ambientTime * 0.18) * 4;
     if (this.bgSprite) {
-      const breathe = 1.0 + 0.016 * Math.sin(this.ambientTime * 0.35);
       this.bgSprite.scale.set(this.bgBaseScale * breathe);
-      this.bgSprite.position.set(
-        w * 0.5 + Math.sin(this.ambientTime * 0.22) * 8,
-        h * 0.5 + Math.cos(this.ambientTime * 0.18) * 4
-      );
+      this.bgSprite.position.set(bgX, bgY);
+    }
+    if (this.bgFsSprite) {
+      this.bgFsSprite.scale.set(this.bgFsBaseScale * breathe);
+      this.bgFsSprite.position.set(bgX, bgY);
     }
 
-    // 2. Slow rotating golden sunbeams radiating from upper-right sky
+    // 2. Slow rotating golden sunbeams radiating from upper-right sky (subtle in twilight FS)
     this.sunRaysGfx.position.set(w * 0.72, this.safeTopInset + h * 0.08);
     this.sunRaysGfx.rotation = this.ambientTime * 0.045;
-    this.sunRaysGfx.alpha = 0.75 + 0.25 * Math.sin(this.ambientTime * 0.9);
+    const rayMoodMul = this.freeSpinMood ? 0.35 : 1.0;
+    this.sunRaysGfx.alpha = (0.72 + 0.24 * Math.sin(this.ambientTime * 0.9)) * rayMoodMul;
 
     // 3. Gently drifting pastel cotton-candy clouds
     for (let i = 0; i < this.ambientClouds.length; i++) {
@@ -389,9 +402,11 @@ export class PixiStage {
         c.xNorm * w,
         this.safeTopInset + c.yNorm * (h - this.safeTopInset) + Math.sin(this.ambientTime * 0.6 + i) * 3.5
       );
+      c.gfx.alpha = c.baseAlpha * (this.freeSpinMood ? 0.52 : 1.0);
     }
 
-    // 4. Twinkling rising sugar sparkles across the entire full-screen stage
+    // 4. Twinkling rising sugar sparkles across the entire full-screen stage (brighter in Free Spins!)
+    const moteBoost = this.freeSpinMood ? 1.32 : 1.0;
     for (let i = 0; i < this.ambientMotes.length; i++) {
       const m = this.ambientMotes[i];
       m.yNorm -= m.speedY * dt;
@@ -404,7 +419,7 @@ export class PixiStage {
       const y = m.yNorm * h;
       const tw = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(this.ambientTime * m.twinkleSpeed + m.phase));
       m.gfx.position.set(x, y);
-      m.gfx.alpha = m.baseAlpha * tw;
+      m.gfx.alpha = Math.min(1, m.baseAlpha * tw * moteBoost);
       m.gfx.scale.set(0.75 + tw * 0.45);
       m.gfx.rotation = Math.sin(this.ambientTime * 0.9 + m.phase) * 0.35;
     }
@@ -432,13 +447,20 @@ export class PixiStage {
     const isMobilePortrait = w < 640 && h >= w;
     const isMobileLandscape = w > h && h <= 520;
 
-    // Cover-fit ultra-vibrant sunlit Candyland across the ENTIRE full-screen viewport
+    // Cover-fit both Base & Free Spins Candyland scenarios across the ENTIRE full-screen viewport
     if (this.bgSprite) {
       const texW = this.bgSprite.texture.width || 1600;
       const texH = this.bgSprite.texture.height || 900;
       this.bgBaseScale = Math.max(w / texW, h / texH) * 1.04;
       this.bgSprite.scale.set(this.bgBaseScale);
       this.bgSprite.position.set(w * 0.5, h * 0.5);
+    }
+    if (this.bgFsSprite) {
+      const texW = this.bgFsSprite.texture.width || 1600;
+      const texH = this.bgFsSprite.texture.height || 900;
+      this.bgFsBaseScale = Math.max(w / texW, h / texH) * 1.04;
+      this.bgFsSprite.scale.set(this.bgFsBaseScale);
+      this.bgFsSprite.position.set(w * 0.5, h * 0.5);
     }
 
     this.drawMoodOverlay(w, h);
@@ -460,9 +482,9 @@ export class PixiStage {
 
   /**
    * MOBILE EDGE-TO-EDGE LAYOUT (< 640px portrait):
-   * Ultra-slim 10px sculpted 3D side bezel (~94% screen width for huge 7x7 candies!)
-   * + compact sliced 3D dripping icing & "Sugar Rush 1000" canopy on top
-   * + integrated mechanical base Win Display right underneath row 6.
+   * Ultra-slim 10px sculpted 3D pearl-white & candy-pink side bezel (~94% screen width for huge 7x7 candies)
+   * + compact sliced 3D dripping icing & "SUPER RUSH" canopy on top
+   * + soft dark translucent berry-plum glass cell backing + integrated mechanical base Win Display.
    */
   private layoutMobileEdgeToEdge(w: number, playTop: number, playH: number): void {
     if (!this.spotsLayer || !this.gridRenderer) return;
@@ -476,8 +498,8 @@ export class PixiStage {
     const outerSideGap = 2;
     const maxBoardW = Math.max(252, w - (sideBezel + outerSideGap) * 2);
 
-    // Compact top canopy (~54–62px) and compact base display (~34px) so maximum height goes to the 7x7 grid
-    const canopyTargetH = Math.min(62, Math.max(46, Math.round(playH * 0.115)));
+    // Compact top canopy (~52–60px) and compact base display (~34px) so maximum height goes to the 7x7 grid
+    const canopyTargetH = Math.min(60, Math.max(46, Math.round(playH * 0.11)));
     const baseBarH = 34;
     const verticalChrome = canopyTargetH + baseBarH + 22;
     const maxBoardH = Math.max(252, playH - verticalChrome);
@@ -496,72 +518,78 @@ export class PixiStage {
     const frameW = boardW + sideBezel * 2;
     this.cabinetWidth = frameW;
 
-    // 1. Frosted cream translucent glass backing behind 7x7 grid
+    // 1. Soft dark translucent berry-plum glass backing behind 7x7 grid so 3D candies & multipliers pop!
+    const backingColor = this.freeSpinMood ? 0x160728 : 0x220c2e;
+    const backingAlpha = this.freeSpinMood ? 0.85 : 0.78;
     this.windowBackingGfx.clear();
     this.windowBackingGfx
       .roundRect(frameX - 3, boardY - 8, frameW + 6, boardH + baseBarH + 22, 18)
-      .fill({ color: 0x2a0826, alpha: 0.34 });
+      .fill({ color: 0x1a0624, alpha: 0.36 });
     this.windowBackingGfx
       .roundRect(boardX - 3, boardY - 3, boardW + 6, boardH + 6, 10)
-      .fill({ color: 0xfff5fa, alpha: 0.90 });
+      .fill({ color: backingColor, alpha: backingAlpha });
     this.windowBackingGfx
-      .roundRect(boardX, boardY, boardW, 7, 4)
-      .fill({ color: 0xc084a8, alpha: 0.16 });
+      .roundRect(boardX, boardY, boardW, 10, 5)
+      .fill({ color: 0xf9a8d4, alpha: 0.10 });
 
-    // 2. Slim 3D sculpted purple & rose-gold mobile candy machine frame + mechanical base
+    // 2. Slim 3D sculpted pearl-white, candy-pink & rose-gold mobile machine frame + mechanical base
     this.mobileFrameGfx.clear();
     const totalBoxY = boardY - 9;
 
-    // Top bar
+    // Top glossy pink-white rim bar
     this.mobileFrameGfx
       .roundRect(frameX, totalBoxY, frameW, 10, 6)
-      .fill({ color: 0x9333ea })
-      .stroke({ color: 0xf4cc5b, width: 1.8 });
-    // Left slim 3D purple/rose-gold pillar
+      .fill({ color: 0xf472b6 })
+      .stroke({ color: 0xe8b496, width: 1.8 });
+    // Left slim 3D pearl-white/pink pillar
     this.mobileFrameGfx
       .roundRect(frameX, totalBoxY + 4, sideBezel, boardH + 10, 5)
-      .fill({ color: 0x9b3b8c })
-      .stroke({ color: 0xf4cc5b, width: 1.6 });
+      .fill({ color: 0xfdf2f8 })
+      .stroke({ color: 0xd99b84, width: 1.6 });
     this.mobileFrameGfx
-      .roundRect(frameX + 2.5, totalBoxY + 8, 3, boardH + 2, 1.5)
-      .fill({ color: 0xfbcfe8, alpha: 0.55 });
-    // Right slim 3D purple/rose-gold pillar
+      .roundRect(frameX + 2.5, totalBoxY + 8, 3.2, boardH + 2, 1.6)
+      .fill({ color: 0xf472b6, alpha: 0.65 });
+    // Right slim 3D pearl-white/pink pillar
     this.mobileFrameGfx
       .roundRect(boardX + boardW, totalBoxY + 4, sideBezel, boardH + 10, 5)
-      .fill({ color: 0x9b3b8c })
-      .stroke({ color: 0xf4cc5b, width: 1.6 });
+      .fill({ color: 0xfdf2f8 })
+      .stroke({ color: 0xd99b84, width: 1.6 });
     this.mobileFrameGfx
-      .roundRect(boardX + boardW + sideBezel - 5.5, totalBoxY + 8, 3, boardH + 2, 1.5)
-      .fill({ color: 0xfbcfe8, alpha: 0.55 });
-    // Inner metallic gold window frame around 7x7 grid
+      .roundRect(boardX + boardW + sideBezel - 5.7, totalBoxY + 8, 3.2, boardH + 2, 1.6)
+      .fill({ color: 0xf472b6, alpha: 0.65 });
+    // Inner rose-gold window bezel around 7x7 grid
     this.mobileFrameGfx
       .roundRect(boardX - 2, boardY - 2, boardW + 4, boardH + 4, 9)
-      .stroke({ color: 0xe8b948, width: 2.4 });
-    // Compact sculpted mechanical base directly beneath the 7x7 grid
+      .stroke({ color: 0xe8b496, width: 2.3 });
+    // Compact sculpted pearl-white & candy-pink mechanical base directly beneath the 7x7 grid
     const baseY = boardY + boardH + 3;
     this.mobileFrameGfx
       .roundRect(frameX - 1, baseY, frameW + 2, baseBarH + 8, 12)
-      .fill({ color: 0x7e2a79 })
-      .stroke({ color: 0xf4cc5b, width: 2.0 });
-    // Rose-gold top mechanical lip shimmer
+      .fill({ color: 0xfdf2f8 })
+      .stroke({ color: 0xd99b84, width: 2.0 });
+    // Candy-pink decorative side accents on mobile base
     this.mobileFrameGfx
-      .roundRect(frameX + 4, baseY + 2, frameW - 8, 3.5, 2)
-      .fill({ color: 0xfde68a, alpha: 0.45 });
-    // Tiny decorative gold rivets on mobile base corners
+      .roundRect(frameX + 3, baseY + (baseBarH + 8) * 0.5 - 3, frameW - 6, 6, 3)
+      .fill({ color: 0xf472b6, alpha: 0.45 });
+    // Glossy top lip shimmer
+    this.mobileFrameGfx
+      .roundRect(frameX + 6, baseY + 2, frameW - 12, 3.2, 2)
+      .fill({ color: 0xffffff, alpha: 0.8 });
+    // Decorative rose-gold rivets on mobile base corners
     this.mobileFrameGfx
       .circle(frameX + 11, baseY + (baseBarH + 8) * 0.5, 3.2)
-      .fill({ color: 0xf4cc5b })
-      .stroke({ color: 0x6b21a8, width: 1 });
+      .fill({ color: 0xf472b6 })
+      .stroke({ color: 0xd99b84, width: 1.2 });
     this.mobileFrameGfx
       .circle(frameX + frameW - 11, baseY + (baseBarH + 8) * 0.5, 3.2)
-      .fill({ color: 0xf4cc5b })
-      .stroke({ color: 0x6b21a8, width: 1 });
+      .fill({ color: 0xf472b6 })
+      .stroke({ color: 0xd99b84, width: 1.2 });
 
-    // 3. Compact 3D Dripping Icing & "Sugar Rush 1000" Canopy perched cleanly on top
+    // 3. Compact 3D Dripping Icing & "SUPER RUSH" Canopy perched cleanly on top
     if (this.mobileCanopySprite) {
-      const texW = this.mobileCanopySprite.texture.width || 760;
-      const texH = this.mobileCanopySprite.texture.height || 223;
-      const scale = Math.min((frameW * 0.72) / texW, (canopyTargetH * 1.12) / texH);
+      const texW = this.mobileCanopySprite.texture.width || 840;
+      const texH = this.mobileCanopySprite.texture.height || 172;
+      const scale = Math.min((frameW * 0.84) / texW, (canopyTargetH * 1.08) / texH);
       this.mobileCanopySprite.scale.set(scale);
       this.mobileCanopySprite.position.set(w * 0.5, boardY + 1);
     }
@@ -700,7 +728,8 @@ export class PixiStage {
   private drawMoodOverlay(w: number, h: number): void {
     this.moodOverlay.clear();
     if (this.freeSpinMood) {
-      this.moodOverlay.rect(0, 0, w, h).fill({ color: 0x7e22ce, alpha: 0.13 });
+      // Subtle magical lilac glow vignette to unify the twilight Free Spins world
+      this.moodOverlay.rect(0, 0, w, h).fill({ color: 0x581c87, alpha: 0.08 });
     }
   }
 
@@ -716,32 +745,36 @@ export class PixiStage {
   ): void {
     this.windowBackingGfx.clear();
 
-    const shadowTop = Math.max(cabY + cabH * 0.12, winY - 12);
-    const shadowBottom = cabY + cabH * 0.98;
+    const shadowTop = Math.max(cabY + cabH * 0.14, winY - 12);
+    const shadowBottom = cabY + cabH * 0.96;
     this.windowBackingGfx
       .roundRect(
-        cabX + cabW * 0.06,
+        cabX + cabW * 0.09,
         shadowTop,
-        cabW * 0.88,
+        cabW * 0.82,
         Math.max(40, shadowBottom - shadowTop),
         22
       )
-      .fill({ color: 0x2d092b, alpha: 0.26 });
+      .fill({ color: 0x1e0726, alpha: 0.28 });
 
-    const bleed = 6;
+    // Soft dark translucent berry-plum glass backing behind the 7x7 grid so 3D candies & multipliers pop!
+    const backingColor = this.freeSpinMood ? 0x160728 : 0x220c2e;
+    const backingAlpha = this.freeSpinMood ? 0.85 : 0.78;
+    const bleed = 7;
     this.windowBackingGfx
       .roundRect(
         winX - bleed,
         winY - bleed,
         winW + bleed * 2,
         winH + bleed * 2,
-        12
+        14
       )
-      .fill({ color: 0xfff5fa, alpha: 0.90 });
+      .fill({ color: backingColor, alpha: backingAlpha });
 
+    // Soft glossy glass top specular reflection inside window
     this.windowBackingGfx
-      .roundRect(winX, winY, winW, Math.max(8, winH * 0.03), 6)
-      .fill({ color: 0xc084a8, alpha: 0.18 });
+      .roundRect(winX, winY, winW, Math.max(10, winH * 0.045), 8)
+      .fill({ color: 0xf9a8d4, alpha: 0.11 });
   }
 
   private redrawWinDisplay(): void {
@@ -886,7 +919,19 @@ export class PixiStage {
     if (!active) {
       this.fsBannerActive = false;
     }
+    if (this.bgFsSprite) {
+      gsap.killTweensOf(this.bgFsSprite);
+      gsap.to(this.bgFsSprite, {
+        alpha: active ? 1 : 0,
+        duration: 0.85,
+        ease: 'power2.inOut',
+      });
+    }
     this.handleResize();
+  }
+
+  public requestSkip(): void {
+    this.gridRenderer?.requestSkip();
   }
 
   public setSpotsMatrix(spots: number[][], animateWave = false): void {
@@ -945,6 +990,7 @@ export class PixiStage {
     gsap.killTweensOf(this.rootContainer.position);
     gsap.killTweensOf(this.winDisplayContainer.scale);
     gsap.killTweensOf(this.fsBannerContainer.scale);
+    if (this.bgFsSprite) gsap.killTweensOf(this.bgFsSprite);
     if (this.app && this.ambientTickFn) {
       this.app.ticker.remove(this.ambientTickFn);
     }

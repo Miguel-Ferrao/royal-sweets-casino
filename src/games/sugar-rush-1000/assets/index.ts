@@ -10,6 +10,7 @@ import roundPinkUrl from './sprites/round_pink.webp';
 import scatterUrl from './sprites/scatter.webp';
 import starGreenUrl from './sprites/star_green.webp';
 import sugarFactoryBgUrl from './sugar-factory-bg.webp';
+import sugarFactoryFsBgUrl from './sugar-factory-fs-bg.webp';
 import sugarMachineCabinetDesktopUrl from './sugar-machine-cabinet-desktop.webp';
 import sugarMachineCabinetUrl from './sugar-machine-cabinet.webp';
 import sugarMachineCanopyMobileUrl from './sugar-machine-canopy-mobile.webp';
@@ -18,6 +19,7 @@ import symbolsAtlasData from './symbols-atlas.json';
 import symbolsAtlasUrl from './symbols-atlas.webp';
 
 export const SUGAR_RUSH_BG_URL = sugarFactoryBgUrl;
+export const SUGAR_RUSH_FS_BG_URL = sugarFactoryFsBgUrl;
 export const SUGAR_RUSH_CABINET_URL = sugarMachineCabinetUrl;
 export const SUGAR_RUSH_DESKTOP_CABINET_URL = sugarMachineCabinetDesktopUrl;
 export const SUGAR_RUSH_MOBILE_CANOPY_URL = sugarMachineCanopyMobileUrl;

@@ -17,19 +17,19 @@ export const CLOVER_MULTIPLIERS = [2, 3, 4, 5, 10] as const;
 export const LE_BANDIT_MATH_CONFIG = {
   targetRtp: 96.34,
   /** Bonus Buy / FeatureSpins cost multipliers */
-  bonusHuntCostMultiplier: 2.69, // 5x chance of bonus (toggleable per spin)
-  rainbowFeatureCostMultiplier: 38.23, // Guarantees >= 1 Rainbow on the spin
-  buyLuckCostMultiplier: 85.19, // 100,000 buys: mean 82.074904x; RTP 96.3434%
-  buyGlittersCostMultiplier: 206, // 100,000 buys: mean 198.843123x; RTP 96.5258%
-  buyTreasureCostMultiplier: 4338, // 100,000 buys: mean 4178.865953x; RTP 96.3316%
+  bonusHuntCostMultiplier: 2.67, // 5x chance of bonus (toggleable per spin); RTP 96.41%
+  rainbowFeatureCostMultiplier: 38.01, // Guarantees >= 1 Rainbow on the spin; RTP 96.34%
+  buyLuckCostMultiplier: 85.36, // 50,000 buys: mean 82.2340x; RTP 96.3379%
+  buyGlittersCostMultiplier: 209.52, // 50,000 buys: mean 201.8522x; RTP 96.3403%
+  buyTreasureCostMultiplier: 4433, // 50,000 buys: mean 4270.2822x; RTP 96.3294%
 
   /** Scatter landing probabilities (exact scatter count distribution per initial spin) */
   baseScatterProbs: {
     // Preserve the relative frequency of natural bonuses while scaling their combined
-    // contribution to the 96.34% target with the per-session Rainbow guarantee.
-    s5: 0.0000363948, // 5 Scatters
-    s4: 0.0003493904,  // 4 Scatters
-    s3: 0.0022564794, // 3 Scatters; all bonus triggers combined ~1 in 378 spins
+    // contribution to the 96.34% target with Pot-by-Pot Golden Squares & Rainbow guarantee.
+    s5: 0.0000356943, // 5 Scatters
+    s4: 0.0003426651, // 4 Scatters
+    s3: 0.0022130453, // 3 Scatters; all bonus triggers combined ~1 in 386 spins
     s2: 0.052,   // 2 Scatters (tease / anticipation!)
     s1: 0.14,
   },
@@ -49,19 +49,19 @@ export const LE_BANDIT_MATH_CONFIG = {
 
   /** Golden Square reveal category weights */
   revealWeightsStandard: {
-    coin_bronze: 822,
+    coin_bronze: 823,
     coin_silver: 132,
     coin_gold: 13,
     clover: 22,
-    pot: 11,
+    pot: 10,
   },
   /** Treasure at the End of the Rainbow: NO Bronze Coins! */
   revealWeightsNoBronze: {
     coin_bronze: 0,
-    coin_silver: 892,
+    coin_silver: 893,
     coin_gold: 58,
     clover: 34,
-    pot: 16,
+    pot: 15,
   },
 
   /** Sub-value weights inside each coin & clover tier */

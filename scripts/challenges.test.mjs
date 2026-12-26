@@ -890,3 +890,50 @@ test('Hand of Anubis tournament persists compact payload and replays via resolve
   assert.equal(wallet.getState(), priorWallet);
 });
 
+test('XP curve does not skip 2 levels on a single 100x bonus buy at Level 1 and grantXp merges consecutive suppressed level-ups', () => {
+  // 1) A single max-bet 100x bonus buy at Level 1 (100,000 coins) advances at most 1 level
+  store.setState({
+    level: 1,
+    xp: 0,
+    totalXp: 0,
+    pendingLevelUp: null,
+    activeBoosters: { xp_2x: null, xp_3x: null, xp_5x: null, coins_50: null, rakeback_2pct: null },
+  });
+  const buyXp = vip.xpFromSpinBet(100_000, { isBonusBuy: true });
+  grantXp(buyXp, 100_000);
+  assert.equal(store.getState().level, 2, 'Compra 100× em Nível 1 deve subir apenas 1 nível');
+  assert.equal(store.getState().totalXp, buyXp, 'XP não pode ser creditado em duplicado');
+
+  // 2) Two consecutive level-ups while LevelUpModal is suppressed merge rewards, previousLevel, and unlocks
+  store.setState({
+    level: 4,
+    xp: 0,
+    totalXp: vip.cumulativeXpForLevel(4),
+    pendingLevelUp: null,
+  });
+  const req4 = vip.xpRequiredForLevel(4);
+  const req5 = vip.xpRequiredForLevel(5);
+  grantXp(req4, 0); // Level 4 -> 5 (unlocks maxBet 1,000 -> 2,500)
+  const firstPending = store.getState().pendingLevelUp;
+  assert.equal(store.getState().level, 5);
+  assert.equal(firstPending?.previousLevel, 4);
+  assert.equal(firstPending?.newLevel, 5);
+  assert.equal(firstPending?.levelsGained, 1);
+  assert.equal(firstPending?.maxBetUnlocked, true);
+
+  // Second level-up before modal is dismissed (Level 5 -> 6) must NOT overwrite Level 5 rewards or maxBet unlock
+  grantXp(req5, 0);
+  const mergedPending = store.getState().pendingLevelUp;
+  assert.equal(store.getState().level, 6);
+  assert.equal(mergedPending?.previousLevel, 4);
+  assert.equal(mergedPending?.newLevel, 6);
+  assert.equal(mergedPending?.levelsGained, 2);
+  assert.ok(mergedPending.coinsAwarded > firstPending.coinsAwarded);
+  assert.ok(mergedPending.diamondsAwarded > firstPending.diamondsAwarded);
+  assert.equal(mergedPending?.previousMaxBet, 1000);
+  assert.equal(mergedPending?.newMaxBet, 2500);
+  assert.equal(mergedPending?.maxBetUnlocked, true);
+  assert.ok((mergedPending?.boostersAwarded?.length ?? 0) >= 2);
+});
+
+

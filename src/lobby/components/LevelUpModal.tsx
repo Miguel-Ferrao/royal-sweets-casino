@@ -47,6 +47,12 @@ export function LevelUpModal({ suppress = false }: LevelUpModalProps) {
           Nível {pendingLevelUp.newLevel}
         </h2>
 
+        {(pendingLevelUp.levelsGained ?? 1) > 1 && pendingLevelUp.previousLevel != null && (
+          <div className="tabular relative mt-1 text-xs font-semibold text-muted">
+            Nível {pendingLevelUp.previousLevel} → Nível {pendingLevelUp.newLevel} (+{pendingLevelUp.levelsGained} níveis)
+          </div>
+        )}
+
         {pendingLevelUp.vipUpgraded && (
           <div className="relative mt-3 rounded-xl border border-reward/40 bg-reward/10 px-3 py-2 text-xs font-semibold text-reward">
             Novo Escalão VIP Desbloqueado: VIP {pendingLevelUp.vipTierName}

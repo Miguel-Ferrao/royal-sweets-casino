@@ -375,7 +375,12 @@ export class SugarRushEngine {
         cumulativeWin = roundCoins(cumulativeWin + stepWin);
       }
 
-      // Apply gravity per column & refill new symbols from top
+      // Apply gravity per column & refill new symbols from top (Scatters may also land on tumbles)
+      const tumbleScatterChance = !opts.forceBonusBuyScatters
+        ? mode === 'base'
+          ? SUGAR_RUSH_MATH_CONFIG.baseScatterTumbleCellChance
+          : SUGAR_RUSH_MATH_CONFIG.freeSpinScatterTumbleCellChance
+        : 0;
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
         const survivors: SugarRushSymbolId[] = [];
         for (let r = SUGAR_RUSH_GRID_ROWS - 1; r >= 0; r--) {
@@ -383,9 +388,15 @@ export class SugarRushEngine {
             survivors.push(grid[c][r]);
           }
         }
+        let colHasScatter = survivors.includes('scatter');
         const needed = SUGAR_RUSH_GRID_ROWS - survivors.length;
         const newTop: SugarRushSymbolId[] = [];
         for (let i = 0; i < needed; i++) {
+          if (!colHasScatter && tumbleScatterChance > 0 && rng.next() < tumbleScatterChance) {
+            newTop.push('scatter');
+            colHasScatter = true;
+            continue;
+          }
           const hint =
             i > 0 && newTop[i - 1] !== 'scatter'
               ? (newTop[i - 1] as SugarRushRegularSymbolId)

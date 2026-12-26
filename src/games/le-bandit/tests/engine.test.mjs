@@ -22,9 +22,16 @@ const coin = (value) => ({ type: 'coin_silver', value });
 const pot = { type: 'pot', value: 0 };
 const clover = { type: 'clover', value: 3 };
 
-test('two pots collect after clovers, transfer the whole first pot, then reactivate', () => {
+test('two pots activate one at a time with a fresh coin round between Pot 1 and Pot 2', () => {
   const engine = new LeBanditEngine();
-  const items = [coin(5), clover, pot, pot, coin(10), coin(5), coin(5), coin(5)];
+  // Cycle 0 (5 open squares): coin(5), clover(3x), pot1@(2,0), pot2@(3,0), coin(10)
+  // Cycle 1 (3 open squares): coin(5), coin(5), coin(5) -> Pot 2 collects new coins + Pot 1
+  // Cycle 2 (3 open squares): coin(2), coin(2), coin(2) -> no pending pots, ends
+  const items = [
+    coin(5), clover, pot, pot, coin(10),
+    coin(5), coin(5), coin(5),
+    coin(2), coin(2), coin(2),
+  ];
   engine.rollRevealItem = () => {
     assert(items.length, 'unexpected reveal');
     return items.shift();
@@ -32,22 +39,39 @@ test('two pots collect after clovers, transfer the whole first pot, then reactiv
   const result = engine.resolveGoldenSquaresFeature(
     matrix([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]]), { col: 0, row: 1 }, 1, false, true,
   );
-  assert.equal(result.cycles.length, 2);
-  const [first, second] = result.cycles;
-  assert.equal(first.clovers[0].targets[0].after, 15);
-  assert.deepEqual(first.pots.map(p => p.totalAfter), [25, 25]);
-  assert.deepEqual(first.pots[1].sources, [{ col: 2, row: 0, type: 'pot', value: 25 }]);
-  assert.equal(first.remainingItems.reduce((sum, item) => sum + item.value, 0), 25);
-  assert(first.willRespin);
-  assert.equal(second.reveals.length, 3);
-  assert(!second.willRespin);
-  assert.equal(result.totalMultiplier, 40);
+  assert.equal(result.cycles.length, 3);
+  const [c0, c1, c2] = result.cycles;
+  // Cycle 0: clover multiplies coin(5)->15; ONLY Pot 1 activates (25), Pot 2 stays waiting at 0
+  assert.equal(c0.clovers[0].targets[0].after, 15);
+  assert.equal(c0.pots.length, 1);
+  assert.deepEqual({ col: c0.pots[0].col, row: c0.pots[0].row, totalAfter: c0.pots[0].totalAfter }, { col: 2, row: 0, totalAfter: 25 });
+  assert(c0.remainingItems.some(i => i.col === 3 && i.row === 0 && i.type === 'pot' && i.value === 0));
+  assert(c0.willRespin);
+
+  // Cycle 1: 3 open squares reopen for fresh coins, then Pot 2 collects 15 + Pot 1 (25) = 40
+  assert.equal(c1.reveals.length, 3);
+  assert.equal(c1.pots.length, 1);
+  assert.deepEqual({ col: c1.pots[0].col, row: c1.pots[0].row, totalAfter: c1.pots[0].totalAfter }, { col: 3, row: 0, totalAfter: 40 });
+  assert(c1.pots[0].sources.some(s => s.col === 2 && s.row === 0 && s.type === 'pot' && s.value === 25));
+  assert.equal(c1.remainingItems.reduce((sum, item) => sum + item.value, 0), 40);
+  assert(c1.willRespin);
+
+  // Cycle 2: 3 open squares reopen for final coins (6), no pots left
+  assert.equal(c2.reveals.length, 3);
+  assert.equal(c2.pots.length, 0);
+  assert(!c2.willRespin);
+  assert.equal(result.totalMultiplier, 46);
   assert.equal(items.length, 0);
 });
 
-test('three pots and a later clover preserve the cumulative payout without counting it twice', () => {
+test('three pots activate strictly one per round with fresh reveals between each and a trailing clover without double-counting', () => {
   const engine = new LeBanditEngine();
-  const items = [pot, pot, pot, coin(10), clover];
+  // Golden squares: (0,0), (1,0), (2,0), (3,0)
+  // Cycle 0: pot1, pot2, pot3, coin(10) -> Pot 1 collects 10
+  // Cycle 1: coin(5)@(3,0) -> Pot 2 collects Pot 1 (10) + 5 = 15
+  // Cycle 2: coin(20)@(3,0) -> Pot 3 collects Pot 2 (15) + 20 = 35
+  // Cycle 3: clover(3x)@(3,0) adjacent to Pot 3@(2,0) -> Pot 3 becomes 105
+  const items = [pot, pot, pot, coin(10), coin(5), coin(20), clover];
   engine.rollRevealItem = () => {
     assert(items.length, 'unexpected reveal');
     return items.shift();
@@ -55,10 +79,15 @@ test('three pots and a later clover preserve the cumulative payout without count
   const result = engine.resolveGoldenSquaresFeature(
     matrix([[0, 0], [1, 0], [2, 0], [3, 0]]), { col: 0, row: 1 }, 1, false, true,
   );
-  assert.deepEqual(result.cycles[0].pots.map(p => p.totalAfter), [10, 10, 10]);
-  assert.equal(result.cycles[0].pots[2].sources[0].value, 10);
-  assert.equal(result.cycles[1].clovers[0].targets[0].before, 10);
-  assert.equal(result.totalMultiplier, 30);
+  assert.equal(result.cycles.length, 4);
+  assert.deepEqual(result.cycles.map(c => c.pots.map(p => p.totalAfter)), [[10], [15], [35], []]);
+  assert.equal(result.cycles[1].reveals.length, 1);
+  assert.equal(result.cycles[2].reveals.length, 1);
+  assert.equal(result.cycles[2].pots[0].sources.find(s => s.type === 'pot')?.value, 15);
+  assert.equal(result.cycles[3].clovers[0].targets[0].before, 35);
+  assert.equal(result.cycles[3].clovers[0].targets[0].after, 105);
+  assert.equal(result.totalMultiplier, 105);
+  assert.equal(items.length, 0);
 });
 
 test('zero RNG cannot select a forbidden coin; base bronze distribution stays unchanged', () => {

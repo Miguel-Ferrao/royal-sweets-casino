@@ -189,8 +189,8 @@ export class PixiStage {
     this.mascotContainer = mascotWrap;
 
     const mascotAura = new Graphics();
-    mascotAura.circle(0, -280, 210).fill({ color: 0xfacc15, alpha: 0.24 });
-    mascotAura.circle(0, -280, 130).fill({ color: 0xfef08a, alpha: 0.22 });
+    mascotAura.circle(0, -340, 240).fill({ color: 0xfacc15, alpha: 0.24 });
+    mascotAura.circle(0, -340, 150).fill({ color: 0xfef08a, alpha: 0.22 });
     mascotAura.alpha = 0;
     this.mascotAuraGfx = mascotAura;
 
@@ -199,10 +199,10 @@ export class PixiStage {
     mascotSp.anchor.set(0.5, 1);
     this.mascotSprite = mascotSp;
 
-    // Subtle eyelid blink patches positioned precisely over Smokey's cartoon eyes
+    // Subtle eyelid blink patches aligned precisely over Smokey's cartoon eyes (615x760)
     const blinkGfx = new Graphics();
-    blinkGfx.ellipse(-66, -448, 22, 13).fill({ color: 0x26211e, alpha: 0.92 });
-    blinkGfx.ellipse(-18, -456, 20, 12).fill({ color: 0x26211e, alpha: 0.92 });
+    blinkGfx.ellipse(-218, -565, 22, 16).fill({ color: 0x26211e, alpha: 0.94 });
+    blinkGfx.ellipse(-125, -573, 28, 18).fill({ color: 0x26211e, alpha: 0.94 });
     blinkGfx.alpha = 0;
     this.mascotBlinkGfx = blinkGfx;
 
@@ -211,7 +211,7 @@ export class PixiStage {
     crowbarFlash
       .poly([0, -48, 8, -8, 48, 0, 8, 8, 0, 48, -8, 8, -48, 0, -8, -8])
       .fill({ color: 0xfffbeb, alpha: 0.96 });
-    crowbarFlash.position.set(175, -245);
+    crowbarFlash.position.set(275, -455);
     crowbarFlash.alpha = 0;
     crowbarFlash.scale.set(0.2);
     this.mascotCrowbarFlash = crowbarFlash;

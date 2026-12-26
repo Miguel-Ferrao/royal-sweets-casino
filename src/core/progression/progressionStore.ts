@@ -141,7 +141,9 @@ function mergeTopWin(existing: HallOfFameEntry[], entry: HallOfFameEntry): HallO
 }
 
 export interface LevelUpCelebration {
+  previousLevel?: number;
   newLevel: number;
+  levelsGained?: number;
   coinsAwarded: number;
   diamondsAwarded: number;
   boostersAwarded?: BoosterType[];
@@ -1018,11 +1020,15 @@ export const useProgressionStore = create<ProgressionState>()(
 // ============================================================================
 // Shared level/VIP rewards. Challenge XP carries no wager, spins or tour points.
 export function grantXp(xpGain: number, wager = 0, now = Date.now()) {
+  const safeXpGain = Number.isFinite(xpGain) ? Math.max(0, Math.floor(xpGain)) : 0;
+  const safeWager = Number.isFinite(wager) ? Math.max(0, wager) : 0;
+  if (safeXpGain <= 0 && safeWager <= 0) return;
+
   const st = useProgressionStore.getState();
   const prevVip = getVipTierForXp(st.totalXp, st.level);
-  const nextTotalXp = st.totalXp + xpGain;
+  const nextTotalXp = st.totalXp + safeXpGain;
 
-  let nextXp = st.xp + xpGain;
+  let nextXp = st.xp + safeXpGain;
   let nextLevel = st.level;
   let totalCoinsBonus = 0;
   let totalDiamondsBonus = 0;
@@ -1051,9 +1057,9 @@ export function grantXp(xpGain: number, wager = 0, now = Date.now()) {
   const nextVip = nextLevel > st.level ? getVipTierForXp(nextTotalXp, nextLevel) : provisionalVip;
 
   // Continuous VIP Rakeback (+ optional Turbo Rakeback +2% booster from VIP Shop!)
-  if (wager > 0) {
+  if (safeWager > 0) {
     const effectiveRakebackRate = nextVip.rakebackRate + st.getActiveRakebackBonus(now);
-    walletService.accrueRakeback(wager, effectiveRakebackRate);
+    walletService.accrueRakeback(safeWager, effectiveRakebackRate);
   }
 
   let pendingLevelUp = st.pendingLevelUp;
@@ -1071,17 +1077,26 @@ export function grantXp(xpGain: number, wager = 0, now = Date.now()) {
       label: `Subida para Nível ${nextLevel} (VIP ${nextVip.name})`,
       gameTitle: 'Progressão VIP',
     });
+    const prevPending = st.pendingLevelUp;
+    const startLevel = prevPending?.previousLevel ?? st.level;
+    const baseMaxBet = prevPending?.previousMaxBet ?? prevMaxBet;
+    const mergedBoosters = [
+      ...(prevPending?.boostersAwarded ?? []),
+      ...boostersAwarded,
+    ];
     pendingLevelUp = {
+      previousLevel: startLevel,
       newLevel: nextLevel,
-      coinsAwarded: totalCoinsBonus,
-      diamondsAwarded: totalDiamondsBonus,
-      boostersAwarded: boostersAwarded.length > 0 ? boostersAwarded : undefined,
-      previousMaxBet: prevMaxBet,
+      levelsGained: nextLevel - startLevel,
+      coinsAwarded: (prevPending?.coinsAwarded ?? 0) + totalCoinsBonus,
+      diamondsAwarded: (prevPending?.diamondsAwarded ?? 0) + totalDiamondsBonus,
+      boostersAwarded: mergedBoosters.length > 0 ? mergedBoosters : undefined,
+      previousMaxBet: baseMaxBet,
       newMaxBet: nextMaxBet,
-      maxBetUnlocked: nextMaxBet > prevMaxBet,
+      maxBetUnlocked: Boolean(prevPending?.maxBetUnlocked) || nextMaxBet > baseMaxBet,
       vipTierName: nextVip.name,
       vipTierId: nextVip.id,
-      vipUpgraded: nextVip.id !== prevVip.id,
+      vipUpgraded: Boolean(prevPending?.vipUpgraded) || nextVip.id !== prevVip.id,
     };
   }
 

@@ -4,49 +4,49 @@
   "coinBoost": 1,
   "bonusPurchases": [
     {
-      "count": 100000,
+      "count": 50000,
       "seed": 20261223,
       "scatters": 3,
-      "totalSpins": 1041326,
-      "meanPayout": 82.07490399999931,
-      "meanTrigger": 0.05972000000000434,
-      "meanBonus": 82.01518399999931,
-      "maxPayout": 3985.8,
-      "maxBonus": 3985.8,
-      "standardError": 0.3582912405068063,
-      "targetRtp": 96.34,
-      "suggestedPrice": 85.19,
-      "resultingRtp": 96.34335485385527
-    },
-    {
-      "count": 100000,
-      "seed": 20261224,
-      "scatters": 4,
-      "totalSpins": 1564538,
-      "meanPayout": 198.84312299999812,
-      "meanTrigger": 0.04656699999999703,
-      "meanBonus": 198.7965559999981,
+      "totalSpins": 521760,
+      "meanPayout": 82.2339600000017,
+      "meanTrigger": 0.061129999999994404,
+      "meanBonus": 82.17283000000171,
       "maxPayout": 10000.1,
       "maxBonus": 10000,
-      "standardError": 0.805634415331836,
+      "standardError": 0.5922534349873849,
       "targetRtp": 96.34,
-      "suggestedPrice": 206,
-      "resultingRtp": 96.52578786407675
+      "suggestedPrice": 85.36,
+      "resultingRtp": 96.33781630740593
     },
     {
-      "count": 100000,
+      "count": 50000,
+      "seed": 20261224,
+      "scatters": 4,
+      "totalSpins": 783061,
+      "meanPayout": 201.85217600000146,
+      "meanTrigger": 0.04744999999999638,
+      "meanBonus": 201.80472600000147,
+      "maxPayout": 10000.1,
+      "maxBonus": 10000,
+      "standardError": 1.256436489741239,
+      "targetRtp": 96.34,
+      "suggestedPrice": 209.52,
+      "resultingRtp": 96.34029018709501
+    },
+    {
+      "count": 50000,
       "seed": 20261225,
       "scatters": 5,
-      "totalSpins": 1540820,
-      "meanPayout": 4178.865953000039,
-      "meanTrigger": 0.03566899999999474,
-      "meanBonus": 4178.830284000039,
-      "maxPayout": 10003.8,
+      "totalSpins": 766499,
+      "meanPayout": 4270.282189999969,
+      "meanTrigger": 0.03640599999999818,
+      "meanBonus": 4270.245783999969,
+      "maxPayout": 10003.7,
       "maxBonus": 10000,
-      "standardError": 8.588938663284319,
+      "standardError": 12.622074218310365,
       "targetRtp": 96.34,
-      "suggestedPrice": 4338,
-      "resultingRtp": 96.3316263946528
+      "suggestedPrice": 4433,
+      "resultingRtp": 96.32939747349354
     }
   ],
   "baseBatches": [
@@ -54,52 +54,52 @@
       "countPerStratum": 100000,
       "seed": 20261225,
       "means": [
-        0.5778909999998831,
-        0.4475729999999149,
-        0.41064599999993073,
-        0.33081699999996433,
-        0.2678489999999754,
-        0.20732799999999918
+        0.5946999999998821,
+        0.4496469999999136,
+        0.40816099999993033,
+        0.3317899999999639,
+        0.2591259999999797,
+        0.20321000000000075
       ],
-      "rainbowMean": 36.78642000000919
+      "rainbowMean": 36.59275000000921
     },
     {
       "countPerStratum": 100000,
       "seed": 20261226,
       "means": [
-        0.5911439999998768,
-        0.46902699999990916,
-        0.3989289999999307,
-        0.31964099999996537,
-        0.254020999999979,
-        0.21040000000000203
+        0.5814989999998791,
+        0.47111199999990827,
+        0.4013739999999302,
+        0.3157759999999654,
+        0.25341799999997894,
+        0.20851200000000183
       ],
-      "rainbowMean": 36.86834500000922
+      "rainbowMean": 36.64118200000959
     }
   ],
   "oldNaturalScatterProbabilities": {
-    "s3": 0.0011551986,
-    "s4": 0.0001788695,
-    "s5": 1.86322e-05
-  },
-  "newNaturalScatterProbabilities": {
     "s3": 0.0022564794,
     "s4": 0.0003493904,
-    "s5": 3.63948e-05
+    "s5": 0.0000363948
   },
-  "naturalScatterScale": 1.9533259718081033,
-  "baseRtpEstimated": 96.3400156210665,
+  "newNaturalScatterProbabilities": {
+    "s3": 0.0022130453,
+    "s4": 0.0003426651,
+    "s5": 0.0000356943
+  },
+  "naturalScatterScale": 0.9807513843419209,
+  "baseRtpEstimated": 96.34002080949854,
   "bonusHunt": {
-    "price": 2.69,
-    "rtpEstimated": 96.17087067114413
+    "price": 2.67,
+    "rtpEstimated": 96.41420586050103
   },
   "rainbowFeature": {
-    "price": 38.23,
-    "meanPayout": 36.82738250000921,
-    "rtpEstimated": 96.33110776879208
+    "price": 38.01,
+    "meanPayout": 36.6169660000094,
+    "rtpEstimated": 96.33508550383951
   },
   "baseRtpByBatch": [
-    95.68812841667399,
-    96.99190282545902
+    96.74088227225877,
+    95.9391593467383
   ]
 }

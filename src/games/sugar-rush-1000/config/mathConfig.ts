@@ -43,15 +43,18 @@ export const SUGAR_RUSH_MATH_CONFIG = {
    * - Free Spins (sticky spots up to 1024x): 40.69% contribution -> 96.32% Total RTP
    */
   baseClumpChance: 0.114,
-  freeSpinClumpChance: 0.146,
-  // Calibrated separately for the 500x Super Buy, with a 96.44% RTP target.
-  superFreeSpinClumpChance: 0.1518,
+  freeSpinClumpChance: 0.1446,
+  // Calibrated separately for the 500x Super Buy, with a ~96.2% RTP target.
+  superFreeSpinClumpChance: 0.1513,
 
   /**
-   * Per-column Scatter probability (max 1 scatter per column -> up to 7 scatters).
+   * Per-column Scatter probability on initial drop (max 1 scatter per column -> up to 7 scatters),
+   * plus per-cell Scatter probability during tumble refills for columns without a Scatter yet.
    */
-  baseScatterPerColumnChance: 0.0568,
-  freeSpinScatterPerColumnChance: 0.050,
+  baseScatterPerColumnChance: 0.0484,
+  freeSpinScatterPerColumnChance: 0.0422,
+  baseScatterTumbleCellChance: 0.0069,
+  freeSpinScatterTumbleCellChance: 0.0060,
 
   /**
    * Weighted scatter count distribution when buying Normal or Super Bonus (3 to 7 scatters).

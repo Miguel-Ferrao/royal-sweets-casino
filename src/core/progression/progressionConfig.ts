@@ -274,10 +274,10 @@ export function xpFromSpinBet(
  */
 export function xpRequiredForLevel(level: number): number {
   const lvl = Math.max(1, Math.floor(level));
-  if (lvl === 1) return 280;
-  if (lvl === 2) return 520;
-  if (lvl === 3) return 900;
-  if (lvl === 4) return 1_450;
+  if (lvl === 1) return 600;
+  if (lvl === 2) return 1_100;
+  if (lvl === 3) return 1_800;
+  if (lvl === 4) return 2_900;
   return Math.floor(140 * Math.pow(lvl, 2.25));
 }
 

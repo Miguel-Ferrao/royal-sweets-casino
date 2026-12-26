@@ -404,10 +404,14 @@ export class LeBanditEngine {
 
   /**
    * Resolves the signature Le Bandit Golden Squares activation sequence triggered by Rainbow:
-   * 1. Reveal Coins (Bronze/Silver/Gold), Clovers (2x-10x) & Pots of Gold on all active Golden Squares.
-   * 2. Each Clover activates & multiplies all adjacent (8-neighbor) Coins & Pots of Gold.
-   * 3. Each Pot of Gold activates (top-to-bottom, left-to-right) & absorbs all visible Coins + prior Pots.
-   * 4. If any new Pot activated, all non-Pot Golden Squares reactivate & re-spin (looping until no new Pots).
+   * 1. Reveal Coins (Bronze/Silver/Gold), Clovers (2x-10x) & Pots of Gold on all open Golden Squares.
+   * 2. Each Clover activates & multiplies all adjacent (8-neighbor) Coins & Pots of Gold (>0).
+   * 3. Pots activate ONE AT A TIME in FIFO reading order (top-to-bottom, left-to-right):
+   *    - The active Pot absorbs all visible Coins + any prior Pot with value > 0.
+   *    - Any other waiting Pots stay visible on the grid (locked at 0) until their turn.
+   * 4. After a Pot activates, all open (non-Pot) Golden Squares reactivate for a fresh round of
+   *    coins before the next waiting Pot (or any newly revealed Pot) activates, looping until no
+   *    waiting Pots remain or no open Golden Squares are left.
    * 5. Sum all visible Coin & Pot values * baseBet.
    */
   private resolveGoldenSquaresFeature(
@@ -425,16 +429,17 @@ export class LeBanditEngine {
       }
     }
 
-    // Track active board items across cycles (locked Pots stay in place and can be multiplied/absorbed!)
+    // Track active board items across cycles (both collected and waiting Pots stay locked in place)
     const board = new Map<string, { col: number; row: number; type: LeBanditRevealId; value: number }>();
     const lockedPotKeys = new Set<string>();
+    const pendingPots: CellPos[] = [];
     const cycles: GoldenSquareCycle[] = [];
+    const maxCycles = Math.max(12, goldenCells.length + 1);
 
-    for (let cycleIndex = 0; cycleIndex < 12; cycleIndex++) {
-      // Step 1: Reveal all Golden Squares NOT holding a locked Pot from earlier cycles
+    for (let cycleIndex = 0; cycleIndex < maxCycles; cycleIndex++) {
+      // Step 1: Reveal all Golden Squares NOT holding a locked Pot (collected or waiting)
       const reveals: RevealedItem[] = [];
       const newClovers: { col: number; row: number; multiplier: number }[] = [];
-      const newPots: CellPos[] = [];
 
       for (const cell of goldenCells) {
         const key = cellKey(cell.col, cell.row);
@@ -453,13 +458,14 @@ export class LeBanditEngine {
           newClovers.push({ col: cell.col, row: cell.row, multiplier: rolled.value });
         } else if (rolled.type === 'pot') {
           board.set(key, { col: cell.col, row: cell.row, type: 'pot', value: 0 });
-          newPots.push({ col: cell.col, row: cell.row });
+          lockedPotKeys.add(key);
+          pendingPots.push({ col: cell.col, row: cell.row });
         } else {
           board.set(key, { col: cell.col, row: cell.row, type: rolled.type, value: rolled.value });
         }
       }
 
-      // Step 2: Activate Clovers (top-to-bottom, left-to-right), multiplying all 8 adjacent Coins & Pots
+      // Step 2: Activate Clovers (top-to-bottom, left-to-right), multiplying all 8 adjacent Coins & Pots (>0)
       const cloverActs: CloverActivation[] = [];
       for (const clv of newClovers) {
         const targets: CloverActivation['targets'] = [];
@@ -486,52 +492,51 @@ export class LeBanditEngine {
         });
       }
 
-      // Step 3: Resolve every new Pot against the same live board in reading order.
-      // A later Pot transfers the earlier Pot’s full value, not its original zero.
-      // No fresh reveals occur until the entire collection loop has completed.
+      // Step 3: Activate AT MOST ONE Pot in this cycle (FIFO reading order).
+      // Any additional queued Pots stay visible on the board and activate after the next coin round.
       const potActs: PotCollection[] = [];
-      for (const potPos of newPots) {
+      if (pendingPots.length > 0) {
+        const potPos = pendingPots.shift()!;
         const potKey = cellKey(potPos.col, potPos.row);
         const potItem = board.get(potKey);
-        if (!potItem) continue;
+        if (potItem) {
+          const sources: PotCollection['sources'] = [];
+          let collected = potItem.value;
+          const keysToDelete: string[] = [];
 
-        const sources: PotCollection['sources'] = [];
-        let collected = potItem.value;
-        const keysToDelete: string[] = [];
-
-        // Gather all visible Coins AND all other Pots with value > 0 (top-to-bottom, left-to-right)
-        for (let r = 0; r < LE_BANDIT_ROWS; r++) {
-          for (let c = 0; c < LE_BANDIT_COLS; c++) {
-            const k = cellKey(c, r);
-            if (k === potKey) continue;
-            const item = board.get(k);
-            if (!item || item.value <= 0) continue;
-            sources.push({ col: c, row: r, type: item.type, value: item.value });
-            collected = roundCoins(collected + item.value);
-            if (item.type === 'pot') {
-              // Earlier pot's total has been transferred into this pot (stays locked at 0 so no double-count)
-              item.value = 0;
-            } else {
-              keysToDelete.push(k);
+          // Gather all visible Coins AND all other Pots with value > 0 (top-to-bottom, left-to-right)
+          for (let r = 0; r < LE_BANDIT_ROWS; r++) {
+            for (let c = 0; c < LE_BANDIT_COLS; c++) {
+              const k = cellKey(c, r);
+              if (k === potKey) continue;
+              const item = board.get(k);
+              if (!item || item.value <= 0) continue;
+              sources.push({ col: c, row: r, type: item.type, value: item.value });
+              collected = roundCoins(collected + item.value);
+              if (item.type === 'pot') {
+                // Earlier pot's total has been transferred into this pot (stays locked at 0 so no double-count)
+                item.value = 0;
+              } else {
+                keysToDelete.push(k);
+              }
             }
           }
+
+          for (const k of keysToDelete) board.delete(k);
+          potItem.value = collected;
+
+          potActs.push({
+            col: potPos.col,
+            row: potPos.row,
+            sources,
+            totalAfter: collected,
+          });
         }
-
-        for (const k of keysToDelete) board.delete(k);
-        potItem.value = collected;
-        lockedPotKeys.add(potKey);
-
-        potActs.push({
-          col: potPos.col,
-          row: potPos.row,
-          sources,
-          totalAfter: collected,
-        });
       }
 
       const remainingItems = Array.from(board.values()).map((x) => ({ ...x }));
       const hasOpenSquares = goldenCells.some((c) => !lockedPotKeys.has(cellKey(c.col, c.row)));
-      const willRespin = newPots.length > 0 && hasOpenSquares && cycleIndex < 11;
+      const willRespin = potActs.length > 0 && hasOpenSquares && cycleIndex < maxCycles - 1;
 
       cycles.push({
         cycleIndex,

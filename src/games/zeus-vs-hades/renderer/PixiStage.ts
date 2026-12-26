@@ -143,10 +143,10 @@ export class PixiStage {
     this.cabinetHadesSprite.anchor.set(0, 0);
 
     this.godZeusSprite = new Sprite(getTex(ZVH_GOD_URLS.olympus));
-    this.godZeusSprite.anchor.set(0.5, 0.5);
+    this.godZeusSprite.anchor.set(0.5, 1);
 
     this.godHadesSprite = new Sprite(getTex(ZVH_GOD_URLS.hades));
-    this.godHadesSprite.anchor.set(0.5, 0.5);
+    this.godHadesSprite.anchor.set(0.5, 1);
 
     this.godAuraGfx.alpha = 0;
     this.godContainer.addChild(this.godAuraGfx, this.godZeusSprite, this.godHadesSprite);
@@ -257,7 +257,7 @@ export class PixiStage {
 
     this.godAuraGfx.clear();
     this.godAuraGfx
-      .circle(0, 0, 155)
+      .circle(0, -480, 220)
       .fill({ color: isOly ? 0x38bdf8 : 0xf97316, alpha: 0.34 });
   }
 
@@ -369,22 +369,21 @@ export class PixiStage {
       }
       // Show God beside cabinet if wide enough
       const availForGod = playW - cabW - 24;
-      if (availForGod >= 130) {
+      if (availForGod >= 115) {
         showGodBeside = true;
-        godTargetH = cabH * 0.82;
+        godTargetH = Math.min(playH - 10, cabH * 0.94);
         godTargetW = Math.min(availForGod, godTargetH * godAspect);
         godTargetH = godTargetW / godAspect;
       }
-      const totalGroupW = cabW + (showGodBeside ? godTargetW + 6 : 0);
+      const totalGroupW = cabW + (showGodBeside ? godTargetW + 10 : 0);
       const groupLeft = playLeft + (playW - totalGroupW) * 0.5;
       cabX = Math.round(
-        showGodBeside && this.mode === 'olympus' ? groupLeft + godTargetW + 6 : groupLeft
+        showGodBeside && this.mode === 'olympus' ? groupLeft + godTargetW + 10 : groupLeft
       );
       cabY = Math.round(playTop + (playH - cabH) * 0.5);
     } else {
-      // Desktop: Cabinet fills ~86% of usable vertical height (smack inside 82%–88%!)
-      // with active God standing heroically beside the cabinet (left in Olympus, right in Hades)
-      // and ZERO overlap with left side panel!
+      // Desktop: Cabinet fills ~86% of usable vertical height with full-body Zeus/Hades standing
+      // heroically beside the cabinet (left in Olympus, right in Hades), head-to-feet unclipped.
       const sideMargin = 16;
       const availW = Math.max(280, playW - sideMargin * 2);
       const targetCabH = Math.round(playH * 0.865);
@@ -396,33 +395,33 @@ export class PixiStage {
         cabH = cabW / cabAspect;
       }
 
-      // Check room for Zeus/Hades god beside the cabinet without shrinking cabinet below 82% playH!
+      // Check room for full-body Zeus/Hades god beside the cabinet without shrinking cabinet below 82% playH
       const minCabH = Math.round(playH * 0.82);
-      const desiredGodH = cabH * 0.82;
+      const maxGodH = Math.max(160, playH - 18);
+      const desiredGodH = Math.min(maxGodH, cabH * 0.96);
       const desiredGodW = desiredGodH * godAspect;
 
-      if (cabW + desiredGodW + 10 <= availW) {
+      if (cabW + desiredGodW + 18 <= availW) {
         showGodBeside = true;
         godTargetH = desiredGodH;
         godTargetW = desiredGodW;
       } else {
-        // Check if shrinking slightly (still >= 82% playH!) fits both cabinet & God cleanly
-        const combinedAspect = cabAspect + 0.78 * godAspect;
-        const fitH = availW / combinedAspect;
+        const combinedAspect = cabAspect + 0.90 * godAspect;
+        const fitH = (availW - 18) / combinedAspect;
         if (fitH >= minCabH) {
           cabH = Math.round(fitH);
           cabW = cabH * cabAspect;
           showGodBeside = true;
-          godTargetH = cabH * 0.78;
+          godTargetH = Math.min(maxGodH, cabH * 0.90);
           godTargetW = godTargetH * godAspect;
         }
       }
 
-      const totalGroupW = cabW + (showGodBeside ? godTargetW + 8 : 0);
+      const totalGroupW = cabW + (showGodBeside ? godTargetW + 14 : 0);
       const groupLeft = Math.round(playLeft + (playW - totalGroupW) * 0.5);
       cabX =
         showGodBeside && this.mode === 'olympus'
-          ? Math.round(groupLeft + godTargetW + 8)
+          ? Math.round(groupLeft + godTargetW + 14)
           : groupLeft;
       cabY = Math.round(playTop + (playH - cabH) * 0.5);
     }
@@ -444,26 +443,31 @@ export class PixiStage {
     };
     this.gridRenderer.setLayout(boardRect);
 
-    // 4. Position Animated Zeus (Olympus) or Hades (Hades) beside cabinet (zero overlap!)
+    // 4. Position full-body Zeus (Olympus) or Hades (Hades) grounded on feet inside safe play zone
     if (showGodBeside && activeGodTex) {
       this.godContainer.visible = true;
       const sc = godTargetH / Math.max(1, activeGodTex.height);
       this.godBaseScale = sc;
+      const minX = playLeft + godTargetW * 0.5 + 6;
+      const maxX = W - this.safeRight - godTargetW * 0.5 - 6;
       this.godBaseX =
         this.mode === 'olympus'
-          ? cabX - godTargetW * 0.48 - 4
-          : cabX + cabW + godTargetW * 0.48 + 4;
-      this.godBaseY = cabY + cabH * 0.56;
+          ? Math.max(minX, cabX - godTargetW * 0.5 - 8)
+          : Math.min(maxX, cabX + cabW + godTargetW * 0.5 + 8);
+      // Anchor is (0.5, 1) (feet): align cleanly with cabinet bottom & always keep full boots above bottom bar
+      this.godBaseY = Math.round(Math.min(playTop + playH - 8, cabY + cabH + 4));
       this.godContainer.position.set(this.godBaseX, this.godBaseY);
       this.godContainer.scale.set(sc);
-    } else if (isMobilePortrait && activeGodTex && playH - cabH >= 100) {
+    } else if (isMobilePortrait && activeGodTex && playTop + playH - (cabY + cabH) >= 95) {
       // On tall Mobile Portrait, tuck active god cleanly below-right beneath the cabinet!
       this.godContainer.visible = true;
-      const gH = Math.min(playH - cabH - 8, 175);
+      const belowSpace = playTop + playH - (cabY + cabH) - 6;
+      const gH = Math.min(belowSpace, 175);
       const sc = gH / Math.max(1, activeGodTex.height);
+      const gW = activeGodTex.width * sc;
       this.godBaseScale = sc;
-      this.godBaseX = W - (activeGodTex.width * sc) * 0.55 - 8;
-      this.godBaseY = cabY + cabH + gH * 0.46;
+      this.godBaseX = Math.min(W - gW * 0.5 - 8, cabX + cabW - gW * 0.45);
+      this.godBaseY = Math.round(playTop + playH - 4);
       this.godContainer.position.set(this.godBaseX, this.godBaseY);
       this.godContainer.scale.set(sc);
     } else {
@@ -501,14 +505,14 @@ export class PixiStage {
       );
     }
 
-    // Heroic breathing idle animation on active God (Zeus / Hades)
+    // Heroic breathing idle animation anchored at feet (boots stay grounded, never clipped below bar)
     if (this.godContainer.visible && (!this.godTween || !this.godTween.isActive())) {
       const breath = Math.sin(this.ambientTime * 2.1);
       this.godContainer.scale.set(
         this.godBaseScale * (1 - breath * 0.008),
-        this.godBaseScale * (1 + breath * 0.018)
+        this.godBaseScale * (1 + breath * 0.016)
       );
-      this.godContainer.y = this.godBaseY + Math.sin(this.ambientTime * 1.4) * 3.5;
+      this.godContainer.y = this.godBaseY;
     }
   }
 

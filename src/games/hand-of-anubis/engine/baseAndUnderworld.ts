@@ -77,7 +77,7 @@ const MAX_UNDERWORLD_FREE_SPINS =
   MATH_CONFIG.underworldInitialFreeSpins + MATH_CONFIG.maxColumnActivations * MATH_CONFIG.greenOrbFreeSpins;
 
 function isUnderworldSpecial(symbol: SymbolId): symbol is UnderworldSpecialId {
-  return symbol === 'green_orb' || symbol === 'anubis_mult';
+  return symbol === 'green_orb' || symbol === 'anubis_mult' || symbol === 'epic_anubis_mult';
 }
 
 function comparePositions(a: GridPosition, b: GridPosition): number {
@@ -125,7 +125,7 @@ export function findPendingSpecials(
 
 /**
  * Applies newly landed specials to an explicit column state, column 0→4 and top to bottom
- * within a column (the input order is not trusted). `anubis_mult` multiplies its column
+ * within a column (the input order is not trusted). `anubis_mult` multiplies its column, the epic all five
  * (a column at 0 stays at 0), clamped to maxReelMultiplier. `green_orb` on an inactive
  * column activates it and awards greenOrbFreeSpins, while fewer than maxColumnActivations
  * activations were used; on an active column (or past the limit) it does nothing.
@@ -156,14 +156,17 @@ export function applyUnderworldModifiers(
     let awarded = 0;
     let activated = false;
 
-    if (special.symbol === 'anubis_mult') {
+    if (special.symbol === 'anubis_mult' || special.symbol === 'epic_anubis_mult') {
       const value = special.modifierValue;
       if (value === undefined || !Number.isFinite(value) || value <= 0) {
         throw new RangeError(
-          `Hand of Anubis: anubis_mult uid ${special.uid} needs a finite modifierValue > 0 (got ${String(value)})`,
+          `Hand of Anubis: ${special.symbol} uid ${special.uid} needs a finite modifierValue > 0 (got ${String(value)})`,
         );
       }
-      column.multiplier = Math.min(MATH_CONFIG.maxReelMultiplier, column.multiplier * value);
+      const targets = special.symbol === 'epic_anubis_mult' ? next : [column];
+      for (const target of targets) {
+        target.multiplier = Math.min(MATH_CONFIG.maxReelMultiplier, target.multiplier * value);
+      }
     } else if (
       special.symbol === 'green_orb' &&
       !column.active &&
@@ -180,6 +183,7 @@ export function applyUnderworldModifiers(
       ...special,
       columnBefore,
       columnAfter: { ...column },
+      ...(special.symbol === 'epic_anubis_mult' && { allMultipliersAfter: next.map((c) => c.multiplier) }),
       freeSpinsAwarded: awarded,
       activated,
     });
@@ -442,9 +446,9 @@ export function resolveCascades(state: CascadeState, ctx: CascadeContext): Casca
  * Base: a spawned cell is a Scatter with `scatterSpawnChanceBase` only when `allowScatters`
  * and its column has no Scatter yet; otherwise BASE_SYMBOL_WEIGHTS without `red_orb` when
  * `redOrbOnGrid` and without `blue_orb` when `blueOrbOnGrid` (max 1 of each, design S7).
- * Underworld: UNDERWORLD_SYMBOL_WEIGHTS (10 paying symbols, `green_orb`, `anubis_mult`; never
+ * Underworld: UNDERWORLD_SYMBOL_WEIGHTS (10 paying symbols, `green_orb`, both Anubis variants; never
  * Soul Orbs or Scatters, so `allowScatters` must be false and the orb flags are ignored);
- * an `anubis_mult` draws its value from UNDERWORLD_MODIFIER_WEIGHTS.
+ * either Anubis variant draws its value from UNDERWORLD_MODIFIER_WEIGHTS.
  */
 export function createPrngFill(
   rng: SeededPRNG,
@@ -459,7 +463,7 @@ export function createPrngFill(
         ? UNDERWORLD_WEIGHTS_ACTIVE_COLUMN
         : UNDERWORLD_SYMBOL_WEIGHTS;
       const symbol = rng.pickWeighted(table);
-      if (symbol === 'anubis_mult') {
+      if (symbol === 'anubis_mult' || symbol === 'epic_anubis_mult') {
         return { symbol, modifierValue: rng.pickWeighted(UNDERWORLD_MODIFIER_WEIGHTS) };
       }
       return { symbol };

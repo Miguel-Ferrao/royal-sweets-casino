@@ -63,9 +63,9 @@ const RESERVED_KEYS = [
 ];
 const PAYING = new Set(PAYING_SYMBOLS);
 const WILDS = new Set(['red_orb', 'blue_orb']);
-const UNDERWORLD_SPECIALS = new Set(['green_orb', 'anubis_mult']);
+const UNDERWORLD_SPECIALS = new Set(['green_orb', 'anubis_mult', 'epic_anubis_mult']);
 const BASE_ALLOWED = new Set([...PAYING_SYMBOLS, 'red_orb', 'blue_orb', 'scatter']);
-const UNDERWORLD_ALLOWED = new Set([...PAYING_SYMBOLS, 'green_orb', 'anubis_mult']);
+const UNDERWORLD_ALLOWED = new Set([...PAYING_SYMBOLS, 'green_orb', 'anubis_mult', 'epic_anubis_mult']);
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -87,6 +87,7 @@ const TOKENS = {
   X: 'scatter',
   G: 'green_orb',
   M: 'anubis_mult',
+  H: 'epic_anubis_mult',
 };
 // '.' = filler (col + 2 × row) mod 5: vizinhos ortogonais nunca são iguais, por isso os fillers
 // não formam Clusters entre si. Os testes não usam Q, K, A, S, E explicitamente.
@@ -100,7 +101,7 @@ function parseToken(token) {
   const n = match[2] === undefined ? undefined : Number(match[2]);
   const cell = { symbol };
   if (WILDS.has(symbol)) cell.orbMultiplier = n ?? 1;
-  else if (symbol === 'anubis_mult') {
+  else if (symbol === 'anubis_mult' || symbol === 'epic_anubis_mult') {
     if (n === undefined) throw new Error(`anubis_mult precisa de valor: ${token}`);
     cell.modifierValue = n;
   } else if (n !== undefined) throw new Error(`valor inesperado em ${token}`);
@@ -914,7 +915,7 @@ test('Underworld: anubis_mult em coluna inativa multiplica valor mas nunca ativa
         ...spin.trailingSpecials,
       ];
       for (const app of allApps) {
-        if (app.symbol === 'anubis_mult') {
+        if (app.symbol !== 'green_orb') {
           if (!app.columnBefore.active) seenMultOnInactive += 1;
           assert.equal(
             app.columnAfter.active,
@@ -997,7 +998,7 @@ test('Judgment: fases — epic da coluna 4 antes do ice da coluna 0; ice empilha
   assert.deepStrictEqual(f.state.blocks[0], full.blocks[0]);
 });
 
-test('Judgment: crusher soma e liberta a coluna; coluna vazia não muda mas repõe a 3; clamp', () => {
+test('Judgment: crusher soma e liberta a coluna; ignora colunas com menos de dois blocos; clamp', () => {
   const s = createJudgmentState([1, 1, 1, 1, 1]);
   s.blocks[1][5] = { uid: 1, value: 2, origin: 'ice' };
   s.blocks[1][4] = { uid: 2, value: 3, origin: 'ice' };
@@ -1015,11 +1016,13 @@ test('Judgment: crusher soma e liberta a coluna; coluna vazia não muda mas rep�
 
   const empty = createJudgmentState([1, 1, 1, 1, 1]);
   empty.respinsLeft = 1;
-  const e = resolveJudgmentRespin(empty, drops({ 0: drop('crusher') }));
-  assert.deepStrictEqual(e.step.crushers, [{ col: 0, destroyed: [], result: null, clamped: false }]);
+  empty.blocks[1][5] = { uid: 1, value: 3, origin: 'ice' };
+  empty.nextUid = 2;
+  const e = resolveJudgmentRespin(empty, drops({ 0: drop('crusher'), 1: drop('crusher') }));
+  assert.deepStrictEqual(e.step.crushers, []);
   assert.deepStrictEqual(e.state.blocks, empty.blocks);
-  assert.equal(e.step.hadSpecial, true);
-  assert.equal(e.step.respinsAfter, 3);
+  assert.equal(e.step.hadSpecial, false);
+  assert.equal(e.step.respinsAfter, 0);
 
   const big = createJudgmentState([1, 1, 1, 1, 1]);
   big.blocks[0][5] = { uid: 1, value: MATH_CONFIG.judgmentBlockCap, origin: 'crushed' };
@@ -1459,7 +1462,13 @@ test('Property 4: Pagamentos e crescimento recalculáveis', () => {
     const checkApplications = (apps) => {
       for (const a of apps) {
         assert.deepStrictEqual(a.columnBefore, cols[a.col], label);
-        if (a.symbol === 'anubis_mult') {
+        if (a.symbol === 'epic_anubis_mult') {
+          cols = cols.map((c) => col(Math.min(CAP, c.multiplier * a.modifierValue), c.active));
+          assert.deepStrictEqual(a.allMultipliersAfter, cols.map((c) => c.multiplier), label);
+          assert.deepStrictEqual(a.columnAfter, cols[a.col], label);
+          assert.equal(a.freeSpinsAwarded, 0, label);
+          assert.equal(a.activated, false, label);
+        } else if (a.symbol === 'anubis_mult') {
           assert.deepStrictEqual(a.columnAfter, col(Math.min(CAP, a.columnBefore.multiplier * a.modifierValue), a.columnBefore.active), label);
           assert.equal(a.activated, false, label);
         } else {
@@ -1556,7 +1565,7 @@ test('Property 5: Geração por modo e ativação de bónus', () => {
       for (const g of grids) {
         for (const cell of cellsOf(g)) {
           assert.ok(UNDERWORLD_ALLOWED.has(cell.symbol), `${label}: ${cell.symbol} no Underworld`);
-          if (cell.symbol === 'anubis_mult') assert.ok(Number.isFinite(cell.modifierValue) && cell.modifierValue > 0, label);
+          if (cell.symbol === 'anubis_mult' || cell.symbol === 'epic_anubis_mult') assert.ok(Number.isFinite(cell.modifierValue) && cell.modifierValue > 0, label);
         }
       }
       for (const step of spin.cascades) {
@@ -1875,4 +1884,75 @@ test('Property 12: Forma discriminável', () => {
     if (round.bonus !== null) assertShape(round.bonus, `${trigger}_session`, trigger, `round ${i} bonus`);
     assert.ok(!('cascades' in uw) && !('cascades' in jd) && !('cascades' in round), `${i}: cascades só nos spins`);
   }
+});
+
+test('Underworld: um único Anubis Épico multiplica as cinco colunas sem as ativar', () => {
+  const before = [col(0, false), col(4, false), col(7, true), col(6000, true), col(9998, false)];
+  for (const value of [2, 3, 4, 5, 10]) {
+    const result = applyUnderworldModifiers(before, [
+      { uid: 1, symbol: 'epic_anubis_mult', col: 0, row: 2, modifierValue: value },
+    ], 2);
+    assert.equal(result.applications.length, 1);
+    assert.deepEqual(result.columns, [
+      col(0, false), col(4 * value, false), col(7 * value, true), col(CAP, true), col(CAP, false),
+    ]);
+    assert.equal(result.activationsUsed, 2);
+    assert.equal(result.freeSpinsAwarded, 0);
+    assert.equal(result.applications[0].activated, false);
+  }
+});
+
+test('Judgment: cada modificador repõe 3 respins e respeita os alvos e o teto', () => {
+  for (const kind of ['skull', 'epic_skull', 'anubis_skull', 'epic_anubis_skull']) {
+    const state = createJudgmentState([4, 2, 9998, 1, 9999]);
+    state.respinsLeft = 1;
+    const { step } = resolveJudgmentRespin(state, drops({ 2: drop(kind, 5) }));
+    const targets = kind.startsWith('epic') ? [0, 1, 2, 3, 4] : [2];
+    assert.equal(step.respinsAfter, 3);
+    assert.deepEqual(step.topUpdates.map((u) => u.col), targets);
+    assert.deepEqual(step.topsAfter, state.tops.map((v, i) =>
+      targets.includes(i) ? Math.min(CAP, kind.includes('anubis') ? v * 5 : v + 5) : v));
+  }
+});
+
+test('Sessões simuladas: os seis modificadores aparecem e cada crusher comprime pelo menos dois blocos', () => {
+  const seen = new Set();
+  for (let i = 0; i < SEEDS; i++) {
+    for (const spin of uwSession(i).spins) {
+      for (const s of [...spin.cascades.flatMap((c) => c.underworld.specialsApplied), ...spin.trailingSpecials]) {
+        if (s.symbol === 'green_orb') continue;
+        assert.ok([2, 3, 4, 5, 10].includes(s.modifierValue));
+        seen.add(s.symbol);
+      }
+    }
+    for (const r of jdSession(i).respins) {
+      for (const u of r.topUpdates) seen.add(u.kind);
+      for (const d of r.drops) {
+        if (d?.kind === 'crusher') assert.ok(r.blocksBefore[d.col].filter(Boolean).length >= 2);
+      }
+    }
+  }
+  assert.deepEqual(seen, new Set(['anubis_mult', 'epic_anubis_mult', 'skull', 'epic_skull', 'anubis_skull', 'epic_anubis_skull']));
+});
+
+test('Underworld: dois épicos na mesma cascata mantêm a ordem e só as colunas ativas pagam', () => {
+  const grid = gridFrom([
+    'H2 . H3 . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    'T T T T T',
+  ]);
+  const columns = [col(0, false), col(4, false), col(0, false), col(3, true), col(2, true)];
+  const { step, freeSpinsAwarded } = applyCascadeStep(stateFrom(grid, { columns, activationsUsed: 2 }),
+    { mode: 'underworld', baseBet: 1, fill: queueFill(['P', 'C', 'N', 'P', 'C', 'N', 'P']) });
+  assert.equal(freeSpinsAwarded, 0);
+  assert.deepEqual(step.underworld.specialsApplied.map((a) => a.allMultipliersAfter), [
+    [0, 8, 0, 6, 4], [0, 24, 0, 18, 12],
+  ]);
+  assert.equal(step.underworld.columnFactor, 30);
+  assert.equal(step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 30));
+  assert.deepEqual(step.underworld.columnsAfter[1], col(25, false));
+  assert.equal(step.removed.filter((c) => c.symbol === 'epic_anubis_mult').length, 2);
 });

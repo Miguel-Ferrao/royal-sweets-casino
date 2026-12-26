@@ -333,6 +333,7 @@ async function makeGrid(t) {
   const { GridRenderer } = await vite.ssrLoadModule('/src/games/hand-of-anubis/renderer/GridRenderer.ts');
   const effects = {
     shootBeam: t.mock.fn(),
+    traceToLockedCounter: t.mock.fn(),
     emitShockwave: t.mock.fn(),
     showPopup: t.mock.fn(),
   };
@@ -373,6 +374,7 @@ test('Underworld Pixi: só a esfera verde ilumina a coluna e anuncia os 3 FS no 
   assert.equal(box.label.alpha, inactiveAlpha);
   assert.deepEqual(awards, []);
   assert.equal(grid.effects.shootBeam.mock.callCount(), 0);
+  assert.equal(grid.effects.traceToLockedCounter.mock.callCount(), 1);
   assert.equal(grid.effects.emitShockwave.mock.callCount(), 0);
   assert.equal(grid.effects.showPopup.mock.callCount(), 0);
   assert.equal(grid.onShake.mock.callCount(), 0);
@@ -428,5 +430,60 @@ test('Judgment Pixi: compra e quatro Scatters repõem 1× nos cinco topos até a
     grid.snapTweens();
     await resolving;
     assert.deepEqual(labels(), first.topsAfter.map((value) => `${value}×`));
+  }
+});
+
+test('Underworld Pixi: leque único para os cinco contadores inferiores, sem ativar os apagados', async (t) => {
+  const grid = await makeGrid(t);
+  grid.setTheme('underworld');
+  const before = [0, 4, 7, 6000, 9998].map((multiplier, col) => ({ multiplier, active: col === 2 || col === 3 }));
+  const result = engine.applyUnderworldModifiers(before, [
+    { uid: 1, col: 0, row: 3, symbol: 'epic_anubis_mult', modifierValue: 3 },
+    { uid: 2, col: 1, row: 4, symbol: 'green_orb' },
+  ], 2);
+  const [epic] = result.applications;
+  const fx = timeline.describeUnderworldSpecialEffect(epic);
+  assert.equal(fx.kind, 'mult_epic');
+  assert.equal(fx.triggersActivationVfx, false);
+  const awards = [];
+  const animation = grid.animateUnderworldSpecials(result.applications, before, motion.getMotionProfile('normal'),
+    (fs) => awards.push(fs));
+  grid.update(16);
+  const boxes = grid.pedestalBoxes;
+  assert.ok(boxes.every((b) => b.label.y > grid.cellCenter(0, 5).y));
+  assert.deepEqual(boxes.map((b) => b.label.text), ['0×', '12×', '21×', '9999×', '9999×']);
+  assert.deepEqual(boxes.map((b) => b.label.alpha === 1), before.map((c) => c.active));
+  const endpoints = (fn) => fn.mock.calls.map((c) => c.arguments[2]);
+  const x = (col) => grid.pedestalCenter(col).x;
+  assert.deepEqual(endpoints(grid.effects.shootBeam), [x(2), x(3)]);
+  assert.deepEqual(endpoints(grid.effects.traceToLockedCounter), [x(0), x(1), x(4)]);
+  assert.deepEqual(awards, []);
+  grid.snapTweens();
+  await animation;
+  assert.deepEqual(awards, [3]);
+  assert.equal(boxes[1].label.alpha, 1);
+  assert.equal(boxes[4].label.alpha, boxes[0].label.alpha);
+});
+
+test('Judgment Pixi: feixes simultâneos nos topos certos e cinco ondas nos épicos', async (t) => {
+  for (const kind of ['skull', 'epic_skull', 'anubis_skull', 'epic_anubis_skull']) {
+    const grid = await makeGrid(t);
+    grid.setTheme('underworld');
+    grid.setTheme('judgment');
+    const { step } = engine.resolveJudgmentRespin(engine.createJudgmentState(),
+      [null, null, { kind, value: 3 }, null, null]);
+    const animation = grid.animateJudgmentModifiers(step, motion.getMotionProfile('normal'));
+    const epic = kind.startsWith('epic');
+    const targets = epic ? [0, 1, 2, 3, 4] : [2];
+    const beams = grid.effects.shootBeam.mock.calls;
+    assert.deepEqual(beams.map((c) => c.arguments.slice(2, 4)), targets.map((col) => {
+      const pt = grid.pedestalCenter(col);
+      assert.ok(pt.y < grid.cellCenter(0, 0).y);
+      return [pt.x, pt.y + Math.max(13, grid.rect.pedestalH * 0.33)];
+    }));
+    assert.equal(grid.effects.emitShockwave.mock.callCount(), epic ? 5 : 0);
+    assert.deepEqual(grid.pedestalBoxes.map((box) => box.label.text), step.topsAfter.map((n) => `${n}×`));
+    grid.snapTweens();
+    await animation;
   }
 });

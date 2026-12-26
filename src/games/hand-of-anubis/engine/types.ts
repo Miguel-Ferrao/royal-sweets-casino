@@ -27,7 +27,7 @@ export interface Cell {
   symbol: SymbolId;
   /** Soul Orbs only (base game; starts at 1). */
   orbMultiplier?: number;
-  /** `anubis_mult` only (Underworld; x2, x3, x4, x5 or x10). */
+  /** Normal and epic Anubis multipliers (Underworld; x2, x3, x4, x5 or x10). */
   modifierValue?: number;
 }
 
@@ -147,6 +147,8 @@ export interface PendingSpecial {
 export interface SpecialApplication extends PendingSpecial {
   columnBefore: ColumnState;
   columnAfter: ColumnState;
+  /** Epic only. Numeric snapshot immediately after this single global event. */
+  allMultipliersAfter?: readonly number[];
   freeSpinsAwarded: number;
   activated: boolean;
 }

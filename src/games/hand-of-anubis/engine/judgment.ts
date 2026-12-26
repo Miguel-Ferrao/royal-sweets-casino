@@ -33,6 +33,8 @@ import type {
 type ModifierKind = TopUpdate['kind'];
 type Blocks = JudgmentState['blocks'];
 
+const MIN_CRUSHER_BLOCKS = 2;
+const WITHOUT_CRUSHER = JUDGMENT_BLOCK_WEIGHTS.filter(({ value }) => value !== 'crusher');
 const BOTTOM_ROW = GRID_ROWS - 1;
 const FULL_BOARD_BLOCKS = GRID_COLS * GRID_ROWS;
 
@@ -202,7 +204,7 @@ function totalBlocks(blocks: Blocks): number {
  * 2. `ice`: persistent block with its column top (after phase 1) on the lowest free row; the
  *    top is kept.
  * 3. `crusher`: the column's persistent blocks become one block on row 5 with their sum,
- *    clamped to judgmentBlockCap; an empty column is unchanged but still counts as special.
+ *    clamped to judgmentBlockCap; requires at least two blocks, otherwise ignored.
  *
  * Respins: 3 if any received block is not `blank`, otherwise respinsLeft − 1 (min 0).
  * `respinIndex` only labels the step. Throws RangeError for a malformed state or drops.
@@ -226,7 +228,7 @@ export function resolveJudgmentRespin(
   for (let col = 0; col < GRID_COLS; col++) {
     const drop = drops[col];
     const count = blockCount(next.blocks[col]);
-    if (drop === null || count >= GRID_ROWS) {
+    if (drop === null || count >= GRID_ROWS || (drop.kind === 'crusher' && count < MIN_CRUSHER_BLOCKS)) {
       received.push(null);
       continue;
     }
@@ -279,10 +281,6 @@ export function resolveJudgmentRespin(
       const block = column[row];
       if (block !== null) destroyed.push({ ...block });
     }
-    if (destroyed.length === 0) {
-      crushers.push({ col: drop.col, destroyed, result: null, clamped: false });
-      continue;
-    }
     const sum = destroyed.reduce((s, b) => s + b.value, 0);
     const clamped = sum > MATH_CONFIG.judgmentBlockCap;
     const result: PersistentBlock = {
@@ -327,11 +325,12 @@ export function resolveJudgmentRespin(
 export function drawJudgmentDrops(rng: SeededPRNG, state: JudgmentState): Array<JudgmentDrop | null> {
   const drops: Array<JudgmentDrop | null> = [];
   for (let col = 0; col < GRID_COLS; col++) {
-    if (blockCount(state.blocks[col]) >= GRID_ROWS) {
+    const count = blockCount(state.blocks[col]);
+    if (count >= GRID_ROWS) {
       drops.push(null);
       continue;
     }
-    const kind = rng.pickWeighted(JUDGMENT_BLOCK_WEIGHTS);
+    const kind = rng.pickWeighted(count >= MIN_CRUSHER_BLOCKS ? JUDGMENT_BLOCK_WEIGHTS : WITHOUT_CRUSHER);
     switch (kind) {
       case 'skull':
         drops.push({ kind, value: rng.pickWeighted(SKULL_VALUE_WEIGHTS) });

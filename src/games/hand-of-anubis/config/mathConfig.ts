@@ -8,14 +8,15 @@ import type { JudgmentBlockKind, SymbolId } from './symbols';
  * Calibration (task 8), measured with `node scripts/simulateHandOfAnubis.mjs <base> <buys>`,
  * seed `hoa-calib-1`, base bet 1. Target band 95.5%–96.8% (design S30).
  *
- * Current calibration (hoa-calib-1, bet 1). The only weight change is Underworld
- * anubis_mult 1.53 -> 1.54 (20k buys previously returned 95.06%). Cap: 10,000x.
- * - 100k base / 20k per buy: base stratified 96.09% (direct 93.18% +/- 5.11 pp),
- *   Underworld 95.54%, Judgment 96.54%.
- * - 5M base / 100k per buy: base stratified 96.13% (direct 96.93% +/- 0.99 pp),
- *   Underworld 95.70% +/- 0.87 pp, Judgment 96.28% +/- 0.81 pp. No safety limits hit.
- * - 10M natural rounds, same seeds split into 1M batches: direct 96.37% +/- 0.70 pp.
- *   Stratified estimate ~95.54% (22,658 UW, 904 JD, using the 100k buy means).
+ * Epic modifiers, cap 10,000x. Underworld normal/epic weights 1.047/0.10.
+ * Judgment skull/epic skull 4.98/0.65, epic Anubis 0.25. Crusher needs two blocks.
+ * - 100k base / 20k per buy: base stratified 96.16% (direct 94.42% +/- 6.10 pp),
+ *   Underworld 95.82%, Judgment 96.31%.
+ * - 1M base / 100k per buy: base stratified 95.96% (direct 93.16% +/- 1.98 pp),
+ *   Underworld 96.49% +/- 0.93 pp, Judgment 96.06% +/- 0.99 pp. No safety limits hit.
+ * - 20M natural rounds (same seed, indices 0..19,999,999 in 1M batches): direct
+ *   96.77% +/- 0.52 pp, stratified 95.85% using 45,319 UW / 1,805 JD and 100k buy means.
+ * - Sessions with epic symbols per 100 buys: UW Anubis 25.93, JD skull 45.04, JD Anubis 23.07.
  *
  * Earlier measurements and tuning history follow.
  *
@@ -159,7 +160,8 @@ export const UNDERWORLD_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = 
   { value: 'cobra', weight: 4 },
   { value: 'pharaoh', weight: 3 },
   { value: 'green_orb', weight: 1.5 },
-  { value: 'anubis_mult', weight: 1.54 },
+  { value: 'anubis_mult', weight: 1.047 },
+  { value: 'epic_anubis_mult', weight: 0.10 },
 ];
 
 /** Anubis multiplier values in the Underworld (multiplies its column). */
@@ -174,10 +176,10 @@ export const UNDERWORLD_MODIFIER_WEIGHTS: ReadonlyArray<WeightedItem<number>> = 
 /** Block kind dropped into each non-full Judgment column per respin. */
 export const JUDGMENT_BLOCK_WEIGHTS: ReadonlyArray<WeightedItem<JudgmentBlockKind>> = [
   { value: 'blank', weight: 81.05 },
-  { value: 'skull', weight: 6.0 },
-  { value: 'epic_skull', weight: 0.55 },
+  { value: 'skull', weight: 4.98 },
+  { value: 'epic_skull', weight: 0.65 },
   { value: 'anubis_skull', weight: 1.5 },
-  { value: 'epic_anubis_skull', weight: 0.1 },
+  { value: 'epic_anubis_skull', weight: 0.25 },
   { value: 'ice', weight: 9.4 },
   { value: 'crusher', weight: 1.4 },
 ];

@@ -15,7 +15,7 @@ export type PayingSymbolId = LowSymbolId | HighSymbolId;
 /** Wilds with their own multiplier; base game only, max 1 of each per spin. */
 export type SoulOrbId = 'red_orb' | 'blue_orb';
 /** Underworld-only specials: not wild, never pay. */
-export type UnderworldSpecialId = 'green_orb' | 'anubis_mult';
+export type UnderworldSpecialId = 'green_orb' | 'anubis_mult' | 'epic_anubis_mult';
 export type SymbolId = PayingSymbolId | SoulOrbId | 'scatter' | UnderworldSpecialId;
 
 export const JUDGMENT_BLOCK_KINDS = [
@@ -44,7 +44,8 @@ export const SYMBOL_LABELS: Readonly<Record<SymbolId, string>> = {
   blue_orb: 'Blue Soul Orb',
   scatter: 'Pharaoh Skull',
   green_orb: 'Green Soul Orb',
-  anubis_mult: 'Anubis Multiplier',
+  anubis_mult: 'Anubis',
+  epic_anubis_mult: 'Anubis Épico',
 };
 
 /** Cluster pays for sizes 5, 6, 7, 8, 9, 10 and 11+ (index 0..6). */

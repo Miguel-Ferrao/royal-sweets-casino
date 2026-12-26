@@ -7,6 +7,7 @@ import bgUnderworldImg from './assets/bg-underworld.webp';
 import blueOrbImg from './assets/blue_orb.webp';
 import cobraImg from './assets/cobra.webp';
 import crusherImg from './assets/crusher.webp';
+import epicAnubisMultImg from './assets/epic_anubis_mult.webp';
 import epicAnubisSkullImg from './assets/epic_anubis_skull.webp';
 import epicSkullImg from './assets/epic_skull.webp';
 import eyeOfRaImg from './assets/eye_of_ra.webp';
@@ -39,6 +40,7 @@ export const SYMBOL_ART: Readonly<Partial<Record<SymbolId, string>>> = {
   blue_orb: blueOrbImg,
   green_orb: greenOrbImg,
   anubis_mult: anubisMultImg,
+  epic_anubis_mult: epicAnubisMultImg,
 };
 
 /** Studio WebP art for Judgment bonus blocks (excluding blank). */

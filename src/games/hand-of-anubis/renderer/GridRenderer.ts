@@ -90,6 +90,7 @@ const SYMBOL_BURST_COLORS: Readonly<Record<SymbolId, number>> = {
   green_orb: 0x2dff9e,
   scatter: 0x38e8ff,
   anubis_mult: 0xff7b29,
+  epic_anubis_mult: 0xff3450,
 };
 
 const LOW_SYMBOL_STYLE: Readonly<
@@ -233,6 +234,7 @@ export class GridRenderer {
   private overlayLayer = new Container();
 
   private rect: BoardRect = { x: 0, y: 0, width: 400, height: 480, cellW: 80, cellH: 80, pedestalH: 52 };
+  private layoutRect = this.rect;
   private theme: StageTheme = 'base';
   private textures: GridTextures;
   private lowTextures: Record<LowSymbolId, Texture>;
@@ -303,11 +305,17 @@ export class GridRenderer {
   }
 
   public setTheme(theme: StageTheme): void {
+    if (this.theme === theme) return;
     this.theme = theme;
-    this.drawFrame();
+    this.layout(this.layoutRect);
   }
 
-  public layout(rect: BoardRect): void {
+  public layout(layoutRect: BoardRect): void {
+    // Reuse the same footprint, moving one row of counters below the grid only in Underworld.
+    this.layoutRect = layoutRect;
+    const rect = this.theme === 'underworld'
+      ? { ...layoutRect, y: layoutRect.y - layoutRect.pedestalH }
+      : layoutRect;
     this.rect = rect;
     this.drawFrame();
     this.boardMask.clear();
@@ -340,8 +348,17 @@ export class GridRenderer {
   public pedestalCenter(col: number): { x: number; y: number } {
     return {
       x: this.rect.x + col * this.rect.cellW + this.rect.cellW * 0.5,
-      y: this.rect.y - this.rect.pedestalH * 0.56,
+      y: this.theme === 'underworld'
+        ? this.rect.y + this.rect.height + this.rect.pedestalH * 0.5
+        : this.rect.y - this.rect.pedestalH * 0.5,
     };
+  }
+
+  /** Aim at the grid-facing edge, leaving the multiplier text readable during the flash. */
+  private counterEdge(col: number): { x: number; y: number } {
+    const { x, y } = this.pedestalCenter(col);
+    const halfHeight = Math.max(13, this.rect.pedestalH * 0.33);
+    return { x, y: y + (this.theme === 'underworld' ? -halfHeight : halfHeight) };
   }
 
   public update(deltaMs: number): void {
@@ -491,7 +508,8 @@ export class GridRenderer {
       const fx = describeUnderworldSpecialEffect(sp);
       const node = this.cells.get(sp.uid);
       const from = node ? { x: node.container.x, y: node.container.y } : this.cellCenter(sp.col, sp.row);
-      const to = this.pedestalCenter(sp.col);
+      const to = this.counterEdge(sp.col);
+      const beamY = from.y + this.rect.cellH * 0.42;
       const delay = idx * Math.round(profile.specialPulse * 0.42);
       const pulseDur = fx.kind === 'noop' ? Math.round(profile.specialPulse * 0.55) : profile.specialPulse;
       let triggered = false;
@@ -499,7 +517,11 @@ export class GridRenderer {
       const fireEffect = () => {
         if (triggered) return;
         triggered = true;
-        if (workingCols[sp.col]) {
+        if (fx.kind === 'mult_epic' && sp.allMultipliersAfter) {
+          sp.allMultipliersAfter.forEach((value, col) => {
+            workingCols[col].multiplier = value;
+          });
+        } else if (workingCols[sp.col]) {
           workingCols[sp.col] = { ...fx.columnAfter };
         }
         this.renderUnderworldPedestals(workingCols);
@@ -514,14 +536,26 @@ export class GridRenderer {
           }
           this.onEyePulse('both', 1.35);
           this.onShake(punchIntensity('green_orb'));
-        } else if (fx.kind === 'mult_active') {
-          anubisSfx.columnBoost(true);
-          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0xff7b29, profile.orbBeamDuration + 45);
-          if (fx.popupText) {
-            this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0xffb347, 21, 750);
+        } else if (sp.symbol !== 'green_orb') {
+          const epic = fx.kind === 'mult_epic';
+          if (epic) {
+            this.effects.emitShockwave(from.x, from.y, 0xff364d, this.rect.cellW * 0.4, profile.specialPulse);
           }
-          this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
-          this.onShake(punchIntensity('anubis_mult'));
+          if (epic || fx.kind === 'mult_active') anubisSfx.columnBoost(true);
+          for (const [col, state] of workingCols.entries()) {
+            if (!epic && col !== sp.col) continue;
+            const target = this.counterEdge(col);
+            if (state.active) {
+              this.effects.shootBeam(from.x, beamY, target.x, target.y, epic ? 0xffb627 : 0xff7b29, profile.orbBeamDuration);
+            } else {
+              this.effects.traceToLockedCounter(from.x, beamY, target.x, target.y - 2, profile.orbBeamDuration);
+            }
+          }
+          if (fx.kind === 'mult_active') {
+            if (fx.popupText) this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0xffb347, 21, 750);
+            this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
+            this.onShake(punchIntensity('anubis_mult'));
+          }
         }
       };
 
@@ -531,7 +565,7 @@ export class GridRenderer {
           pulseDur,
           (t) => {
             fireEffect();
-            if (node && (fx.kind === 'green_activate' || fx.kind === 'mult_active')) {
+            if (node && (fx.kind === 'green_activate' || fx.kind === 'mult_active' || fx.kind === 'mult_epic')) {
               const amp = fx.kind === 'green_activate' ? 0.22 : 0.2;
               node.container.scale.set(1 + Math.sin(t * Math.PI) * amp);
             }
@@ -651,7 +685,7 @@ export class GridRenderer {
         for (const inc of step.underworld.increments) {
           // Even a muted beam adds a white highlight and sparks at its destination.
           if (!step.underworld.columnsAfter[inc.col].active) continue;
-          const to = this.pedestalCenter(inc.col);
+          const to = this.counterEdge(inc.col);
           const from = this.cellCenter(inc.col, 1);
           this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration);
         }
@@ -829,7 +863,7 @@ export class GridRenderer {
     for (const upd of respin.topUpdates) {
       const drop = respin.drops[upd.sourceCol];
       const from = this.cellCenter(upd.sourceCol, drop?.landingRow ?? 2);
-      const to = this.pedestalCenter(upd.col);
+      const to = this.counterEdge(upd.col);
       const epic = upd.kind === 'epic_skull' || upd.kind === 'epic_anubis_skull';
       if (epic) hadEpic = true;
       const color =
@@ -840,7 +874,8 @@ export class GridRenderer {
             : upd.kind === 'epic_skull'
               ? 0xfbbf24
               : 0xe2e8f0;
-      this.effects.shootBeam(from.x, from.y, to.x, to.y, color, profile.orbBeamDuration);
+      this.effects.shootBeam(from.x, from.y - this.rect.cellH * 0.42, to.x, to.y, color, profile.orbBeamDuration);
+      if (epic) this.effects.emitShockwave(to.x, to.y, color, this.rect.cellW * 0.36, profile.judgmentResolve);
     }
 
     anubisSfx.skullModifier(hadEpic);
@@ -946,7 +981,9 @@ export class GridRenderer {
 
     // Stepped pyramid crown backing behind pedestals + dedicated title frieze above pedestals
     const friezeH = Math.max(20, Math.round(pedestalH * 0.56));
-    const topBandY = y - pedestalH - friezeH;
+    const bottomCounters = this.theme === 'underworld';
+    const topBandY = y - (bottomCounters ? 0 : pedestalH) - friezeH;
+    const frameBottom = y + height + (bottomCounters ? pedestalH : pad);
     const stepInset = Math.round(width * 0.04);
     g.poly([
       x - pad + stepInset,
@@ -956,9 +993,9 @@ export class GridRenderer {
       x + width + pad,
       y - pad * 0.3,
       x + width + pad + 4,
-      y + height + pad,
+      frameBottom,
       x - pad - 4,
-      y + height + pad,
+      frameBottom,
       x - pad,
       y - pad * 0.3,
     ])
@@ -987,11 +1024,11 @@ export class GridRenderer {
 
   private layoutPedestals(): void {
     const { x, y, width, cellW, pedestalH } = this.rect;
-    const boxW = Math.max(36, cellW - 8);
+    const boxW = Math.max(28, cellW - 8);
     const boxH = Math.max(26, pedestalH * 0.66);
-    const boxY = y - pedestalH * 0.5;
+    const boxY = this.pedestalCenter(0).y;
     const friezeH = Math.max(20, Math.round(pedestalH * 0.56));
-    const headerY = y - pedestalH - friezeH * 0.48;
+    const headerY = y - (this.theme === 'underworld' ? 0 : pedestalH) - friezeH * 0.48;
 
     for (let c = 0; c < GRID_COLS; c++) {
       const cx = x + c * cellW + cellW * 0.5;
@@ -1030,7 +1067,7 @@ export class GridRenderer {
 
   private renderUnderworldPedestals(columns: readonly ColumnState[]): void {
     this.pedestalLayer.visible = true;
-    const boxW = Math.max(36, this.rect.cellW - 8);
+    const boxW = Math.max(28, this.rect.cellW - 8);
     const boxH = Math.max(26, this.rect.pedestalH * 0.66);
     const friezeH = Math.max(20, Math.round(this.rect.pedestalH * 0.56));
     const board = computeUnderworldPedestalBoardState(columns);
@@ -1066,6 +1103,7 @@ export class GridRenderer {
         box.label.style.fill = 0x64748b;
       }
       box.label.text = colState.label;
+      box.label.style.fontSize = Math.min(20, boxH * 0.52, (boxW - 4) / (colState.label.length * 0.7));
     }
 
     this.pedestalHeaderBadge.visible = true;
@@ -1074,13 +1112,13 @@ export class GridRenderer {
       board.activeSum > 0 ? 0x4dffae : board.activeCount > 0 ? 0x6ee7b7 : 0xfca5a5;
     this.pedestalHeaderBadge.position.set(
       this.rect.x + this.rect.width * 0.5,
-      this.rect.y - this.rect.pedestalH - friezeH * 0.48,
+      this.rect.y - friezeH * 0.48,
     );
   }
 
   private renderJudgmentPedestals(tops: readonly number[], respinsLeft: number, boardMult: number): void {
     this.pedestalLayer.visible = true;
-    const boxW = Math.max(36, this.rect.cellW - 8);
+    const boxW = Math.max(28, this.rect.cellW - 8);
     const boxH = Math.max(26, this.rect.pedestalH * 0.66);
     const friezeH = Math.max(20, Math.round(this.rect.pedestalH * 0.56));
 
@@ -1099,6 +1137,7 @@ export class GridRenderer {
         .stroke({ width: 2, color: 0x10b981, alpha: 0.92 });
       box.label.style.fill = 0x99f6e4;
       box.label.text = `${val}×`;
+      box.label.style.fontSize = Math.min(20, boxH * 0.52, (boxW - 4) / (box.label.text.length * 0.7));
     }
 
     this.pedestalHeaderBadge.visible = true;
@@ -1153,7 +1192,7 @@ export class GridRenderer {
       });
       badge.anchor.set(0.5);
       container.addChild(badge);
-    } else if (cell.symbol === 'anubis_mult') {
+    } else if (cell.symbol === 'anubis_mult' || cell.symbol === 'epic_anubis_mult') {
       badge = new Text({
         text: `×${cell.modifierValue ?? 2}`,
         style: new TextStyle({
@@ -1180,7 +1219,7 @@ export class GridRenderer {
     node.sprite.height = size;
     if (node.badge) {
       node.badge.style.fontSize = Math.max(12, Math.round(size * 0.31));
-      node.badge.y = node.symbol === 'anubis_mult' ? size * 0.24 : 0;
+      node.badge.y = node.symbol === 'epic_anubis_mult' ? size * 0.32 : node.symbol === 'anubis_mult' ? size * 0.24 : 0;
     }
   }
 
@@ -1204,13 +1243,20 @@ export class GridRenderer {
 
     if (value !== undefined) {
       const isMult = kind === 'anubis_skull' || kind === 'epic_anubis_skull';
+      if (kind.startsWith('epic')) {
+        const rim = new Graphics();
+        const color = isMult ? 0x37ffbd : 0xffd14a;
+        rim.roundRect(-size / 2, -size / 2, size, size, 5).stroke({ width: 3, color });
+        for (let i = -2; i <= 2; i++) rim.circle(i * size * 0.14, -size * 0.41, size * 0.034).fill(color);
+        c.addChild(rim);
+      }
       const label = new Text({
         text: isMult ? `×${value}` : `+${value}`,
         style: new TextStyle({
           fontFamily: 'Inter, system-ui, sans-serif',
           fontSize: Math.max(13, Math.round(size * 0.3)),
           fontWeight: '900',
-          fill: kind.startsWith('epic') ? 0xffe484 : isMult ? 0x6ee7b7 : 0xf8fafc,
+          fill: isMult ? 0x85ffcf : kind === 'epic_skull' ? 0xffe484 : 0xf8fafc,
           stroke: { color: 0x05070c, width: 5 },
         }),
       });

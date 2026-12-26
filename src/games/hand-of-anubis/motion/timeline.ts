@@ -92,9 +92,10 @@ export interface UnderworldSpecialVisualEffect {
    * - `mult_active`: Anubis Multiplier boosted an already-active column with multiplier > 0.
    * - `mult_inactive`: Anubis Multiplier boosted the stored multiplier on an INACTIVE column
    *   (keeps the column visually dormant/inactive, never plays activation VFX or shake).
+   * - `mult_epic`: one fan, five numeric updates, no changes to activation flags.
    * - `noop`: Special had no numeric or activation effect (e.g. anubis_mult on a 0x column).
    */
-  readonly kind: 'green_activate' | 'mult_active' | 'mult_inactive' | 'noop';
+  readonly kind: 'green_activate' | 'mult_active' | 'mult_inactive' | 'mult_epic' | 'noop';
   readonly columnAfter: ColumnState;
   readonly triggersActivationVfx: boolean;
   readonly triggersShake: boolean;
@@ -165,6 +166,20 @@ export function describeUnderworldSpecialEffect(
       triggersActivationVfx: true,
       triggersShake: true,
       popupText: `+${sp.freeSpinsAwarded} FS`,
+    };
+  }
+
+  if (sp.symbol === 'epic_anubis_mult') {
+    return {
+      uid: sp.uid,
+      col: sp.col,
+      row: sp.row,
+      symbol: sp.symbol,
+      kind: 'mult_epic',
+      columnAfter: { multiplier: sp.columnAfter.multiplier, active: sp.columnBefore.active },
+      triggersActivationVfx: false,
+      triggersShake: false,
+      popupText: null,
     };
   }
 

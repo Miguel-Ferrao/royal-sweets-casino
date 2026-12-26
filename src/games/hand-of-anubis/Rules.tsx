@@ -1,4 +1,5 @@
 import { JUDGMENT_BLOCK_ART, SYMBOL_ART } from './assets';
+import { JUDGMENT_MODIFIERS, UNDERWORLD_MODIFIERS } from './config/labels';
 import { MATH_CONFIG } from './config/mathConfig';
 import { HIGH_SYMBOLS, LOW_SYMBOLS, PAYTABLE, SYMBOL_LABELS } from './config/symbols';
 
@@ -45,11 +46,20 @@ export function Rules() {
           <span>Underworld (3 Scatters ou Compra {MATH_CONFIG.buyUnderworldCostMultiplier}×)</span>
         </div>
         <p className="text-[11px] text-slate-300">
-          10 Free Spins. Cada símbolo vencedor removido soma <strong>+1×</strong> ao multiplicador da
-          sua coluna; o símbolo <strong>Anubis Multiplier</strong> multiplica o valor da coluna (até
-          ×10) sem a ativar. Apenas a <strong>Green Soul Orb</strong> cai em colunas inativas,
-          ativa-as e atribui <strong>+3 Free Spins</strong> (máx. 5 ativações). Os clusters
-          multiplicam apenas pela soma das colunas ativas.
+          Começas com 10 Free Spins. Cada símbolo vencedor removido soma <strong>+1×</strong> ao
+          contador da sua coluna, em baixo. Só a esfera verde ativa a coluna e dá <strong>+3 FS</strong>.
+          Só pode cair em colunas inativas. O prémio de cada grupo usa a soma dos contadores ativos
+          (mínimo 1×).
+        </p>
+        {UNDERWORLD_MODIFIERS.map(([id, name, effect]) => (
+          <div key={id} className="my-2 flex items-center gap-2">
+            <img src={SYMBOL_ART[id]} alt="" className="h-9 w-9 rounded" />
+            <span><strong>{name}</strong> · {effect}</span>
+          </div>
+        ))}
+        <p className="text-[11px] text-slate-300">
+          Ambos aplicam ×2, ×3, ×4, ×5 ou ×10, até 9.999× por coluna. Um contador a zero
+          continua a zero. Os valores das colunas apagadas ficam guardados até à ativação.
         </p>
       </div>
 
@@ -59,10 +69,20 @@ export function Rules() {
           <span>Judgment (4+ Scatters ou Compra {MATH_CONFIG.buyJudgmentCostMultiplier}×)</span>
         </div>
         <p className="text-[11px] text-slate-300">
-          Hold &amp; Win com 3 Respins (repostos em cada bloco especial). <strong>Skulls</strong> e{' '}
-          <strong>Anubis Skulls</strong> (e versões Epic em todas as 5 colunas) aumentam os topos;{' '}
-          <strong>Ice Blocks</strong> congelam o valor do topo na coluna; <strong>Crusher</strong>{' '}
-          esmaga e soma todos os blocos da coluna num único bloco de magma, libertando espaço.
+          Começas com 3 respins e os cinco topos a 1×. Cada bloco especial repõe os 3 respins.
+          As caveiras somam de +1 a +100 e os Anubis multiplicam de ×2 a ×10, até 9.999× por topo.
+        </p>
+        <div className="my-2 grid gap-2 sm:grid-cols-2">
+          {JUDGMENT_MODIFIERS.map(([id, name, effect]) => (
+            <div key={id} className="flex items-center gap-2">
+              <img src={JUDGMENT_BLOCK_ART[id]} alt="" className="h-9 w-9 rounded" />
+              <span><strong>{name}</strong> · {effect}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-slate-300">
+          O gelo guarda o valor do topo depois dos modificadores. O <strong>Crusher</strong> só cai
+          sobre dois ou mais blocos e junta os seus valores num único bloco, libertando espaço.
         </p>
       </div>
 

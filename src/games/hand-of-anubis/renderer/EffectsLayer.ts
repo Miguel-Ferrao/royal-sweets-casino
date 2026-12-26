@@ -93,6 +93,15 @@ export class EffectsLayer {
     }
   }
 
+  /** A flat trace to the upper rim only. No additive light, impact or sparks on locked counters. */
+  public traceToLockedCounter(x: number, y: number, endX: number, rimY: number, duration: number): void {
+    if (this.destroyed) return;
+    const gfx = new Graphics();
+    gfx.moveTo(x, y).lineTo(endX, rimY).stroke({ width: 2, color: 0xb79478, alpha: 0.7 });
+    this.container.addChild(gfx);
+    this.beams.push({ gfx, age: 0, life: Math.max(90, duration) });
+  }
+
   /** Fast curved energy beam from (x1, y1) to (x2, y2). Never stalls the grid. */
   public shootBeam(
     x1: number,

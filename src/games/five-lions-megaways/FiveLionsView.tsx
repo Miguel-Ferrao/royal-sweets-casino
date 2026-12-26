@@ -227,7 +227,7 @@ export function FiveLionsView({
     stage
       .init(idle.grid, idle.reelHeights, idle.megaways)
       .then(() => {
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageReady(true);
           const rightW = rightDockRef.current?.getBoundingClientRect().width ?? 0;
           if (rightW > 0) {
@@ -242,7 +242,7 @@ export function FiveLionsView({
       })
       .catch((err) => {
         console.error('FiveLions PixiStage init error:', err);
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           const detail = err instanceof Error ? ` (${err.message})` : '';
           setStageError(`Não foi possível inicializar o motor WebGL PixiJS${detail}.`);
         }
@@ -500,7 +500,7 @@ export function FiveLionsView({
       const multLabel = choice.multipliers.map((m) => `${m}×`).join('/');
 
       ({ remaining, totalSpinsPlayed, accumulatedWin } = round.restore({ remaining, totalSpinsPlayed, accumulatedWin }));
-      while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
+      while (remaining > 0 && round.hasBoard && mountedRef.current && accumulatedWin < maxWinCap) {
         const before = { remaining, totalSpinsPlayed, accumulatedWin };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
@@ -531,6 +531,7 @@ export function FiveLionsView({
         await stageRef.current?.playTimeline(timeline, turboRef.current, {
           onMegawaysReveal: (ways) => setCurrentMegaways(ways),
           onCascadeWin: (idx, _stepWin, cumWin, wildMult) => {
+            round.preview(cumWin);
             stageRef.current?.setMachineWin(cumWin, wildMult, `CASCATA ×${idx + 1}`);
             setStatusBanner(
               wildMult > 1
@@ -620,7 +621,7 @@ export function FiveLionsView({
 
       if (accumulatedWin < maxWinCap) {
         audioManager.play('gong');
-        await openFreeSpinsSummary(totalSpinsPlayed, accumulatedWin, choice.multipliers);
+        if (!round.battleOption) await openFreeSpinsSummary(totalSpinsPlayed, accumulatedWin, choice.multipliers);
       }
 
       if (mountedRef.current) {
@@ -715,6 +716,7 @@ export function FiveLionsView({
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onMegawaysReveal: (ways) => setCurrentMegaways(ways),
           onCascadeWin: (idx, _stepWin, cumWin, wildMult) => {
+            round.preview(cumWin);
             stageRef.current?.setMachineWin(cumWin, wildMult, `CASCATA ×${idx + 1}`);
             setStatusBanner(
               wildMult > 1

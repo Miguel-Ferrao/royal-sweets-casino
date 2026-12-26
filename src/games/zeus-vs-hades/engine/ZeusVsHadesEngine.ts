@@ -16,7 +16,7 @@ import {
   type ZvhSymbolId,
 } from '../config/symbols';
 
-const engineRng = new SeededPRNG();
+const defaultRng = new SeededPRNG();
 
 export interface StickyExpandingWild {
   col: number;
@@ -76,7 +76,7 @@ export interface ZvhSpinResult {
 
 const SCATTER_COLS = [0, 2, 4] as const;
 
-function pickWeighted<T>(entries: WeightedEntry<T>[]): T {
+function pickWeighted<T>(engineRng: SeededPRNG, entries: WeightedEntry<T>[]): T {
   let total = 0;
   for (let i = 0; i < entries.length; i++) total += entries[i].weight;
   let roll = engineRng.next() * total;
@@ -88,6 +88,7 @@ function pickWeighted<T>(entries: WeightedEntry<T>[]): T {
 }
 
 function pickSymbolFromWeights(
+  engineRng: SeededPRNG,
   weights: Record<Exclude<ZvhSymbolId, 'scatter' | 'exp_wild'>, number>
 ): Exclude<ZvhSymbolId, 'scatter' | 'exp_wild'> {
   const keys = Object.keys(weights) as Exclude<ZvhSymbolId, 'scatter' | 'exp_wild'>[];
@@ -121,13 +122,19 @@ function classifyWinTier(mult: number): WinTier {
  * - Max win cap: 15,000x base bet
  */
 export class ZeusVsHadesEngine {
+  private readonly rng: SeededPRNG;
+
+  constructor(rng = defaultRng) {
+    this.rng = rng;
+  }
+
   public generateIdleGrid(mode: GodMode): ZvhSymbolId[][] {
     const profile = ZVH_MATH_PROFILES[mode];
     const grid: ZvhSymbolId[][] = [];
     for (let c = 0; c < ZVH_COLS; c++) {
       const col: ZvhSymbolId[] = [];
       for (let r = 0; r < ZVH_ROWS; r++) {
-        col.push(pickSymbolFromWeights(profile.baseReelWeights));
+        col.push(pickSymbolFromWeights(this.rng, profile.baseReelWeights));
       }
       grid.push(col);
     }
@@ -141,6 +148,7 @@ export class ZeusVsHadesEngine {
   }
 
   public spin(opts: ZvhSpinOptions): ZvhSpinResult {
+    const engineRng = this.rng;
     const {
       baseBet,
       mode,
@@ -159,7 +167,7 @@ export class ZeusVsHadesEngine {
     for (let c = 0; c < ZVH_COLS; c++) {
       const col: ZvhSymbolId[] = [];
       for (let r = 0; r < ZVH_ROWS; r++) {
-        col.push(pickSymbolFromWeights(weights));
+        col.push(pickSymbolFromWeights(engineRng, weights));
       }
       rawGrid.push(col);
     }
@@ -203,7 +211,7 @@ export class ZeusVsHadesEngine {
         if (scatterColsSet.has(c)) continue;
         const row = Math.floor(engineRng.next() * ZVH_ROWS);
         rawGrid[c][row] = 'exp_wild';
-        const mult = pickWeighted(multTable);
+        const mult = pickWeighted(engineRng, multTable);
         // Visually flavor winner: higher chance of active mode god winning, or fierce upset!
         const winner: GodMode =
           engineRng.next() < 0.62 ? mode : mode === 'olympus' ? 'hades' : 'olympus';
@@ -223,7 +231,7 @@ export class ZeusVsHadesEngine {
         const chosenCol = openCols[Math.floor(engineRng.next() * openCols.length)];
         const row = Math.floor(engineRng.next() * ZVH_ROWS);
         rawGrid[chosenCol][row] = 'exp_wild';
-        const mult = pickWeighted(multTable);
+        const mult = pickWeighted(engineRng, multTable);
         const winner: GodMode =
           engineRng.next() < 0.65 ? mode : mode === 'olympus' ? 'hades' : 'olympus';
         const ev: ExpandingWildEvent = { col: chosenCol, landedRow: row, multiplier: mult, winner };

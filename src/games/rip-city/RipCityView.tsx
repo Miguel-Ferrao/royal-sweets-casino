@@ -226,6 +226,7 @@ export function RipCityView({
         }
         flushSync(() => {
           setPhase('won');
+          round.report(next.paid);
           setWon(next.paid);
           setShownBalance(afterBet + next.paid);
           setMessage(
@@ -278,7 +279,7 @@ export function RipCityView({
       if (auto) setAuto((n) => Math.max(0, n - 1));
       if (final?.next.bonus) {
         audioManager.switchBgmTrack('le-bandit');
-        if (!maxWin) {
+        if (!maxWin && !round.battleOption) {
           const amount = Math.round((final.next.paid - entry) * 100) / 100;
           await showPrize({
             title: 'GANHO TOTAL',
@@ -354,7 +355,7 @@ export function RipCityView({
       </button>
     </div>
   );
-  const amount = busy ? shownBalance : balance;
+  const amount = busy && !round.battleOption ? shownBalance : balance;
   const status = anticipating
     ? stops[stopped - 1].scatters + ' FS • A aguardar'
     : message ||

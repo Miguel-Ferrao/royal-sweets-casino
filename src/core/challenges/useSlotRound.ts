@@ -1,3 +1,4 @@
+import type { Match } from '../battles/actions';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { casinoEvents, type CasinoEventMap } from '../progression/casinoEvents';
 import { useProgressionStore as store } from '../progression/progressionStore';
@@ -6,17 +7,24 @@ import { useWalletStore } from '../wallet/walletStore';
 import { completeRound } from './actions';
 import { formats, observe, type Mechanics, type Outcome, type Pending } from './model';
 
+export type BattleRoute = Match & { progress: (amount: number) => void; finish: () => void };
+export const BattleContext = createContext<BattleRoute | undefined>(undefined);
 export const TournamentId = createContext<string | undefined>(undefined);
 
 // Capture the account route for the lifetime of the mounted slot. Even a late
 // animation callback from an unmounted tournament must never reach the wallet.
-export function createRound(slotId: string, id?: string) {
+export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
+  if (battle && (battle.battle.slot !== slotId || id)) throw new Error('Batalha incompatível');
+  let index = 0;
+  let finished = false;
   const session = () => {
     const s = store.getState().tournamentState.tournamentSession;
     return s && s.id === id && s.slotId === slotId ? s : null;
   };
   const initial = session();
-  let pending = initial?.pending;
+  let pending: Pending | undefined = battle
+    ? { base: battle.playback.base, choice: battle.playback.choice }
+    : initial?.pending;
   let recovering = !!pending;
   let replay = pending?.free;
   let events: Mechanics = {};
@@ -36,11 +44,16 @@ export function createRound(slotId: string, id?: string) {
   }
 
   return {
-    fixedBet: initial ? formats[initial.mode].bet : undefined,
+    fixedBet: battle?.battle.bet ?? (initial ? formats[initial.mode].bet : undefined),
+    battleOption: battle?.battle.option,
+    report: (amount: number) => battle?.progress(amount),
+    preview: (amount: number) => battle?.progress(win + amount),
+    get hasBoard() { return !battle || index < battle.playback.free.length; },
     get recovery() {
       return recovering ? pending : undefined;
     },
     debitBet(req: DebitBetRequest) {
+      if (battle) return { ok: recovering && !finished && !req.isBonusBuy && req.amount === battle.battle.bet };
       if (!id) return walletService.debitBet(req);
       const s = session();
       return {
@@ -54,13 +67,17 @@ export function createRound(slotId: string, id?: string) {
     },
     creditWin(req: CreditWinRequest) {
       win = Math.round((win + req.amount) * 100) / 100;
-      if (!id) walletService.creditWin(req);
+      // Anubis and RIP City resolve ahead of animation. Their stages report visible gains.
+      if (battle) {
+        if (slotId !== 'hand-of-anubis' && slotId !== 'rip-city') battle.progress(win);
+      } else if (!id) walletService.creditWin(req);
     },
     emit<K extends keyof CasinoEventMap>(event: K, payload: CasinoEventMap[K]) {
       if (event === 'BONUS_TRIGGERED') triggeredBonus = true;
-      if (!id) casinoEvents.emit(event, payload);
+      if (!id && !battle) casinoEvents.emit(event, payload);
     },
     base<T extends Outcome>(resolve: () => T): T {
+      if (battle && !recovering) throw new Error('A batalha já começou');
       recovering = false;
       triggeredBonus = false;
       win = 0;
@@ -79,6 +96,11 @@ export function createRound(slotId: string, id?: string) {
       return replay ? { ...initial, ...replay.before } : initial;
     },
     free<T extends Outcome>(before: object, resolve: () => T): T {
+      if (battle) {
+        const board = battle.playback.free[index++];
+        if (!board) throw new Error('Fim da sessão de batalha');
+        return board as T;
+      }
       const result = (replay?.result as T | undefined) ?? resolve();
       if (replay) {
         win = replay.win;
@@ -99,12 +121,20 @@ export function createRound(slotId: string, id?: string) {
       save({ wheelWon: !!events.gambleWheelWon, wheel: won ? next : 0, collected: !won });
     },
     async wheel(initial: number, open: (start: number) => Promise<number>) {
+      if (battle) return initial;
       if (pending?.collected) return pending.wheel ?? 0;
       const wheel = await open(pending?.wheel ?? initial);
       save({ wheel, collected: true });
       return wheel;
     },
     finish(bet: number) {
+      if (battle) {
+        if (!finished && !recovering) {
+          finished = true;
+          battle.finish();
+        }
+        return;
+      }
       completeRound(
         { slotId, bet, win, multiplier: win / bet, triggeredBonus, isTournament: !!id, events },
         id
@@ -116,10 +146,11 @@ export function createRound(slotId: string, id?: string) {
 
 export function useSlotRound(slotId: string) {
   const id = useContext(TournamentId);
-  const [round] = useState(() => createRound(slotId, id));
+  const battle = useContext(BattleContext);
+  const [round] = useState(() => createRound(slotId, id, battle));
   const wallet = useWalletStore((s) => s.balance);
   const bank = store((s) => s.tournamentState.tournamentSession?.bank);
-  return { round, balance: id ? (bank ?? 0) : wallet, tournament: !!id };
+  return { round, balance: id ? (bank ?? 0) : wallet, tournament: !!id || !!battle };
 }
 
 // Let the stage finish mounting before replaying the persisted spin.

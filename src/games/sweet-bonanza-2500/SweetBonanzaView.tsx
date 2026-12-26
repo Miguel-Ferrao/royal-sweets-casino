@@ -207,7 +207,7 @@ export function SweetBonanzaView({
     stage
       .init(initialGrid)
       .then(() => {
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageReady(true);
           const rightW = rightDockRef.current?.getBoundingClientRect().width ?? 0;
           stage.setSafeInsets(0, 0, 0, rightW);
@@ -215,7 +215,7 @@ export function SweetBonanzaView({
       })
       .catch((err) => {
         console.error('PixiStage init error:', err);
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           const detail = err instanceof Error ? ` (${err.message})` : '';
           setStageError(`Não foi possível inicializar o motor WebGL PixiJS${detail}.`);
         }
@@ -440,13 +440,13 @@ export function SweetBonanzaView({
       setFreeSpinsTotalSpins(totalSpinsPlayed);
       setFreeSpinsTotalWin(accumulatedWin);
 
-      await openFreeSpinsModal('intro', mode, initialSpins, initialScatterWin);
+      if (!round.battleOption) await openFreeSpinsModal('intro', mode, initialSpins, initialScatterWin);
       if (!mountedRef.current) return;
 
       stageRef.current?.setFreeSpinMode(true);
 
       ({ remaining, totalSpinsPlayed, accumulatedWin } = round.restore({ remaining, totalSpinsPlayed, accumulatedWin }));
-      while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
+      while (remaining > 0 && round.hasBoard && mountedRef.current && accumulatedWin < maxWinCap) {
         const before = { remaining, totalSpinsPlayed, accumulatedWin };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
@@ -477,6 +477,7 @@ export function SweetBonanzaView({
 
         await stageRef.current?.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin) => {
+            round.preview(cumWin);
             setCascadeCombo(idx + 1);
             setTumbleWin(cumWin);
             setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
@@ -561,7 +562,7 @@ export function SweetBonanzaView({
 
       if (!reachedMax) {
         audioManager.play('big_win');
-        await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
+        if (!round.battleOption) await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
       }
 
       stageRef.current?.setFreeSpinMode(false);
@@ -657,6 +658,7 @@ export function SweetBonanzaView({
 
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin) => {
+            round.preview(cumWin);
             setCascadeCombo(idx + 1);
             setTumbleWin(cumWin);
             setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
@@ -721,7 +723,7 @@ export function SweetBonanzaView({
         if (timeline.scatterResult.triggeredFreeSpins) {
           setAutoSpinsLeft(0);
           const bonusMode: 'free_spin' | 'super_free_spin' =
-            buyMode === 'super' ? 'super_free_spin' : 'free_spin';
+            (round.battleOption ?? buyMode) === 'super' ? 'super_free_spin' : 'free_spin';
           round.emit('BONUS_TRIGGERED', {
             gameId: game.id,
             isSuper: bonusMode === 'super_free_spin',

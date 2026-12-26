@@ -10,7 +10,7 @@ const vite = await createServer({
   root: fileURLToPath(new URL('../../../../', import.meta.url)),
   configFile: false,
   optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 });
 after(() => vite.close());
 const { resolveSpin, remainingSessionCap } =

@@ -221,10 +221,10 @@ export function ZeusVsHadesView({
     stage
       .init(idle, modeRef.current)
       .then(() => {
-        if (mountedRef.current) setStageReady(true);
+        if (mountedRef.current && stageRef.current === stage) setStageReady(true);
       })
       .catch((err) => {
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageError(err instanceof Error ? err.message : 'Falha WebGL PixiJS');
         }
       });
@@ -514,7 +514,7 @@ export function ZeusVsHadesView({
       await new Promise((r) => window.setTimeout(r, turboRef.current ? 150 : 420));
       if (!mountedRef.current || !stageRef.current) return;
 
-      await openBonusIntro(sessionMode, superMode, totalSpins);
+      if (!round.battleOption) await openBonusIntro(sessionMode, superMode, totalSpins);
       if (!mountedRef.current || !stageRef.current) return;
 
       setInFreeSpins(true);
@@ -530,7 +530,7 @@ export function ZeusVsHadesView({
       await new Promise((r) => window.setTimeout(r, turboRef.current ? 150 : 380));
 
       ({ remaining, spinsPlayed, accumulatedWin, stickyWilds } = round.restore({ remaining, spinsPlayed, accumulatedWin, stickyWilds }));
-      while (remaining > 0 && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
+      while (remaining > 0 && round.hasBoard && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
         const before = { remaining, spinsPlayed, accumulatedWin, stickyWilds };
         remaining -= 1;
         spinsPlayed += 1;
@@ -559,6 +559,7 @@ export function ZeusVsHadesView({
             round.emit('FEATURE_MILESTONE', { kind: 'zeus_exp_wild', multiplier: mult });
           },
           onPaylineWin: (win, lineCount) => {
+            round.preview(win);
             setStatusBanner(
               `${lineCount} ${lineCount === 1 ? 'Linha' : 'Linhas'} • +${formatCoins(win)}`
             );
@@ -638,7 +639,7 @@ export function ZeusVsHadesView({
         setIsSuperBonus(false);
         setFreeSpinsLeft(0);
         if (accumulatedWin < maxCap) {
-          await openFreeSpinsSummary(sessionMode, superMode, spinsPlayed, accumulatedWin);
+          if (!round.battleOption) await openFreeSpinsSummary(sessionMode, superMode, spinsPlayed, accumulatedWin);
         }
         setStatusBanner('15 Linhas • Wilds Expansíveis até 100× • Olympus & Hades');
       }
@@ -736,6 +737,7 @@ export function ZeusVsHadesView({
             round.emit('FEATURE_MILESTONE', { kind: 'zeus_exp_wild', multiplier: mult });
           },
           onPaylineWin: (win, lineCount) => {
+            round.preview(win);
             setStatusBanner(
               `${lineCount} ${lineCount === 1 ? 'Linha Vencedora' : 'Linhas Vencedoras'} • ${formatCoins(win)}`
             );
@@ -792,7 +794,7 @@ export function ZeusVsHadesView({
 
         if (result.triggeredFreeSpins) {
           setAutoSpinsLeft(0);
-          await runFreeSpinsSession(activeMode, baseBet, opts?.buyBonus === 'super');
+          await runFreeSpinsSession(activeMode, baseBet, round.battleOption?.endsWith('-super') ?? opts?.buyBonus === 'super');
         } else {
           setStatusBanner(
             finalWin > 0

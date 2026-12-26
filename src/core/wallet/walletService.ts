@@ -1,3 +1,4 @@
+import { rank, type Battle } from '../battles/model';
 import { casinoEvents } from '../progression/casinoEvents';
 import type { TransactionType, WalletTransaction } from '../types/game';
 import {
@@ -26,6 +27,7 @@ export interface CreditWinRequest {
 }
 
 export interface CreditRewardRequest {
+  battleId?: string;
   coins?: number;
   diamonds?: number;
   type?: TransactionType;
@@ -69,6 +71,7 @@ export interface RefillAvailability {
  * Ready for future backend/API migration without changing slot or UI code.
  */
 export interface IWalletService {
+  recordBattle(battle: Battle, phase: 'open' | 'close'): boolean;
   getBalance(): number;
   getDiamonds(): number;
   getVaultBalance(): number;
@@ -208,12 +211,49 @@ class LocalWalletService implements IWalletService {
     };
   }
 
+  public recordBattle(battle: Battle, phase: 'open' | 'close'): boolean {
+    const state = useWalletStore.getState();
+    const book = state.battles;
+    const open = phase === 'open';
+    if (open ? book.active || battle.cost > state.balance : book.active !== battle) return false;
+    if (book.recent.some(b => b.id === battle.id)) return false;
+    const { player, pot } = rank(battle.scores);
+    const amount = open ? -battle.cost : player.prize;
+    const balance = roundCoins(state.balance + amount);
+    const tx: WalletTransaction = {
+      id: battle.id + '-' + phase, type: open ? 'bonus_buy' : 'reward',
+      gameId: battle.slot, gameTitle: 'Batalhas vs CPU',
+      label: (open ? 'Entrada' : 'Prémio') + (battle.size === 2 ? ' · Duelo' : ' · Torneio de 4'),
+      amount, balanceAfter: balance, timestamp: Date.now(),
+      multiplier: open ? undefined : roundCoins(amount / battle.bet),
+    };
+    state._applyState(s => ({
+      balance,
+      history: amount ? [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS) : s.history,
+      ...(open ? {
+        totalSpins: s.totalSpins + 1,
+        totalWagered: roundCoins(s.totalWagered + battle.cost),
+        battles: { ...book, active: battle },
+      } : {
+        totalWon: roundCoins(s.totalWon + amount),
+        biggestWin: Math.max(s.biggestWin, amount),
+        biggestMultiplier: Math.max(s.biggestMultiplier, tx.multiplier ?? 0),
+        battles: { ...book, active: null, played: book.played + 1,
+          wins: book.wins + Number(player.place === 1),
+          seconds: book.seconds + Number(battle.size === 4 && player.place === 2),
+          bestPot: player.place === 1 ? Math.max(book.bestPot, pot) : book.bestPot,
+          recent: [battle, ...book.recent].slice(0, 30) },
+      }),
+    }));
+    return true;
+  }
+
   public creditReward(req: CreditRewardRequest): WalletOperationResult {
     const coins = roundCoins(Math.max(0, req.coins ?? 0));
     const diamonds = Math.max(0, Math.round(req.diamonds ?? 0));
     const store = useWalletStore.getState();
 
-    if (coins === 0 && diamonds === 0) {
+    if ((coins === 0 && diamonds === 0) || (req.battleId && store.battles.levelRewardId === req.battleId)) {
       return {
         ok: true,
         balanceAfter: store.balance,
@@ -240,6 +280,7 @@ class LocalWalletService implements IWalletService {
     store._applyState((s) => ({
       balance: balanceAfter,
       diamonds: diamondsAfter,
+      ...(req.battleId ? { battles: { ...s.battles, levelRewardId: req.battleId } } : {}),
       history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
     }));
 

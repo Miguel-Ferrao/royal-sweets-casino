@@ -206,6 +206,7 @@ export interface ProgressionState extends Challenges {
   // XP, Level & VIP
   level: number;
   xp: number;
+  battleXpId: string;
   totalXp: number;
   pendingLevelUp: LevelUpCelebration | null;
 
@@ -311,6 +312,7 @@ export const useProgressionStore = create<ProgressionState>()(
     (set, get) => ({
       level: 1,
       xp: 0,
+      battleXpId: '',
       totalXp: 0,
       pendingLevelUp: null,
 
@@ -986,6 +988,7 @@ export const useProgressionStore = create<ProgressionState>()(
       partialize: (s) => ({
         level: s.level,
         xp: s.xp,
+        battleXpId: s.battleXpId,
         totalXp: s.totalXp,
         inventory: s.inventory,
         activeBoosters: s.activeBoosters,
@@ -1019,7 +1022,8 @@ export const useProgressionStore = create<ProgressionState>()(
 // CENTRAL EVENT BUS SUBSCRIPTIONS (Zero direct coupling to any slot game!)
 // ============================================================================
 // Shared level/VIP rewards. Challenge XP carries no wager, spins or tour points.
-export function grantXp(xpGain: number, wager = 0, now = Date.now()) {
+export function grantXp(xpGain: number, wager = 0, now = Date.now(), battleId?: string) {
+  if (battleId && useProgressionStore.getState().battleXpId === battleId) return;
   const safeXpGain = Number.isFinite(xpGain) ? Math.max(0, Math.floor(xpGain)) : 0;
   const safeWager = Number.isFinite(wager) ? Math.max(0, wager) : 0;
   if (safeXpGain <= 0 && safeWager <= 0) return;
@@ -1074,6 +1078,7 @@ export function grantXp(xpGain: number, wager = 0, now = Date.now()) {
       coins: totalCoinsBonus,
       diamonds: totalDiamondsBonus,
       type: 'level_up',
+      battleId,
       label: `Subida para Nível ${nextLevel} (VIP ${nextVip.name})`,
       gameTitle: 'Progressão VIP',
     });
@@ -1101,6 +1106,7 @@ export function grantXp(xpGain: number, wager = 0, now = Date.now()) {
   }
 
   useProgressionStore.setState({
+    ...(battleId ? { battleXpId: battleId } : {}),
     level: nextLevel,
     xp: nextXp,
     totalXp: nextTotalXp,

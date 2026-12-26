@@ -416,7 +416,9 @@ export class GridRenderer {
   }
 
   private wait(ms: number): Promise<void> {
-    return new Promise((resolve) => window.setTimeout(resolve, ms));
+    return new Promise((resolve) => window.setTimeout(() => {
+      if (!this.container.destroyed) resolve();
+    }, ms));
   }
 
   public async playSpinTimeline(

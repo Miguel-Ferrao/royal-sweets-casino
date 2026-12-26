@@ -1,3 +1,4 @@
+import { stopStageTweens } from '../../../core/challenges/stopStageTweens';
 import gsap from 'gsap';
 import { Application, Assets, Container, Graphics, Sprite, type Texture } from 'pixi.js';
 import {
@@ -578,6 +579,7 @@ export class PixiStage {
   }
 
   public destroy(): void {
+    stopStageTweens(this.app?.stage);
     this.destroyed = true;
     this.godTween?.kill();
     gsap.killTweensOf(this.rootContainer);

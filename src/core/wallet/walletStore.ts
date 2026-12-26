@@ -1,3 +1,4 @@
+import { emptyLedger, restoreLedger, type Ledger } from '../battles/model';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { WalletTransaction } from '../types/game';
@@ -13,6 +14,7 @@ export const EMERGENCY_REFILL_THRESHOLD = 2;
 export const MAX_HISTORY_ITEMS = 120;
 
 export interface WalletState {
+  battles: Ledger;
   balance: number;
   diamonds: number;
   /** Protected VIP Vault balance — NEVER debited by spins, Ante Bets, or Bonus Buys */
@@ -42,6 +44,7 @@ function safeNonNeg(v: unknown, fallback = 0): number {
 export const useWalletStore = create<WalletState>()(
   persist(
     (set) => ({
+      battles: emptyLedger(),
       balance: INITIAL_BALANCE,
       diamonds: INITIAL_DIAMONDS,
       vaultBalance: 0,
@@ -65,6 +68,7 @@ export const useWalletStore = create<WalletState>()(
         return {
           ...currentState,
           ...persisted,
+          battles: restoreLedger(persisted.battles),
           balance: safeNonNeg(persisted.balance, currentState.balance),
           diamonds: Math.max(0, Math.floor(safeNonNeg(persisted.diamonds, currentState.diamonds))),
           vaultBalance: safeNonNeg(persisted.vaultBalance, 0),
@@ -73,6 +77,7 @@ export const useWalletStore = create<WalletState>()(
         };
       },
       partialize: (state) => ({
+        battles: state.battles,
         balance: state.balance,
         diamonds: state.diamonds,
         vaultBalance: state.vaultBalance,

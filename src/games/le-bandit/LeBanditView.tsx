@@ -216,10 +216,10 @@ export function LeBanditView({
     stage
       .init(idle)
       .then(() => {
-        if (mountedRef.current) setStageReady(true);
+        if (mountedRef.current && stageRef.current === stage) setStageReady(true);
       })
       .catch((err) => {
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageError(err instanceof Error ? err.message : 'Falha WebGL PixiJS');
         }
       });
@@ -494,7 +494,7 @@ export function LeBanditView({
       await new Promise((r) => window.setTimeout(r, turboRef.current ? 140 : 420));
       if (!mountedRef.current || !stageRef.current) return;
 
-      await openBonusIntro(currentMode, startSpins);
+      if (!round.battleOption) await openBonusIntro(currentMode, startSpins);
       if (!mountedRef.current || !stageRef.current) return;
 
       setActiveBonusMode(currentMode);
@@ -508,7 +508,7 @@ export function LeBanditView({
       await new Promise((r) => window.setTimeout(r, turboRef.current ? 140 : 380));
 
       ({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden, rainbowSeen } = round.restore({ currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden, rainbowSeen }));
-      while (remaining > 0 && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
+      while (remaining > 0 && round.hasBoard && mountedRef.current && stageRef.current && accumulatedWin < maxCap) {
         const before = { currentMode, remaining, totalAllocated, spinsPlayed, accumulatedWin, persistentGolden, rainbowSeen };
         remaining -= 1;
         spinsPlayed += 1;
@@ -527,10 +527,12 @@ export function LeBanditView({
 
         await stageRef.current.playSpin(result, turboRef.current, {
           onCascadeWin: (stepIdx, _stepWin, cumWin) => {
+            round.preview(cumWin);
             setStatusBanner(`${modeInfo.title} • Super Cascade ×${stepIdx + 1}`);
             animateWinCounter(accumulatedWin + cumWin);
           },
           onGoldenFeatureWin: (_fWin, totalSpinWin) => {
+            round.preview(totalSpinWin);
             setStatusBanner(`${modeInfo.title} • Quadrados de Ouro Ativados!`);
             animateWinCounter(accumulatedWin + totalSpinWin);
             round.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });
@@ -633,7 +635,7 @@ export function LeBanditView({
         setActiveBonusMode(null);
         setFreeSpinsLeft(0);
         if (accumulatedWin < maxCap) {
-          await openFreeSpinsSummary(currentMode, spinsPlayed, accumulatedWin);
+          if (!round.battleOption) await openFreeSpinsSummary(currentMode, spinsPlayed, accumulatedWin);
         }
         setStatusBanner('Cluster Pays • Quadrados de Ouro & Multiplicadores');
       }
@@ -726,10 +728,12 @@ export function LeBanditView({
 
         await stageRef.current.playSpin(result, turboRef.current, {
           onCascadeWin: (stepIdx, _stepWin, cumWin) => {
+            round.preview(cumWin);
             setStatusBanner(`Super Cascade ×${stepIdx + 1} • Quadrados de Ouro iluminados!`);
             animateWinCounter(cumWin);
           },
           onGoldenFeatureWin: (_fWin, totalSpinWin) => {
+            round.preview(totalSpinWin);
             setStatusBanner('Arco-Íris ativou os Quadrados de Ouro!');
             animateWinCounter(totalSpinWin);
             round.emit('FEATURE_MILESTONE', { kind: 'le_bandit_golden' });

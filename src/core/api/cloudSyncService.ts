@@ -1,3 +1,4 @@
+import { restoreLedger } from '../battles/model';
 /**
  * Royal Sweets — serviço de sincronização cloud (cPanel / PHP + MySQL).
  *
@@ -252,6 +253,7 @@ const PROGRESSION_SYNC_KEYS = [
   'claimedTourStages',
   'tourFinalChestClaimed',
   'favoriteGameIds',
+  'battleXpId',
   'tournamentState',
   'tournamentHistory',
   'mechanicHunts',
@@ -263,6 +265,7 @@ const PROGRESSION_SYNC_KEYS = [
 ] as const;
 
 const WALLET_SYNC_KEYS = [
+  'battles',
   'vaultBalance',
   'rakebackBalance',
   'totalRakebackClaimed',
@@ -404,6 +407,7 @@ function applyPlayerToStores(data: StateResponse): void {
   const pickedWallet = pickTyped(w, walletInit, WALLET_SYNC_KEYS);
   useWalletStore.setState({
     ...(pickedWallet as object),
+    battles: restoreLedger(pickedWallet.battles),
     balance: player.coins,
     diamonds: player.diamonds,
     vaultBalance: safeNonNegCoins(pickedWallet.vaultBalance),
@@ -472,6 +476,7 @@ function localDiffersFrom(player: PlayerDto): boolean {
     Math.abs(Number(localWallet.rakebackBalance ?? 0) - Number(serverWallet.rakebackBalance ?? 0)) > 0.005 ||
     snap.diamonds !== player.diamonds ||
     snap.level !== player.level ||
+    JSON.stringify(localWallet.battles) !== JSON.stringify(restoreLedger(serverWallet.battles)) ||
     JSON.stringify(localProg.tournamentState) !== JSON.stringify(serverProg.tournamentState ?? { tournamentSession: null, attempts: {} }) ||
     JSON.stringify(localProg.tournamentHistory) !== JSON.stringify(serverProg.tournamentHistory ?? []) ||
     Number(localProg.totalXp) !== Number(serverProg.totalXp ?? 0) ||

@@ -207,7 +207,7 @@ export function SugarRushView({
     stage
       .init(initialGrid)
       .then(() => {
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageReady(true);
           const rightW = rightDockRef.current?.getBoundingClientRect().width ?? 0;
           if (rightW > 0) {
@@ -222,7 +222,7 @@ export function SugarRushView({
       })
       .catch((err) => {
         console.error('SugarRush PixiStage init error:', err);
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           const detail = err instanceof Error ? ` (${err.message})` : '';
           setStageError(`Não foi possível inicializar o motor WebGL PixiJS${detail}.`);
         }
@@ -466,7 +466,7 @@ export function SugarRushView({
       setFreeSpinsTotalWin(0);
       setPeakSpotMult(mode === 'super_free_spin' ? 2 : 0);
 
-      await openFreeSpinsModal('intro', mode, initialSpins, 0);
+      if (!round.battleOption) await openFreeSpinsModal('intro', mode, initialSpins, 0);
       if (!mountedRef.current) return;
 
       audioManager.switchBgmTrack('sugar-rush-fs');
@@ -481,7 +481,7 @@ export function SugarRushView({
       }
 
       ({ remaining, totalSpinsPlayed, accumulatedWin, stickySpots } = round.restore({ remaining, totalSpinsPlayed, accumulatedWin, stickySpots }));
-      while (remaining > 0 && mountedRef.current && accumulatedWin < maxWinCap) {
+      while (remaining > 0 && round.hasBoard && mountedRef.current && accumulatedWin < maxWinCap) {
         const spinDisplayIndex = remaining;
         stageRef.current?.setFreeSpinBanner(
           true,
@@ -521,6 +521,7 @@ export function SugarRushView({
 
         await stageRef.current?.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin, highestMult) => {
+            round.preview(cumWin);
             if (highestMult > 0) {
               setPeakSpotMult((prev) => Math.max(prev, highestMult));
             }
@@ -618,7 +619,7 @@ export function SugarRushView({
 
       if (accumulatedWin < maxWinCap) {
         audioManager.play('big_win');
-        await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
+        if (!round.battleOption) await openFreeSpinsModal('summary', mode, totalSpinsPlayed, accumulatedWin);
       }
 
       if (mountedRef.current) {
@@ -721,6 +722,7 @@ export function SugarRushView({
 
         await stageRef.current.playTimeline(timeline, turboRef.current, {
           onCascadeWin: (idx, _stepWin, cumWin, highestMult) => {
+            round.preview(cumWin);
             if (highestMult > 0) {
               setPeakSpotMult((prev) => Math.max(prev, highestMult));
             }
@@ -787,7 +789,7 @@ export function SugarRushView({
         if (timeline.scatterResult.triggeredFreeSpins) {
           setAutoSpinsLeft(0);
           const bonusMode: 'free_spin' | 'super_free_spin' =
-            buyMode === 'super' ? 'super_free_spin' : 'free_spin';
+            (round.battleOption ?? buyMode) === 'super' ? 'super_free_spin' : 'free_spin';
           round.emit('BONUS_TRIGGERED', {
             gameId: game.id,
             isSuper: bonusMode === 'super_free_spin',

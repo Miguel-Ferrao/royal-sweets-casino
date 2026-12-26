@@ -1,3 +1,4 @@
+import { stopStageTweens } from '../../core/challenges/stopStageTweens';
 import gsap from 'gsap';
 import { Howl } from 'howler';
 import thunderUrl from './assets/thunder.wav';
@@ -1340,6 +1341,7 @@ export class MerlinStage {
   }
 
   destroy(): void {
+    stopStageTweens(this.app?.stage);
     this.requestSkip();
     this.destroyed = true;
     this.shake?.kill();

@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 const vite = await createServer({
   configFile: false,
   optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 });
 after(() => vite.close());
 const load = (path) => vite.ssrLoadModule('/src/' + path + '.ts');

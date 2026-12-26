@@ -1,3 +1,4 @@
+import { stopStageTweens } from '../../../core/challenges/stopStageTweens';
 import gsap from 'gsap';
 import {
   Application,
@@ -529,6 +530,7 @@ export class PixiStage {
   }
 
   public destroy(): void {
+    stopStageTweens(this.app?.stage);
     this.destroyed = true;
     if (this.bulbPulseTimer !== null) {
       window.clearInterval(this.bulbPulseTimer);

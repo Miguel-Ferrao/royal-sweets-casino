@@ -1,0 +1,106 @@
+.challenges .battle-panel {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.battle-panel small { display:block; font-weight:500; line-height:1.5; }
+.battle-panel button, .battle-panel select { min-height:40px; min-width:0; }
+.battle-heading, .battle-heading span, .battle-rivals, .battle-formats,
+.battle-step, .battle-hero, .battle-actions, .battle-bar, .battle-bar > * {
+  display:flex; align-items:center; gap:8px;
+}
+.battle-heading { justify-content:space-between; flex-wrap:wrap; }
+.battle-heading span { color:#ffd393; font-size:13px; font-weight:800; }
+.battle-formats button { flex:1; text-align:left; padding:11px; font-size:14px; }
+.battle-formats button[aria-pressed=true] { background:linear-gradient(110deg,#ff604a30,#ff604a09); color:#ff947d; border-color:#ff7966; }
+.battle-formats button[aria-pressed=true] small { color:#ffe0d8; }
+.battle-machine {
+  display:grid; grid-template-columns: 30% minmax(0,1fr); gap:14px;
+  border-radius:16px; padding:12px; border:1px solid #ffffff17;
+  background:linear-gradient(112deg,#21366266,#08112699);
+}
+.battle-machine img { width:100%; height:100%; max-height:139px; border-radius:11px; object-fit:cover; }
+.battle-machine label { display:block; position:relative; font-size:12px; color:#b8c7e3; }
+.battle-machine label + label { margin-top:9px; }
+.battle-machine label svg { position:absolute; pointer-events:none; bottom:11px; right:10px; width:16px; height:16px; }
+.battle-panel select {
+  width:100%; display:block; margin-top:4px; background:#0c142e; border:1px solid #ffffff26; border-radius:9px;
+  font-weight:700; font-size:13px; color:white; padding:7px 10px; text-overflow:ellipsis; cursor:pointer;
+}
+.battle-machine select { appearance:none; padding-right:30px; }
+.battle-rivals { font-size:12px; flex-wrap:wrap; }
+.battle-rivals span { padding:4px 8px; background:#ffffff09; border-radius:7px; }
+.battle-panel em, .battle-hidden b {
+  display:inline-block; color:#7fdfdc; background:#2dd4bf1c; border:1px solid #2dd4bf33; border-radius:4px;
+  font:800 9px/1.6 system-ui; padding:0 4px; vertical-align:middle;
+}
+.battle-entry { display:grid; align-items:end; grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; gap:10px; }
+.battle-entry > div:nth-child(2) { text-align:center; }
+.battle-entry b { display:block; min-height:40px; padding-block:9px; color:#ffd393; overflow-wrap:anywhere; }
+.battle-step { gap:4px; }
+.battle-step select { text-align:center; margin:0; }
+.battle-step button { padding:7px; }
+.battle-entry button.action { padding-inline:20px; }
+.battle-panel p[role=alert] { color:#ffad9c; }
+.battle-totals { display:flex; align-items:stretch; flex-wrap:wrap; gap:6px; }
+.battle-totals div { flex:1 1 auto; font-size:11px; color:#b7c6dc; background:#ffffff08; padding:9px; border-radius:10px; }
+.battle-totals b { display:block; font-size:15px; color:#fff; overflow-wrap:anywhere; }
+.battle-totals div:last-child b { color:#ffd393; }
+.battle-panel .battle-history { justify-content:flex-start; text-align:left; padding:8px 11px; gap:9px; }
+.battle-history span { flex:1; }
+.battle-hero { gap:14px; border-radius:14px; background:linear-gradient(125deg,#ffad5a21,#ffffff04); padding:14px; }
+.battle-hero svg,.battle-hero h2 { color:#ffcd7f; flex-shrink:0; }
+.battle-ranking { display:grid; gap:6px; padding:0; }
+.battle-ranking li {
+  display:grid; align-items:center; gap:8px; grid-template-columns:26px minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr);
+  padding:11px; border-radius:12px; background:#080e2244; border:1px solid #ffffff11; overflow-wrap:anywhere;
+}
+.battle-ranking li > div:nth-last-child(-n+2) { text-align:right; }
+.battle-ranking li.mine { background:#36e6e410; border-color:#58d8c477; }
+.battle-ranking li > b { color:#a8b5ce; }
+.battle-ranking li:first-child > b { color:#ffcd7f; }
+.battle-actions { flex-wrap:wrap; }
+.battle-actions button { flex:1 1 auto; }
+.battle-bar {
+  height:38px; background:linear-gradient(100deg,#111932,#1a264a,#0c1530); color:#e8f0ff;
+  justify-content:center; gap:clamp(10px,3vw,44px); font-size:12px; font-variant-numeric:tabular-nums;
+}
+.battle-bar strong,.battle-bar > b { color:#ffd28f; }
+.battle-bar button { padding:5px 9px; background:#ffffff10; border-radius:7px; }
+.battle-hidden { color:#c7d4ea; }
+.battle-hidden span { color:#7686a2; }
+@media(max-width:570px) {
+  .challenges header { padding:10px; }
+  .challenges .challenge-content { padding:11px; }
+  .challenges nav { gap:4px; }
+  .challenges nav button { padding:9px 2px; gap:4px; font-size:11px; }
+  .challenges .battle-panel { gap:10px; }
+  .battle-formats button { padding:8px 2px; font-size:12px; gap:5px; }
+  .battle-formats button small { font-size:10px; }
+  .battle-machine { padding:9px; gap:9px; grid-template-columns:26% minmax(0,1fr); }
+  .battle-machine img { max-height:133px; }
+  .battle-rivals { gap:4px; font-size:11px; }
+  .battle-rivals span { padding:4px; }
+  .battle-entry { grid-template-columns:minmax(0,1.2fr) minmax(0,1fr); gap:6px; }
+  .battle-entry button.action { grid-column:1/-1; }
+  .battle-entry > div:nth-child(2) { text-align:right; }
+  .battle-totals div { padding:7px; min-width:28%; }
+  .battle-totals b { font-size:14px; }
+  .battle-hero { padding:9px; }
+  .battle-ranking li { grid-template-columns:21px minmax(0,1fr) minmax(0,1.1fr); font-size:12px; gap:4px; padding:8px; }
+  .battle-ranking li > div:last-child { grid-column:2/4; font-size:11px; }
+  .battle-ranking li > div:last-child small { display:inline; margin-right:6px; }
+  .battle-ranking small { font-size:10px; }
+  .battle-bar { padding-inline:6px; font-size:10px; gap:5px; justify-content:space-between; }
+  .battle-bar > * { gap:3px; }
+  .battle-hidden { font-size:9px; flex-wrap:wrap; max-width:96px; justify-content:center; line-height:1.1; }
+  .battle-hidden span,.battle-bar svg { display:none; }
+  .battle-bar button { padding:6px 5px; }
+}
+@media(max-width:360px) {
+  .challenges nav svg,.battle-rivals small { display:none; }
+  .battle-bar { font-size:9px; }
+  .battle-machine { grid-template-columns: minmax(0,1fr); }
+  .battle-machine img { display:none; }
+}

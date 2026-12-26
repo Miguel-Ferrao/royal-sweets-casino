@@ -252,6 +252,7 @@ export function HandOfAnubisView({
       setBusy(true);
       setModal(null);
       setAutoMenu(false);
+      round.report(0);
       setWon(0);
       setBonusTotal(null);
       setBonusCounter(null);
@@ -297,6 +298,7 @@ export function HandOfAnubisView({
           formatAmount: (v) => formatCoins(v * coinBoost),
           onCascadeWin: (_stepWin, cumWin) => {
             const boosted = Math.round(cumWin * coinBoost * 100) / 100;
+            round.report(boosted);
             setWon(boosted);
             setShownBalance(afterBet + boosted);
           },
@@ -309,6 +311,7 @@ export function HandOfAnubisView({
       });
       if (!baseOk || !mountedRef.current) return;
 
+      round.report(baseWin);
       setWon(baseWin);
       setShownBalance(afterBet + baseWin);
       await announce('base', baseWin);
@@ -356,6 +359,7 @@ export function HandOfAnubisView({
                 onCascadeWin: (_sw, cum) => {
                   const boosted = Math.round(cum * coinBoost * 100) / 100;
                   setBonusTotal(boosted);
+                  round.report(baseWin + boosted);
                   setWon(baseWin + boosted);
                   setShownBalance(afterBet + baseWin + boosted);
                 },
@@ -369,6 +373,7 @@ export function HandOfAnubisView({
               runningBonus = Math.round((runningBonus + uwSpin.totalWin) * 100) / 100;
               const boostedRun = Math.round(runningBonus * coinBoost * 100) / 100;
               setBonusTotal(boostedRun);
+              round.report(baseWin + boostedRun);
               setWon(baseWin + boostedRun);
               setShownBalance(afterBet + baseWin + boostedRun);
               await announce('underworld', Math.round(uwSpin.totalWin * coinBoost * 100) / 100);
@@ -398,6 +403,7 @@ export function HandOfAnubisView({
                   );
                   const currentWin = Math.round(mult * full.baseBet * coinBoost * 100) / 100;
                   setBonusTotal(currentWin);
+                  round.report(baseWin + currentWin);
                   setWon(baseWin + currentWin);
                   setShownBalance(afterBet + baseWin + currentWin);
                 },
@@ -433,6 +439,7 @@ export function HandOfAnubisView({
       }
 
       // --- 3. Celebrations & Final Settlement ---
+      round.report(totalPaid);
       setWon(totalPaid);
       setShownBalance(afterBet + totalPaid);
 
@@ -512,7 +519,7 @@ export function HandOfAnubisView({
     audioManager.play('click');
   };
 
-  const displayBalance = busy ? shownBalance : balance;
+  const displayBalance = busy && !round.battleOption ? shownBalance : balance;
   const activeInventory = buySelection === 'judgment' ? superVouchers : vouchers;
 
   const betControls = (

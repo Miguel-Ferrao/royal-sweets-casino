@@ -1,6 +1,12 @@
-import { TournamentId } from './core/challenges/useSlotRound';
+import { BattleBar } from './lobby/components/Battles';
+import { games } from './core/battles/engines';
+import { settleBattle, type Match } from './core/battles/actions';
+import type { Battle } from './core/battles/model';
+import { useWalletStore } from './core/wallet/walletStore';
+import { BattleContext, TournamentId } from './core/challenges/useSlotRound';
 import { Challenges, ChallengeToast, TournamentBar } from './lobby/components/Challenges';
 import { useEffect, useState } from 'react';
+import { useCloudStore } from './core/api/cloudStore';
 import { cloudSync } from './core/api/cloudSyncService';
 import { audioManager } from './core/audio/audioManager';
 import { initProgressionEventBus, useProgressionStore } from './core/progression/progressionStore';
@@ -60,6 +66,12 @@ export function App() {
   const [recordsOpen, setRecordsOpen] = useState(false);
   const [recordsTab, setRecordsTab] = useState<RecordsModalTab>('records');
   const [challenges, setChallenges] = useState(false);
+  const [match, setMatch] = useState<Match>();
+  const [summary, setSummary] = useState<Battle>();
+  const [classic, setClassic] = useState(false);
+  const [generated, setGenerated] = useState(0);
+  const connecting = useCloudStore(s => s.status === 'connecting');
+  const activeBattle = useWalletStore(s => s.battles.active);
   const [tournamentId, setTournamentId] = useState<string>();
   const session = useProgressionStore((s) => s.tournamentState.tournamentSession);
   const playing = tournamentId && session?.id === tournamentId ? session : null;
@@ -98,9 +110,33 @@ export function App() {
     }
   }, [activeGame]);
 
+  function completeBattle(id: string) {
+    const result = settleBattle(id);
+    if (!result) return;
+    setMatch(undefined);
+    setSummary(result);
+    setClassic(false);
+    setChallenges(true);
+    setActiveGame(null);
+    setSlotBusy(false);
+    audioManager.leaveSlotAudio();
+  }
+
+  // A reload has the durable result but no live stage. Close it without a second purchase.
+  useEffect(() => {
+    if (connecting || !activeBattle || activeBattle.id === match?.battle.id) return;
+    const timer = window.setTimeout(() => completeBattle(activeBattle.id), 0);
+    return () => window.clearTimeout(timer);
+  }, [activeBattle, match, connecting]);
+
   const handleExitToLobby = () => {
+    if (match) {
+      completeBattle(match.battle.id);
+      return;
+    }
     if (tournamentId) {
       if (slotBusy) return;
+      setClassic(true);
       setChallenges(true);
       setTournamentId(undefined);
     }
@@ -113,6 +149,7 @@ export function App() {
     if (!tournamentId) return;
     return useProgressionStore.subscribe((s) => {
       if (s.tournamentState.tournamentSession?.id === tournamentId) return;
+      setClassic(true);
       setTournamentId(undefined);
       setSlotBusy(false);
       setActiveGame(null);
@@ -124,15 +161,25 @@ export function App() {
     <>
       <ChallengeToast />
       {playing && <TournamentBar session={playing} busy={slotBusy} pause={handleExitToLobby} />}
+      {match && <BattleBar battle={match.battle} amount={generated} finish={handleExitToLobby} />}
       {activeGame && Slot ? (
+        <BattleContext.Provider value={match && {
+          ...match,
+          finish: handleExitToLobby,
+          progress: amount => {
+            if (useWalletStore.getState().battles.active?.id === match.battle.id) {
+              setGenerated(Math.min(amount, match.battle.scores.find(s => s.seat === 0)!.total));
+            }
+          },
+        }}>
         <TournamentId.Provider value={tournamentId}>
-          <div className={playing ? 'tournament-stage' : undefined} key={tournamentId ?? 'normal'}>
+          <div className={playing || match ? 'tournament-stage' : undefined} key={match?.battle.id ?? tournamentId ?? 'normal'}>
             {(!tournamentId || playing) && (
               <Slot
                 game={activeGame}
                 onExitToLobby={handleExitToLobby}
                 onOpenRefill={() => {
-                  if (!tournamentId) setRefillOpen(true);
+                  if (!tournamentId && !match) setRefillOpen(true);
                 }}
                 onOpenHistory={() => setHistoryOpen(true)}
                 onBusyChange={setSlotBusy}
@@ -140,9 +187,10 @@ export function App() {
             )}
           </div>
         </TournamentId.Provider>
+        </BattleContext.Provider>
       ) : (
         <LobbyView
-          onChallenges={() => setChallenges(true)}
+          onChallenges={() => { setSummary(undefined); setClassic(false); setChallenges(true); }}
           activeTab={lobbyTab}
           onChangeTab={setLobbyTab}
           onSelectGame={(game) => setActiveGame(game)}
@@ -156,9 +204,20 @@ export function App() {
       )}
       {challenges && (
         <Challenges
+          last={summary}
+          classic={classic}
+          launch={next => {
+            setChallenges(false);
+            setSummary(undefined);
+            setGenerated(0);
+            setMatch(next);
+            setTournamentId(undefined);
+            setActiveGame(games.find(g => g.id === next.battle.slot)!);
+          }}
           close={() => setChallenges(false)}
           play={(game, match) => {
             setChallenges(false);
+            setSummary(undefined);
             setTournamentId(match?.id);
             setActiveGame(game);
           }}
@@ -194,7 +253,7 @@ export function App() {
       />
       <AchievementToast onOpenAchievements={() => handleOpenRecords('achievements')} />
       <ImportLocalModal />
-      <LevelUpModal suppress={slotBusy} />
+      <LevelUpModal suppress={slotBusy || !!match || (challenges && !!summary)} />
     </>
   );
 }

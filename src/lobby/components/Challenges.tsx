@@ -1,3 +1,7 @@
+import { Swords } from 'lucide-react';
+import { Battles } from './Battles';
+import type { Match } from '../../core/battles/actions';
+import type { Battle } from '../../core/battles/model';
 import { ArrowRight, Check, Crosshair, Gem, Medal, Pause, Trophy, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -54,7 +58,7 @@ export function ChallengeLink({ open, banner }: { open: () => void; banner?: boo
       <span>Desafios</span>
       {banner && (
         <>
-          <small>{session ? 'Retomar · ' + session.remaining + ' spins' : 'Torneios e Caçadas'}</small>
+          <small>{session ? 'Retomar · ' + session.remaining + ' spins' : 'Batalhas CPU · Torneios · Caçadas'}</small>
           <ArrowRight size={17} />
         </>
       )}
@@ -297,9 +301,11 @@ function Hunts({ play }: { play: Play }) {
   });
 }
 
-export function Challenges({ close, play }: { close: () => void; play: Play }) {
+export function Challenges({ close, play, launch, last, classic }: {
+  close: () => void; play: Play; launch: (match: Match) => void; last?: Battle; classic: boolean;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [hunting, setHunting] = useState(false);
+  const [tab, setTab] = useState(classic ? 'classic' : 'battle');
   const pending = useProgressionStore((s) => s.tournamentHistory.some((e) => !e.claimed));
   const huntPending = useProgressionStore((s) => periods.some((k) => ready(s.mechanicHunts[k])));
   useEffect(() => {
@@ -311,22 +317,26 @@ export function Challenges({ close, play }: { close: () => void; play: Play }) {
     <dialog ref={dialog} className="challenges" aria-label="Desafios" onCancel={close}>
       <header>
         <div>
-          <h2>Desafios</h2>
+          <h2>Torneios e caçadas</h2>
           <button onClick={close} aria-label="Fechar">
             <X size={20} />
           </button>
         </div>
         <nav>
-          <button aria-pressed={!hunting} onClick={() => setHunting(false)}>
+          <button aria-pressed={tab === 'battle'} onClick={() => setTab('battle')}>
+            <Swords size={16} /> Batalhas CPU
+          </button>
+          <button aria-pressed={tab === 'classic'} onClick={() => setTab('classic')}>
             <Trophy size={16} /> Torneios{pending && <i className="challenge-dot" />}
           </button>
-          <button aria-pressed={hunting} onClick={() => setHunting(true)}>
+          <button aria-pressed={tab === 'hunt'} onClick={() => setTab('hunt')}>
             <Crosshair size={16} /> Caçadas{huntPending && <i className="challenge-dot" />}
           </button>
         </nav>
       </header>
-      <div className="challenge-content" key={String(hunting)}>
-        {hunting ? <Hunts play={play} /> : <Tournaments play={play} />}
+      <div className="challenge-content" key={tab}>
+        {tab === 'battle' ? <Battles launch={launch} last={last} classic={() => setTab('classic')} />
+          : tab === 'hunt' ? <Hunts play={play} /> : <Tournaments play={play} />}
       </div>
     </dialog>
   );

@@ -199,14 +199,14 @@ export function PowerOfMerlinView({
     stage
       .init()
       .then(() => {
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageReady(true);
           setStageError(null);
         }
       })
       .catch((err) => {
         console.error('[PowerOfMerlin] PixiStage init failed:', err);
-        if (mountedRef.current) {
+        if (mountedRef.current && stageRef.current === stage) {
           setStageError(
             err instanceof Error ? err.message : 'Erro ao inicializar motor WebGL PixiJS.'
           );
@@ -331,7 +331,7 @@ export function PowerOfMerlinView({
       setFsMultiplier(progressiveMult);
       stageRef.current.setFsMultiplier(progressiveMult);
       await new Promise((resolve) => window.setTimeout(resolve, turboRef.current ? 120 : 560));
-      while (remaining > 0 && mountedRef.current && stageRef.current) {
+      while (remaining > 0 && round.hasBoard && mountedRef.current && stageRef.current) {
         const before = { remaining, totalSpinsPlayed, progressiveMult, accumulatedWin };
         remaining -= 1;
         setFreeSpinsLeft(remaining);
@@ -359,6 +359,7 @@ export function PowerOfMerlinView({
           },
           onMultiplierChange: setFsMultiplier,
           onCascadeWin: (step) => {
+            round.preview(step.cumulativeWin);
             setStatusBanner(
               `CASCATA ×${step.stepIndex + 1} (${step.appliedMultiplier}×) → Mult. sobe para ×${step.nextMultiplier}`
             );
@@ -448,7 +449,7 @@ export function PowerOfMerlinView({
 
       if (accumulatedWin < sessionBet * MERLIN_MAX_WIN_MULTIPLIER) {
         audioManager.play('big_win');
-        await openFsSummary(totalSpinsPlayed, accumulatedWin, progressiveMult);
+        if (!round.battleOption) await openFsSummary(totalSpinsPlayed, accumulatedWin, progressiveMult);
       }
 
       if (mountedRef.current) {
@@ -541,6 +542,7 @@ export function PowerOfMerlinView({
             );
           },
           onCascadeWin: (step) => {
+            round.preview(step.cumulativeWin);
             setDisplayWin(step.cumulativeWin);
             setStatusBanner(
               `CASCATA ×${step.stepIndex + 1} • ${formatCoins(step.cumulativeWin)}`

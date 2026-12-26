@@ -46,10 +46,10 @@ export function Rules() {
         </div>
         <p className="text-[11px] text-slate-300">
           10 Free Spins. Cada símbolo vencedor removido soma <strong>+1×</strong> ao multiplicador da
-          sua coluna; o símbolo <strong>Anubis Multiplier</strong> multiplica a coluna (até ×10). A{' '}
-          <strong>Green Soul Orb</strong> cai apenas em colunas inativas, ativa-as e atribui{' '}
-          <strong>+3 Free Spins</strong> (máx. 5 ativações). Os clusters multiplicam pela soma das
-          colunas ativas.
+          sua coluna; o símbolo <strong>Anubis Multiplier</strong> multiplica o valor da coluna (até
+          ×10) sem a ativar. Apenas a <strong>Green Soul Orb</strong> cai em colunas inativas,
+          ativa-as e atribui <strong>+3 Free Spins</strong> (máx. 5 ativações). Os clusters
+          multiplicam apenas pela soma das colunas ativas.
         </p>
       </div>
 

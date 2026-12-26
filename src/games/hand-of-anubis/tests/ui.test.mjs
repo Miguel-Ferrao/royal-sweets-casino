@@ -180,3 +180,119 @@ test('round: payload compacto de torneio (< 250 bytes) reconstrói HandOfAnubisR
     assert.deepStrictEqual(roundMod.reconstructRound(compact), full);
   }
 });
+
+test('Underworld UI: anubis_mult em coluna inativa atualiza o número mantendo estado visual inativo', () => {
+  const inactiveMultApp = {
+    uid: 10,
+    col: 1,
+    row: 2,
+    symbol: 'anubis_mult',
+    modifierValue: 3,
+    columnBefore: { multiplier: 4, active: false },
+    columnAfter: { multiplier: 12, active: false },
+    freeSpinsAwarded: 0,
+    activated: false,
+  };
+  const zeroInactiveMultApp = {
+    uid: 11,
+    col: 2,
+    row: 1,
+    symbol: 'anubis_mult',
+    modifierValue: 5,
+    columnBefore: { multiplier: 0, active: false },
+    columnAfter: { multiplier: 0, active: false },
+    freeSpinsAwarded: 0,
+    activated: false,
+  };
+  const greenOrbApp = {
+    uid: 12,
+    col: 1,
+    row: 4,
+    symbol: 'green_orb',
+    columnBefore: { multiplier: 12, active: false },
+    columnAfter: { multiplier: 12, active: true },
+    freeSpinsAwarded: 3,
+    activated: true,
+  };
+
+  // 1) Passo de anubis_mult numa coluna inativa: número sobe 4× -> 12×, mas visual continua inativo e sem VFX de ativação
+  const fxInactive = timeline.describeUnderworldSpecialEffect(inactiveMultApp);
+  assert.equal(fxInactive.kind, 'mult_inactive');
+  assert.equal(fxInactive.columnAfter.multiplier, 12);
+  assert.equal(fxInactive.columnAfter.active, false);
+  assert.equal(fxInactive.triggersActivationVfx, false);
+  assert.equal(fxInactive.triggersShake, false);
+  assert.equal(fxInactive.popupText, '×3');
+
+  // 2) anubis_mult numa coluna inativa a 0×: noop visual (sem feixe/popup enganador)
+  const fxZero = timeline.describeUnderworldSpecialEffect(zeroInactiveMultApp);
+  assert.equal(fxZero.kind, 'noop');
+  assert.equal(fxZero.columnAfter.active, false);
+  assert.equal(fxZero.triggersActivationVfx, false);
+  assert.equal(fxZero.triggersShake, false);
+  assert.equal(fxZero.popupText, null);
+
+  // 3) Estado visual dos pedestais após anubis_mult em coluna inativa: mostra "12×", tone "inactive", activeSum = 0
+  const boardAfterMult = timeline.computeUnderworldPedestalBoardState([
+    { multiplier: 0, active: false },
+    fxInactive.columnAfter,
+    fxZero.columnAfter,
+    { multiplier: 0, active: false },
+    { multiplier: 0, active: false },
+  ]);
+  assert.equal(boardAfterMult.columns[1].label, '12×');
+  assert.equal(boardAfterMult.columns[1].active, false);
+  assert.equal(boardAfterMult.columns[1].tone, 'inactive');
+  assert.equal(boardAfterMult.activeCount, 0);
+  assert.equal(boardAfterMult.activeSum, 0);
+  assert.equal(boardAfterMult.effectiveFactor, 1);
+
+  // 4) Apenas a green_orb muda o efeito para ativação visual e passa o pedestal para tone "active"
+  const fxGreen = timeline.describeUnderworldSpecialEffect(greenOrbApp);
+  assert.equal(fxGreen.kind, 'green_activate');
+  assert.equal(fxGreen.triggersActivationVfx, true);
+  assert.equal(fxGreen.triggersShake, true);
+  assert.equal(fxGreen.popupText, '+3 FS');
+
+  const boardAfterGreen = timeline.computeUnderworldPedestalBoardState([
+    { multiplier: 0, active: false },
+    fxGreen.columnAfter,
+    { multiplier: 0, active: false },
+    { multiplier: 0, active: false },
+    { multiplier: 0, active: false },
+  ]);
+  assert.equal(boardAfterGreen.columns[1].label, '12×');
+  assert.equal(boardAfterGreen.columns[1].active, true);
+  assert.equal(boardAfterGreen.columns[1].tone, 'active');
+  assert.equal(boardAfterGreen.activeCount, 1);
+  assert.equal(boardAfterGreen.activeSum, 12);
+  assert.equal(boardAfterGreen.effectiveFactor, 12);
+
+  // 5) buildUnderworldSpinSteps inclui columnsBefore em todos os passos underworld_specials e nunca ativa via anubis_mult
+  let checkedInactiveStep = false;
+  for (let i = 0; i < 60 && !checkedInactiveStep; i++) {
+    const sess = engine.resolveUnderworldSession({ baseBet: 2, seed: `ui-uw-inactive-mult-${i}` });
+    for (const sp of sess.spins) {
+      const steps = timeline.buildUnderworldSpinSteps(sp);
+      for (const st of steps) {
+        if (st.kind !== 'underworld_specials') continue;
+        assert.equal(st.columnsBefore.length, 5);
+        assert.equal(st.columnsAfter.length, 5);
+        const onlyInactiveMults =
+          st.specials.length > 0 &&
+          st.specials.every((a) => a.symbol === 'anubis_mult' && !a.columnBefore.active);
+        if (onlyInactiveMults) {
+          checkedInactiveStep = true;
+          const beforeBoard = timeline.computeUnderworldPedestalBoardState(st.columnsBefore);
+          const afterBoard = timeline.computeUnderworldPedestalBoardState(st.columnsAfter);
+          assert.equal(afterBoard.activeCount, beforeBoard.activeCount);
+          for (const a of st.specials) {
+            assert.equal(afterBoard.columns[a.col].active, false);
+            assert.equal(afterBoard.columns[a.col].tone, 'inactive');
+          }
+        }
+      }
+    }
+  }
+  assert.ok(checkedInactiveStep, 'validou passo underworld_specials com anubis_mult apenas em colunas inativas');
+});

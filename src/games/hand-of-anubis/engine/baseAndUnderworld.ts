@@ -164,7 +164,11 @@ export function applyUnderworldModifiers(
         );
       }
       column.multiplier = Math.min(MATH_CONFIG.maxReelMultiplier, column.multiplier * value);
-    } else if (!column.active && activations < MATH_CONFIG.maxColumnActivations) {
+    } else if (
+      special.symbol === 'green_orb' &&
+      !column.active &&
+      activations < MATH_CONFIG.maxColumnActivations
+    ) {
       column.active = true;
       activations += 1;
       awarded = MATH_CONFIG.greenOrbFreeSpins;

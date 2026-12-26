@@ -31,8 +31,15 @@ test('motion: perfis normal > turbo > skip e física de gravidade + dry bounce',
     'clusterPop',
     'gravityDuration',
     'orbBeamDuration',
+    'specialPulse',
+    'judgmentDrop',
+    'judgmentResolve',
+    'crusherSlam',
     'betweenCascades',
     'betweenSpins',
+    'scatterTriggerHold',
+    'bonusBannerHold',
+    'bonusExitSettle',
   ]) {
     assert.ok(normal[key] > turbo[key], `${key}: normal (${normal[key]}) > turbo (${turbo[key]})`);
     assert.ok(turbo[key] > skip[key], `${key}: turbo (${turbo[key]}) > skip (${skip[key]})`);

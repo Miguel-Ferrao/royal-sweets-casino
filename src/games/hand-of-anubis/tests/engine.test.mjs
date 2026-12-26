@@ -831,6 +831,105 @@ test('Underworld: green_orb nunca cai em colunas já ativas (grelha inicial e sp
   }
 });
 
+test('Underworld: anubis_mult em coluna inativa multiplica valor mas nunca ativa nem conta nos ganhos até cair green_orb', () => {
+  // 1) Multiplicador numa coluna inativa (4× -> 12×) e numa coluna inativa a 0× (0× -> 0×):
+  //    mantém active === false, não soma +3 FS e não multiplica o cluster vencedor.
+  const gridWithMult = gridFrom([
+    '. M3 M5 . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    'T T T T T',
+  ]);
+  const colsBefore = [col(0, false), col(4, false), col(0, false), col(0, false), col(0, false)];
+  const fill1 = queueFill(['P', 'C', 'N', 'P', 'C', 'N', 'P']);
+  const step1 = applyCascadeStep(stateFrom(gridWithMult, { columns: colsBefore }), {
+    mode: 'underworld',
+    baseBet: 1,
+    fill: fill1,
+  });
+
+  const uw1 = step1.step.underworld;
+  assert.equal(step1.freeSpinsAwarded, 0);
+  assert.equal(step1.state.activationsUsed, 0);
+  assert.deepStrictEqual(
+    uw1.specialsApplied.map((a) => [a.col, a.symbol, a.columnBefore, a.columnAfter, a.activated, a.freeSpinsAwarded]),
+    [
+      [1, 'anubis_mult', col(4, false), col(12, false), false, 0],
+      [2, 'anubis_mult', col(0, false), col(0, false), false, 0],
+    ],
+  );
+  // Nenhuma coluna ficou ativa, logo columnFactor = 1 e o cluster paga apenas tablePay (sem 12×).
+  assert.equal(uw1.columnFactor, 1);
+  assert.equal(step1.step.clusters[0].columnFactor, 1);
+  assert.equal(step1.step.clusters[0].win, clusterPay('ten', 5));
+  assert.deepStrictEqual(uw1.columnsBeforePay, [
+    col(0, false),
+    col(12, false),
+    col(0, false),
+    col(0, false),
+    col(0, false),
+  ]);
+  // Após o incremento (+1× por símbolo removido), a coluna 1 passa a 13× mas continua inativa.
+  assert.deepStrictEqual(uw1.columnsAfter, [
+    col(1, false),
+    col(13, false),
+    col(1, false),
+    col(1, false),
+    col(1, false),
+  ]);
+  assert.ok(step1.state.columns.every((c) => !c.active));
+  // Como a coluna 1 continua inativa, o pedido ao fill mantém columnActive: false (pode receber green_orb).
+  assert.ok(fill1.requests.every((req) => req.columnActive === false));
+
+  // 2) Só quando cai uma green_orb na coluna 1 é que esta ativa (+3 FS) e os 13× passam a multiplicar os ganhos.
+  const gridWithGreen = gridFrom([
+    '. G . . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    'T T T T T',
+  ]);
+  const fill2 = queueFill(['P', 'C', 'N', 'P', 'C', 'N']);
+  const step2 = applyCascadeStep(
+    stateFrom(gridWithGreen, { columns: step1.state.columns, activationsUsed: step1.state.activationsUsed }),
+    { mode: 'underworld', baseBet: 1, fill: fill2 },
+  );
+  const uw2 = step2.step.underworld;
+  assert.equal(step2.freeSpinsAwarded, MATH_CONFIG.greenOrbFreeSpins);
+  assert.equal(step2.state.activationsUsed, 1);
+  assert.deepStrictEqual(uw2.columnsBeforePay[1], col(13, true));
+  assert.equal(uw2.columnFactor, 13);
+  assert.equal(step2.step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 13));
+
+  // 3) Invariante em 200 sessões completas: anubis_mult nunca ativa uma coluna inativa nem atribui FS.
+  let seenMultOnInactive = 0;
+  for (let i = 0; i < 200; i++) {
+    const sess = resolveUnderworldSession({ baseBet: 1, seed: `hoa-uw-mult-inactive-${i}` });
+    for (const spin of sess.spins) {
+      const allApps = [
+        ...spin.cascades.flatMap((c) => c.underworld?.specialsApplied ?? []),
+        ...spin.trailingSpecials,
+      ];
+      for (const app of allApps) {
+        if (app.symbol === 'anubis_mult') {
+          if (!app.columnBefore.active) seenMultOnInactive += 1;
+          assert.equal(
+            app.columnAfter.active,
+            app.columnBefore.active,
+            `seed ${i} spin ${spin.spinIndex} col ${app.col}: anubis_mult alterou estado active`,
+          );
+          assert.equal(app.activated, false);
+          assert.equal(app.freeSpinsAwarded, 0);
+        }
+      }
+    }
+  }
+  assert.ok(seenMultOnInactive > 0, 'as 200 sessões exercitaram anubis_mult em colunas inativas');
+});
+
 // ---------------------------------------------------------------------------
 // Judgment
 // ---------------------------------------------------------------------------

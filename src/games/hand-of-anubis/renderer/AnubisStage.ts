@@ -221,7 +221,12 @@ export class AnubisStage {
         break;
       case 'underworld_specials':
         if (step.freeSpinsAwarded > 0) callbacks.onFreeSpinsAwarded?.(step.freeSpinsAwarded);
-        await this.grid.animateUnderworldSpecials(step.specials, step.columnsAfter, profile);
+        await this.grid.animateUnderworldSpecials(
+          step.specials,
+          step.columnsBefore,
+          step.columnsAfter,
+          profile,
+        );
         break;
       case 'cascade_win':
         callbacks.onCascadeWin?.(step.step.stepWin, step.cumulativeWin);

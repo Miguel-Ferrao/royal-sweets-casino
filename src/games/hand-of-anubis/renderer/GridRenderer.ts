@@ -23,6 +23,10 @@ import {
   punchIntensity,
   type MotionProfile,
 } from '../motion/motion';
+import {
+  computeUnderworldPedestalBoardState,
+  describeUnderworldSpecialEffect,
+} from '../motion/timeline';
 import type { EffectsLayer } from './EffectsLayer';
 
 export interface BoardRect {
@@ -456,68 +460,99 @@ export class GridRenderer {
     await Promise.all(dropPromises);
   }
 
-  /** Animates Underworld Green Orbs (column activation +3 FS) and Anubis Multipliers overlapping cleanly. */
+  /** Animates Underworld Green Orbs (column activation +3 FS) and Anubis Multipliers sequentially per column state. */
   public async animateUnderworldSpecials(
     specials: readonly SpecialApplication[],
+    columnsBefore: readonly ColumnState[],
     columnsAfter: readonly ColumnState[],
     profile: MotionProfile,
   ): Promise<void> {
     if (specials.length === 0) return;
 
+    const workingCols: ColumnState[] = columnsBefore.map((c) => ({ ...c }));
+    this.renderUnderworldPedestals(workingCols);
+
     const anims: Promise<void>[] = [];
-    let hadGreen = false;
-    let hadMult = false;
 
     for (const [idx, sp] of specials.entries()) {
+      const fx = describeUnderworldSpecialEffect(sp);
       const node = this.cells.get(sp.uid);
       const from = node ? { x: node.container.x, y: node.container.y } : this.cellCenter(sp.col, sp.row);
       const to = this.pedestalCenter(sp.col);
-      const delay = idx * Math.round(profile.specialPulse * 0.25);
+      const delay = idx * Math.round(profile.specialPulse * 0.42);
+      const pulseDur = fx.kind === 'noop' ? Math.round(profile.specialPulse * 0.55) : profile.specialPulse;
+      let triggered = false;
 
-      if (sp.symbol === 'green_orb' && sp.activated) {
-        hadGreen = true;
-        anims.push(
-          this.addTween(delay, profile.specialPulse, (t) => {
-            if (t === 0 || (t > 0.05 && node && node.container.scale.x === 1)) {
-              // pulse node
-            }
+      const fireEffect = () => {
+        if (triggered) return;
+        triggered = true;
+        if (workingCols[sp.col]) {
+          workingCols[sp.col] = { ...fx.columnAfter };
+        }
+        this.renderUnderworldPedestals(workingCols);
+
+        if (fx.kind === 'green_activate') {
+          anubisSfx.greenOrbActivate();
+          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration + 65);
+          this.effects.emitShockwave(to.x, to.y, 0x2dff9e, 58, 380);
+          if (fx.popupText) {
+            this.effects.showPopup(from.x, from.y - 12, fx.popupText, 0x4dffae, 22, 850);
+          }
+          this.onEyePulse('both', 1.35);
+          this.onShake(punchIntensity('green_orb'));
+        } else if (fx.kind === 'mult_active') {
+          anubisSfx.columnBoost(true);
+          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0xff7b29, profile.orbBeamDuration + 45);
+          if (fx.popupText) {
+            this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0xffb347, 21, 750);
+          }
+          this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
+          this.onShake(punchIntensity('anubis_mult'));
+        } else if (fx.kind === 'mult_inactive') {
+          // Dormant stored-value update only: muted slate-bronze cue, never activation glow/shake
+          anubisSfx.columnBoost(false);
+          this.effects.shootBeam(
+            from.x,
+            from.y,
+            to.x,
+            to.y,
+            0x64748b,
+            Math.round(profile.orbBeamDuration * 0.78),
+          );
+          if (fx.popupText) {
+            this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0x94a3b8, 17, 640);
+          }
+        }
+      };
+
+      anims.push(
+        this.addTween(
+          delay,
+          pulseDur,
+          (t) => {
+            fireEffect();
             if (node) {
-              const s = 1 + Math.sin(t * Math.PI) * 0.22;
-              node.container.scale.set(s);
+              const amp =
+                fx.kind === 'green_activate'
+                  ? 0.22
+                  : fx.kind === 'mult_active'
+                    ? 0.2
+                    : fx.kind === 'mult_inactive'
+                      ? 0.12
+                      : 0.06;
+              node.container.scale.set(1 + Math.sin(t * Math.PI) * amp);
             }
-          }, () => {
+          },
+          () => {
+            fireEffect();
             if (node) node.container.scale.set(1);
-          }),
-        );
-        anubisSfx.greenOrbActivate();
-        this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration + 65);
-        this.effects.emitShockwave(to.x, to.y, 0x2dff9e, 58, 380);
-        this.effects.showPopup(from.x, from.y - 12, '+3 FS', 0x4dffae, 22, 850);
-        this.onEyePulse('both', 1.35);
-      } else if (sp.symbol === 'anubis_mult') {
-        hadMult = true;
-        anims.push(
-          this.addTween(delay, profile.specialPulse, (t) => {
-            if (node) {
-              const s = 1 + Math.sin(t * Math.PI) * 0.2;
-              node.container.scale.set(s);
-            }
-          }, () => {
-            if (node) node.container.scale.set(1);
-          }),
-        );
-        anubisSfx.columnBoost(true);
-        this.effects.shootBeam(from.x, from.y, to.x, to.y, 0xff7b29, profile.orbBeamDuration + 45);
-        this.effects.showPopup(to.x, to.y - 14, `×${sp.modifierValue ?? 2}`, 0xffb347, 21, 750);
-        this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
-      }
+          },
+        ),
+      );
     }
 
-    if (hadGreen) this.onShake(punchIntensity('green_orb'));
-    else if (hadMult) this.onShake(punchIntensity('anubis_mult'));
-
-    this.renderUnderworldPedestals(columnsAfter);
     await Promise.all(anims);
+    this.renderUnderworldPedestals(columnsAfter);
   }
 
   /**
@@ -624,7 +659,15 @@ export class GridRenderer {
         for (const inc of step.underworld.increments) {
           const to = this.pedestalCenter(inc.col);
           const from = this.cellCenter(inc.col, 1);
-          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0xff6238, profile.orbBeamDuration);
+          const isActive = step.underworld.columnsAfter[inc.col]?.active === true;
+          this.effects.shootBeam(
+            from.x,
+            from.y,
+            to.x,
+            to.y,
+            isActive ? 0x2dff9e : 0xb45309,
+            isActive ? profile.orbBeamDuration : Math.round(profile.orbBeamDuration * 0.8),
+          );
         }
         this.renderUnderworldPedestals(step.underworld.columnsAfter);
       }
@@ -998,37 +1041,45 @@ export class GridRenderer {
     const boxW = Math.max(36, this.rect.cellW - 8);
     const boxH = Math.max(26, this.rect.pedestalH * 0.66);
     const friezeH = Math.max(20, Math.round(this.rect.pedestalH * 0.56));
-    let activeSum = 0;
+    const board = computeUnderworldPedestalBoardState(columns);
 
     for (let c = 0; c < GRID_COLS; c++) {
-      const st = columns[c] ?? { multiplier: 0, active: false };
-      if (st.active) activeSum += st.multiplier;
+      const colState = board.columns[c];
       const box = this.pedestalBoxes[c];
       box.bg.visible = true;
       box.label.visible = true;
       box.bg.clear();
       box.bg.pivot.set(boxW * 0.5, boxH * 0.5);
 
-      if (st.active) {
+      if (colState.tone === 'active') {
+        box.bg.alpha = 1;
+        box.label.alpha = 1;
         box.bg
           .roundRect(0, 0, boxW, boxH, 7)
-          .fill({ color: 0x0b2c1e, alpha: 0.96 })
-          .stroke({ width: 2.2, color: 0x2dff9e, alpha: 0.98 });
+          .fill({ color: 0x0a2e1f, alpha: 0.97 })
+          .stroke({ width: 2.4, color: 0x2dff9e, alpha: 0.98 });
+        // Crisp emerald top glow bar signalling an unlocked active multiplier
+        box.bg
+          .roundRect(6, 2, Math.max(8, boxW - 12), 2.5, 1.5)
+          .fill({ color: 0x6ee7b7, alpha: 0.9 });
         box.label.style.fill = 0x7effc6;
       } else {
+        // Clearly dormant/locked pedestal: subdued obsidian box + dimmed slate text
+        box.bg.alpha = 0.85;
+        box.label.alpha = 0.72;
         box.bg
           .roundRect(0, 0, boxW, boxH, 7)
-          .fill({ color: 0x121319, alpha: 0.9 })
-          .stroke({ width: 1.5, color: 0x475569, alpha: 0.65 });
-        box.label.style.fill = 0x94a3b8;
+          .fill({ color: 0x0b0d12, alpha: 0.88 })
+          .stroke({ width: 1.2, color: 0x334155, alpha: 0.55 });
+        box.label.style.fill = 0x64748b;
       }
-      box.label.text = `${st.multiplier}×`;
+      box.label.text = colState.label;
     }
 
     this.pedestalHeaderBadge.visible = true;
-    this.pedestalHeaderBadge.text =
-      activeSum > 0 ? `UNDERWORLD · MULTIPLICADOR ATIVO ${activeSum}×` : 'UNDERWORLD · ORB VERDE ATIVA COLUNA';
-    this.pedestalHeaderBadge.style.fill = activeSum > 0 ? 0x4dffae : 0xfca5a5;
+    this.pedestalHeaderBadge.text = board.headerText;
+    this.pedestalHeaderBadge.style.fill =
+      board.activeSum > 0 ? 0x4dffae : board.activeCount > 0 ? 0x6ee7b7 : 0xfca5a5;
     this.pedestalHeaderBadge.position.set(
       this.rect.x + this.rect.width * 0.5,
       this.rect.y - this.rect.pedestalH - friezeH * 0.48,
@@ -1046,6 +1097,8 @@ export class GridRenderer {
       const box = this.pedestalBoxes[c];
       box.bg.visible = true;
       box.label.visible = true;
+      box.bg.alpha = 1;
+      box.label.alpha = 1;
       box.bg.clear();
       box.bg.pivot.set(boxW * 0.5, boxH * 0.5);
       box.bg

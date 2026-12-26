@@ -14,7 +14,7 @@ const vite = await createServer({
   root: fileURLToPath(new URL('../../../../', import.meta.url)),
   configFile: false,
   optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 });
 after(() => vite.close());
 const {
@@ -1112,6 +1112,25 @@ test('Judgment: os 5 multiplicadores de topo começam sempre em [1, 1, 1, 1, 1] 
     assert.equal(r.bonus.kind, 'judgment_session');
     assert.deepStrictEqual(r.bonus.initialTops, [1, 1, 1, 1, 1], `buy ${i}: initialTops`);
     assert.deepStrictEqual(r.bonus.respins[0].topsBefore, [1, 1, 1, 1, 1], `buy ${i}: respin 0 topsBefore`);
+  }
+});
+
+test('Judgment: quatro Scatters naturais iniciam a 1× e só modificadores alteram os topos', () => {
+  const { base, bonus } = resolveRound({ baseBet: BET, seed: 'hoa-calib-1:base:6926' });
+  assert.equal(base.forceBonus, null);
+  assert.equal(base.scatters.count, 4);
+  assert.equal(bonus.kind, 'judgment_session');
+  const tops = [1, 1, 1, 1, 1];
+  assert.deepEqual(bonus.initialTops, tops);
+  for (const respin of bonus.respins) {
+    assert.deepEqual(respin.topsBefore, tops);
+    for (const change of respin.topUpdates) {
+      assert.ok(['skull', 'epic_skull', 'anubis_skull', 'epic_anubis_skull'].includes(change.kind));
+      assert.equal(respin.drops[change.sourceCol].kind, change.kind);
+      assert.equal(change.before, tops[change.col]);
+      tops[change.col] = change.after;
+    }
+    assert.deepEqual(respin.topsAfter, tops);
   }
 });
 

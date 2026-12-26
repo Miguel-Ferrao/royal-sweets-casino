@@ -220,12 +220,11 @@ export class AnubisStage {
         await this.grid.animateDropGrid(step.grid, step.mode, profile, step.columns);
         break;
       case 'underworld_specials':
-        if (step.freeSpinsAwarded > 0) callbacks.onFreeSpinsAwarded?.(step.freeSpinsAwarded);
         await this.grid.animateUnderworldSpecials(
           step.specials,
           step.columnsBefore,
-          step.columnsAfter,
           profile,
+          callbacks.onFreeSpinsAwarded,
         );
         break;
       case 'cascade_win':

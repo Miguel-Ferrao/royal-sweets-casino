@@ -8,7 +8,18 @@ import type { JudgmentBlockKind, SymbolId } from './symbols';
  * Calibration (task 8), measured with `node scripts/simulateHandOfAnubis.mjs <base> <buys>`,
  * seed `hoa-calib-1`, base bet 1. Target band 95.5%–96.8% (design S30).
  *
- * Final run: 1,000,000 base rounds + 50,000 sessions per buy (255 s in total):
+ * Current calibration (hoa-calib-1, bet 1). The only weight change is Underworld
+ * anubis_mult 1.53 -> 1.54 (20k buys previously returned 95.06%). Cap: 10,000x.
+ * - 100k base / 20k per buy: base stratified 96.09% (direct 93.18% +/- 5.11 pp),
+ *   Underworld 95.54%, Judgment 96.54%.
+ * - 5M base / 100k per buy: base stratified 96.13% (direct 96.93% +/- 0.99 pp),
+ *   Underworld 95.70% +/- 0.87 pp, Judgment 96.28% +/- 0.81 pp. No safety limits hit.
+ * - 10M natural rounds, same seeds split into 1M batches: direct 96.37% +/- 0.70 pp.
+ *   Stratified estimate ~95.54% (22,658 UW, 904 JD, using the 100k buy means).
+ *
+ * Earlier measurements and tuning history follow.
+ *
+ * Previous run: 1,000,000 base rounds + 50,000 sessions per buy (255 s in total):
  * - Base RTP: stratified 95.86% ± 1.30 pp; direct 93.74% ± 1.91 pp (0.92 SE below the band).
  *   Split: base spin 66.09% ± 1.08 pp, natural Underworld 28.07%, natural Judgment 1.69%.
  * - Hit frequency: 30.96%. Cascades per base spin: 0.409 (max 12).
@@ -148,7 +159,7 @@ export const UNDERWORLD_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = 
   { value: 'cobra', weight: 4 },
   { value: 'pharaoh', weight: 3 },
   { value: 'green_orb', weight: 1.5 },
-  { value: 'anubis_mult', weight: 1.53 },
+  { value: 'anubis_mult', weight: 1.54 },
 ];
 
 /** Anubis multiplier values in the Underworld (multiplies its column). */

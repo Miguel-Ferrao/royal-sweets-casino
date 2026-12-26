@@ -164,7 +164,7 @@ export function describeUnderworldSpecialEffect(
       columnAfter: { ...sp.columnAfter },
       triggersActivationVfx: true,
       triggersShake: true,
-      popupText: `+${sp.freeSpinsAwarded || 3} FS`,
+      popupText: `+${sp.freeSpinsAwarded} FS`,
     };
   }
 
@@ -209,7 +209,7 @@ export function describeUnderworldSpecialEffect(
       columnAfter: safeColumnAfter,
       triggersActivationVfx: false,
       triggersShake: false,
-      popupText: `×${sp.modifierValue ?? 2}`,
+      popupText: null,
     };
   }
 

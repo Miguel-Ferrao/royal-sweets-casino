@@ -314,11 +314,12 @@ export function HandOfAnubisView({
           let runningBonus = 0;
           for (const uwSpin of full.bonus.spins) {
             if (!mountedRef.current || runner.isDisposed()) return;
-            const fsLeft = uwSpin.freeSpinsRemainingBefore;
-            setBonusCounter(`UW · ${fsLeft} FS`);
-            setStatusMessage(
-              `Underworld · FS ${uwSpin.spinIndex + 1} (${fsLeft} restantes)`,
-            );
+            let fsLeft = uwSpin.freeSpinsRemainingBefore;
+            const showRemaining = () => {
+              setBonusCounter(`UW · ${fsLeft} FS`);
+              setStatusMessage(`Underworld · FS ${uwSpin.spinIndex + 1} (${fsLeft} restantes)`);
+            };
+            showRemaining();
             audioManager.play('spin_start');
 
             const uwSteps = buildUnderworldSpinSteps(uwSpin, runningBonus);
@@ -332,7 +333,8 @@ export function HandOfAnubisView({
                   setShownBalance(afterBet + baseWin + boosted);
                 },
                 onFreeSpinsAwarded: (added) => {
-                  setStatusMessage(`Coluna ativada! +${added} Free Spins`);
+                  fsLeft += added;
+                  showRemaining();
                 },
               });
               if (step.kind === 'cascade_win') {

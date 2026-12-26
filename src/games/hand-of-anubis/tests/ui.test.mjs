@@ -8,7 +8,7 @@ const vite = await createServer({
   root: fileURLToPath(new URL('../../../../', import.meta.url)),
   configFile: false,
   optimizeDeps: { noDiscovery: true },
-  server: { middlewareMode: true, hmr: false, watch: null },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
 });
 after(() => vite.close());
 
@@ -222,7 +222,7 @@ test('Underworld UI: anubis_mult em coluna inativa atualiza o número mantendo e
   assert.equal(fxInactive.columnAfter.active, false);
   assert.equal(fxInactive.triggersActivationVfx, false);
   assert.equal(fxInactive.triggersShake, false);
-  assert.equal(fxInactive.popupText, '×3');
+  assert.equal(fxInactive.popupText, null);
 
   // 2) anubis_mult numa coluna inativa a 0×: noop visual (sem feixe/popup enganador)
   const fxZero = timeline.describeUnderworldSpecialEffect(zeroInactiveMultApp);
@@ -325,4 +325,108 @@ test('Judgment UI: estado visual inicial começa sempre em [1, 1, 1, 1, 1] e tab
     }
   }
   assert.ok(sawWithModifiers && sawWithoutModifiers, 'exercitou Respin 1 com e sem modificadores de topo');
+});
+
+// Exercise the Pixi display objects and the stage dispatcher without a GPU.
+// The generated low-symbol textures use the renderer's Texture.WHITE fallback.
+async function makeGrid(t) {
+  const { GridRenderer } = await vite.ssrLoadModule('/src/games/hand-of-anubis/renderer/GridRenderer.ts');
+  const effects = {
+    shootBeam: t.mock.fn(),
+    emitShockwave: t.mock.fn(),
+    showPopup: t.mock.fn(),
+  };
+  const previousDocument = globalThis.document;
+  globalThis.document = { createElement: () => ({ getContext: () => null }) };
+  try {
+    const grid = new GridRenderer({ symbols: {}, blocks: {} }, effects, t.mock.fn(), t.mock.fn());
+    t.after(() => grid.container.destroy({ children: true }));
+    return grid;
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+}
+
+test('Underworld Pixi: só a esfera verde ilumina a coluna e anuncia os 3 FS no instante da ativação', async (t) => {
+  const { AnubisStage } = await vite.ssrLoadModule('/src/games/hand-of-anubis/renderer/AnubisStage.ts');
+  const grid = await makeGrid(t);
+  const before = engine.initialColumns();
+  before[1].multiplier = 4;
+  const applied = engine.applyUnderworldModifiers(before, [
+    { uid: 1, col: 1, row: 0, symbol: 'anubis_mult', modifierValue: 3 },
+    { uid: 2, col: 1, row: 3, symbol: 'green_orb' },
+  ], 0);
+  const step = timeline.buildUnderworldSpinSteps({
+    columnsBefore: before, columnsAfter: applied.columns, cascades: [], trailingSpecials: applied.applications,
+  }).at(-1);
+  const awards = [];
+  const play = (mode) => AnubisStage.prototype.playStep.call(
+    { ready: true, grid }, step, motion.getMotionProfile(mode),
+    { onFreeSpinsAwarded: (fs) => awards.push(fs) },
+  );
+  const box = grid.pedestalBoxes[1];
+  const playing = play('normal');
+  const inactiveAlpha = box.label.alpha;
+  grid.update(16);
+  assert.equal(box.label.text, '12×');
+  assert.equal(box.label.alpha, inactiveAlpha);
+  assert.deepEqual(awards, []);
+  assert.equal(grid.effects.shootBeam.mock.callCount(), 0);
+  assert.equal(grid.effects.emitShockwave.mock.callCount(), 0);
+  assert.equal(grid.effects.showPopup.mock.callCount(), 0);
+  assert.equal(grid.onShake.mock.callCount(), 0);
+  grid.snapTweens();
+  await playing;
+  assert.deepEqual(awards, [3]);
+  assert.equal(grid.effects.shootBeam.mock.callCount(), 1);
+  assert.equal(grid.effects.emitShockwave.mock.callCount(), 1);
+  assert.ok(box.label.alpha > inactiveAlpha);
+
+  // Both delayed effects can start during the same frame on skip.
+  const skipped = play('skip');
+  grid.update(20);
+  assert.ok(box.label.alpha > inactiveAlpha);
+  grid.snapTweens();
+  await skipped;
+  assert.deepEqual(awards, [3, 3]);
+});
+
+test('Underworld Pixi: os incrementos de cascata só enviam feixes a colunas ativas', async (t) => {
+  const grid = await makeGrid(t);
+  const columnsAfter = engine.initialColumns();
+  columnsAfter[0] = { multiplier: 13, active: false };
+  columnsAfter[1] = { multiplier: 2, active: true };
+  await grid.animateCascadeWin({
+    cascadeIndex: 0, clusters: [], orbGrowth: [], removed: [],
+    underworld: { columnsAfter, increments: [{ col: 0 }, { col: 1 }] },
+  }, 'underworld', motion.getMotionProfile('normal'), String);
+  assert.equal(grid.pedestalBoxes[0].label.text, '13×');
+  assert.equal(grid.effects.shootBeam.mock.callCount(), 1);
+  assert.equal(grid.effects.shootBeam.mock.calls[0].arguments[2], grid.pedestalCenter(1).x);
+});
+
+test('Judgment Pixi: compra e quatro Scatters repõem 1× nos cinco topos até aterrar o primeiro modificador', async (t) => {
+  const grid = await makeGrid(t);
+  const labels = () => grid.pedestalBoxes.map((box) => box.label.text);
+  const ones = Array(5).fill('1×');
+  const profile = motion.getMotionProfile('normal');
+  for (const options of [{ buy: 'judgment', seed: 'ui-jd-init-0' }, { seed: 'hoa-calib-1:base:6926' }]) {
+    const { bonus, base } = engine.resolveRound({ baseBet: 1, ...options });
+    assert.equal(base.scatters.count, 4);
+    const first = bonus.respins[0];
+    grid.enterJudgmentBoard(bonus.initialTops);
+    assert.deepEqual(labels(), ones);
+    assert.match(grid.pedestalHeaderBadge.text, /TABULEIRO 0×/);
+    const falling = grid.animateJudgmentDrop(first, profile);
+    grid.update(16);
+    assert.deepEqual(labels(), ones);
+    grid.snapTweens();
+    await falling;
+    assert.deepEqual(labels(), ones);
+    const resolving = grid.animateJudgmentModifiers(first, profile);
+    grid.snapTweens();
+    await resolving;
+    assert.deepEqual(labels(), first.topsAfter.map((value) => `${value}×`));
+  }
 });

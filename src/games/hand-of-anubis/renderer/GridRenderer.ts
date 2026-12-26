@@ -490,9 +490,9 @@ export class GridRenderer {
           }),
         );
         anubisSfx.greenOrbActivate();
-        this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration + 60);
-        this.effects.emitShockwave(to.x, to.y, 0x2dff9e, 58, 320);
-        this.effects.showPopup(from.x, from.y - 12, '+3 FS', 0x4dffae, 22, 720);
+        this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration + 65);
+        this.effects.emitShockwave(to.x, to.y, 0x2dff9e, 58, 380);
+        this.effects.showPopup(from.x, from.y - 12, '+3 FS', 0x4dffae, 22, 850);
         this.onEyePulse('both', 1.35);
       } else if (sp.symbol === 'anubis_mult') {
         hadMult = true;
@@ -507,8 +507,8 @@ export class GridRenderer {
           }),
         );
         anubisSfx.columnBoost(true);
-        this.effects.shootBeam(from.x, from.y, to.x, to.y, 0xff7b29, profile.orbBeamDuration + 40);
-        this.effects.showPopup(to.x, to.y - 14, `×${sp.modifierValue ?? 2}`, 0xffb347, 21, 640);
+        this.effects.shootBeam(from.x, from.y, to.x, to.y, 0xff7b29, profile.orbBeamDuration + 45);
+        this.effects.showPopup(to.x, to.y - 14, `×${sp.modifierValue ?? 2}`, 0xffb347, 21, 750);
         this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
       }
     }
@@ -593,7 +593,7 @@ export class GridRenderer {
         `+${formatAmount(cc.win)}${multSuffix}`,
         cc.mult > 1 ? 0xffe484 : 0xf8fafc,
         cc.mult > 1 ? 22 : 19,
-        660,
+        780,
       );
     }
 
@@ -830,11 +830,11 @@ export class GridRenderer {
     anubisSfx.iceFreeze();
     for (const ev of respin.ice) {
       const pt = this.cellCenter(ev.col, ev.toRow);
-      this.effects.emitBurst(pt.x, pt.y, 0x67e8f9, 10, { speed: 160, gravity: 180, size: 4, life: 320 });
-      this.effects.showPopup(pt.x, pt.y - 10, `${ev.value}×`, 0x7dd3fc, 22, 620);
+      this.effects.emitBurst(pt.x, pt.y, 0x67e8f9, 10, { speed: 160, gravity: 180, size: 4, life: 360 });
+      this.effects.showPopup(pt.x, pt.y - 10, `${ev.value}×`, 0x7dd3fc, 22, 730);
       this.addOrUpdateJudgmentPersistent(ev.col, ev.toRow, { uid: ev.uid, value: ev.value, origin: 'ice' });
     }
-    await this.addTween(0, Math.round(profile.judgmentResolve * 0.8), () => undefined);
+    await this.addTween(0, Math.round(profile.judgmentResolve * 0.9), () => undefined);
   }
 
   /** Animates volcanic Crusher slam compressing all column blocks into one molten sum block at row 5. */
@@ -846,10 +846,10 @@ export class GridRenderer {
 
     for (const cr of respin.crushers) {
       const bottom = this.cellCenter(cr.col, GRID_ROWS - 1);
-      this.effects.emitShockwave(bottom.x, bottom.y, 0xff5a1f, 76, 360);
-      this.effects.emitBurst(bottom.x, bottom.y, 0xff7b29, 16, { speed: 240, gravity: 480, size: 4.8, life: 380 });
+      this.effects.emitShockwave(bottom.x, bottom.y, 0xff5a1f, 76, 420);
+      this.effects.emitBurst(bottom.x, bottom.y, 0xff7b29, 16, { speed: 240, gravity: 480, size: 4.8, life: 430 });
       if (cr.result) {
-        this.effects.showPopup(bottom.x, bottom.y - 16, `CRUSH ${cr.result.value}×`, 0xffa94d, 23, 760);
+        this.effects.showPopup(bottom.x, bottom.y - 16, `CRUSH ${cr.result.value}×`, 0xffa94d, 23, 900);
       }
     }
 

@@ -393,7 +393,7 @@ export function HandOfAnubisView({
             label: summaryLabel,
             amount: bonusWin,
             message: `${formatCoins(bonusWin / full.baseBet)}× a aposta base`,
-            duration: runner.isTurbo() ? 900 : 2100,
+            duration: runner.isTurbo() ? 900 : 2450,
           });
         }
 
@@ -417,7 +417,7 @@ export function HandOfAnubisView({
           MATH_CONFIG.maxWinMultiplier,
           totalPaid,
           full.bonus !== null,
-          runner.isTurbo() ? 1000 : 2200,
+          runner.isTurbo() ? 1000 : 2550,
         );
         if (!tournament) round.finish(full.baseBet);
         setStatusMessage('MAX WIN 10.000× ATINGIDO!');
@@ -430,7 +430,7 @@ export function HandOfAnubisView({
             title,
             label: `${game.title} · ${formatCoins(mult)}×`,
             amount: totalPaid,
-            duration: runner.isTurbo() ? 700 : 1650,
+            duration: runner.isTurbo() ? 700 : 1950,
             hold: runner.currentProfile().afterWinPause,
           });
         } else if (totalPaid > 0) {

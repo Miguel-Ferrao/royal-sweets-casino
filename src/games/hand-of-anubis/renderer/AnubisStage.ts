@@ -386,8 +386,8 @@ export class AnubisStage {
     const deltaMs = Math.min(50, this.app.ticker.deltaMS);
     const dt = deltaMs * 0.001;
 
-    // Gradual, cinematic background theme crossfade (~42% slower for atmospheric transitions)
-    const fadeSpeed = dt * 1.85;
+    // Gradual, cinematic background theme crossfade
+    const fadeSpeed = dt * 1.55;
     for (const theme of ['base', 'underworld', 'judgment'] as const) {
       const target = theme === this.activeTheme ? 1 : 0;
       const cur = this.bgAlphas[theme];

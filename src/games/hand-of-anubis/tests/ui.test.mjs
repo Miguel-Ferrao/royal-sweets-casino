@@ -70,10 +70,72 @@ test('motion: perfis normal > turbo > skip e física de gravidade + dry bounce',
   assert.equal(motion.punchIntensity('cluster_small', 5), 0);
   assert.ok(motion.punchIntensity('cluster_large', 11) > 4);
   assert.ok(motion.punchIntensity('crusher') > motion.punchIntensity('green_orb'));
-  assert.equal(motion.winBannerTitle(10), null);
-  assert.equal(motion.winBannerTitle(15), 'BIG WIN');
-  assert.equal(motion.winBannerTitle(40), 'MEGA WIN');
-  assert.equal(motion.winBannerTitle(100), 'SENSATIONAL WIN');
+});
+
+test('alertas por jogada e total do bónus: patamares inclusivos sobre a aposta base', () => {
+  const cases = [
+    [15, 'GRANDE GANHO', 2400],
+    [35, 'MEGA GANHO', 3000],
+    [75, 'SUPER GANHO', 3600],
+    [150, 'GANHO LENDÁRIO', 4400],
+  ];
+  for (const source of ['base', 'underworld', 'underworld_total', 'judgment_total']) {
+    const get = (amount, turbo = false) => motion.winAlert(source, amount, 2, turbo);
+    assert.equal(get(0), null);
+    assert.equal(get(0.01).tier, 'regular');
+    assert.equal(get(1).duration - get(1).countDuration, 800);
+    for (const [threshold, title, duration] of cases) {
+      const amount = threshold * 2;
+      assert.notEqual(get(amount - 0.01).title, title);
+      assert.equal(get(amount).title, title);
+      assert.equal(get(amount + 0.01).title, title);
+      assert.equal(get(amount).duration, duration);
+      assert.equal(get(amount, true).duration, duration * 0.375);
+    }
+  }
+});
+
+test('um skip anterior nunca suprime o primeiro frame do alerta, novo clique termina-o', async (t) => {
+  let frame;
+  globalThis.requestAnimationFrame = fn => { frame = fn; return 1; };
+  globalThis.cancelAnimationFrame = () => { frame = null; };
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const runner = new StepRunner();
+  runner.requestSkip();
+  const painted = [];
+  const alert = runner.present(2400, elapsed => painted.push(elapsed));
+  assert.equal(runner.isSkipped(), false);
+  frame(8000);
+  frame(8016);
+  assert.deepEqual(painted, [0, 16]);
+  runner.requestSkip();
+  await alert;
+  assert.equal(frame, null);
+});
+
+test('cadência total inclui a última coluna, a última linha e o ressalto', () => {
+  const normal = motion.getMotionProfile('normal');
+  const turbo = motion.getMotionProfile('turbo');
+  assert.deepEqual(
+    [normal.colStagger, normal.clusterHighlight, normal.clusterPop, normal.orbBeamDuration,
+      normal.specialPulse, normal.judgmentResolve, normal.iceFreeze, normal.crusherSlam,
+      normal.betweenSpins, normal.bonusBannerHold, normal.bonusExitSettle],
+    [65, 560, 310, 600, 620, 620, 580, 780, 800, 1600, 1600],
+  );
+  for (const profile of [normal, turbo]) {
+    const end = motion.computeDropDelay(4, 0, 6, profile) + profile.dropDuration + profile.bounceDuration;
+    const jdEnd = 4 * profile.colStagger + profile.judgmentDrop + profile.bounceDuration;
+    const target = profile === normal ? 600 : 225;
+    assert.ok(Math.abs(end - target) <= 2);
+    assert.ok(Math.abs(jdEnd - target) <= 2);
+    for (let col = 0; col < 5; col++) {
+      const { delay, totalDur } = motion.cascadeTiming(col, profile);
+      assert.equal(delay + totalDur, profile === normal ? 460 : 173);
+    }
+  }
 });
 
 test('timeline: compila base, Underworld (com especiais) e Judgment sem passos órfãos', () => {
@@ -335,6 +397,7 @@ async function makeGrid(t) {
     shootBeam: t.mock.fn(),
     traceToLockedCounter: t.mock.fn(),
     emitShockwave: t.mock.fn(),
+    emitBurst: t.mock.fn(),
     showPopup: t.mock.fn(),
   };
   const previousDocument = globalThis.document;
@@ -413,7 +476,7 @@ test('Judgment Pixi: compra e quatro Scatters repõem 1× nos cinco topos até a
   const labels = () => grid.pedestalBoxes.map((box) => box.label.text);
   const ones = Array(5).fill('1×');
   const profile = motion.getMotionProfile('normal');
-  for (const options of [{ buy: 'judgment', seed: 'ui-jd-init-0' }, { seed: 'hoa-calib-1:base:6926' }]) {
+  for (const options of [{ buy: 'judgment', seed: 'ui-jd-init-0' }, { seed: 'hoa-calib-1:base:69298' }]) {
     const { bonus, base } = engine.resolveRound({ baseBet: 1, ...options });
     assert.equal(base.scatters.count, 4);
     const first = bonus.respins[0];
@@ -485,5 +548,109 @@ test('Judgment Pixi: feixes simultâneos nos topos certos e cinco ondas nos épi
     assert.deepEqual(grid.pedestalBoxes.map((box) => box.label.text), step.topsAfter.map((n) => `${n}×`));
     grid.snapTweens();
     await animation;
+  }
+});
+
+test('Pixi: uma grelha anterior não prolonga a queda e o valor de cada cluster fica durante o destaque', async t => {
+  const profile = motion.getMotionProfile('normal');
+  for (const mode of ['base', 'underworld']) {
+    const grid = await makeGrid(t);
+    let spin;
+    for (let i = 0; i < 200; i++) {
+      const resolve = mode === 'base' ? engine.resolveBaseSpin : engine.resolveUnderworldSpin;
+      spin = resolve({ baseBet: 2, seed: 'popup-' + i });
+      if (spin.cascades.length && !spin.cascades[0].orbGrowth.length) break;
+    }
+    const step = spin.cascades[0];
+    grid.setStaticGrid(spin.initialGrid, mode, spin.columnsBefore);
+    const falling = grid.animateDropGrid(spin.initialGrid, mode, profile, spin.columnsBefore);
+    grid.update(599);
+    assert.ok(grid.tweens.length > 0);
+    grid.update(1);
+    assert.equal(grid.tweens.length, 0);
+    await falling;
+    grid.effects.emitBurst.mock.resetCalls();
+    const glow = grid.animateCascadeWin(step, mode, profile, String);
+    const calls = grid.effects.showPopup.mock.calls;
+    assert.equal(calls.length, step.clusters.length);
+    step.clusters.forEach((cl, i) => {
+      assert.ok(calls[i].arguments[2].startsWith('+' + cl.win));
+      assert.equal(calls[i].arguments[5], 870);
+    });
+    grid.update(559);
+    assert.equal(grid.effects.emitBurst.mock.callCount(), 0);
+    grid.update(1);
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(grid.effects.emitBurst.mock.callCount(), step.removed.length);
+    grid.update(310);
+    await glow;
+    const refill = grid.animateCascadeGravity(step, profile);
+    grid.update(459);
+    assert.ok(grid.tweens.length > 0);
+    grid.update(1);
+    await refill;
+  }
+});
+
+test('Judgment: dois modificadores ocupam dois tempos e os cinco feixes do épico partem juntos', async t => {
+  const grid = await makeGrid(t);
+  const profile = motion.getMotionProfile('normal');
+  const { step } = engine.resolveJudgmentRespin(engine.createJudgmentState(),
+    [{ kind: 'skull', value: 3 }, { kind: 'epic_anubis_skull', value: 2 }, null, null, null]);
+  const falling = grid.animateJudgmentDrop(step, profile);
+  grid.update(599);
+  assert.ok(grid.tweens.length > 0);
+  grid.update(1);
+  await falling;
+  const resolve = grid.animateJudgmentModifiers(step, profile);
+  grid.update(619);
+  assert.equal(grid.effects.shootBeam.mock.callCount(), 1);
+  assert.equal(grid.pedestalBoxes[0].label.text, '4×');
+  grid.update(1);
+  assert.equal(grid.effects.shootBeam.mock.callCount(), 6);
+  assert.equal(grid.pedestalBoxes[0].label.text, '8×');
+  grid.update(620);
+  await resolve;
+});
+
+test('Judgment Pixi: o gelo assenta e o Crusher desce antes do impacto, com skip imediato', async t => {
+  const grid = await makeGrid(t);
+  const normal = motion.getMotionProfile('normal');
+  let state = engine.createJudgmentState();
+  for (const kind of ['ice', 'ice', 'crusher']) {
+    const result = engine.resolveJudgmentRespin(state, [{ kind }, null, null, null, null]);
+    const { step } = result;
+    const falling = grid.animateJudgmentDrop(step, normal);
+    grid.update(600);
+    await falling;
+    if (kind === 'ice') {
+      const ice = grid.animateJudgmentIce(step, normal);
+      grid.update(579);
+      assert.ok(grid.tweens.length);
+      grid.update(1);
+      await ice;
+    } else {
+      const crusher = grid.judgmentTempNodes.get(0);
+      const start = crusher.y;
+      const crush = grid.animateJudgmentCrushers(step, normal);
+      grid.update(300);
+      assert.ok(crusher.y > start);
+      assert.equal(grid.judgmentNodes.size, 2);
+      grid.update(129);
+      await Promise.resolve();
+      assert.equal(grid.judgmentNodes.size, 1);
+      grid.update(350);
+      assert.ok(grid.tweens.length);
+      grid.update(1);
+      await crush;
+      const again = grid.animateJudgmentDrop(step, normal);
+      grid.skipSpin();
+      await again;
+      await grid.animateJudgmentCrushers(step, normal);
+      assert.equal(grid.tweens.length, 0);
+    }
+    grid.settleJudgmentRespin(step);
+    state = result.state;
   }
 });

@@ -1119,7 +1119,7 @@ test('Judgment: os 5 multiplicadores de topo começam sempre em [1, 1, 1, 1, 1] 
 });
 
 test('Judgment: quatro Scatters naturais iniciam a 1× e só modificadores alteram os topos', () => {
-  const { base, bonus } = resolveRound({ baseBet: BET, seed: 'hoa-calib-1:base:6926' });
+  const { base, bonus } = resolveRound({ baseBet: BET, seed: 'hoa-calib-1:base:69298' });
   assert.equal(base.forceBonus, null);
   assert.equal(base.scatters.count, 4);
   assert.equal(bonus.kind, 'judgment_session');
@@ -1955,4 +1955,25 @@ test('Underworld: dois épicos na mesma cascata mantêm a ordem e só as colunas
   assert.equal(step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 30));
   assert.deepEqual(step.underworld.columnsAfter[1], col(25, false));
   assert.equal(step.removed.filter((c) => c.symbol === 'epic_anubis_mult').length, 2);
+});
+
+test('Distribuição: os cinco premium formam clusters na Base e em jogadas grátis', () => {
+  for (const resolve of [resolveBaseSpin, resolveUnderworldSpin]) {
+    let total = 0;
+    const premium = new Map(HIGH_SYMBOLS.map(id => [id, 0]));
+    const spins = 5000;
+    for (let i = 0; i < spins; i++) {
+      const spin = resolve({ baseBet: BET, seed: 'premium-coverage-' + i });
+      for (const step of spin.cascades) {
+        for (const { symbol } of step.clusters) {
+          total++;
+          if (premium.has(symbol)) premium.set(symbol, premium.get(symbol) + 1);
+        }
+      }
+    }
+    const hits = [...premium.values()].reduce((sum, n) => sum + n, 0);
+    assert.ok(hits / total >= 0.2 && hits / total <= 0.35, `${hits}/${total}`);
+    assert.ok(hits >= spins / 18);
+    for (const [symbol, n] of premium) assert.ok(n > 30, `${symbol}: ${n}`);
+  }
 });

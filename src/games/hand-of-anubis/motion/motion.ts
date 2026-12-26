@@ -1,3 +1,5 @@
+import { MATH_CONFIG } from '../config/mathConfig';
+
 /**
  * Hacksaw-style motion physics, pacing profiles, easing curves, and screen-punch tuning
  * for Hand of Anubis. Pure TypeScript with zero DOM/Pixi dependencies so it is fully
@@ -32,6 +34,7 @@ export interface MotionProfile {
   readonly judgmentDrop: number;
   /** Judgment modifier resolve pulse (ms). */
   readonly judgmentResolve: number;
+  readonly iceFreeze: number;
   /** Crusher slam & squash impact duration (ms). */
   readonly crusherSlam: number;
   /** Tight gap between cascade steps — crisp visual beat before gravity falls (ms). */
@@ -46,6 +49,7 @@ export interface MotionProfile {
   readonly bonusExitSettle: number;
   /** Win celebration count-up duration (ms). */
   readonly winCountDuration: number;
+  readonly winReadDuration: number;
   /** Post-win hold before Auto can proceed (ms). */
   readonly afterWinPause: number;
   /** Post-loss pause before Auto can proceed (ms). */
@@ -54,52 +58,40 @@ export interface MotionProfile {
 
 const NORMAL_PROFILE: MotionProfile = Object.freeze({
   mode: 'normal',
-  dropDuration: 290,
-  colStagger: 42,
-  rowStagger: 21,
-  bounceDuration: 135,
+  // Including the last stagger and bounce: 215 + 260 + 40 + 85 = 600 ms.
+  dropDuration: 215,
+  colStagger: 65,
+  rowStagger: 8,
+  bounceDuration: 85,
   bounceAmplitude: 0.085,
-  clusterHighlight: 275,
-  clusterPop: 208,
-  gravityDuration: 275,
-  orbBeamDuration: 260,
-  specialPulse: 275,
-  judgmentDrop: 290,
-  judgmentResolve: 255,
-  crusherSlam: 345,
+  clusterHighlight: 560,
+  clusterPop: 310,
+  gravityDuration: 460,
+  orbBeamDuration: 600,
+  specialPulse: 620,
+  judgmentDrop: 255,
+  judgmentResolve: 620,
+  iceFreeze: 580,
+  crusherSlam: 780,
   betweenCascades: 68,
-  betweenSpins: 310,
+  betweenSpins: 800,
   scatterTriggerHold: 450,
-  bonusBannerHold: 2050,
-  bonusExitSettle: 610,
-  winCountDuration: 640,
+  bonusBannerHold: 1600,
+  bonusExitSettle: 1600,
+  winCountDuration: 200,
+  winReadDuration: 800,
   afterWinPause: 520,
   afterLossPause: 270,
 });
 
+export const TURBO_FACTOR = 0.375;
 const TURBO_PROFILE: MotionProfile = Object.freeze({
+  ...NORMAL_PROFILE,
+  ...Object.fromEntries(Object.entries(NORMAL_PROFILE)
+    .filter(([, value]) => typeof value === 'number')
+    .map(([key, value]) => [key, Math.round(Number(value) * TURBO_FACTOR)])),
   mode: 'turbo',
-  dropDuration: 95,
-  colStagger: 12,
-  rowStagger: 6,
-  bounceDuration: 48,
   bounceAmplitude: 0.06,
-  clusterHighlight: 85,
-  clusterPop: 72,
-  gravityDuration: 95,
-  orbBeamDuration: 85,
-  specialPulse: 90,
-  judgmentDrop: 95,
-  judgmentResolve: 85,
-  crusherSlam: 115,
-  betweenCascades: 16,
-  betweenSpins: 85,
-  scatterTriggerHold: 140,
-  bonusBannerHold: 700,
-  bonusExitSettle: 160,
-  winCountDuration: 200,
-  afterWinPause: 140,
-  afterLossPause: 75,
 });
 
 const SKIP_PROFILE: MotionProfile = Object.freeze({
@@ -116,6 +108,7 @@ const SKIP_PROFILE: MotionProfile = Object.freeze({
   specialPulse: 36,
   judgmentDrop: 36,
   judgmentResolve: 32,
+  iceFreeze: 18,
   crusherSlam: 48,
   betweenCascades: 8,
   betweenSpins: 36,
@@ -123,6 +116,7 @@ const SKIP_PROFILE: MotionProfile = Object.freeze({
   bonusBannerHold: 140,
   bonusExitSettle: 35,
   winCountDuration: 90,
+  winReadDuration: 30,
   afterWinPause: 50,
   afterLossPause: 30,
 });
@@ -172,10 +166,12 @@ export function computeDropDelay(col: number, row: number, totalRows: number, pr
   return col * profile.colStagger + fromBottom * profile.rowStagger;
 }
 
-/** Computes fall duration scaled lightly by fall distance (rows) for natural gravity feel. */
-export function computeFallDuration(rowDistance: number, profile: MotionProfile): number {
-  const dist = Math.max(1, rowDistance);
-  return Math.round(profile.gravityDuration * (0.72 + Math.sqrt(dist) * 0.22));
+// The last moving column may be anywhere. Include its delay and bounce
+// in the same fixed budget even for a one-column refill.
+export function cascadeTiming(col: number, profile: MotionProfile) {
+  const delay = col * profile.rowStagger * 2;
+  const totalDur = profile.gravityDuration - delay;
+  return { delay, totalDur, fallFrac: 1 - profile.bounceDuration / totalDur };
 }
 
 export type PunchEvent =
@@ -207,10 +203,32 @@ export function punchIntensity(event: PunchEvent, clusterSize = 5): number {
   }
 }
 
-/** Celebration banner title aligned with casino win tiers. */
-export function winBannerTitle(multiplier: number): string | null {
-  if (multiplier >= 100) return 'SENSATIONAL WIN';
-  if (multiplier >= 40) return 'MEGA WIN';
-  if (multiplier >= 15) return 'BIG WIN';
-  return null;
+export type WinSource = 'base' | 'underworld' | 'underworld_total' | 'judgment_total';
+
+const tiers = [
+  { threshold: MATH_CONFIG.winTiers.legendary, tier: 'legendary', title: 'GANHO LENDÁRIO', duration: 4400 },
+  { threshold: MATH_CONFIG.winTiers.sensational, tier: 'super', title: 'SUPER GANHO', duration: 3600 },
+  { threshold: MATH_CONFIG.winTiers.mega, tier: 'mega', title: 'MEGA GANHO', duration: 3000 },
+  { threshold: MATH_CONFIG.winTiers.big, tier: 'big', title: 'GRANDE GANHO', duration: 2400 },
+] as const;
+
+export function winAlert(source: WinSource, amount: number, baseBet: number, turbo: boolean) {
+  if (amount <= 0 || baseBet <= 0) return null;
+  const profile = getMotionProfile(turbo ? 'turbo' : 'normal');
+  const tier = tiers.find(t => amount >= t.threshold * baseBet);
+  const duration = tier
+    ? Math.round(tier.duration * (turbo ? TURBO_FACTOR : 1))
+    : profile.winCountDuration + profile.winReadDuration;
+  const label = {
+    base: 'Jogo base',
+    underworld: 'Underworld · Jogada grátis',
+    underworld_total: 'Underworld · Total do bónus',
+    judgment_total: 'Judgment · Total do bónus',
+  }[source];
+  return {
+    source, label, amount, duration,
+    title: tier?.title ?? (source.endsWith('_total') ? 'TOTAL DO BÓNUS' : 'GANHO DA JOGADA'),
+    tier: tier?.tier ?? 'regular' as const,
+    countDuration: tier ? Math.round(duration * 0.55) : profile.winCountDuration,
+  };
 }

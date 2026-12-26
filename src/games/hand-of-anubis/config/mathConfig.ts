@@ -1,75 +1,20 @@
 import type { WeightedItem } from '../../../core/rng/prng';
 import type { WinTier } from '../../../core/types/game';
-import type { JudgmentBlockKind, SymbolId } from './symbols';
+import type { HighSymbolId, JudgmentBlockKind, SymbolId } from './symbols';
 
 /*
- * Hand of Anubis (5x6 Cluster Pays + cascades, Soul Orbs, Underworld, Judgment).
- *
- * Calibration (task 8), measured with `node scripts/simulateHandOfAnubis.mjs <base> <buys>`,
- * seed `hoa-calib-1`, base bet 1. Target band 95.5%–96.8% (design S30).
- *
- * Epic modifiers, cap 10,000x. Underworld normal/epic weights 1.047/0.10.
- * Judgment skull/epic skull 4.98/0.65, epic Anubis 0.25. Crusher needs two blocks.
- * - 100k base / 20k per buy: base stratified 96.16% (direct 94.42% +/- 6.10 pp),
- *   Underworld 95.82%, Judgment 96.31%.
- * - 1M base / 100k per buy: base stratified 95.96% (direct 93.16% +/- 1.98 pp),
- *   Underworld 96.49% +/- 0.93 pp, Judgment 96.06% +/- 0.99 pp. No safety limits hit.
- * - 20M natural rounds (same seed, indices 0..19,999,999 in 1M batches): direct
- *   96.77% +/- 0.52 pp, stratified 95.85% using 45,319 UW / 1,805 JD and 100k buy means.
- * - Sessions with epic symbols per 100 buys: UW Anubis 25.93, JD skull 45.04, JD Anubis 23.07.
- *
- * Earlier measurements and tuning history follow.
- *
- * Previous run: 1,000,000 base rounds + 50,000 sessions per buy (255 s in total):
- * - Base RTP: stratified 95.86% ± 1.30 pp; direct 93.74% ± 1.91 pp (0.92 SE below the band).
- *   Split: base spin 66.09% ± 1.08 pp, natural Underworld 28.07%, natural Judgment 1.69%.
- * - Hit frequency: 30.96%. Cascades per base spin: 0.409 (max 12).
- * - Natural Underworld: 1 in 441 (2,268). Natural Judgment: 1 in 11,364 (88).
- * - Buy Underworld (129x): 96.14% ± 1.28 pp; 18.16 free spins and 2.72 activations per session.
- * - Buy Judgment (200x): 96.13% ± 1.11 pp; 25.98 respins per session; endReason
- *   respins_exhausted 99.8%, grid_full 0.1%, max_win 0.1%.
- * - Max Win (10,000x): base 0 in 1,000,000; Buy Underworld 1 in 3,125; Buy Judgment 1 in 1,667.
- * - Biggest win: base round 4,934.10x (base spin 2,384.00x); both buys reached 10,000x.
- * - Safety limits (maxCascadesPerSpin, judgmentMaxRespins): never hit.
- *
- * Default run (100,000 base rounds + 20,000 sessions per buy, 68 s): base stratified
- * 96.16% ± 3.70 pp, direct 92.43% ± 4.73 pp (0.65 SE below the band), hit 30.81%,
- * Underworld 1 in 485, Judgment 1 in 9,091, Buy Underworld 95.82% ± 2.02 pp,
- * Buy Judgment 96.12% ± 1.74 pp, Max Win 0 / 1 in 2,857 / 1 in 1,667, biggest base round 1,275.65x.
- *
- * What was tuned (rules in engine/ unchanged). The initial weights gave base ≈ 6% (hit 12%),
- * Buy Underworld ≈ 1% and Buy Judgment ≈ 52%. The base game and the Underworld now have their
- * own paying-symbol tables, concentrated on the low symbols so 5+ clusters are common on the
- * 5x6 grid (hit 12% → 31%); Soul Orb weights went up (red 0.6 → 1.95, blue 0.8 → 2.4) and the
- * paytable was raised within the Requirement 4 bounds (see symbols.ts). The Underworld relies
- * on many removed symbols to grow the columns, so its table is even more concentrated, with
- * more Green Orbs (0.5 → 1.5) and Anubis multipliers (0.8 → 1.59). Scatters: 0.075 → 0.05 per
- * column on the initial grid and 0.01 → 0.025 per spawned cell, for Underworld ≈ 1 in 450.
- * Judgment: more Ice (5 → 9.4) and Skulls (4.5 → 5.5), higher initial tops, fewer Anubis Skulls
- * (2.2 → 1.5, epic 0.2 → 0.1), and thinner tails on the x10 and +25/+50/+100 values, which
- * raised the mean session (103x → 192x) while keeping Max Win rare (about 1 in 1,700 buys).
- * Natural Judgment stays near 1 in 10,000: with at most 1 Scatter per column, P(4+) / P(3) is
- * about p / (2(1 − p)) for a per-column chance p, so a 1 in 800–3,000 Judgment would need an
- * Underworld far more frequent than 1 in 200; it only adds ≈ 1.7% to the base RTP.
- *
- * Active-column `green_orb` fix recalibration (`hoa-calib-1`): excluding `green_orb` on already
- * active Underworld columns removed dead blockers and raised Buy Underworld to 100.41% ± 1.36 pp
- * (50,000 buys). Lowering `anubis_mult` weight slightly (1.59 → 1.53) restored the target band:
- * - Buy Underworld (129x, 50,000 sessions): 96.13% ± 1.25 pp (mean 123.76x, 18.16 FS, 2.72
- *   activations, Max Win 1 in 3,571).
- * - Default run (100,000 base + 20,000 per buy): base stratified 95.96% ± 3.69 pp (direct
- *   92.77% ± 5.16 pp, hit 30.81%), Buy Underworld 95.06% ± 1.88 pp (0.23 SE), Buy Judgment
- *   96.12% ± 1.74 pp. Safety limits: 0.
- *
- * Fixed Judgment initial tops `[1, 1, 1, 1, 1]` recalibration (`hoa-calib-1`): removing the
- * random initial tops (mean 2.65x) lowered Buy Judgment to 74.89% ± 1.52 pp (20,000 buys).
- * Raising `skull` (5.5 → 6.0) and `epic_skull` (0.4 → 0.55), with `blank` 81.7 → 81.05,
- * restored the target band while keeping `[1, 1, 1, 1, 1]` at start and the 10,000x cap:
- * - Buy Judgment (200x, 100,000 sessions): 96.28% ± 0.81 pp (mean 192.56x, 27.94 respins,
- *   grid_full 0.2%, Max Win 1 in 1,449).
- * - Default run (100,000 base + 20,000 per buy): base stratified 95.97% ± 3.69 pp (direct
- *   92.75% ± 5.17 pp, hit 30.81%), Buy Underworld 95.06% ± 1.88 pp (0.23 SE), Buy Judgment
- *   96.54% ± 1.80 pp. Safety limits: 0.
+ * Hand of Anubis · 5×6, orthogonal clusters of 5+, round cap 10,000×.
+ * Calibration: hoa-calib-1, bet 1, target 95.5%–96.8%. Sample estimates, not guarantees.
+ * node scripts/simulateHandOfAnubis.mjs 100000 20000 hoa-calib-1
+ *   Base 96.18% direct / 95.94% stratified, Underworld 96.62%, Judgment 96.34%.
+ *   Premium clusters (including refills): base 9,572/37,209 (25.725%, 9.572 per
+ *   100 spins), Underworld 43,357/134,081 (32.336%, 11.797 per 100 free spins).
+ *   Previous distribution (f01d2e2): 446/44,636 and 148/152,837 respectively.
+ * Confirmation: 10M natural rounds (indices 0..9,999,999, 1M batches) and 100k
+ * purchases per mode. Base 96.39% direct ±0.70 pp, ~96.53% stratified
+ * (24,145 UW / 924 JD). UW 95.70% ±0.83 pp, JD 96.07% ±0.99 pp (one SE).
+ * A weighted premium is favoured per spin. Paytable, special rules and caps
+ * are unchanged. Green Orbs alone activate UW columns. JD starts at five 1×.
  */
 
 export const GRID_COLS = 5;
@@ -106,7 +51,7 @@ export const MATH_CONFIG = {
   judgmentRespins: 3,
 
   /** Chance per column of 1 Scatter on the initial base grid (max 1 per column) */
-  scatterColumnChanceBase: 0.05,
+  scatterColumnChanceBase: 0.054,
   /** Chance per spawned cell of a Scatter, only in columns without one */
   scatterSpawnChanceBase: 0.025,
 
@@ -122,25 +67,37 @@ export const MATH_CONFIG = {
   /** Celebration thresholds (multiples of base bet) */
   winTiers: {
     big: 15,
-    mega: 40,
-    sensational: 100,
+    mega: 35,
+    sensational: 75,
+    legendary: 150,
   },
 } as const;
+
+// One weighted premium per spin gets extra cell weight across the grid and refills.
+// The five tables have the same total, so the choice does not bias special frequencies.
+export const PREMIUM_FOCUS: ReadonlyArray<WeightedItem<HighSymbolId>> = [
+  { value: 'scarab', weight: 24 },
+  { value: 'eye_of_ra', weight: 22 },
+  { value: 'ankh', weight: 20 },
+  { value: 'cobra', weight: 18 },
+  { value: 'pharaoh', weight: 16 },
+];
+export const PREMIUM_EXTRA_WEIGHT = { base: 28, underworld: 44.2 };
 
 /** Base game cell weights: paying symbols + Soul Orbs (Scatters are drawn separately). */
 export const BASE_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
   { value: 'ten', weight: 40 },
-  { value: 'jack', weight: 34 },
-  { value: 'queen', weight: 28 },
-  { value: 'king', weight: 22 },
-  { value: 'ace', weight: 17 },
-  { value: 'scarab', weight: 10 },
-  { value: 'eye_of_ra', weight: 8 },
+  { value: 'jack', weight: 32 },
+  { value: 'queen', weight: 24 },
+  { value: 'king', weight: 17 },
+  { value: 'ace', weight: 12 },
+  { value: 'scarab', weight: 6 },
+  { value: 'eye_of_ra', weight: 6 },
   { value: 'ankh', weight: 6 },
-  { value: 'cobra', weight: 5 },
-  { value: 'pharaoh', weight: 4 },
-  { value: 'red_orb', weight: 1.95 },
-  { value: 'blue_orb', weight: 2.4 },
+  { value: 'cobra', weight: 6 },
+  { value: 'pharaoh', weight: 6 },
+  { value: 'red_orb', weight: 1.33 },
+  { value: 'blue_orb', weight: 1.76 },
 ];
 
 /**
@@ -154,14 +111,14 @@ export const UNDERWORLD_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = 
   { value: 'queen', weight: 32 },
   { value: 'king', weight: 24 },
   { value: 'ace', weight: 18 },
-  { value: 'scarab', weight: 10 },
-  { value: 'eye_of_ra', weight: 7 },
-  { value: 'ankh', weight: 5 },
-  { value: 'cobra', weight: 4 },
+  { value: 'scarab', weight: 3 },
+  { value: 'eye_of_ra', weight: 3 },
+  { value: 'ankh', weight: 3 },
+  { value: 'cobra', weight: 3 },
   { value: 'pharaoh', weight: 3 },
-  { value: 'green_orb', weight: 1.5 },
-  { value: 'anubis_mult', weight: 1.047 },
-  { value: 'epic_anubis_mult', weight: 0.10 },
+  { value: 'green_orb', weight: 1.8 },
+  { value: 'anubis_mult', weight: 0.55 },
+  { value: 'epic_anubis_mult', weight: 0.085 },
 ];
 
 /** Anubis multiplier values in the Underworld (multiplies its column). */

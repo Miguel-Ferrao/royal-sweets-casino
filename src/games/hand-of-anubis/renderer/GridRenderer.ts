@@ -16,7 +16,7 @@ import type {
 import {
   clamp01,
   computeDropDelay,
-  computeFallDuration,
+  cascadeTiming,
   dryBounceOffset,
   easeOutCubic,
   gravityEase,
@@ -244,7 +244,8 @@ export class GridRenderer {
 
   private cells = new Map<number, CellNode>();
   private judgmentNodes = new Map<number, JudgmentBlockNode>();
-  private judgmentTempNodes: Container[] = [];
+  private judgmentTempNodes = new Map<number, Container>();
+  private skipping = false;
   private pedestalBoxes: Array<{ bg: Graphics; label: Text }> = [];
   private pedestalHeaderBadge: Text;
   private tweens: TweenTask[] = [];
@@ -380,6 +381,11 @@ export class GridRenderer {
     }
   }
 
+  public skipSpin(): void {
+    this.skipping = true;
+    this.snapTweens();
+  }
+
   /** Fast-completes all in-flight cell animations (used when user skips mid-step). */
   public snapTweens(): void {
     const pending = [...this.tweens];
@@ -414,13 +420,14 @@ export class GridRenderer {
     profile: MotionProfile,
     columns?: readonly ColumnState[],
   ): Promise<void> {
-    // Drop existing cells swiftly out the bottom first if present
+    this.skipping = profile.mode === 'skip';
+    // Exit runs underneath the staggered entry, inside its 600 ms budget.
     if (this.cells.size > 0 && profile.mode !== 'skip') {
       const exiting = [...this.cells.values()];
       this.cells.clear();
       const exitDur = Math.round(profile.dropDuration * 0.45);
       const exitDist = this.rect.height + this.rect.cellH * 1.4;
-      await Promise.all(
+      void Promise.all(
         exiting.map((node) => {
           const startY = node.container.y;
           const delay = node.col * Math.round(profile.colStagger * 0.5);
@@ -510,8 +517,8 @@ export class GridRenderer {
       const from = node ? { x: node.container.x, y: node.container.y } : this.cellCenter(sp.col, sp.row);
       const to = this.counterEdge(sp.col);
       const beamY = from.y + this.rect.cellH * 0.42;
-      const delay = idx * Math.round(profile.specialPulse * 0.42);
-      const pulseDur = fx.kind === 'noop' ? Math.round(profile.specialPulse * 0.55) : profile.specialPulse;
+      const delay = profile.mode === 'skip' ? 0 : idx * profile.specialPulse;
+      const pulseDur = profile.specialPulse;
       let triggered = false;
 
       const fireEffect = () => {
@@ -529,10 +536,10 @@ export class GridRenderer {
         if (fx.kind === 'green_activate') {
           onFreeSpinsAwarded?.(sp.freeSpinsAwarded);
           anubisSfx.greenOrbActivate();
-          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration + 65);
+          this.effects.shootBeam(from.x, from.y, to.x, to.y, 0x2dff9e, profile.orbBeamDuration);
           this.effects.emitShockwave(to.x, to.y, 0x2dff9e, 58, 380);
           if (fx.popupText) {
-            this.effects.showPopup(from.x, from.y - 12, fx.popupText, 0x4dffae, 22, 850);
+            this.effects.showPopup(from.x, from.y - 12, fx.popupText, 0x4dffae, 22, pulseDur);
           }
           this.onEyePulse('both', 1.35);
           this.onShake(punchIntensity('green_orb'));
@@ -552,7 +559,7 @@ export class GridRenderer {
             }
           }
           if (fx.kind === 'mult_active') {
-            if (fx.popupText) this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0xffb347, 21, 750);
+            if (fx.popupText) this.effects.showPopup(to.x, to.y - 14, fx.popupText, 0xffb347, 21, pulseDur);
             this.onEyePulse(sp.col < 2 ? 'left' : 'right', 1.1);
             this.onShake(punchIntensity('anubis_mult'));
           }
@@ -582,8 +589,7 @@ export class GridRenderer {
   }
 
   /**
-   * Animates cluster highlight, simultaneous Soul Orb energy beams + growth, Underworld column
-   * increments, and crisp shatter removal — zero artificial pauses between micro-events.
+   * Animate each orb, then highlight every paid cluster before removing its symbols.
    */
   public async animateCascadeWin(
     step: CascadeStep,
@@ -593,7 +599,7 @@ export class GridRenderer {
   ): Promise<void> {
     const maxClusterSize = step.clusters.reduce((m, c) => Math.max(m, c.size), 0);
     const winningUids = new Set<number>();
-    const clusterCenters: Array<{ x: number; y: number; color: number; win: number; mult: number }> = [];
+    const clusterCenters: Array<{ x: number; y: number; win: number; mult: number }> = [];
 
     for (const cl of step.clusters) {
       let sx = 0;
@@ -610,19 +616,28 @@ export class GridRenderer {
       clusterCenters.push({
         x: cx,
         y: cy,
-        color: SYMBOL_BURST_COLORS[cl.symbol] ?? 0xffe484,
         win: cl.win,
         mult: mode === 'base' ? cl.orbProduct : cl.columnFactor,
       });
+    }
 
-      // Fire overlapping Soul Orb energy beams directly to the winning cluster!
-      for (const orb of cl.orbs) {
-        const orbPt = this.cellCenter(orb.col, orb.row);
-        const beamColor = orb.symbol === 'red_orb' ? 0xff3b30 : 0x22e6ff;
-        this.effects.shootBeam(orbPt.x, orbPt.y, cx, cy, beamColor, profile.orbBeamDuration);
-        anubisSfx.orbBeam(orb.symbol === 'red_orb' ? 'red' : 'blue');
-        this.onEyePulse(orb.symbol === 'blue_orb' ? 'left' : 'right', 1.2);
-      }
+    // One beat per growing orb, even when it participates in multiple clusters.
+    for (const growth of step.orbGrowth) {
+      const from = this.cellCenter(growth.col, growth.row);
+      const red = growth.symbol === 'red_orb';
+      step.clusters.forEach((cl, index) => {
+        if (!cl.orbs.some(orb => orb.uid === growth.uid)) return;
+        const target = clusterCenters[index];
+        this.effects.shootBeam(from.x, from.y, target.x, target.y, red ? 0xff3b30 : 0x22e6ff, profile.orbBeamDuration);
+      });
+      anubisSfx.orbBeam(red ? 'red' : 'blue');
+      this.onEyePulse(red ? 'right' : 'left', 1.2);
+      const node = this.cells.get(growth.uid);
+      await this.addTween(0, profile.orbBeamDuration, t => {
+        if (!node) return;
+        if (node.badge && t >= 0.5) node.badge.text = `${growth.after}×`;
+        node.container.scale.set(1 + Math.sin(t * Math.PI) * 0.24);
+      });
     }
 
     // Phase A: Crisp cluster glow + pulse
@@ -641,6 +656,7 @@ export class GridRenderer {
           node.container.scale.set(pulse);
         }, () => {
           node.container.scale.set(1);
+          node.glow.alpha = 0;
         }),
       );
     }
@@ -653,29 +669,18 @@ export class GridRenderer {
         cc.y,
         `+${formatAmount(cc.win)}${multSuffix}`,
         cc.mult > 1 ? 0xffe484 : 0xf8fafc,
-        cc.mult > 1 ? 22 : 19,
-        780,
+        Math.max(22, Math.min(36, this.rect.cellW * 0.42)),
+        profile.clusterHighlight + profile.clusterPop,
+        this.rect,
       );
     }
 
     await Promise.all(highlightAnims);
 
-    // Phase B: Shatter pop + immediate Soul Orb multiplier update + Underworld column increment beams!
+    // Phase B: shatter and Underworld column increments.
     anubisSfx.clusterPop(step.cascadeIndex, maxClusterSize);
     if (maxClusterSize >= 8) {
       this.onShake(punchIntensity(maxClusterSize >= 10 ? 'cluster_large' : 'cluster_small', maxClusterSize));
-    }
-
-    // Update Soul Orb multipliers immediately with crisp pop scale
-    for (const g of step.orbGrowth) {
-      const orbNode = this.cells.get(g.uid);
-      if (orbNode && orbNode.badge) {
-        orbNode.badge.text = `${g.after}×`;
-        void this.addTween(0, profile.clusterPop, (t) => {
-          const sc = 1 + Math.sin(t * Math.PI) * 0.28;
-          orbNode.container.scale.set(sc);
-        }, () => orbNode.container.scale.set(1));
-      }
     }
 
     // Overlap Underworld column increments right alongside cluster shatter!
@@ -733,10 +738,7 @@ export class GridRenderer {
       node.glow.alpha = 0;
       const startY = node.container.y;
       const target = this.cellCenter(fall.col, fall.toRow);
-      const fallDur = computeFallDuration(fall.toRow - fall.fromRow, profile);
-      const totalDur = fallDur + profile.bounceDuration;
-      const fallFrac = fallDur / Math.max(1, totalDur);
-      const delay = fall.col * Math.round(profile.colStagger * 0.55);
+      const { delay, totalDur, fallFrac } = cascadeTiming(fall.col, profile);
       let landed = false;
 
       anims.push(
@@ -770,10 +772,7 @@ export class GridRenderer {
       this.cells.set(cell.uid, node);
       this.cellsLayer.addChild(node.container);
 
-      const fallDur = computeFallDuration(sp.toRow - sp.spawnRow, profile);
-      const totalDur = fallDur + profile.bounceDuration;
-      const fallFrac = fallDur / Math.max(1, totalDur);
-      const delay = sp.col * Math.round(profile.colStagger * 0.6);
+      const { delay, totalDur, fallFrac } = cascadeTiming(sp.col, profile);
       let landed = false;
 
       anims.push(
@@ -812,6 +811,7 @@ export class GridRenderer {
 
   /** Drops the 5 column blocks of a Judgment respin into their landing rows. */
   public async animateJudgmentDrop(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
+    this.skipping = profile.mode === 'skip';
     this.clearJudgmentTemp();
     this.syncJudgmentPersistent(respin.blocksBefore);
     const boardMultBefore = sumJudgmentBlocks(respin.blocksBefore);
@@ -820,13 +820,19 @@ export class GridRenderer {
     const anims: Promise<void>[] = [];
     for (let col = 0; col < GRID_COLS; col++) {
       const drop = respin.drops[col];
-      if (!drop) continue;
+      if (!drop) {
+        // A full rightmost column must not shorten the respin.
+        if (col === GRID_COLS - 1) {
+          anims.push(this.addTween(col * profile.colStagger, profile.judgmentDrop + profile.bounceDuration, () => {}));
+        }
+        continue;
+      }
       const target = this.cellCenter(col, drop.landingRow);
       const startY = this.rect.y - this.rect.cellH * 0.7;
       const node = this.createJudgmentTempVisual(drop.kind, drop.value);
       node.position.set(target.x, startY);
       this.cellsLayer.addChild(node);
-      this.judgmentTempNodes.push(node);
+      this.judgmentTempNodes.set(col, node);
 
       const delay = col * profile.colStagger;
       const fallDur = profile.judgmentDrop;
@@ -858,36 +864,34 @@ export class GridRenderer {
   /** Animates Skull / Epic Skull / Anubis Skull beams upgrading Judgment top pedestals. */
   public async animateJudgmentModifiers(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
     if (respin.topUpdates.length === 0) return;
-    let hadEpic = false;
-
-    for (const upd of respin.topUpdates) {
-      const drop = respin.drops[upd.sourceCol];
-      const from = this.cellCenter(upd.sourceCol, drop?.landingRow ?? 2);
-      const to = this.counterEdge(upd.col);
-      const epic = upd.kind === 'epic_skull' || upd.kind === 'epic_anubis_skull';
-      if (epic) hadEpic = true;
-      const color =
-        upd.kind === 'epic_anubis_skull'
-          ? 0x4dffae
-          : upd.kind === 'anubis_skull'
-            ? 0x10b981
-            : upd.kind === 'epic_skull'
-              ? 0xfbbf24
-              : 0xe2e8f0;
-      this.effects.shootBeam(from.x, from.y - this.rect.cellH * 0.42, to.x, to.y, color, profile.orbBeamDuration);
-      if (epic) this.effects.emitShockwave(to.x, to.y, color, this.rect.cellW * 0.36, profile.judgmentResolve);
-    }
-
-    anubisSfx.skullModifier(hadEpic);
-    if (hadEpic) {
-      this.onShake(punchIntensity('epic_skull'));
-      this.onEyePulse('both', 1.4);
-    } else {
-      this.onEyePulse('both', 0.9);
-    }
-    const boardMultBefore = sumJudgmentBlocks(respin.blocksBefore);
-    this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, boardMultBefore);
-    await this.addTween(0, profile.judgmentResolve, () => undefined);
+    const tops = [...respin.topsBefore];
+    const board = sumJudgmentBlocks(respin.blocksBefore);
+    const sources = [...new Set(respin.topUpdates.map(update => update.sourceCol))];
+    // Schedule all sources now so a single skip resolves the whole sequence in order.
+    await Promise.all(sources.map((source, index) => {
+      const updates = respin.topUpdates.filter(update => update.sourceCol === source);
+      const { kind } = updates[0];
+      const epic = kind === 'epic_skull' || kind === 'epic_anubis_skull';
+      const color = { epic_anubis_skull: 0x4dffae, anubis_skull: 0x10b981, epic_skull: 0xfbbf24, skull: 0xe2e8f0 }[kind];
+      let fired = false;
+      const fire = () => {
+        if (fired) return;
+        fired = true;
+        const from = this.cellCenter(source, respin.drops[source]?.landingRow ?? 2);
+        for (const update of updates) {
+          const to = this.counterEdge(update.col);
+          this.effects.shootBeam(from.x, from.y - this.rect.cellH * 0.42, to.x, to.y, color, profile.orbBeamDuration);
+          if (epic) this.effects.emitShockwave(to.x, to.y, color, this.rect.cellW * 0.36, profile.judgmentResolve);
+          tops[update.col] = update.after;
+        }
+        anubisSfx.skullModifier(epic);
+        if (epic) this.onShake(punchIntensity('epic_skull'));
+        this.onEyePulse('both', epic ? 1.4 : 0.9);
+        this.renderJudgmentPedestals(tops, respin.respinsBefore, board);
+      };
+      if (index === 0) fire();
+      return this.addTween(index * profile.judgmentResolve, profile.judgmentResolve, fire);
+    }));
   }
 
   /** Solidifies landed Ice blocks into persistent blocks carrying their column top multiplier. */
@@ -899,17 +903,41 @@ export class GridRenderer {
       iceAdded += ev.value;
       const pt = this.cellCenter(ev.col, ev.toRow);
       this.effects.emitBurst(pt.x, pt.y, 0x67e8f9, 10, { speed: 160, gravity: 180, size: 4, life: 360 });
-      this.effects.showPopup(pt.x, pt.y - 10, `${ev.value}×`, 0x7dd3fc, 22, 730);
+      this.effects.showPopup(pt.x, pt.y - 10, `${ev.value}×`, 0x7dd3fc, 22, profile.iceFreeze);
+      const temp = this.judgmentTempNodes.get(ev.col);
+      if (temp) temp.visible = false;
       this.addOrUpdateJudgmentPersistent(ev.col, ev.toRow, { uid: ev.uid, value: ev.value, origin: 'ice' });
     }
     const boardMultAfterIce = sumJudgmentBlocks(respin.blocksBefore) + iceAdded;
     this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, boardMultAfterIce);
-    await this.addTween(0, Math.round(profile.judgmentResolve * 0.9), () => undefined);
+    await this.addTween(0, profile.iceFreeze, t => {
+      for (const ice of respin.ice) {
+        const node = this.judgmentNodes.get(ice.uid);
+        if (node) node.container.scale.set(1 + 0.16 * Math.sin(t * Math.PI));
+      }
+    });
   }
 
   /** Animates volcanic Crusher slam compressing all column blocks into one molten sum block at row 5. */
   public async animateJudgmentCrushers(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
     if (respin.crushers.length === 0) return;
+    const descent = Math.round(profile.crusherSlam * 0.55);
+    await this.addTween(0, descent, t => {
+      for (const cr of respin.crushers) {
+        const temp = this.judgmentTempNodes.get(cr.col);
+        const start = this.cellCenter(cr.col, respin.drops[cr.col]?.landingRow ?? 0);
+        const end = this.cellCenter(cr.col, GRID_ROWS - 1);
+        const y = start.y + (end.y - start.y) * gravityEase(t);
+        if (temp) {
+          temp.y = y;
+          temp.visible = t < 1;
+        }
+        for (const block of cr.destroyed) {
+          const node = this.judgmentNodes.get(block.uid);
+          if (node) node.container.y = Math.max(node.container.y, y);
+        }
+      }
+    });
     anubisSfx.crusherSlam();
     this.onShake(punchIntensity('crusher'));
     this.onEyePulse('both', 1.65);
@@ -919,12 +947,12 @@ export class GridRenderer {
       this.effects.emitShockwave(bottom.x, bottom.y, 0xff5a1f, 76, 420);
       this.effects.emitBurst(bottom.x, bottom.y, 0xff7b29, 16, { speed: 240, gravity: 480, size: 4.8, life: 430 });
       if (cr.result) {
-        this.effects.showPopup(bottom.x, bottom.y - 16, `CRUSH ${cr.result.value}×`, 0xffa94d, 23, 900);
+        this.effects.showPopup(bottom.x, bottom.y - 16, `CRUSH ${cr.result.value}×`, 0xffa94d, 23, profile.crusherSlam - descent);
       }
     }
 
     this.syncJudgmentPersistent(respin.blocksAfter);
-    await this.addTween(0, profile.crusherSlam, () => undefined);
+    await this.addTween(0, profile.crusherSlam - descent, () => undefined);
   }
 
   /** Cleans transient non-persistent drops and updates final respin counters & board sum. */
@@ -959,7 +987,7 @@ export class GridRenderer {
       done?.();
       return Promise.resolve();
     }
-    if (duration <= 0 && delay <= 0) {
+    if (this.skipping || (duration <= 0 && delay <= 0)) {
       update(1);
       done?.();
       return Promise.resolve();
@@ -1343,8 +1371,8 @@ export class GridRenderer {
   }
 
   private clearJudgmentTemp(): void {
-    for (const c of this.judgmentTempNodes) c.destroy({ children: true });
-    this.judgmentTempNodes = [];
+    for (const c of this.judgmentTempNodes.values()) c.destroy({ children: true });
+    this.judgmentTempNodes.clear();
   }
 
   private clearJudgment(): void {

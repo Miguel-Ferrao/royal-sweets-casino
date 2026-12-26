@@ -51,6 +51,8 @@ export class AnubisStage {
   private bgSprites: Partial<Record<StageTheme, Sprite>> = {};
   private bgAlphas: Record<StageTheme, number> = { base: 1, underworld: 0, judgment: 0 };
   private activeTheme: StageTheme = 'base';
+  private fadeRemaining = 0;
+  private lastMotionTime = 0;
 
   private statues: Statues;
   private effects: EffectsLayer;
@@ -179,8 +181,9 @@ export class AnubisStage {
     return this.ready && !this.destroyed;
   }
 
-  public setTheme(theme: StageTheme): void {
+  public setTheme(theme: StageTheme, duration = 0): void {
     if (this.destroyed) return;
+    this.fadeRemaining = duration;
     this.activeTheme = theme;
     this.statues.setTheme(theme);
     this.grid?.setTheme(theme);
@@ -200,7 +203,9 @@ export class AnubisStage {
 
   public snapInFlight(): void {
     if (!this.ready || this.destroyed) return;
-    this.grid.snapTweens();
+    this.fadeRemaining = 0;
+    this.grid.skipSpin();
+    this.effects.clear();
   }
 
   public shake(intensityPx: number): void {
@@ -215,6 +220,7 @@ export class AnubisStage {
     callbacks: StageStepCallbacks,
   ): Promise<void> {
     if (!this.ready || this.destroyed) return;
+    this.lastMotionTime = performance.now();
     switch (step.kind) {
       case 'drop_grid':
         await this.grid.animateDropGrid(step.grid, step.mode, profile, step.columns);
@@ -391,7 +397,11 @@ export class AnubisStage {
     const dt = deltaMs * 0.001;
 
     // Gradual, cinematic background theme crossfade
-    const fadeSpeed = dt * 1.55;
+    const now = performance.now();
+    const motionMs = Math.max(0, now - this.lastMotionTime);
+    this.lastMotionTime = now;
+    const fadeSpeed = this.fadeRemaining > 0 ? Math.min(1, motionMs / this.fadeRemaining) : 1;
+    this.fadeRemaining = Math.max(0, this.fadeRemaining - motionMs);
     for (const theme of ['base', 'underworld', 'judgment'] as const) {
       const target = theme === this.activeTheme ? 1 : 0;
       const cur = this.bgAlphas[theme];
@@ -431,7 +441,8 @@ export class AnubisStage {
     }
 
     this.statues.update(deltaMs);
-    this.grid?.update(deltaMs);
-    this.effects.update(deltaMs);
+    // Keep the decorative particle physics capped, never the gameplay clock.
+    this.effects.update(motionMs);
+    this.grid?.update(motionMs);
   };
 }

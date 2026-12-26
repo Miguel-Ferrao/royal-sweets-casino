@@ -31,6 +31,7 @@ interface Popup {
   rise: number;
   age: number;
   life: number;
+  scale: number;
 }
 
 /**
@@ -155,6 +156,7 @@ export class EffectsLayer {
     color = 0xffe484,
     fontSize = 24,
     life = 640,
+    bounds?: { x: number; y: number; width: number; height: number },
   ): void {
     if (this.destroyed) return;
     const style = new TextStyle({
@@ -167,9 +169,19 @@ export class EffectsLayer {
     });
     const text = new Text({ text: label, style });
     text.anchor.set(0.5);
+    let scale = 1;
+    if (bounds) {
+      // Keep the amount inside the board even on an outside column in portrait.
+      scale = Math.min(1, bounds.width * 0.84 / Math.max(1, text.width));
+      const dx = text.width * scale * 0.56;
+      const dy = text.height * scale * 0.56;
+      x = Math.max(bounds.x + dx, Math.min(x, bounds.x + bounds.width - dx));
+      y = Math.max(bounds.y + dy + 8, Math.min(y, bounds.y + bounds.height - dy));
+      text.scale.set(scale);
+    }
     text.position.set(x, y);
     this.container.addChild(text);
-    this.popups.push({ text, startY: y, rise: 42, age: 0, life });
+    this.popups.push({ text, startY: y, rise: bounds ? 8 : 42, age: 0, life, scale });
   }
 
   public update(deltaMs: number): void {
@@ -231,7 +243,7 @@ export class EffectsLayer {
       const ease = easeOutCubic(t);
       pop.text.y = pop.startY - ease * pop.rise;
       const popScale = t < 0.16 ? 0.65 + (t / 0.16) * 0.45 : t < 0.3 ? 1.1 - ((t - 0.16) / 0.14) * 0.1 : 1;
-      pop.text.scale.set(popScale);
+      pop.text.scale.set(popScale * pop.scale);
       pop.text.alpha = t < 0.65 ? 1 : 1 - (t - 0.65) / 0.35;
     }
   }

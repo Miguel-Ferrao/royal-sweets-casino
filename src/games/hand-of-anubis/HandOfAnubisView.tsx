@@ -16,10 +16,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type CSSProperties, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
-import { showMaxWin, showPrize } from '../../core/PrizeDialog';
+import { showMaxWin } from '../../core/PrizeDialog';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel, missionReward, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
@@ -33,7 +33,7 @@ import { anubisSfx } from './audio/anubisSfx';
 import { MATH_CONFIG } from './config/mathConfig';
 import { resolveBaseSpin, type BonusKind } from './engine/spinResolver';
 import './hand-of-anubis.css';
-import { winBannerTitle } from './motion/motion';
+import { easeOutCubic, winAlert, type WinSource } from './motion/motion';
 import { StepRunner } from './motion/StepRunner';
 import {
   buildBaseSpinSteps,
@@ -128,6 +128,8 @@ export function HandOfAnubisView({
     null,
   );
 
+  const [alert, setAlert] = useState<ReturnType<typeof winAlert>>(null);
+  const amountRef = useRef<HTMLSpanElement>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<AnubisStage | null>(null);
   const runnerRef = useRef<StepRunner>(new StepRunner(false));
@@ -220,7 +222,7 @@ export function HandOfAnubisView({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat) return;
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON')) {
+      if (!lockRef.current && target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON')) {
         return;
       }
       e.preventDefault();
@@ -262,6 +264,29 @@ export function HandOfAnubisView({
       const prepared = prepareAndSettleRound(round, mode, bet);
       const { full, baseWin, bonusWin, totalPaid, coinBoost, maxWinReached } = prepared;
 
+      const announce = async (source: WinSource, amount: number) => {
+        const feedback = winAlert(source, amount, full.baseBet, runner.isTurbo());
+        if (!feedback || runner.isDisposed()) return;
+        setStatusMessage(feedback.title);
+        setAlert(feedback);
+        switch (feedback.tier) {
+          case 'regular': audioManager.play('coin_tick'); break;
+          case 'big': audioManager.playWinFanfare('big'); break;
+          case 'mega': audioManager.playWinFanfare('mega'); break;
+          case 'super': audioManager.playWinFanfare('sensational'); break;
+          case 'legendary':
+            audioManager.play('sensational_win', { rate: 0.82 });
+            anubisSfx.bonusTransition('judgment');
+            break;
+        }
+        await runner.present(feedback.duration, elapsed => {
+          if (amountRef.current) {
+            amountRef.current.textContent = formatCoins(amount * easeOutCubic(elapsed / feedback.countDuration));
+          }
+        });
+        if (mountedRef.current) setAlert(null);
+      };
+
       // --- 1. Base Spin Animation ---
       stage.setTheme('base');
       audioManager.play('spin_start');
@@ -286,6 +311,8 @@ export function HandOfAnubisView({
 
       setWon(baseWin);
       setShownBalance(afterBet + baseWin);
+      await announce('base', baseWin);
+      if (!mountedRef.current) return;
 
       // --- 2. Bonus Session (Underworld or Judgment) ---
       if (full.bonus !== null) {
@@ -296,14 +323,14 @@ export function HandOfAnubisView({
         audioManager.switchBgmTrack('zeus-hades-fs');
         audioManager.play('free_spins_trigger');
         anubisSfx.bonusTransition(bonusKind);
-        stage.setTheme(bonusKind);
+        runner.beginSpin();
+        stage.setTheme(bonusKind, runner.currentProfile().bonusBannerHold);
 
         setBanner({
           kind: bonusKind,
           subtitle: bonusKind === 'underworld' ? '3 SCATTERS · BÓNUS ATIVADO' : '4+ SCATTERS · BÓNUS ATIVADO',
           title: bonusKind === 'underworld' ? 'UNDERWORLD · 10 FREE SPINS' : 'JUDGMENT · 3 RESPINS',
         });
-        runner.beginSpin();
         await runner.wait(runner.currentProfile().bonusBannerHold);
         if (!mountedRef.current) return;
         setBanner(null);
@@ -347,6 +374,7 @@ export function HandOfAnubisView({
             setBonusTotal(boostedRun);
             setWon(baseWin + boostedRun);
             setShownBalance(afterBet + baseWin + boostedRun);
+            await announce('underworld', Math.round(uwSpin.totalWin * coinBoost * 100) / 100);
             await runner.wait(runner.currentProfile().betweenSpins);
           }
         } else {
@@ -385,32 +413,26 @@ export function HandOfAnubisView({
         // Restore Base Game BGM & visual theme after bonus summary
         audioManager.switchBgmTrack('zeus-hades');
 
-        if (!maxWinReached) {
-          const summaryTitle =
-            bonusKind === 'underworld' ? 'UNDERWORLD CONCLUÍDO' : 'JUDGMENT CONCLUÍDO';
-          const summaryLabel =
-            full.bonus.kind === 'underworld_session'
-              ? `${full.bonus.freeSpinsPlayed} Free Spins · ${full.bonus.columnsActivated}/5 Colunas`
-              : `${full.bonus.respins.length} Respins · Tabuleiro ${full.bonus.boardMultiplier}×`;
-          if (bonusWin >= full.baseBet * 15) {
-            audioManager.playWinFanfare(bonusWin >= full.baseBet * 40 ? 'mega' : 'big');
-          }
-          await showPrize({
-            title: summaryTitle,
-            label: summaryLabel,
-            amount: bonusWin,
-            message: `${formatCoins(bonusWin / full.baseBet)}× a aposta base`,
-            duration: runner.isTurbo() ? 900 : 2450,
-          });
+        const summary = full.bonus.kind === 'underworld_session'
+          ? `${full.bonus.freeSpinsPlayed} jogadas grátis · ${full.bonus.columnsActivated}/5 colunas`
+          : `${full.bonus.respins.length} respins · Tabuleiro ${full.bonus.boardMultiplier}×`;
+        if (bonusWin >= MATH_CONFIG.winTiers.big * full.baseBet) {
+          await announce(bonusKind === 'underworld' ? 'underworld_total' : 'judgment_total', bonusWin);
         }
-
         if (!mountedRef.current) return;
-        stage.setTheme('base');
+        runner.beginSpin();
+        const exitDuration = runner.currentProfile().bonusExitSettle;
+        stage.setTheme('base', exitDuration);
         stage.setStaticGrid(full.base.finalGrid, 'base');
         setBonusCounter(null);
-        runner.beginSpin();
-        await runner.wait(runner.currentProfile().bonusExitSettle);
+        setBanner({
+          kind: bonusKind,
+          subtitle: `${bonusKind} · ${summary}`,
+          title: `Total do bónus · ${formatCoins(bonusWin)}`,
+        });
+        await runner.wait(exitDuration);
         if (!mountedRef.current) return;
+        setBanner(null);
       }
 
       // --- 3. Celebrations & Final Settlement ---
@@ -430,19 +452,6 @@ export function HandOfAnubisView({
         setStatusMessage('MAX WIN 10.000× ATINGIDO!');
       } else if (full.bonus === null) {
         const mult = totalPaid / full.baseBet;
-        const title = winBannerTitle(mult);
-        if (title) {
-          audioManager.playWinFanfare(mult >= 100 ? 'sensational' : mult >= 40 ? 'mega' : 'big');
-          await showPrize({
-            title,
-            label: `${game.title} · ${formatCoins(mult)}×`,
-            amount: totalPaid,
-            duration: runner.isTurbo() ? 700 : 1950,
-            hold: runner.currentProfile().afterWinPause,
-          });
-        } else if (totalPaid > 0) {
-          audioManager.play('coin_tick');
-        }
         setStatusMessage(
           totalPaid > 0
             ? `Ganho ${formatCoins(totalPaid)} (${formatCoins(mult)}×)`
@@ -466,6 +475,7 @@ export function HandOfAnubisView({
       lockRef.current = false;
       if (mountedRef.current) {
         setBusy(false);
+        setAlert(null);
         setBanner(null);
       }
     }
@@ -655,6 +665,29 @@ export function HandOfAnubisView({
             <strong>{banner.title}</strong>
           </div>
         )}
+        {alert && (
+          <div className={`hoa-celebration is-${alert.tier}`} role="status" aria-live="polite">
+            {alert.tier !== 'regular' && (
+              <div className="hoa-rays" aria-hidden="true">
+                {Array.from({ length: 20 }, (_, i) => (
+                  <i key={i} style={{ transform: `rotate(${18 * i}deg)`, animationDelay: `-${i * 137}ms` }} />
+                ))}
+              </div>
+            )}
+            <div className="hoa-celebration-panel">
+              {alert.tier === 'legendary' && <img src={SYMBOL_ART.epic_anubis_mult} alt="" />}
+              <small>{alert.label}</small>
+              <strong>{alert.title}</strong>
+              <span
+                className="hoa-celebration-amount"
+                style={{ '--digits': formatCoins(alert.amount).length } as CSSProperties}
+                aria-hidden="true"
+                ref={amountRef}
+              >0,00</span>
+              <span className="sr-only">{formatCoins(alert.amount)}</span>
+            </div>
+          </div>
+        )}
       </main>
 
       {/* Bottom HUD Bar */}
@@ -769,7 +802,7 @@ export function HandOfAnubisView({
               type="button"
               aria-label="Rodar"
               className="hoa-spin btn-primary-emerald h-10 rounded-lg px-5 text-sm font-bold md:h-11 md:px-6"
-              disabled={!stageReady || auto > 0 || autoMenu || !!round.recovery}
+              disabled={!stageReady || (!busy && (auto > 0 || autoMenu || !!round.recovery))}
               onClick={() => {
                 if (busy) {
                   runnerRef.current.requestSkip();

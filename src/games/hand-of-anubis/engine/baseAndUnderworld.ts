@@ -5,6 +5,8 @@ import {
   GRID_COLS,
   GRID_ROWS,
   MATH_CONFIG,
+  PREMIUM_EXTRA_WEIGHT,
+  PREMIUM_FOCUS,
   UNDERWORLD_MODIFIER_WEIGHTS,
   UNDERWORLD_SYMBOL_WEIGHTS,
   classifyWinTier,
@@ -50,24 +52,27 @@ import type {
   UnderworldSpinTimeline,
 } from './types';
 
-/**
- * BASE_SYMBOL_WEIGHTS filtered by the Soul Orbs already on the grid (design S7: max 1
- * `red_orb` and 1 `blue_orb` per base spin). Index: (redOrbOnGrid ? 1 : 0) + (blueOrbOnGrid ? 2 : 0).
- */
-const BASE_WEIGHTS_BY_ORBS_ON_GRID: ReadonlyArray<ReadonlyArray<WeightedItem<SymbolId>>> = [
-  BASE_SYMBOL_WEIGHTS,
-  BASE_SYMBOL_WEIGHTS.filter((item) => item.value !== 'red_orb'),
-  BASE_SYMBOL_WEIGHTS.filter((item) => item.value !== 'blue_orb'),
-  BASE_SYMBOL_WEIGHTS.filter((item) => isPaying(item.value)),
-];
-
-/**
- * UNDERWORLD_SYMBOL_WEIGHTS without `green_orb`, used whenever `columns[col].active === true`
- * so a Green Orb never lands on an already-active Underworld column.
- */
-const UNDERWORLD_WEIGHTS_ACTIVE_COLUMN: ReadonlyArray<WeightedItem<SymbolId>> =
-  UNDERWORLD_SYMBOL_WEIGHTS.filter((item) => item.value !== 'green_orb');
-
+// Precompute all legal tables. The same seed selects the same premium for the
+// initial drop and every cascade, without consuming scatter or cell RNG draws.
+const SPIN_TABLES = PREMIUM_FOCUS.map(({ value, weight }) => {
+  const boost = (table: readonly WeightedItem<SymbolId>[], extra: number) =>
+    table.map(item => item.value === value ? { value, weight: item.weight + extra } : item);
+  const base = boost(BASE_SYMBOL_WEIGHTS, PREMIUM_EXTRA_WEIGHT.base);
+  const underworld = boost(UNDERWORLD_SYMBOL_WEIGHTS, PREMIUM_EXTRA_WEIGHT.underworld);
+  return {
+    weight,
+    value: {
+      byOrbMask: [
+        base,
+        base.filter(item => item.value !== 'red_orb'),
+        base.filter(item => item.value !== 'blue_orb'),
+        base.filter(item => isPaying(item.value)),
+      ],
+      underworld,
+      active: underworld.filter(item => item.value !== 'green_orb'),
+    },
+  };
+});
 
 /**
  * Safety guard for an Underworld session: 10 initial free spins + 5 activations x 3 = 25.
@@ -456,12 +461,13 @@ export function createPrngFill(
   options: { allowScatters: boolean },
 ): SymbolFill {
   const { allowScatters } = options;
+  const tables = rng.fork('premium').pickWeighted(SPIN_TABLES);
   if (mode === 'underworld') {
     if (allowScatters) throw new RangeError('Hand of Anubis: the Underworld has no Scatters');
     return (request) => {
       const table = request.columnActive
-        ? UNDERWORLD_WEIGHTS_ACTIVE_COLUMN
-        : UNDERWORLD_SYMBOL_WEIGHTS;
+        ? tables.active
+        : tables.underworld;
       const symbol = rng.pickWeighted(table);
       if (symbol === 'anubis_mult' || symbol === 'epic_anubis_mult') {
         return { symbol, modifierValue: rng.pickWeighted(UNDERWORLD_MODIFIER_WEIGHTS) };
@@ -478,7 +484,7 @@ export function createPrngFill(
       return { symbol: 'scatter' };
     }
     const table =
-      BASE_WEIGHTS_BY_ORBS_ON_GRID[(request.redOrbOnGrid ? 1 : 0) + (request.blueOrbOnGrid ? 2 : 0)];
+      tables.byOrbMask[(request.redOrbOnGrid ? 1 : 0) + (request.blueOrbOnGrid ? 2 : 0)];
     return { symbol: rng.pickWeighted(table) };
   };
 }

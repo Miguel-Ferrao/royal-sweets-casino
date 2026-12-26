@@ -128,10 +128,39 @@ async function main() {
     configFile: false,
     logLevel: 'error',
     optimizeDeps: { noDiscovery: true },
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   });
   try {
     const { resolveRound, MATH_CONFIG } = await vite.ssrLoadModule('/src/games/hand-of-anubis/engine/spinResolver.ts');
+    const { HIGH_SYMBOLS } = await vite.ssrLoadModule('/src/games/hand-of-anubis/config/symbols.ts');
+    function clusterMetrics() {
+      let spins = 0, clusters = 0, premium = 0, hits = 0;
+      const counts = new Map(HIGH_SYMBOLS.map(id => [id, 0]));
+      return {
+        add(spin) {
+          spins++;
+          const before = premium;
+          for (const step of spin.cascades) {
+            for (const { symbol } of step.clusters) {
+              clusters++;
+              if (!counts.has(symbol)) continue;
+              premium++;
+              counts.set(symbol, counts.get(symbol) + 1);
+            }
+          }
+          if (premium > before) hits++;
+        },
+        report() {
+          return [
+            `  Clusters premium:        ${premium}/${clusters} (${pct(premium / (clusters || 1), 3)})`,
+            `  Premium por 100 spins:   ${NUM3.format(100 * premium / (spins || 1))} (${hits} spins com premium em ${spins})`,
+            '  Por símbolo:             ' + [...counts].map(([id, n]) => `${id}=${n}`).join(', '),
+          ].join('\n');
+        },
+      };
+    }
+    const baseClusters = clusterMetrics();
+    const uwClusters = clusterMetrics();
     const t0 = performance.now();
     const safetyErrors = [];
 
@@ -162,6 +191,7 @@ async function main() {
       if (r === null) continue;
       const win = r.totalWin / BASE_BET;
       round.add(win);
+      baseClusters.add(r.base);
       baseSpin.add(r.base.totalWin / BASE_BET);
       naturalBonus.add((r.bonus?.totalWin ?? 0) / BASE_BET);
       baseCascades.add(r.base.cascades.length);
@@ -190,6 +220,9 @@ async function main() {
         win.add(r.totalWin / BASE_BET);
         if (r.cappedAtMaxWin) capped += 1;
         if (r.bonus) addSession(acc, r.bonus);
+        if (r.bonus?.kind === 'underworld_session') {
+          for (const spin of r.bonus.spins) uwClusters.add(spin);
+        }
       }
       buys[buy] = { cost, rtp, win, acc, capped, ms: performance.now() - start };
     }
@@ -249,6 +282,7 @@ async function main() {
       out(
         `  Sessões naturais JD:     ${NUM0.format(jd.session.n)}, média ${NUM2.format(jd.session.mean)}×, no teto ${NUM0.format(jd.capped)}${jd.session.n > 0 ? `, fim: ${formatEndReasons(jd.endReasons, jd.session.n)}` : ''}`,
       );
+      out(baseClusters.report());
       out(`  Tempo:                   ${secs(tBase - t0)}`);
     }
 
@@ -262,6 +296,7 @@ async function main() {
         `  Média da Ronda:          ${NUM2.format(b.win.mean)}× aposta (Sessão ${NUM2.format(b.acc.session.mean)}×, DP ${NUM2.format(Math.sqrt(b.acc.session.variance))}×)`,
       );
       if (buy === 'underworld') {
+        out(uwClusters.report());
         out(`  Free Spins por Sessão:   ${NUM3.format(b.acc.freeSpins.mean)} (máx. ${NUM0.format(b.acc.freeSpins.max)})`);
         out(`  Ativações por Sessão:    ${NUM3.format(b.acc.activations.mean)}`);
         out(`  Cascatas por Free Spin:  ${NUM3.format(b.acc.spinCascades.mean)} (máx. ${NUM0.format(b.acc.spinCascades.max)})`);

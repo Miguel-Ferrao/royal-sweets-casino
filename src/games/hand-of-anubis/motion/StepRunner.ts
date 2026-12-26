@@ -67,8 +67,7 @@ export class StepRunner {
   /** Interruptible timer: resolves immediately on skip or dispose. */
   public wait(ms: number): Promise<void> {
     if (this.disposed || ms <= 0) return Promise.resolve();
-    const effective = this.skipCurrentSpin ? Math.min(ms, 12) : ms;
-    if (effective <= 0) return Promise.resolve();
+    if (this.skipCurrentSpin) return Promise.resolve();
 
     return new Promise<void>((resolve) => {
       let settled = false;
@@ -79,7 +78,34 @@ export class StepRunner {
         this.activeWakers.delete(done);
         resolve();
       };
-      const timer = setTimeout(done, effective);
+      const timer = setTimeout(done, ms);
+      this.activeWakers.add(done);
+    });
+  }
+
+  /** An alert owns its skip and starts counting only once it can be painted. */
+  public present(duration: number, paint: (elapsed: number) => void): Promise<void> {
+    if (this.disposed) return Promise.resolve();
+    this.beginSpin();
+    return new Promise(resolve => {
+      let elapsed = 0;
+      let previous: number | undefined;
+      const resetClock = () => { previous = undefined; };
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', resetClock);
+      const done = () => {
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', resetClock);
+        cancelAnimationFrame(frame);
+        this.activeWakers.delete(done);
+        resolve();
+      };
+      const tick = (now: number) => {
+        if (previous !== undefined) elapsed += now - previous;
+        previous = now;
+        paint(elapsed);
+        if (elapsed >= duration) done();
+        else frame = requestAnimationFrame(tick);
+      };
+      let frame = requestAnimationFrame(tick);
       this.activeWakers.add(done);
     });
   }

@@ -58,6 +58,7 @@
 }
 
 .hoa-canvas-host {
+  z-index: 0;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -356,4 +357,126 @@
   .hoa-pill {
     display: none;
   }
+}
+/* A separate stacking context keeps every win above Pixi, while pointer
+   events still reach the same canvas skip handler on mouse and touch. */
+.hoa-celebration {
+  --aura: #ffa424;
+  --light: #ffeb9a;
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  container-type: size;
+  overflow: hidden;
+  background: radial-gradient(ellipse, #09050488, #070509c9);
+}
+
+.hoa-celebration.is-regular {
+  --aura: #29d5ac;
+  background: radial-gradient(ellipse, #04060788, transparent 70%);
+}
+
+.hoa-celebration.is-mega { --aura: #ff334e; }
+.hoa-celebration.is-super { --aura: #0de5cb; --light: #d5fffa; }
+.hoa-celebration.is-legendary { --aura: #ff671c; --light: #fff2a1; }
+
+.hoa-celebration-panel {
+  position: relative;
+  width: min(90%, 590px);
+  container-type: inline-size;
+  box-sizing: border-box;
+  padding: min(5cqh, 32px) 10px;
+  text-align: center;
+  background: linear-gradient(100deg, #0a090ce6, #22130bfa, #0a090ce6);
+  border-block: 2px solid var(--light);
+  box-shadow: 0 0 34px color-mix(in srgb, var(--aura) 48%, transparent),
+    inset 0 0 30px color-mix(in srgb, var(--aura) 18%, transparent);
+  animation: hoa-arrive 190ms ease-out;
+}
+
+.hoa-celebration.is-regular .hoa-celebration-panel {
+  width: min(86%, 375px);
+  padding-block: min(4cqh, 18px);
+  background: linear-gradient(100deg, #061211ea, #06231ffc, #061211ea);
+}
+
+.hoa-celebration-panel small {
+  display: block;
+  color: #fff6de;
+  font-size: clamp(10px, 3cqw, 13px);
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.hoa-celebration-panel strong {
+  display: block;
+  margin-block: min(2cqh, 10px);
+  font: 900 min(8.6cqw, 12cqh, 47px)/1.1 Georgia, serif;
+  color: var(--light);
+  text-shadow: 0 2px 2px #150b00, 0 0 20px var(--aura);
+}
+
+.is-regular .hoa-celebration-panel strong { font-size: min(7cqw, 10cqh, 25px); }
+.hoa-celebration-panel img {
+  display: block;
+  margin: 0 auto min(1cqh, 6px);
+  height: min(23cqh, 33cqw, 144px);
+  filter: drop-shadow(0 0 16px var(--aura));
+}
+
+.hoa-celebration-amount {
+  display: block;
+  color: #fff;
+  font-size: min(11cqw, 15cqh, 62px, calc(145cqw / var(--digits)));
+  line-height: 1.1;
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 16px var(--aura);
+}
+
+.is-regular .hoa-celebration-amount { font-size: min(10cqw, 13cqh, 38px, calc(145cqw / var(--digits))); }
+
+.hoa-rays {
+  position: absolute;
+  width: 145cqmax;
+  height: 145cqmax;
+  border-radius: 50%;
+  background: repeating-conic-gradient(transparent 0deg 7deg, color-mix(in srgb, var(--aura) 30%, transparent) 11deg, transparent 14deg);
+  mask-image: radial-gradient(black 10%, transparent 60%);
+  animation: hoa-orbit 20s linear infinite;
+}
+
+.hoa-rays i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+}
+
+.hoa-rays i::after {
+  content: '';
+  display: block;
+  width: 4px;
+  height: 4px;
+  background: var(--light);
+  box-shadow: 0 0 8px 2px var(--aura);
+  animation: hoa-ember 1.65s ease-out infinite;
+  animation-delay: inherit;
+}
+
+.hoa-celebration.is-super .hoa-rays,
+.hoa-celebration.is-legendary .hoa-rays { animation-duration: 8s; }
+
+@keyframes hoa-arrive { from { scale: .88; } }
+@keyframes hoa-orbit { to { rotate: 360deg; } }
+@keyframes hoa-ember {
+  from { transform: translateY(8cqmin); }
+  to { transform: translateY(52cqmin); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hoa-rays, .hoa-rays i::after, .hoa-celebration-panel { animation: none; }
 }

@@ -7,6 +7,7 @@ import { initProgressionEventBus, useProgressionStore } from './core/progression
 import { applyCasinoTheme } from './core/progression/vipEconomyConfig';
 import type { SlotGameMeta } from './core/types/game';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
+import { HandOfAnubisView } from './games/hand-of-anubis/HandOfAnubisView';
 import { LeBanditView } from './games/le-bandit/LeBanditView';
 import { PowerOfMerlinView } from './games/power-of-merlin-megaways/PowerOfMerlinView';
 import { RipCityView } from './games/rip-city/RipCityView';
@@ -42,6 +43,7 @@ const slotViews: Record<string, typeof SweetBonanzaView> = {
   'rip-city': RipCityView,
   'zeus-vs-hades': ZeusVsHadesView,
   'power-of-merlin-megaways': PowerOfMerlinView,
+  'hand-of-anubis': HandOfAnubisView,
 };
 
 export function App() {

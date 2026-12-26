@@ -6,6 +6,7 @@ import type {
   CellFall,
   CellSpawn,
   Cluster,
+  ColumnState,
   Grid,
   GridPosition,
   PlayMode,
@@ -136,6 +137,7 @@ export function applyGravity(
   fill: SymbolFill,
   nextUid: number,
   mode: PlayMode,
+  columns?: readonly ColumnState[],
 ): { grid: Grid; falls: CellFall[]; spawns: CellSpawn[]; nextUid: number } {
   const falls: CellFall[] = [];
   const spawns: CellSpawn[] = [];
@@ -165,6 +167,7 @@ export function applyGravity(
     const emptySlots = rows - survivors.length;
     const nextColumn: Cell[] = new Array<Cell>(rows);
     let columnHasScatter = false;
+    const columnActive = mode === 'underworld' && columns?.[col]?.active === true;
 
     for (let i = 0; i < survivors.length; i++) {
       const toRow = emptySlots + i;
@@ -184,6 +187,7 @@ export function applyGravity(
         columnHasScatter,
         redOrbOnGrid: redOrbs >= MATH_CONFIG.maxRedOrbsOnGrid,
         blueOrbOnGrid: blueOrbs >= MATH_CONFIG.maxBlueOrbsOnGrid,
+        columnActive,
       });
       if (spawned.symbol === 'red_orb') redOrbs += 1;
       else if (spawned.symbol === 'blue_orb') blueOrbs += 1;

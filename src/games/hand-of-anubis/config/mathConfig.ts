@@ -39,6 +39,15 @@ import type { JudgmentBlockKind, SymbolId } from './symbols';
  * Natural Judgment stays near 1 in 10,000: with at most 1 Scatter per column, P(4+) / P(3) is
  * about p / (2(1 − p)) for a per-column chance p, so a 1 in 800–3,000 Judgment would need an
  * Underworld far more frequent than 1 in 200; it only adds ≈ 1.7% to the base RTP.
+ *
+ * Active-column `green_orb` fix recalibration (`hoa-calib-1`): excluding `green_orb` on already
+ * active Underworld columns removed dead blockers and raised Buy Underworld to 100.41% ± 1.36 pp
+ * (50,000 buys). Lowering `anubis_mult` weight slightly (1.59 → 1.53) restored the target band:
+ * - Buy Underworld (129x, 50,000 sessions): 96.13% ± 1.25 pp (mean 123.76x, 18.16 FS, 2.72
+ *   activations, Max Win 1 in 3,571).
+ * - Default run (100,000 base + 20,000 per buy): base stratified 95.96% ± 3.69 pp (direct
+ *   92.77% ± 5.16 pp, hit 30.81%), Buy Underworld 95.06% ± 1.88 pp (0.23 SE), Buy Judgment
+ *   96.12% ± 1.74 pp. Safety limits: 0.
  */
 
 export const GRID_COLS = 5;
@@ -129,7 +138,7 @@ export const UNDERWORLD_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = 
   { value: 'cobra', weight: 4 },
   { value: 'pharaoh', weight: 3 },
   { value: 'green_orb', weight: 1.5 },
-  { value: 'anubis_mult', weight: 1.59 },
+  { value: 'anubis_mult', weight: 1.53 },
 ];
 
 /** Anubis multiplier values in the Underworld (multiplies its column). */

@@ -23,6 +23,7 @@ Object.defineProperty(globalThis, 'localStorage', {
 window.localStorage = localStorage;
 const model = await load('core/challenges/model');
 const rip = await load('games/rip-city/round');
+const anubis = await load('games/hand-of-anubis/round');
 const actions = await load('core/challenges/actions');
 const { createRound } = await load('core/challenges/useSlotRound');
 const { useProgressionStore: store, initProgressionEventBus } = await load(
@@ -49,17 +50,19 @@ beforeEach(() => {
   wallet.setState({ ...wallet.getInitialState(), vaultBalance: 900, rakebackBalance: 8 });
 });
 
-test('UTC boundaries, all seven games and all 21 rules rotate in both pools', () => {
+test('UTC boundaries, all eight games and all 24 rules rotate in both pools', () => {
   assert.equal(model.weekUTC(monday), model.weekUTC(monday + 6));
   assert.notEqual(model.weekUTC(monday), model.weekUTC(monday - 1));
+  const totalSlots = model.slots.length;
+  const totalRules = totalSlots * 3;
   for (const weekly of [false, true]) {
     const seen = new Set();
-    for (let day = 0; day < 21; ++day) {
+    for (let day = 0; day < totalRules; ++day) {
       const set = model.generate(day, weekly);
       assert.equal(new Set(set.items.map((h) => h.slotId)).size, 3);
       for (const h of set.items) seen.add(h.slotId + h.metric);
     }
-    assert.equal(seen.size, 21);
+    assert.equal(seen.size, totalRules);
   }
   const hunts = model.currentHunts(undefined, monday);
   for (const pool of Object.values(hunts)) pool.items[0].progress = 1;
@@ -660,7 +663,8 @@ test('six- and seven-slot sessions, history and hunts restore in every mode', ()
         assert.equal(restored.tournamentHistory.length, 1);
         assert.equal(restored.tournamentHistory[0].id, session.id);
       }
-      const wrong = OLD_SLOTS.find((id) => !eras.includes(id));
+      const validForDay = registry.CATALOG_SIZES.map((n) => model.featured(mode, day, n));
+      const wrong = OLD_SLOTS.find((id) => !validForDay.includes(id));
       const bank = model.formats[mode].bet;
       const session = { id: 'wrong', mode, day, slotId: wrong, remaining: 1, bank, best: 0 };
       const rejected = model.restoreChallenges({
@@ -784,7 +788,7 @@ test('an eighth registered slot keeps six- and seven-slot data valid', () => {
   }
 });
 
-test('slot music map keeps the seven tracks and has no fallback track', async () => {
+test('slot music map keeps the seven tracks, adds hand-of-anubis, and has no fallback track', async () => {
   // Literal copy of the old LobbyView.handleLaunch chain (its 'sweet-bonanza' fallback was
   // only reachable by sweet-bonanza-2500, since non-playable games return earlier).
   const OLD_BGM = {
@@ -796,9 +800,10 @@ test('slot music map keeps the seven tracks and has no fallback track', async ()
     'zeus-vs-hades': 'zeus-olympus',
     'power-of-merlin-megaways': 'merlin',
   };
-  assert.deepEqual({ ...SLOT_BGM }, OLD_BGM);
+  assert.deepEqual({ ...SLOT_BGM }, { ...OLD_BGM, 'hand-of-anubis': 'zeus-hades' });
   assert.ok(Object.isFrozen(SLOT_BGM));
   for (const [id, track] of Object.entries(OLD_BGM)) assert.equal(bgmTrackForGame(id), track, id);
+  assert.equal(bgmTrackForGame('hand-of-anubis'), 'zeus-hades');
   for (const id of ['candy-bomb-blitz', 'nova-slot', '', 'constructor', '__proto__', 'toString'])
     assert.equal(bgmTrackForGame(id), null, JSON.stringify(id));
   for (const game of CASINO_GAMES.filter((g) => g.status === 'playable'))
@@ -817,3 +822,71 @@ test('slot music map keeps the seven tracks and has no fallback track', async ()
   ]);
   for (const track of Object.values(SLOT_BGM)) assert.ok(tracks.includes(track), track);
 });
+
+test('Hand of Anubis debits stake once, settles wins, and redeems normal/super vouchers once', () => {
+  const round = createRound('hand-of-anubis');
+  const bet = 20;
+  const startBal = wallet.getState().balance;
+  assert.equal(anubis.placeBet(round, 'base', bet, false), true);
+  assert.equal(wallet.getState().balance, startBal - bet);
+  const res = anubis.prepareAndSettleRound(round, 'base', bet, 'hoa-chal-base-1');
+  assert.equal(
+    wallet.getState().balance,
+    Math.round((startBal - bet + res.totalPaid) * 100) / 100,
+  );
+  assert.ok(store.getState().totalXp > 0);
+  assert.equal(store.getState().records.perSlot['hand-of-anubis'].spins, 1);
+
+  // Vouchers: normal -> Underworld (129x), super -> Judgment (200x), zero debit
+  const wagerBefore = wallet.getState().totalWagered;
+  store.setState({ bonusVouchers: 1, superVouchers: 1 });
+  for (const mode of ['underworld', 'judgment']) {
+    const wonBefore = wallet.getState().totalWon;
+    assert.equal(anubis.placeBet(round, mode, bet, true), true);
+    const bought = anubis.prepareAndSettleRound(round, mode, bet, `hoa-voucher-${mode}`);
+    assert.equal(bought.full.bonus?.kind, `${mode}_session`);
+    assert.equal(
+      wallet.getState().totalWon,
+      Math.round((wonBefore + bought.totalPaid) * 100) / 100,
+    );
+    assert.equal(anubis.placeBet(round, mode, bet, true), false, 'voucher só pode ser gasto uma vez');
+    assert.equal(wallet.getState().totalWagered, wagerBefore);
+  }
+});
+
+test('Hand of Anubis tournament persists compact payload and replays via resolveRound without touching wallet', (t) => {
+  let day = today;
+  while (model.featured('sprint', day) !== 'hand-of-anubis') day--;
+  t.mock.timers.enable({ apis: ['Date'], now: day * 86400000 });
+  const { slotId, id } = actions.start('sprint');
+  assert.equal(slotId, 'hand-of-anubis');
+
+  const priorWallet = wallet.getState();
+  store.setState({ bonusVouchers: 1, superVouchers: 1 });
+  let round = createRound(slotId, id);
+  assert.equal(anubis.placeBet(round, 'underworld', 1000, true), false);
+  assert.equal(anubis.placeBet(round, 'judgment', 1000, false), false);
+  assert.equal(anubis.placeBet(round, 'base', 1000, false), true);
+
+  const first = anubis.prepareAndSettleRound(round, 'base', 1000, 'hoa-tourney-compact-1');
+  const savedPending = store.getState().tournamentState.tournamentSession?.pending?.base;
+  assert.ok(savedPending && 'anubisSeed' in savedPending);
+  assert.ok(JSON.stringify(savedPending).length < 250, 'payload de torneio compacto');
+
+  // Re-hydrate from localStorage and verify exact reconstruction without redrawing
+  store.persist.rehydrate();
+  round = createRound(slotId, id);
+  assert.ok(round.recovery);
+  const replayed = anubis.prepareAndSettleRound(round, 'base', 1000, 'must-not-redraw');
+  assert.deepStrictEqual(replayed.full, first.full);
+  round.finish(1000);
+
+  const sess = store.getState().tournamentState.tournamentSession;
+  assert.equal(sess.remaining, 24);
+  assert.equal(sess.bank, Math.round((24000 + first.totalPaid) * 100) / 100);
+  assert.equal(store.getState().bonusVouchers, 1);
+  assert.equal(store.getState().superVouchers, 1);
+  assert.equal(store.getState().totalXp, 0);
+  assert.equal(wallet.getState(), priorWallet);
+});
+

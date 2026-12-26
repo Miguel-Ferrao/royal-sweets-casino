@@ -1,0 +1,359 @@
+.hoa {
+  --hoa-gold: #e5b84b;
+  --hoa-jade: #10b981;
+  --hoa-crimson: #ef4444;
+  width: 100%;
+  max-width: 100vw;
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 52px minmax(0, 1fr) auto;
+  position: relative;
+  user-select: none;
+  isolation: isolate;
+  overflow: hidden;
+  background: #07080c;
+}
+
+.hoa > header,
+.hoa > main,
+.hoa > footer {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hoa button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  touch-action: manipulation;
+}
+
+.hoa button:enabled {
+  cursor: pointer;
+}
+
+.hoa button:disabled:not(.hoa-balance button) {
+  opacity: 0.45;
+}
+
+.hoa button svg,
+.hoa-tools svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.hoa .hoa-spin svg {
+  width: 16px;
+  height: 16px;
+}
+
+.hoa main {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hoa-canvas-host {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hoa-banner {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 6;
+  min-width: min(360px, calc(100% - 32px));
+  padding: 18px 28px;
+  border-radius: 16px;
+  border: 1px solid rgba(229, 184, 75, 0.55);
+  background: rgba(8, 11, 18, 0.94);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 40px rgba(16, 185, 129, 0.18);
+  text-align: center;
+  pointer-events: none;
+  animation: hoa-pop 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hoa-banner.is-underworld {
+  border-color: rgba(239, 68, 68, 0.65);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8), 0 0 44px rgba(239, 68, 68, 0.28);
+}
+
+.hoa-banner.is-judgment {
+  border-color: rgba(16, 185, 129, 0.68);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8), 0 0 44px rgba(16, 185, 129, 0.28);
+}
+
+.hoa-banner small {
+  display: block;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #cbd5e1;
+  margin-bottom: 4px;
+}
+
+.hoa-banner strong {
+  display: block;
+  font-size: clamp(20px, 3vw, 32px);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #ffe484;
+}
+
+@keyframes hoa-pop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -44%) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.hoa footer {
+  padding: 10px 24px max(10px, env(safe-area-inset-bottom));
+  background-color: var(--color-night);
+}
+
+.hoa-console {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.hoa-readouts {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  gap: 16px;
+  align-items: center;
+}
+
+.hoa footer small {
+  display: block;
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  line-height: 15px;
+  color: #94a3b8;
+}
+
+.hoa-balance {
+  border-right: 1px solid #ffffff15;
+  padding-right: 16px;
+}
+
+.hoa-bet {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.hoa-bet button:not(.hoa-value) {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+}
+
+.hoa-value {
+  min-width: 64px;
+  height: 28px;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.hoa-win {
+  text-align: center;
+  min-width: 0;
+}
+
+.hoa-win [role='status'] {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hoa-amount {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.hoa-running-total {
+  font-size: 11px;
+  font-weight: 700;
+  color: #6ee7b7;
+}
+
+.hoa-actions {
+  white-space: nowrap;
+}
+
+.hoa-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(3, 5, 10, 0.76);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.hoa-modal {
+  position: relative;
+  width: min(520px, 100%);
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border-radius: 20px;
+  padding: 20px;
+}
+
+.hoa-modal h2 {
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  margin-bottom: 14px;
+  padding-right: 34px;
+  color: #fff;
+}
+
+.hoa-close {
+  position: absolute;
+  right: 14px;
+  top: 14px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.hoa-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.hoa-steps button {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #e2e8f0;
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.hoa-steps button[aria-pressed='true'] {
+  border-color: rgba(229, 184, 75, 0.75);
+  background: rgba(229, 184, 75, 0.18);
+  color: #ffe484;
+}
+
+.hoa-deal {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(9, 13, 22, 0.85);
+  color: #fff;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.hoa-deal[aria-pressed='true'] {
+  border-color: rgba(229, 184, 75, 0.8);
+  background: rgba(229, 184, 75, 0.12);
+}
+
+.hoa-deal img {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.hoa-deal small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.hoa-deal b {
+  font-size: 13px;
+  color: #ffe484;
+}
+
+@media (max-width: 760px) {
+  .hoa footer {
+    padding: 8px 10px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .hoa-console {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .hoa-readouts {
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .hoa-balance {
+    padding-right: 8px;
+  }
+
+  .hoa-bet {
+    gap: 4px;
+  }
+
+  .hoa-bet button:not(.hoa-value) {
+    width: 24px;
+    height: 24px;
+  }
+
+  .hoa-value {
+    min-width: 36px;
+    height: 24px;
+    font-size: 13px;
+  }
+
+  .hoa-amount {
+    font-size: 15px;
+  }
+
+  .hoa-actions {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+  }
+
+  .hoa-actions .hoa-spin {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+
+  .hoa-pill {
+    display: none;
+  }
+}

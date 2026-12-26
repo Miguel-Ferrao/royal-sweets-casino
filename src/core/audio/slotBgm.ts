@@ -10,6 +10,7 @@ export const SLOT_BGM: Readonly<Record<string, BgmTrackId>> = Object.freeze({
   'power-of-merlin-megaways': 'merlin',
   // RIP City only switches to its Free Spins track; its base music comes from here.
   'rip-city': 'le-bandit',
+  'hand-of-anubis': 'zeus-hades',
 });
 
 /** Track for a slot, or null so the lobby starts no music for a slot without an entry. */

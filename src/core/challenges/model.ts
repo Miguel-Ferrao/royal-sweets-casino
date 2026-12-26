@@ -1,5 +1,6 @@
 import type { FiveLionsTimeline } from '../../games/five-lions-megaways/engine/spinResolver';
 import type { ResolvedFreeSpinChoice } from '../../games/five-lions-megaways/engine/FiveLionsEngine';
+import type { AnubisCompactOutcome } from '../../games/hand-of-anubis/round';
 import type { LeBanditSpinResult } from '../../games/le-bandit/engine/LeBanditEngine';
 import type { MerlinSpinTimeline } from '../../games/power-of-merlin-megaways/MerlinEngine';
 import type { RipSpin } from '../../games/rip-city/engine';
@@ -15,7 +16,8 @@ export type Outcome =
   | LeBanditSpinResult
   | ZvhSpinResult
   | MerlinSpinTimeline
-  | RipSpin;
+  | RipSpin
+  | AnubisCompactOutcome;
 export interface Mechanics {
   tumbles?: number;
   bombsWithWin?: number;
@@ -30,6 +32,7 @@ export interface Mechanics {
   gambleWheelWon?: number;
   maxFreeSpinMult?: number;
   maxMegaways?: number;
+  soulOrbMult?: number;
 }
 
 export interface CompleteRound {
@@ -45,7 +48,10 @@ export interface CompleteRound {
 // Maximums are per board. Only separate Golden Square activations accumulate.
 export function observe(events: Mechanics, spin: Outcome) {
   if ('cascades' in spin) events.tumbles = Math.max(events.tumbles ?? 0, spin.cascades.length);
-  if ('bombs' in spin && spin.totalWin > 0) {
+  if ('anubisSeed' in spin) {
+    events.tumbles = Math.max(events.tumbles ?? 0, spin.cascadesCount);
+    events.soulOrbMult = Math.max(events.soulOrbMult ?? 0, spin.maxSoulOrbMult);
+  } else if ('bombs' in spin && spin.totalWin > 0) {
     events.bombsWithWin = Math.max(events.bombsWithWin ?? 0, spin.bombs.length);
   } else if ('finalSpots' in spin) {
     for (const step of spin.cascades)

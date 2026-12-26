@@ -3,10 +3,11 @@ import type { Hunt, Outcome } from './model';
 export type Rule = readonly [metric: Hunt['metric'], target: number, label: string];
 
 // Exclusive result forms, tested in this order (same precedence as before).
-export type OutcomeShape = 'lines' | 'rawGrid' | 'cascades';
+export type OutcomeShape = 'lines' | 'rawGrid' | 'anubis' | 'cascades';
 export function outcomeShape(o: Outcome): OutcomeShape | null {
   if ('newExpandingWilds' in o && 'next' in o) return 'lines';
   if ('rawGrid' in o) return 'rawGrid';
+  if ('anubisSeed' in o) return 'anubis';
   return Array.isArray(o.cascades) ? 'cascades' : null;
 }
 
@@ -100,6 +101,30 @@ export const CHALLENGE_SLOTS: readonly ChallengeSlot[] = [
       Number.isSafeInteger(o.next?.remaining) &&
       o.next.remaining >= 0 &&
       Number.isFinite(o.next.paid),
+  },
+  {
+    id: 'hand-of-anubis',
+    rules: (weekly) => {
+      const orbTarget = weekly ? 10 : 5;
+      return [
+        tumbles,
+        ['soulOrbMult', orbTarget, 'Carrega uma Soul Orb até ' + orbTarget + '×'],
+        ['triggeredBonus', 1, 'Ativa Underworld ou Judgment'],
+      ];
+    },
+    shape: 'anubis',
+    pending: (o) =>
+      'anubisSeed' in o &&
+      typeof o.anubisSeed === 'string' &&
+      o.anubisSeed.length > 0 &&
+      Number.isFinite(o.baseBet) &&
+      o.baseBet > 0 &&
+      (o.buy === null || o.buy === 'underworld' || o.buy === 'judgment') &&
+      Number.isSafeInteger(o.cascadesCount) &&
+      o.cascadesCount >= 0 &&
+      Number.isFinite(o.maxSoulOrbMult) &&
+      o.maxSoulOrbMult >= 0 &&
+      typeof o.triggeredBonus === 'boolean',
   },
 ];
 

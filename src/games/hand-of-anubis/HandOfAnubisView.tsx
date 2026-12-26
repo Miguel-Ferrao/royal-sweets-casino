@@ -1,0 +1,954 @@
+import {
+  ArrowLeft,
+  Gem,
+  Gift,
+  History,
+  Info,
+  Lock,
+  Minus,
+  Plus,
+  Repeat,
+  RotateCw,
+  Square,
+  Target,
+  Volume2,
+  VolumeX,
+  X,
+  Zap,
+} from 'lucide-react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { audioManager } from '../../core/audio/audioManager';
+import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
+import { showMaxWin, showPrize } from '../../core/PrizeDialog';
+import { useProgressionStore } from '../../core/progression/progressionStore';
+import { maxBetForLevel, missionReward, nextBetTierInfo } from '../../core/progression/vipConfig';
+import {
+  formatCoins,
+  formatCompactCoins as compact,
+  type SlotViewProps,
+} from '../../core/types/game';
+import { useWalletStore } from '../../core/wallet/walletStore';
+import { JUDGMENT_BLOCK_ART, SYMBOL_ART } from './assets';
+import { anubisSfx } from './audio/anubisSfx';
+import { MATH_CONFIG } from './config/mathConfig';
+import { resolveBaseSpin, type BonusKind } from './engine/spinResolver';
+import './hand-of-anubis.css';
+import { winBannerTitle } from './motion/motion';
+import { StepRunner } from './motion/StepRunner';
+import {
+  buildBaseSpinSteps,
+  buildJudgmentRespinSteps,
+  buildUnderworldSpinSteps,
+} from './motion/timeline';
+import { AnubisStage } from './renderer/AnubisStage';
+import {
+  MODE_COST,
+  MODE_NAMES,
+  placeBet,
+  prepareAndSettleRound,
+  type PlayOption,
+} from './round';
+import { Rules } from './Rules';
+
+interface Props extends SlotViewProps {
+  onOpenRefill: () => void;
+  onOpenHistory: () => void;
+  onBusyChange?: (busy: boolean) => void;
+}
+
+const BUY_DEALS: ReadonlyArray<{
+  key: BonusKind;
+  icon: string;
+  title: string;
+  desc: string;
+}> = [
+  {
+    key: 'underworld',
+    icon: SYMBOL_ART.green_orb ?? '',
+    title: 'Underworld Bonus',
+    desc: '10 Free Spins · Colunas multiplicadoras + Green Orbs (+3 FS)',
+  },
+  {
+    key: 'judgment',
+    icon: JUDGMENT_BLOCK_ART.crusher ?? '',
+    title: 'Judgment Bonus',
+    desc: 'Hold & Win · 3 Respins · Skulls, Ice Blocks & Crusher',
+  },
+];
+
+function CoinText({ value }: { value: number }) {
+  if (value < 100_000) return <>{formatCoins(value)}</>;
+  return (
+    <>
+      <span className="md:hidden">{compact(value)}</span>
+      <span className="hidden md:inline">{formatCoins(value)}</span>
+    </>
+  );
+}
+
+export function HandOfAnubisView({
+  game,
+  onExitToLobby,
+  onOpenRefill,
+  onOpenHistory,
+  onBusyChange,
+}: Props) {
+  const { round, balance, tournament } = useSlotRound(game.id);
+  const level = useProgressionStore((s) => s.level);
+  const vouchers = useProgressionStore((s) => s.bonusVouchers);
+  const superVouchers = useProgressionStore((s) => s.superVouchers);
+  const missions = useProgressionStore((s) => s.missions);
+  const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
+  const claimMission = useProgressionStore((s) => s.claimMission);
+  const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
+  const diamonds = useWalletStore((s) => s.diamonds);
+
+  const steps = game.betSteps.filter((n) => n <= maxBetForLevel(level));
+  const [betIndex, setBetIndex] = useState(3);
+  const currentIndex = Math.min(Math.max(0, steps.length - 1), betIndex);
+  const bet = round.fixedBet ?? steps[currentIndex] ?? 20;
+  const nextTier = nextBetTierInfo(level);
+
+  const [turbo, setTurbo] = useState(false);
+  const [auto, setAuto] = useState(0);
+  const [autoMenu, setAutoMenu] = useState(false);
+  const [muted, setMuted] = useState(audioManager.getSettings().muted);
+  const [modal, setModal] = useState<'shop' | 'info' | 'bet' | 'missions' | null>(null);
+  const [buySelection, setBuySelection] = useState<BonusKind>('underworld');
+  const [busy, setBusy] = useState(false);
+  const [stageReady, setStageReady] = useState(false);
+  const [stageError, setStageError] = useState(false);
+
+  const [shownBalance, setShownBalance] = useState(balance);
+  const [won, setWon] = useState(0);
+  const [bonusTotal, setBonusTotal] = useState<number | null>(null);
+  const [bonusCounter, setBonusCounter] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState('5×6 Cluster Pays • Soul Orbs até 9.999×');
+  const [banner, setBanner] = useState<{ kind: BonusKind; subtitle: string; title: string } | null>(
+    null,
+  );
+
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<AnubisStage | null>(null);
+  const runnerRef = useRef<StepRunner>(new StepRunner(false));
+  const mountedRef = useRef(true);
+  const lockRef = useRef(false);
+  const nextAutoDelayRef = useRef(180);
+
+  const locked = busy || auto > 0 || !!round.recovery;
+  const completedMissions = missions.filter((m) => m.completed).length;
+  const claimableMissions = missions.some((m) => m.completed && !m.claimed);
+
+  useEffect(() => {
+    onBusyChange?.(locked);
+  }, [locked, onBusyChange]);
+
+  // Sync mute indicator with global audioManager
+  useEffect(() => {
+    mountedRef.current = true;
+    const unsub = audioManager.subscribe((s) => setMuted(s.muted));
+    return () => {
+      mountedRef.current = false;
+      unsub();
+    };
+  }, []);
+
+  // Mount PixiJS hybrid stage once
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host) return;
+    const runner = new StepRunner(turbo);
+    runnerRef.current = runner;
+
+    const stage = new AnubisStage(host, () => {
+      if (lockRef.current) {
+        runnerRef.current.requestSkip();
+        stage.snapInFlight();
+      }
+    });
+    stageRef.current = stage;
+
+    const idleSpin = resolveBaseSpin({ baseBet: 20, seed: 'hand-of-anubis-preview-1' });
+    let cancelled = false;
+    stage
+      .init(idleSpin.finalGrid)
+      .then(() => {
+        if (!cancelled && mountedRef.current) setStageReady(true);
+      })
+      .catch(() => {
+        if (!cancelled && mountedRef.current) setStageError(true);
+      });
+
+    return () => {
+      cancelled = true;
+      runner.dispose();
+      stage.destroy();
+      stageRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Close modals on Escape
+  useEffect(() => {
+    if (!modal && !autoMenu) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setModal(null);
+        setAutoMenu(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [modal, autoMenu]);
+
+  const handleSpaceAction = useEffectEvent(() => {
+    if (modal || autoMenu || !stageReady) return;
+    if (lockRef.current) {
+      runnerRef.current.requestSkip();
+      stageRef.current?.snapInFlight();
+      return;
+    }
+    if (auto > 0) {
+      setAuto(0);
+      return;
+    }
+    void play('base', false);
+  });
+
+  // Immediate Spacebar responsiveness: skip while spinning, start next spin when idle
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'BUTTON')) {
+        return;
+      }
+      e.preventDefault();
+      handleSpaceAction();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  async function play(mode: PlayOption = 'base', useVoucher = false) {
+    const stage = stageRef.current;
+    const runner = runnerRef.current;
+    if (!stage || !stage.isReady() || lockRef.current) return;
+    if (round.recovery && mode !== 'base') return;
+
+    lockRef.current = true;
+    try {
+      const recovering = !!round.recovery;
+      if (!recovering && !placeBet(round, mode, bet, useVoucher)) {
+        setModal(null);
+        setAuto(0);
+        setStatusMessage(useVoucher ? 'Voucher indisponível' : 'Saldo insuficiente');
+        if (!useVoucher && !tournament) onOpenRefill();
+        return;
+      }
+
+      setBusy(true);
+      setModal(null);
+      setAutoMenu(false);
+      setWon(0);
+      setBonusTotal(null);
+      setBonusCounter(null);
+      setStatusMessage(mode === 'base' ? 'A girar…' : `Compra ${MODE_NAMES[mode]}…`);
+
+      const stake = recovering || useVoucher ? 0 : MODE_COST[mode] * bet;
+      const afterBet = Math.max(0, balance - stake);
+      setShownBalance(afterBet);
+
+      const prepared = prepareAndSettleRound(round, mode, bet);
+      const { full, baseWin, bonusWin, totalPaid, coinBoost, maxWinReached } = prepared;
+
+      // --- 1. Base Spin Animation ---
+      stage.setTheme('base');
+      audioManager.play('spin_start');
+      const baseSteps = buildBaseSpinSteps(full.base);
+
+      const baseOk = await runner.run(baseSteps, async (step, ctx) => {
+        await stage.playStep(step, ctx.profile, {
+          formatAmount: (v) => formatCoins(v * coinBoost),
+          onCascadeWin: (_stepWin, cumWin) => {
+            const boosted = Math.round(cumWin * coinBoost * 100) / 100;
+            setWon(boosted);
+            setShownBalance(afterBet + boosted);
+          },
+        });
+        if (step.kind === 'cascade_win') {
+          await ctx.wait(ctx.profile.betweenCascades);
+        }
+      });
+      if (!baseOk || !mountedRef.current) return;
+
+      setWon(baseWin);
+      setShownBalance(afterBet + baseWin);
+
+      // --- 2. Bonus Session (Underworld or Judgment) ---
+      if (full.bonus !== null) {
+        setAuto(0);
+        const bonusKind: BonusKind =
+          full.bonus.kind === 'underworld_session' ? 'underworld' : 'judgment';
+
+        audioManager.switchBgmTrack('zeus-hades-fs');
+        audioManager.play('free_spins_trigger');
+        anubisSfx.bonusTransition(bonusKind);
+        stage.setTheme(bonusKind);
+
+        setBanner({
+          kind: bonusKind,
+          subtitle: bonusKind === 'underworld' ? '3 SCATTERS · BÓNUS ATIVADO' : '4+ SCATTERS · BÓNUS ATIVADO',
+          title: bonusKind === 'underworld' ? 'UNDERWORLD · 10 FREE SPINS' : 'JUDGMENT · 3 RESPINS',
+        });
+        await runner.wait(runner.isTurbo() ? 650 : 1250);
+        if (!mountedRef.current) return;
+        setBanner(null);
+
+        setBonusTotal(0);
+
+        if (full.bonus.kind === 'underworld_session') {
+          let runningBonus = 0;
+          for (const uwSpin of full.bonus.spins) {
+            if (!mountedRef.current || runner.isDisposed()) return;
+            const fsLeft = uwSpin.freeSpinsRemainingBefore;
+            setBonusCounter(`UW · ${fsLeft} FS`);
+            setStatusMessage(
+              `Underworld · FS ${uwSpin.spinIndex + 1} (${fsLeft} restantes)`,
+            );
+            audioManager.play('spin_start');
+
+            const uwSteps = buildUnderworldSpinSteps(uwSpin, runningBonus);
+            const ok = await runner.run(uwSteps, async (step, ctx) => {
+              await stage.playStep(step, ctx.profile, {
+                formatAmount: (v) => formatCoins(v * coinBoost),
+                onCascadeWin: (_sw, cum) => {
+                  const boosted = Math.round(cum * coinBoost * 100) / 100;
+                  setBonusTotal(boosted);
+                  setWon(baseWin + boosted);
+                  setShownBalance(afterBet + baseWin + boosted);
+                },
+                onFreeSpinsAwarded: (added) => {
+                  setStatusMessage(`Coluna ativada! +${added} Free Spins`);
+                },
+              });
+              if (step.kind === 'cascade_win') {
+                await ctx.wait(ctx.profile.betweenCascades);
+              }
+            });
+            if (!ok || !mountedRef.current) return;
+            runningBonus = Math.round((runningBonus + uwSpin.totalWin) * 100) / 100;
+            const boostedRun = Math.round(runningBonus * coinBoost * 100) / 100;
+            setBonusTotal(boostedRun);
+            setWon(baseWin + boostedRun);
+            setShownBalance(afterBet + baseWin + boostedRun);
+            await runner.wait(runner.currentProfile().betweenSpins);
+          }
+        } else {
+          // Judgment Hold & Win
+          stage.enterJudgmentBoard(full.bonus.initialTops, MATH_CONFIG.judgmentRespins);
+          for (const respin of full.bonus.respins) {
+            if (!mountedRef.current || runner.isDisposed()) return;
+            setBonusCounter(`JD · ${respin.respinsBefore}/3`);
+            setStatusMessage(
+              `Judgment · Respin ${respin.respinIndex + 1} · Tabuleiro ${respin.boardMultiplier}×`,
+            );
+            audioManager.play('spin_start');
+
+            const jdSteps = buildJudgmentRespinSteps(respin);
+            const ok = await runner.run(jdSteps, async (step, ctx) => {
+              await stage.playStep(step, ctx.profile, {
+                formatAmount: (v) => formatCoins(v * coinBoost),
+                onBoardMultiplier: (mult) => {
+                  const currentWin = Math.round(mult * full.baseBet * coinBoost * 100) / 100;
+                  setBonusTotal(currentWin);
+                  setWon(baseWin + currentWin);
+                  setShownBalance(afterBet + baseWin + currentWin);
+                },
+              });
+            });
+            if (!ok || !mountedRef.current) return;
+            await runner.wait(runner.currentProfile().betweenSpins);
+          }
+        }
+
+        // Restore Base Game BGM & visual theme after bonus summary
+        audioManager.switchBgmTrack('zeus-hades');
+
+        if (!maxWinReached) {
+          const summaryTitle =
+            bonusKind === 'underworld' ? 'UNDERWORLD CONCLUÍDO' : 'JUDGMENT CONCLUÍDO';
+          const summaryLabel =
+            full.bonus.kind === 'underworld_session'
+              ? `${full.bonus.freeSpinsPlayed} Free Spins · ${full.bonus.columnsActivated}/5 Colunas`
+              : `${full.bonus.respins.length} Respins · Tabuleiro ${full.bonus.boardMultiplier}×`;
+          if (bonusWin >= full.baseBet * 15) {
+            audioManager.playWinFanfare(bonusWin >= full.baseBet * 40 ? 'mega' : 'big');
+          }
+          await showPrize({
+            title: summaryTitle,
+            label: summaryLabel,
+            amount: bonusWin,
+            message: `${formatCoins(bonusWin / full.baseBet)}× a aposta base`,
+            duration: runner.isTurbo() ? 900 : 1600,
+          });
+        }
+
+        if (!mountedRef.current) return;
+        stage.setTheme('base');
+        stage.setStaticGrid(full.base.finalGrid, 'base');
+        setBonusCounter(null);
+      }
+
+      // --- 3. Celebrations & Final Settlement ---
+      setWon(totalPaid);
+      setShownBalance(afterBet + totalPaid);
+
+      if (maxWinReached) {
+        setAuto(0);
+        await showMaxWin(
+          game.title,
+          MATH_CONFIG.maxWinMultiplier,
+          totalPaid,
+          full.bonus !== null,
+          runner.isTurbo() ? 1000 : 1800,
+        );
+        if (!tournament) round.finish(full.baseBet);
+        setStatusMessage('MAX WIN 10.000× ATINGIDO!');
+      } else if (full.bonus === null) {
+        const mult = totalPaid / full.baseBet;
+        const title = winBannerTitle(mult);
+        if (title) {
+          audioManager.playWinFanfare(mult >= 100 ? 'sensational' : mult >= 40 ? 'mega' : 'big');
+          await showPrize({
+            title,
+            label: `${game.title} · ${formatCoins(mult)}×`,
+            amount: totalPaid,
+            duration: runner.isTurbo() ? 700 : 1350,
+            hold: runner.currentProfile().afterWinPause,
+          });
+        } else if (totalPaid > 0) {
+          audioManager.play('coin_tick');
+        }
+        setStatusMessage(
+          totalPaid > 0
+            ? `Ganho ${formatCoins(totalPaid)} (${formatCoins(mult)}×)`
+            : '5×6 Cluster Pays • Soul Orbs até 9.999×',
+        );
+      } else {
+        setStatusMessage(`Total da ronda: ${formatCoins(totalPaid)}`);
+      }
+
+      if (tournament) {
+        round.finish(full.baseBet);
+      }
+
+      if (auto > 0) {
+        setAuto((n) => Math.max(0, n - 1));
+      }
+
+      const prof = runner.currentProfile();
+      nextAutoDelayRef.current = totalPaid > 0 ? prof.afterWinPause : prof.afterLossPause;
+    } finally {
+      lockRef.current = false;
+      if (mountedRef.current) {
+        setBusy(false);
+        setBanner(null);
+      }
+    }
+  }
+
+  useResumeRound(stageReady, round, () => play('base', false));
+
+  const runAutoTick = useEffectEvent(() => {
+    if (auto <= 0 || busy || modal || !stageReady || round.recovery || document.hidden) return;
+    void play('base', false);
+  });
+
+  useEffect(() => {
+    if (auto <= 0) return;
+    const onVis = () => {
+      if (document.hidden) setAuto(0);
+    };
+    document.addEventListener('visibilitychange', onVis);
+    const timer =
+      !busy && !modal && stageReady
+        ? window.setTimeout(runAutoTick, nextAutoDelayRef.current)
+        : undefined;
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [auto, busy, modal, stageReady]);
+
+  const adjustBet = (delta: number) => {
+    setBetIndex(Math.min(steps.length - 1, Math.max(0, currentIndex + delta)));
+  };
+
+  const toggleTurbo = () => {
+    const next = !turbo;
+    setTurbo(next);
+    runnerRef.current.setTurbo(next);
+    audioManager.play('click');
+  };
+
+  const displayBalance = busy ? shownBalance : balance;
+  const activeInventory = buySelection === 'judgment' ? superVouchers : vouchers;
+
+  const betControls = (
+    <div className="hoa-bet">
+      <button
+        type="button"
+        className="btn-ghost-dark"
+        aria-label="Diminuir aposta"
+        disabled={locked || tournament || currentIndex === 0}
+        onClick={() => adjustBet(-1)}
+      >
+        <Minus />
+      </button>
+      <button
+        type="button"
+        className="hoa-value tabular"
+        aria-label="Selecionar aposta"
+        title={formatCoins(bet)}
+        disabled={locked || tournament}
+        onClick={() => setModal('bet')}
+      >
+        {compact(bet)}
+      </button>
+      <button
+        type="button"
+        className="btn-ghost-dark"
+        aria-label="Aumentar aposta"
+        disabled={locked || tournament || currentIndex === steps.length - 1}
+        onClick={() => adjustBet(1)}
+      >
+        {nextTier && currentIndex === steps.length - 1 ? <Lock className="text-[#E5B84B]" /> : <Plus />}
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="hoa bg-night text-white">
+      {autoMenu && <div className="absolute inset-0 z-10" onClick={() => setAutoMenu(false)} />}
+
+      {/* Top Bar */}
+      <header
+        inert={!!modal}
+        className="flex min-w-0 items-center justify-between gap-1 border-b border-[#E5B84B]/20 bg-night/95 px-2 backdrop-blur-md sm:gap-2 sm:px-5"
+      >
+        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            className="btn-ghost-dark h-8 shrink-0 rounded-lg px-2 text-xs font-semibold sm:px-2.5"
+            aria-label="Voltar ao lobby"
+            disabled={locked}
+            onClick={onExitToLobby}
+          >
+            <ArrowLeft />
+            <span className="hidden sm:inline">Lobby</span>
+          </button>
+          <h1 className="truncate text-[11px] font-bold tracking-tight text-white sm:text-sm">
+            HAND OF ANUBIS{' '}
+            <span className="ml-1 hidden rounded bg-[#10B981]/15 px-1.5 py-0.5 text-[10px] text-[#6EE7B7] ring-1 ring-[#10B981]/35 sm:inline-block">
+              5×6 CLUSTER
+            </span>
+          </h1>
+        </div>
+
+        <div className="hoa-pill rounded-lg border border-white/[0.08] bg-[#060913]/65 px-3 py-1 text-xs font-medium text-[#CBD5E1]">
+          {bonusCounter ? `${bonusCounter} • ${statusMessage}` : statusMessage}
+        </div>
+
+        <div className="hoa-tools flex shrink-0 items-center gap-1 text-xs font-semibold sm:gap-1.5">
+          <div
+            className="tabular hidden h-8 items-center gap-1 rounded-lg border border-[#00E5FF]/20 bg-[#0A1224]/80 px-2.5 text-white sm:flex"
+            title="Diamantes"
+          >
+            <Gem className="text-[#00E5FF]" />
+            {diamonds}
+          </div>
+          <button
+            type="button"
+            aria-label="Missões diárias"
+            disabled={locked}
+            onClick={() => setModal('missions')}
+            className={
+              'tabular h-7 rounded-lg border px-1.5 text-[10px] sm:h-8 sm:px-2.5 sm:text-[11px] ' +
+              (claimableMissions
+                ? 'border-[#10B981]/45 bg-[#10B981]/15 text-[#10B981]'
+                : 'btn-ghost-dark')
+            }
+          >
+            <Target />
+            {completedMissions}/{missions.length}
+          </button>
+          <button
+            type="button"
+            aria-label="Regras"
+            title="Tabela de pagamentos e regras"
+            className="btn-ghost-dark h-7 w-7 rounded-lg sm:h-8 sm:w-8"
+            disabled={locked}
+            onClick={() => setModal('info')}
+          >
+            <Info />
+          </button>
+          <button
+            type="button"
+            aria-label="Histórico"
+            className="btn-ghost-dark h-7 w-7 rounded-lg sm:h-8 sm:w-8"
+            disabled={locked || tournament}
+            onClick={onOpenHistory}
+          >
+            <History />
+          </button>
+          <button
+            type="button"
+            aria-label="Som"
+            aria-pressed={!muted}
+            className="btn-ghost-dark h-7 w-7 rounded-lg sm:h-8 sm:w-8"
+            onClick={() => audioManager.toggleMute()}
+          >
+            {muted ? <VolumeX className="text-muted" /> : <Volume2 className="text-[#10B981]" />}
+          </button>
+          <button
+            type="button"
+            className="btn-vip-gold h-7 rounded-lg px-2 text-[11px] sm:h-8 sm:px-2.5 sm:text-xs"
+            aria-label="Compra de Bónus"
+            disabled={!stageReady || locked || tournament}
+            onClick={() => setModal('shop')}
+          >
+            <Gift />
+            <span className="hidden min-[440px]:inline">Bónus</span>
+          </button>
+        </div>
+      </header>
+
+      {/* PixiJS Hybrid Stage */}
+      <main>
+        <div ref={hostRef} className="hoa-canvas-host" />
+        {!stageReady && (
+          <div className="hoa-banner" role="status">
+            <small>HAND OF ANUBIS</small>
+            <strong>{stageError ? 'Erro ao iniciar WebGL' : 'A despertar o Templo…'}</strong>
+          </div>
+        )}
+        {banner && (
+          <div
+            className={`hoa-banner ${banner.kind === 'underworld' ? 'is-underworld' : 'is-judgment'}`}
+            role="status"
+          >
+            <small>{banner.subtitle}</small>
+            <strong>{banner.title}</strong>
+          </div>
+        )}
+      </main>
+
+      {/* Bottom HUD Bar */}
+      <footer inert={!!modal} className="vip-hud-bar relative z-20">
+        <div className="hoa-console mx-auto max-w-6xl">
+          <div className="hoa-readouts">
+            <div className="hoa-balance">
+              <small>Saldo</small>
+              <button
+                type="button"
+                className="tabular font-bold text-white"
+                title={formatCoins(displayBalance)}
+                disabled={locked || tournament}
+                onClick={onOpenRefill}
+              >
+                <CoinText value={displayBalance} />
+              </button>
+            </div>
+            <div>
+              <small>Aposta</small>
+              {betControls}
+            </div>
+            <div className="hoa-win">
+              <small role="status">{statusMessage}</small>
+              <div className="flex flex-wrap items-baseline justify-center gap-x-1.5">
+                <small>{bonusTotal !== null ? 'Total' : 'Ganho'}</small>
+                <span
+                  className={
+                    'tabular hoa-amount ' + (won > 0 ? 'text-[#FFE484]' : 'text-[#8B95A5]')
+                  }
+                >
+                  <CoinText value={won} />
+                </span>
+              </div>
+              {bonusTotal !== null && (
+                <div className="hoa-running-total">
+                  Bónus · <CoinText value={bonusTotal} />
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="hoa-actions flex items-center gap-1.5 text-xs font-semibold sm:gap-2">
+            <button
+              type="button"
+              className={
+                'h-10 rounded-lg border px-3 ' +
+                (turbo
+                  ? 'border-[#00E5FF]/50 bg-[#00E5FF]/15 text-[#00E5FF]'
+                  : 'btn-ghost-dark')
+              }
+              aria-pressed={turbo}
+              onClick={toggleTurbo}
+            >
+              <Zap />
+              Turbo
+            </button>
+
+            <div className="relative">
+              {auto > 0 ? (
+                <button
+                  type="button"
+                  className="tabular h-10 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-white"
+                  aria-label="Parar Auto"
+                  onClick={() => setAuto(0)}
+                >
+                  <Square className="fill-white" />
+                  {auto}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-ghost-dark h-10 rounded-lg px-3"
+                  aria-expanded={autoMenu}
+                  disabled={busy || !stageReady}
+                  onClick={() => setAutoMenu((v) => !v)}
+                >
+                  <Repeat />
+                  Auto
+                </button>
+              )}
+              {autoMenu && (
+                <div
+                  className="glass-panel absolute right-0 bottom-12 z-20 w-44 rounded-xl p-2"
+                  role="group"
+                  aria-label="Rodadas automáticas"
+                >
+                  <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted">
+                    Rodadas Automáticas
+                  </div>
+                  <div className="mt-1 grid grid-cols-2 gap-1.5">
+                    {[10, 25, 50, 100].map((count) => (
+                      <button
+                        key={count}
+                        type="button"
+                        className="tabular rounded-lg bg-white/[0.06] py-2 font-bold text-white hover:bg-coral hover:text-night"
+                        onClick={() => {
+                          setAutoMenu(false);
+                          nextAutoDelayRef.current = 0;
+                          setAuto(count);
+                        }}
+                      >
+                        {count}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              aria-label="Rodar"
+              className="hoa-spin btn-primary-emerald h-10 rounded-lg px-5 text-sm font-bold md:h-11 md:px-6"
+              disabled={!stageReady || auto > 0 || autoMenu || !!round.recovery}
+              onClick={() => {
+                if (busy) {
+                  runnerRef.current.requestSkip();
+                  stageRef.current?.snapInFlight();
+                } else {
+                  void play('base', false);
+                }
+              }}
+            >
+              <RotateCw className={busy ? 'animate-spin' : ''} />
+              {bonusCounter ?? (busy ? 'SALTAR' : 'RODAR')}
+            </button>
+          </div>
+        </div>
+      </footer>
+
+      {/* Missions Popover */}
+      {modal === 'missions' && (
+        <div className="hoa-overlay" onClick={() => setModal(null)}>
+          <div
+            className="glass-panel absolute right-3 top-14 w-[300px] max-w-[calc(100%-24px)] overflow-auto rounded-2xl p-3.5 text-xs"
+            style={{ maxHeight: 'calc(100% - 64px)' }}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Missões diárias"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-2 flex items-center justify-between font-bold uppercase tracking-wider">
+              <span>
+                Missões diárias ({completedMissions}/{missions.length})
+              </span>
+              <button type="button" aria-label="Fechar missões" onClick={() => setModal(null)} className="p-1">
+                <X />
+              </button>
+            </div>
+            {missions.map((m) => {
+              const reward = missionReward(m, useProgressionStore.getState());
+              return (
+                <div key={m.uid} className="mt-2 rounded-xl border border-white/10 bg-night/80 p-2.5">
+                  <div className="flex items-center justify-between gap-2 font-semibold">
+                    {m.title}
+                    {m.claimed ? (
+                      <span className="text-[10px] text-emerald-400">Resgatada</span>
+                    ) : m.completed ? (
+                      <button
+                        type="button"
+                        className="btn-primary-emerald rounded-md px-2 py-1 text-[10px]"
+                        disabled={tournament}
+                        onClick={() => {
+                          if (claimMission(m.uid).ok) audioManager.play('free_spins_trigger');
+                        }}
+                      >
+                        Resgatar
+                      </button>
+                    ) : (
+                      <span className="whitespace-nowrap text-[10px] text-[#E5B84B]">
+                        +{compact(reward.coins)} / +{reward.diamonds}◆
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-1.5 flex items-center gap-2">
+                    <div className="neo-xp-track h-1.5 flex-1 overflow-hidden rounded-full">
+                      <div
+                        className={'h-full rounded-full ' + (m.completed ? 'bg-[#10B981]' : 'neo-xp-fill')}
+                        style={{ width: Math.min(100, (m.progress / m.target) * 100) + '%' }}
+                      />
+                    </div>
+                    <span className="tabular text-[10px] text-muted">
+                      {Math.floor(m.progress)}/{m.target}
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+            {!dailyChestClaimed && missions.length > 0 && missions.every((m) => m.claimed) && (
+              <button
+                type="button"
+                className="btn-vip-gold mt-2 w-full rounded-xl py-2 font-bold"
+                disabled={tournament}
+                onClick={() => {
+                  if (claimDailyChest().ok) audioManager.play('big_win');
+                }}
+              >
+                Abrir Baú Diário
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Shop / Bet / Rules Modals */}
+      {modal && modal !== 'missions' && (
+        <div className="hoa-overlay" onClick={() => setModal(null)}>
+          <section
+            className="glass-panel hoa-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="hoa-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="hoa-close btn-ghost-dark"
+              aria-label="Fechar"
+              onClick={() => setModal(null)}
+            >
+              <X />
+            </button>
+            <h2 id="hoa-modal-title">
+              {modal === 'info'
+                ? 'Regras & Pagamentos — Hand of Anubis'
+                : modal === 'bet'
+                  ? 'Selecionar Aposta Base'
+                  : 'Compra de Bónus'}
+            </h2>
+
+            {modal === 'info' && <Rules />}
+
+            {modal === 'bet' && (
+              <>
+                <div className="hoa-steps">
+                  {steps.map((n, i) => (
+                    <button
+                      key={n}
+                      type="button"
+                      aria-pressed={bet === n}
+                      onClick={() => {
+                        setBetIndex(i);
+                        setModal(null);
+                      }}
+                    >
+                      {compact(n)}
+                    </button>
+                  ))}
+                </div>
+                {nextTier && (
+                  <p className="mt-3 text-center text-xs text-slate-400">
+                    Nível {nextTier.unlockLevel} · Apostas até {compact(nextTier.maxBet)}
+                  </p>
+                )}
+              </>
+            )}
+
+            {modal === 'shop' && (
+              <div>
+                <div className="mb-3 flex items-center justify-center gap-3 text-xs font-semibold">
+                  <span>Aposta base</span>
+                  {betControls}
+                </div>
+
+                {BUY_DEALS.map((deal) => (
+                  <button
+                    key={deal.key}
+                    type="button"
+                    className="hoa-deal"
+                    aria-pressed={buySelection === deal.key}
+                    onClick={() => setBuySelection(deal.key)}
+                  >
+                    <img alt="" src={deal.icon} />
+                    <span>
+                      <strong>
+                        {deal.title} · {MODE_COST[deal.key]}×
+                      </strong>
+                      <small>{deal.desc}</small>
+                    </span>
+                    <b className="tabular">{compact(bet * MODE_COST[deal.key])}</b>
+                  </button>
+                ))}
+
+                <button
+                  type="button"
+                  className="btn-primary-emerald mt-2 h-11 w-full rounded-xl text-sm font-bold"
+                  onClick={() => void play(buySelection, false)}
+                >
+                  Comprar {MODE_NAMES[buySelection]} · {formatCoins(bet * MODE_COST[buySelection])}
+                </button>
+
+                {activeInventory > 0 && (
+                  <button
+                    type="button"
+                    className="btn-vip-gold mt-2 h-10 w-full rounded-xl text-xs font-bold"
+                    onClick={() => void play(buySelection, true)}
+                  >
+                    Usar Voucher {buySelection === 'judgment' ? 'Super ' : ''}(Grátis) ·{' '}
+                    {activeInventory}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+    </div>
+  );
+}

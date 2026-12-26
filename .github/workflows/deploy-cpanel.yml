@@ -42,6 +42,8 @@ jobs:
           src/games/rip-city/tests/engine.test.mjs
           src/games/rip-city/tests/motion.test.mjs
           src/games/sweet-bonanza-2500/tests/engine.test.mjs
+          src/games/hand-of-anubis/tests/engine.test.mjs
+          src/games/hand-of-anubis/tests/ui.test.mjs
 
       - name: Build de produção para a raiz do domínio (/)
         env:

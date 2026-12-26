@@ -748,6 +748,89 @@ test('Underworld: applyCascadeStep lança RangeError com Soul Orbs ou Scatters n
   }
 });
 
+test('Underworld: green_orb nunca cai em colunas já ativas (grelha inicial e spawns de cascata)', () => {
+  // 1) Grelha inicial + cascatas com colunas parcialmente ativas (0, 2, 4 ativas; 1, 3 inativas)
+  const partialCols = [col(3, true), col(0, false), col(7, true), col(2, false), col(10, true)];
+  let inactiveGreens = 0;
+  for (let i = 0; i < 400; i++) {
+    const spin = resolveUnderworldSpin({
+      baseBet: 1,
+      seed: `hoa-uw-partial-${i}`,
+      columns: partialCols,
+    });
+    for (let c = 0; c < GRID_COLS; c++) {
+      if (partialCols[c].active) {
+        for (let r = 0; r < GRID_ROWS; r++) {
+          assert.notEqual(
+            spin.initialGrid[c][r].symbol,
+            'green_orb',
+            `seed ${i} col ${c} row ${r}: green_orb inicial em coluna ativa`,
+          );
+        }
+      } else {
+        for (let r = 0; r < GRID_ROWS; r++) {
+          if (spin.initialGrid[c][r].symbol === 'green_orb') inactiveGreens += 1;
+        }
+      }
+    }
+    for (const step of spin.cascades) {
+      const activeAtSpawn = step.underworld.columnsBeforePay;
+      for (const sp of step.spawns) {
+        if (activeAtSpawn[sp.col].active) {
+          assert.notEqual(
+            sp.symbol,
+            'green_orb',
+            `seed ${i} cascade ${step.cascadeIndex} col ${sp.col}: green_orb spawn em coluna ativa`,
+          );
+        }
+      }
+    }
+  }
+  assert.ok(inactiveGreens > 0, 'colunas inativas continuam a poder receber green_orb');
+
+  // 2) Todas as 5 colunas ativas: zero green_orb na grelha inicial e em todos os spawns de cascata
+  const allActive = Array.from({ length: GRID_COLS }, (_, c) => col(c + 1, true));
+  let totalCascadeSpawns = 0;
+  for (let i = 0; i < 400; i++) {
+    const spin = resolveUnderworldSpin({
+      baseBet: 1,
+      seed: `hoa-uw-all-active-${i}`,
+      columns: allActive,
+      activationsUsed: 5,
+    });
+    for (const g of gridsOf(spin)) {
+      assert.equal(countSymbol(g, 'green_orb'), 0, `seed ${i}: green_orb com todas as 5 colunas ativas`);
+    }
+    for (const step of spin.cascades) {
+      totalCascadeSpawns += step.spawns.length;
+      for (const sp of step.spawns) {
+        assert.notEqual(sp.symbol, 'green_orb', `seed ${i}: spawn green_orb com todas as 5 colunas ativas`);
+      }
+    }
+  }
+  assert.ok(totalCascadeSpawns > 0, 'os 400 spins exercitaram spawns de cascata');
+
+  // 3) Coluna ativada durante o próprio passo de cascata recebe columnActive: true no pedido ao fill
+  const grid = gridFrom([
+    'G . . . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    '. . . . .',
+    'T T T T T',
+  ]);
+  const cols = [col(2, false), col(5, true), col(0, false), col(0, false), col(0, false)];
+  const fill = queueFill(['P', 'P', 'C', 'N', 'P', 'C']);
+  applyCascadeStep(stateFrom(grid, { columns: cols }), { mode: 'underworld', baseBet: 1, fill });
+  for (const req of fill.requests) {
+    assert.equal(
+      req.columnActive,
+      req.col === 0 || req.col === 1,
+      `col ${req.col} esperava columnActive=${req.col === 0 || req.col === 1}`,
+    );
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Judgment
 // ---------------------------------------------------------------------------

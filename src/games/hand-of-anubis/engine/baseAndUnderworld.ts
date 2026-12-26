@@ -61,6 +61,13 @@ const BASE_WEIGHTS_BY_ORBS_ON_GRID: ReadonlyArray<ReadonlyArray<WeightedItem<Sym
   BASE_SYMBOL_WEIGHTS.filter((item) => isPaying(item.value)),
 ];
 
+/**
+ * UNDERWORLD_SYMBOL_WEIGHTS without `green_orb`, used whenever `columns[col].active === true`
+ * so a Green Orb never lands on an already-active Underworld column.
+ */
+const UNDERWORLD_WEIGHTS_ACTIVE_COLUMN: ReadonlyArray<WeightedItem<SymbolId>> =
+  UNDERWORLD_SYMBOL_WEIGHTS.filter((item) => item.value !== 'green_orb');
+
 
 /**
  * Safety guard for an Underworld session: 10 initial free spins + 5 activations x 3 = 25.
@@ -346,7 +353,7 @@ export function applyCascadeStep(
     symbol: grid[col][row].symbol,
   }));
 
-  const gravity = applyGravity(grown, removedKeys, ctx.fill, state.nextUid, ctx.mode);
+  const gravity = applyGravity(grown, removedKeys, ctx.fill, state.nextUid, ctx.mode, columns);
 
   const step: CascadeStep = {
     cascadeIndex,
@@ -443,8 +450,11 @@ export function createPrngFill(
   const { allowScatters } = options;
   if (mode === 'underworld') {
     if (allowScatters) throw new RangeError('Hand of Anubis: the Underworld has no Scatters');
-    return () => {
-      const symbol = rng.pickWeighted(UNDERWORLD_SYMBOL_WEIGHTS);
+    return (request) => {
+      const table = request.columnActive
+        ? UNDERWORLD_WEIGHTS_ACTIVE_COLUMN
+        : UNDERWORLD_SYMBOL_WEIGHTS;
+      const symbol = rng.pickWeighted(table);
       if (symbol === 'anubis_mult') {
         return { symbol, modifierValue: rng.pickWeighted(UNDERWORLD_MODIFIER_WEIGHTS) };
       }
@@ -523,14 +533,18 @@ function generateBaseInitialGrid(
 
 /**
  * Initial Underworld grid, col 0→4 and row 0→5, uids from 1, Underworld fill: paying symbols,
- * Green Orbs and Anubis multipliers only (no Soul Orbs, no Scatters).
+ * Green Orbs (inactive columns only) and Anubis multipliers (no Soul Orbs, no Scatters).
  */
-function generateUnderworldInitialGrid(rng: SeededPRNG): { grid: Grid; nextUid: number } {
+function generateUnderworldInitialGrid(
+  rng: SeededPRNG,
+  columns: readonly ColumnState[],
+): { grid: Grid; nextUid: number } {
   const fill = createPrngFill(rng, 'underworld', { allowScatters: false });
   const grid: Grid = [];
   let uid = 1;
 
   for (let col = 0; col < GRID_COLS; col++) {
+    const columnActive = columns[col]?.active === true;
     const column: Cell[] = [];
     for (let row = 0; row < GRID_ROWS; row++) {
       const spawned = fill({
@@ -540,6 +554,7 @@ function generateUnderworldInitialGrid(rng: SeededPRNG): { grid: Grid; nextUid: 
         columnHasScatter: false,
         redOrbOnGrid: false,
         blueOrbOnGrid: false,
+        columnActive,
       });
       column.push(createCell(uid, spawned));
       uid += 1;
@@ -736,7 +751,7 @@ export function resolveUnderworldSpin(options: UnderworldSpinOptions): Underworl
   assertNonNegativeInteger('freeSpinsRemaining', freeSpinsRemainingBefore);
 
   const rng = options.rng ?? new SeededPRNG(options.seed);
-  const initial = generateUnderworldInitialGrid(rng);
+  const initial = generateUnderworldInitialGrid(rng, columnsBefore);
   const state: CascadeState = {
     grid: initial.grid,
     nextUid: initial.nextUid,

@@ -46,6 +46,11 @@ export interface SpawnRequest {
    */
   redOrbOnGrid: boolean;
   blueOrbOnGrid: boolean;
+  /**
+   * Underworld: true when `columns[col].active === true`, so `green_orb` is excluded
+   * from the symbol weight table for that column.
+   */
+  columnActive?: boolean;
 }
 
 export interface SpawnedSymbol {

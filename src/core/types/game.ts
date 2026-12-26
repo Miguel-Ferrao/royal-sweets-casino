@@ -1,5 +1,6 @@
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
+import handOfAnubisThumb from '../../lobby/assets/hand-of-anubis.webp';
 import leBanditThumb from '../../lobby/assets/le-bandit.webp';
 import powerOfMerlinThumb from '../../lobby/assets/power-of-merlin-megaways.webp';
 import sugarRush1000Thumb from '../../lobby/assets/sugar-rush-1000.webp';
@@ -215,6 +216,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['19 Linhas', 'FeatureSpins™', 'Compra de Bónus'],
     accentColor: '#b4fb45',
     gridLabel: '19 Linhas',
+  },
+  {
+    id: 'hand-of-anubis',
+    title: 'Hand of Anubis',
+    subtitle: '5×6 Cluster Pays • Soul Orbs • Underworld & Judgment até 10.000×',
+    provider: 'Ferrão Play',
+    thumbnail: handOfAnubisThumb,
+    rtp: 96.13,
+    maxWinMultiplier: 10000,
+    volatility: 'extreme',
+    minBet: 2,
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['5×6 Cluster', 'Soul Orbs', 'Underworld & Judgment'],
+    accentColor: '#10b981',
+    gridLabel: '5×6 Cluster',
   },
   {
     id: 'candy-bomb-blitz',

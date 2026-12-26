@@ -296,3 +296,33 @@ test('Underworld UI: anubis_mult em coluna inativa atualiza o número mantendo e
   }
   assert.ok(checkedInactiveStep, 'validou passo underworld_specials com anubis_mult apenas em colunas inativas');
 });
+
+test('Judgment UI: estado visual inicial começa sempre em [1, 1, 1, 1, 1] e tabuleiro vazio antes do Respin 1', () => {
+  let sawWithModifiers = false;
+  let sawWithoutModifiers = false;
+
+  for (let i = 0; i < 40; i++) {
+    const full = engine.resolveRound({ baseBet: 2, seed: `ui-jd-init-${i}`, buy: 'judgment' });
+    assert.equal(full.bonus.kind, 'judgment_session');
+    assert.deepStrictEqual(full.bonus.initialTops, [1, 1, 1, 1, 1]);
+
+    const firstRespin = full.bonus.respins[0];
+    const steps = timeline.buildJudgmentRespinSteps(firstRespin);
+    assert.equal(steps[0].kind, 'judgment_drop');
+    assert.deepStrictEqual(steps[0].respin.topsBefore, [1, 1, 1, 1, 1]);
+    assert.equal(steps[0].respin.respinsBefore, 3);
+    assert.ok(
+      steps[0].respin.blocksBefore.flat().every((b) => b === null),
+      'tabuleiro inicial vazio (0×) antes do Respin 1',
+    );
+
+    const hasModStep = steps.some((s) => s.kind === 'judgment_modifiers');
+    if (hasModStep) {
+      sawWithModifiers = true;
+    } else {
+      sawWithoutModifiers = true;
+      assert.deepStrictEqual(firstRespin.topsAfter, [1, 1, 1, 1, 1]);
+    }
+  }
+  assert.ok(sawWithModifiers && sawWithoutModifiers, 'exercitou Respin 1 com e sem modificadores de topo');
+});

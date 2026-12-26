@@ -7,7 +7,7 @@ import {
   GRID_COLS,
   GRID_ROWS,
   JUDGMENT_BLOCK_WEIGHTS,
-  JUDGMENT_INITIAL_TOP_WEIGHTS,
+  JUDGMENT_INITIAL_TOPS,
   MATH_CONFIG,
   SKULL_VALUE_WEIGHTS,
 } from '../config/mathConfig';
@@ -160,11 +160,11 @@ function emptyBoard(): Blocks {
 // ---------------------------------------------------------------------------
 
 /**
- * Initial Judgment state: the 5 given tops, an empty block board, `judgmentRespins` (3)
- * respins and `nextUid` 1. Throws RangeError unless `tops` has 5 finite values in
- * [0, maxReelMultiplier].
+ * Initial Judgment state: the 5 given tops (default `[1, 1, 1, 1, 1]`), an empty block board,
+ * `judgmentRespins` (3) respins and `nextUid` 1. Throws RangeError unless `tops` has 5 finite
+ * values in [0, maxReelMultiplier].
  */
-export function createJudgmentState(tops: readonly number[]): JudgmentState {
+export function createJudgmentState(tops: readonly number[] = JUDGMENT_INITIAL_TOPS): JudgmentState {
   validateTops('tops', tops);
   return {
     tops: [...tops],
@@ -431,8 +431,8 @@ export function resolveJudgmentSpin(options: JudgmentSpinOptions): JudgmentRespi
 
 /**
  * A full Judgment session. Tops: `initialTops` (validated: 5 finite values in
- * [0, maxReelMultiplier]) or 5 draws from JUDGMENT_INITIAL_TOP_WEIGHTS with
- * `root.fork('judgment:tops')`; respin `i` uses `root.fork(\`judgment:${i}\`)`.
+ * [0, maxReelMultiplier]) or the fixed rule starting state `[1, 1, 1, 1, 1]`
+ * (`JUDGMENT_INITIAL_TOPS`); respin `i` uses `root.fork(\`judgment:${i}\`)`.
  * Session cap = min(remainingSessionCap(baseBet, sessionWinSoFar), effectiveWinCap(baseBet,
  * remainingWinCap)), passed whole to every respin because the board value is cumulative.
  * End, checked in this order after each respin: 'max_win' (respin with cappedAtMaxWin),
@@ -457,13 +457,8 @@ export function resolveJudgmentSession(options: JudgmentSessionOptions): Judgmen
     effectiveWinCap(baseBet, options.remainingWinCap),
   );
 
-  let initialTops: number[];
-  if (options.initialTops !== undefined) {
-    initialTops = [...options.initialTops];
-  } else {
-    const topsRng = root.fork('judgment:tops');
-    initialTops = Array.from({ length: GRID_COLS }, () => topsRng.pickWeighted(JUDGMENT_INITIAL_TOP_WEIGHTS));
-  }
+  const initialTops: number[] =
+    options.initialTops !== undefined ? [...options.initialTops] : [...JUDGMENT_INITIAL_TOPS];
 
   let state = createJudgmentState(initialTops);
   const respins: JudgmentRespinTimeline[] = [];

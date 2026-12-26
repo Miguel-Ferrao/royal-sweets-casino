@@ -48,6 +48,16 @@ import type { JudgmentBlockKind, SymbolId } from './symbols';
  * - Default run (100,000 base + 20,000 per buy): base stratified 95.96% ± 3.69 pp (direct
  *   92.77% ± 5.16 pp, hit 30.81%), Buy Underworld 95.06% ± 1.88 pp (0.23 SE), Buy Judgment
  *   96.12% ± 1.74 pp. Safety limits: 0.
+ *
+ * Fixed Judgment initial tops `[1, 1, 1, 1, 1]` recalibration (`hoa-calib-1`): removing the
+ * random initial tops (mean 2.65x) lowered Buy Judgment to 74.89% ± 1.52 pp (20,000 buys).
+ * Raising `skull` (5.5 → 6.0) and `epic_skull` (0.4 → 0.55), with `blank` 81.7 → 81.05,
+ * restored the target band while keeping `[1, 1, 1, 1, 1]` at start and the 10,000x cap:
+ * - Buy Judgment (200x, 100,000 sessions): 96.28% ± 0.81 pp (mean 192.56x, 27.94 respins,
+ *   grid_full 0.2%, Max Win 1 in 1,449).
+ * - Default run (100,000 base + 20,000 per buy): base stratified 95.97% ± 3.69 pp (direct
+ *   92.75% ± 5.17 pp, hit 30.81%), Buy Underworld 95.06% ± 1.88 pp (0.23 SE), Buy Judgment
+ *   96.54% ± 1.80 pp. Safety limits: 0.
  */
 
 export const GRID_COLS = 5;
@@ -152,9 +162,9 @@ export const UNDERWORLD_MODIFIER_WEIGHTS: ReadonlyArray<WeightedItem<number>> = 
 
 /** Block kind dropped into each non-full Judgment column per respin. */
 export const JUDGMENT_BLOCK_WEIGHTS: ReadonlyArray<WeightedItem<JudgmentBlockKind>> = [
-  { value: 'blank', weight: 81.7 },
-  { value: 'skull', weight: 5.5 },
-  { value: 'epic_skull', weight: 0.4 },
+  { value: 'blank', weight: 81.05 },
+  { value: 'skull', weight: 6.0 },
+  { value: 'epic_skull', weight: 0.55 },
   { value: 'anubis_skull', weight: 1.5 },
   { value: 'epic_anubis_skull', weight: 0.1 },
   { value: 'ice', weight: 9.4 },
@@ -205,13 +215,12 @@ export const EPIC_ANUBIS_SKULL_VALUE_WEIGHTS: ReadonlyArray<WeightedItem<number>
   { value: 10, weight: 1 },
 ];
 
-/** Initial value of each of the 5 Judgment tops. */
+/** Fixed starting value of the 5 Judgment column top multipliers (always 1x each). */
+export const JUDGMENT_INITIAL_TOPS: readonly number[] = [1, 1, 1, 1, 1];
+
+/** Legacy single-value table kept at 1x so Judgment tops always start at [1, 1, 1, 1, 1]. */
 export const JUDGMENT_INITIAL_TOP_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 1, weight: 20 },
-  { value: 2, weight: 30 },
-  { value: 3, weight: 25 },
-  { value: 4, weight: 15 },
-  { value: 5, weight: 10 },
+  { value: 1, weight: 100 },
 ];
 
 /** Same algorithm as Sweet Bonanza 2500. */

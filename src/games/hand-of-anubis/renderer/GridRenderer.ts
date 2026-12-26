@@ -207,6 +207,16 @@ function buildLowSymbolTextures(): Record<LowSymbolId, Texture> {
   return result;
 }
 
+function sumJudgmentBlocks(blocks: JudgmentState['blocks']): number {
+  let sum = 0;
+  for (const column of blocks) {
+    for (const blk of column) {
+      if (blk !== null) sum += blk.value;
+    }
+  }
+  return sum;
+}
+
 /**
  * PixiJS v8 5x6 Grid & Bonus Renderer for Hand of Anubis.
  * Renders studio WebP art tiles, carved obsidian low symbols, stepped Egyptian pyramid frame,
@@ -794,7 +804,8 @@ export class GridRenderer {
   public async animateJudgmentDrop(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
     this.clearJudgmentTemp();
     this.syncJudgmentPersistent(respin.blocksBefore);
-    this.renderJudgmentPedestals(respin.topsBefore, respin.respinsBefore, respin.boardMultiplier);
+    const boardMultBefore = sumJudgmentBlocks(respin.blocksBefore);
+    this.renderJudgmentPedestals(respin.topsBefore, respin.respinsBefore, boardMultBefore);
 
     const anims: Promise<void>[] = [];
     for (let col = 0; col < GRID_COLS; col++) {
@@ -863,7 +874,8 @@ export class GridRenderer {
     } else {
       this.onEyePulse('both', 0.9);
     }
-    this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, respin.boardMultiplier);
+    const boardMultBefore = sumJudgmentBlocks(respin.blocksBefore);
+    this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, boardMultBefore);
     await this.addTween(0, profile.judgmentResolve, () => undefined);
   }
 
@@ -871,12 +883,16 @@ export class GridRenderer {
   public async animateJudgmentIce(respin: JudgmentRespinTimeline, profile: MotionProfile): Promise<void> {
     if (respin.ice.length === 0) return;
     anubisSfx.iceFreeze();
+    let iceAdded = 0;
     for (const ev of respin.ice) {
+      iceAdded += ev.value;
       const pt = this.cellCenter(ev.col, ev.toRow);
       this.effects.emitBurst(pt.x, pt.y, 0x67e8f9, 10, { speed: 160, gravity: 180, size: 4, life: 360 });
       this.effects.showPopup(pt.x, pt.y - 10, `${ev.value}×`, 0x7dd3fc, 22, 730);
       this.addOrUpdateJudgmentPersistent(ev.col, ev.toRow, { uid: ev.uid, value: ev.value, origin: 'ice' });
     }
+    const boardMultAfterIce = sumJudgmentBlocks(respin.blocksBefore) + iceAdded;
+    this.renderJudgmentPedestals(respin.topsAfter, respin.respinsBefore, boardMultAfterIce);
     await this.addTween(0, Math.round(profile.judgmentResolve * 0.9), () => undefined);
   }
 

@@ -278,6 +278,8 @@ export function HandOfAnubisView({
         });
         if (step.kind === 'cascade_win') {
           await ctx.wait(ctx.profile.betweenCascades);
+        } else if (step.kind === 'scatter_trigger') {
+          await ctx.wait(ctx.profile.scatterTriggerHold);
         }
       });
       if (!baseOk || !mountedRef.current) return;
@@ -301,7 +303,8 @@ export function HandOfAnubisView({
           subtitle: bonusKind === 'underworld' ? '3 SCATTERS · BÓNUS ATIVADO' : '4+ SCATTERS · BÓNUS ATIVADO',
           title: bonusKind === 'underworld' ? 'UNDERWORLD · 10 FREE SPINS' : 'JUDGMENT · 3 RESPINS',
         });
-        await runner.wait(runner.isTurbo() ? 650 : 1250);
+        runner.beginSpin();
+        await runner.wait(runner.currentProfile().bonusBannerHold);
         if (!mountedRef.current) return;
         setBanner(null);
 
@@ -390,7 +393,7 @@ export function HandOfAnubisView({
             label: summaryLabel,
             amount: bonusWin,
             message: `${formatCoins(bonusWin / full.baseBet)}× a aposta base`,
-            duration: runner.isTurbo() ? 900 : 1600,
+            duration: runner.isTurbo() ? 900 : 2100,
           });
         }
 
@@ -398,6 +401,9 @@ export function HandOfAnubisView({
         stage.setTheme('base');
         stage.setStaticGrid(full.base.finalGrid, 'base');
         setBonusCounter(null);
+        runner.beginSpin();
+        await runner.wait(runner.currentProfile().bonusExitSettle);
+        if (!mountedRef.current) return;
       }
 
       // --- 3. Celebrations & Final Settlement ---
@@ -411,7 +417,7 @@ export function HandOfAnubisView({
           MATH_CONFIG.maxWinMultiplier,
           totalPaid,
           full.bonus !== null,
-          runner.isTurbo() ? 1000 : 1800,
+          runner.isTurbo() ? 1000 : 2200,
         );
         if (!tournament) round.finish(full.baseBet);
         setStatusMessage('MAX WIN 10.000× ATINGIDO!');
@@ -424,7 +430,7 @@ export function HandOfAnubisView({
             title,
             label: `${game.title} · ${formatCoins(mult)}×`,
             amount: totalPaid,
-            duration: runner.isTurbo() ? 700 : 1350,
+            duration: runner.isTurbo() ? 700 : 1650,
             hold: runner.currentProfile().afterWinPause,
           });
         } else if (totalPaid > 0) {

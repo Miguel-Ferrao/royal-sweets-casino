@@ -34,10 +34,16 @@ export interface MotionProfile {
   readonly judgmentResolve: number;
   /** Crusher slam & squash impact duration (ms). */
   readonly crusherSlam: number;
-  /** Tight gap between cascade steps — near zero so gravity flows naturally (ms). */
+  /** Tight gap between cascade steps — crisp visual beat before gravity falls (ms). */
   readonly betweenCascades: number;
   /** Breath between bonus free spins / respins (ms). */
   readonly betweenSpins: number;
+  /** Dramatic scatter-ignition hold before entering a bonus mode (ms). */
+  readonly scatterTriggerHold: number;
+  /** Cinematic bonus intro banner display duration (ms). */
+  readonly bonusBannerHold: number;
+  /** Gradual settle while crossfading back from bonus to Base Game (ms). */
+  readonly bonusExitSettle: number;
   /** Win celebration count-up duration (ms). */
   readonly winCountDuration: number;
   /** Post-win hold before Auto can proceed (ms). */
@@ -48,24 +54,27 @@ export interface MotionProfile {
 
 const NORMAL_PROFILE: MotionProfile = Object.freeze({
   mode: 'normal',
-  dropDuration: 195,
-  colStagger: 28,
-  rowStagger: 14,
-  bounceDuration: 92,
+  dropDuration: 245,
+  colStagger: 36,
+  rowStagger: 18,
+  bounceDuration: 115,
   bounceAmplitude: 0.085,
-  clusterHighlight: 175,
-  clusterPop: 135,
-  gravityDuration: 180,
-  orbBeamDuration: 165,
-  specialPulse: 175,
-  judgmentDrop: 190,
-  judgmentResolve: 165,
-  crusherSlam: 220,
-  betweenCascades: 32,
-  betweenSpins: 190,
-  winCountDuration: 420,
-  afterWinPause: 340,
-  afterLossPause: 180,
+  clusterHighlight: 230,
+  clusterPop: 175,
+  gravityDuration: 230,
+  orbBeamDuration: 220,
+  specialPulse: 230,
+  judgmentDrop: 245,
+  judgmentResolve: 215,
+  crusherSlam: 290,
+  betweenCascades: 58,
+  betweenSpins: 260,
+  scatterTriggerHold: 380,
+  bonusBannerHold: 1750,
+  bonusExitSettle: 520,
+  winCountDuration: 540,
+  afterWinPause: 440,
+  afterLossPause: 230,
 });
 
 const TURBO_PROFILE: MotionProfile = Object.freeze({
@@ -85,6 +94,9 @@ const TURBO_PROFILE: MotionProfile = Object.freeze({
   crusherSlam: 115,
   betweenCascades: 16,
   betweenSpins: 85,
+  scatterTriggerHold: 140,
+  bonusBannerHold: 700,
+  bonusExitSettle: 160,
   winCountDuration: 200,
   afterWinPause: 140,
   afterLossPause: 75,
@@ -107,6 +119,9 @@ const SKIP_PROFILE: MotionProfile = Object.freeze({
   crusherSlam: 48,
   betweenCascades: 8,
   betweenSpins: 36,
+  scatterTriggerHold: 30,
+  bonusBannerHold: 140,
+  bonusExitSettle: 35,
   winCountDuration: 90,
   afterWinPause: 50,
   afterLossPause: 30,

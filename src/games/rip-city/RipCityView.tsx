@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { showMaxWin, showPrize } from '../../core/PrizeDialog';
 import { pace, reelStops, visibleCats, winTitle } from './motion';
 import { audioManager } from '../../core/audio/audioManager';
+import { resolveMaxBetIndex } from '../../core/betUtils';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
@@ -326,6 +327,8 @@ export function RipCityView({
   };
 
   const featured = feature !== 'base';
+  const stakeMult = modal === 'shop' ? 1 : COST[feature];
+  const maxAffordableIndex = resolveMaxBetIndex(steps, steps.length - 1, balance, stakeMult);
   const buttons = (
     <div className="rc-bet">
       <button
@@ -352,6 +355,21 @@ export function RipCityView({
         onClick={() => adjust(1)}
       >
         {tier && current === steps.length - 1 ? <Lock className="text-[#E5B84B]" /> : <Plus />}
+      </button>
+      <button
+        type="button"
+        className="rc-max-btn"
+        data-active={current === maxAffordableIndex ? 'true' : 'false'}
+        aria-label="Aposta máxima"
+        title="Selecionar a maior aposta coberta pelo saldo"
+        disabled={locked || tournament}
+        onClick={() => {
+          audioManager.play('click');
+          setIndex(maxAffordableIndex);
+          setMessage('');
+        }}
+      >
+        MAX
       </button>
     </div>
   );

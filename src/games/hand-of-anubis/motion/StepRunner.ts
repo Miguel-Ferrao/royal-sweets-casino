@@ -10,18 +10,27 @@ export interface StepRunnerContext {
 
 export type StepExecutor<TStep> = (step: TStep, ctx: StepRunnerContext) => Promise<void>;
 
+export type SkipAction = 'none' | 'overlay' | 'spin';
+
 /**
  * Responsive Hacksaw-style animation step runner.
- * - `requestSkip()` immediately accelerates the *current* spin (waking active waits cleanly)
+ * - `requestSkip()` accelerates the current *base* spin (waking active waits cleanly)
  *   without ever leaking skip state into the next spin or locking controls.
- * - `setTurbo()` takes effect immediately between steps.
+ * - During bonus spins (`runBonusSpin` / `run(..., { bonus: true })`), `requestSkip()` is
+ *   blocked so tapping/clicking the screen cannot turbo or skip bonus spins; speed during
+ *   bonuses is governed exclusively by the UI Turbo toggle (`setTurbo`).
+ * - Dedicated modal banners (`waitOverlay`) and win celebrations (`present`) can still be
+ *   dismissed cleanly by tap/click/Space without propagating skip into the following spin.
  * - `dispose()` cancels pending waits cleanly on component unmount.
  */
 export class StepRunner {
   private turbo = false;
   private skipCurrentSpin = false;
   private disposed = false;
+  private bonusDepth = 0;
+  private overlayDepth = 0;
   private activeWakers = new Set<() => void>();
+  private overlayWakers = new Set<() => void>();
 
   constructor(initialTurbo = false) {
     this.turbo = initialTurbo;
@@ -33,6 +42,14 @@ export class StepRunner {
 
   public isSkipped(): boolean {
     return this.skipCurrentSpin;
+  }
+
+  public isInBonus(): boolean {
+    return this.bonusDepth > 0;
+  }
+
+  public isOverlayActive(): boolean {
+    return this.overlayDepth > 0;
   }
 
   public isDisposed(): boolean {
@@ -48,26 +65,40 @@ export class StepRunner {
     this.skipCurrentSpin = false;
   }
 
-  /** Accelerates the currently playing spin immediately and wakes any active sleep timer. */
-  public requestSkip(): void {
-    if (this.disposed || this.skipCurrentSpin) return;
+  /**
+   * Handles a tap/click/Space skip request:
+   * - If an entry/exit banner or win alert overlay is currently open, dismisses ONLY that
+   *   overlay without enabling skip for the surrounding or next spin (`'overlay'`).
+   * - During Underworld/Judgment bonus spins (and their inter-spin pause), acts as a strict
+   *   no-op (`'none'`) so screen taps never turbo or skip bonus spins.
+   * - Otherwise accelerates the active base spin (`'spin'`).
+   */
+  public requestSkip(): SkipAction {
+    if (this.disposed) return 'none';
+    if (this.overlayDepth > 0) {
+      this.flushOverlayWakers();
+      return 'overlay';
+    }
+    if (this.bonusDepth > 0) return 'none';
+    if (this.skipCurrentSpin) return 'none';
     this.skipCurrentSpin = true;
     this.flushWakers();
+    return 'spin';
   }
 
   public currentMode(): PaceMode {
-    if (this.skipCurrentSpin) return 'skip';
+    if (this.bonusDepth === 0 && this.skipCurrentSpin) return 'skip';
     return this.turbo ? 'turbo' : 'normal';
   }
 
   public currentProfile(): MotionProfile {
-    return getMotionProfile(this.currentMode());
+    return getMotionProfile(this.currentMode(), this.bonusDepth > 0);
   }
 
-  /** Interruptible timer: resolves immediately on skip or dispose. */
+  /** Interruptible timer: resolves immediately on skip (base game) or dispose. */
   public wait(ms: number): Promise<void> {
     if (this.disposed || ms <= 0) return Promise.resolve();
-    if (this.skipCurrentSpin) return Promise.resolve();
+    if (this.bonusDepth === 0 && this.skipCurrentSpin) return Promise.resolve();
 
     return new Promise<void>((resolve) => {
       let settled = false;
@@ -83,19 +114,49 @@ export class StepRunner {
     });
   }
 
-  /** An alert owns its skip and starts counting only once it can be painted. */
+  /**
+   * Timed wait for a dedicated bonus entry/exit banner. Can be dismissed by click/tap/Space
+   * without setting `skipCurrentSpin` or accelerating the bonus spin that follows.
+   */
+  public waitOverlay(ms: number): Promise<void> {
+    if (this.disposed || ms <= 0) return Promise.resolve();
+    this.beginSpin();
+    this.overlayDepth++;
+    return new Promise<void>((resolve) => {
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.overlayWakers.delete(done);
+        this.overlayDepth = Math.max(0, this.overlayDepth - 1);
+        this.skipCurrentSpin = false;
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      this.overlayWakers.add(done);
+    });
+  }
+
+  /** An alert owns its dismissal and starts counting only once it can be painted. */
   public present(duration: number, paint: (elapsed: number) => void): Promise<void> {
     if (this.disposed) return Promise.resolve();
     this.beginSpin();
-    return new Promise(resolve => {
+    this.overlayDepth++;
+    return new Promise((resolve) => {
+      let settled = false;
       let elapsed = 0;
       let previous: number | undefined;
       const resetClock = () => { previous = undefined; };
       if (typeof document !== 'undefined') document.addEventListener('visibilitychange', resetClock);
       const done = () => {
+        if (settled) return;
+        settled = true;
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', resetClock);
         cancelAnimationFrame(frame);
-        this.activeWakers.delete(done);
+        this.overlayWakers.delete(done);
+        this.overlayDepth = Math.max(0, this.overlayDepth - 1);
+        this.skipCurrentSpin = false;
         resolve();
       };
       const tick = (now: number) => {
@@ -106,7 +167,7 @@ export class StepRunner {
         else frame = requestAnimationFrame(tick);
       };
       let frame = requestAnimationFrame(tick);
-      this.activeWakers.add(done);
+      this.overlayWakers.add(done);
     });
   }
 
@@ -116,10 +177,18 @@ export class StepRunner {
     execute: StepExecutor<TStep>,
     settled?: () => Promise<void>,
   ): Promise<boolean> {
-    if (!await this.run(steps, execute, { bonus: true })) return false;
-    if (settled) await settled();
-    await this.wait(getMotionProfile(this.currentMode(), true).betweenSpins);
-    return !this.disposed;
+    this.bonusDepth++;
+    this.skipCurrentSpin = false;
+    try {
+      if (!await this.run(steps, execute, { bonus: true })) return false;
+      if (settled) await settled();
+      if (this.disposed) return false;
+      this.skipCurrentSpin = false;
+      await this.wait(getMotionProfile(this.currentMode(), true).betweenSpins);
+      return !this.disposed;
+    } finally {
+      this.bonusDepth = Math.max(0, this.bonusDepth - 1);
+    }
   }
 
   /** Executes a sequence of steps in order, stopping cleanly if disposed. */
@@ -128,36 +197,43 @@ export class StepRunner {
     execute: StepExecutor<TStep>,
     options: { resetSkip?: boolean; bonus?: boolean } = {},
   ): Promise<boolean> {
-    if (options.resetSkip !== false) {
-      this.beginSpin();
-    }
-    const getProfile = () => getMotionProfile(this.currentMode(), options.bonus);
-    const getSkipped = () => this.skipCurrentSpin;
-    const getDisposed = () => this.disposed;
-    const wait = (ms: number) => this.wait(ms);
+    const isBonus = options.bonus === true;
+    if (isBonus) this.bonusDepth++;
+    try {
+      if (options.resetSkip !== false || isBonus) {
+        this.beginSpin();
+      }
+      const getProfile = () => getMotionProfile(this.currentMode(), isBonus || this.bonusDepth > 0);
+      const getSkipped = () => this.bonusDepth === 0 && this.skipCurrentSpin;
+      const getDisposed = () => this.disposed;
+      const wait = (ms: number) => this.wait(ms);
 
-    for (const step of steps) {
-      if (this.disposed) return false;
-      const ctx: StepRunnerContext = {
-        get profile() {
-          return getProfile();
-        },
-        get skipped() {
-          return getSkipped();
-        },
-        get disposed() {
-          return getDisposed();
-        },
-        wait,
-      };
-      await execute(step, ctx);
+      for (const step of steps) {
+        if (this.disposed) return false;
+        const ctx: StepRunnerContext = {
+          get profile() {
+            return getProfile();
+          },
+          get skipped() {
+            return getSkipped();
+          },
+          get disposed() {
+            return getDisposed();
+          },
+          wait,
+        };
+        await execute(step, ctx);
+      }
+      return !this.disposed;
+    } finally {
+      if (isBonus) this.bonusDepth = Math.max(0, this.bonusDepth - 1);
     }
-    return !this.disposed;
   }
 
   public dispose(): void {
     this.disposed = true;
     this.flushWakers();
+    this.flushOverlayWakers();
   }
 
   private flushWakers(): void {
@@ -165,5 +241,12 @@ export class StepRunner {
       wake();
     }
     this.activeWakers.clear();
+  }
+
+  private flushOverlayWakers(): void {
+    for (const wake of [...this.overlayWakers]) {
+      wake();
+    }
+    this.overlayWakers.clear();
   }
 }

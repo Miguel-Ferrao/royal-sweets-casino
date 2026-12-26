@@ -161,3 +161,27 @@ test('getWinCelebrationTheme provides distinct thematic presets for all 5 slots 
   assert.equal(hades.cssClass, 'wcm-theme-hades');
   assert.equal(merlin.cssClass, 'wcm-theme-merlin');
 });
+
+test('resolveMaxBetIndex selects highest valid affordable bet step respecting level caps and stake multipliers', async () => {
+  const { resolveMaxBetIndex } = await import('../betUtils.ts');
+  const steps = [1, 2, 5, 10, 20, 50, 100, 250, 500, 1000];
+
+  // Picks highest step covered by balance
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 150), 6); // 100
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 250), 7); // 250 exact
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 4_982_141_042_898), 9); // 1000
+
+  // Respects progression unlock cap (maxAllowedIndex)
+  assert.equal(resolveMaxBetIndex(steps, 5, 100_000), 5); // capped at 50
+
+  // Respects Ante Bet (1.25x) and Bonus Hunt (3x) stake multipliers
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 120, 1.25), 5); // 50*1.25=62.5 <= 120 (100*1.25=125 > 120)
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 125, 1.25), 6); // 100*1.25=125 <= 125
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 299, 3), 5); // 50*3=150 <= 299 (100*3=300 > 299)
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 300, 3), 6); // 100*3=300 <= 300
+
+  // Falls back safely to index 0 when balance is below minimum bet
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 0), 0);
+  assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 0.5), 0);
+});
+

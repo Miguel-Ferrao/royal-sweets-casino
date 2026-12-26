@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
+import { resolveMaxBetIndex } from '../../core/betUtils';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { formatHudAmount, formatPopupAmount } from '../../core/formatMoney';
 import { showMaxWin } from '../../core/PrizeDialog';
@@ -166,8 +167,7 @@ export function HandOfAnubisView({
     runnerRef.current = runner;
 
     const stage = new AnubisStage(host, () => {
-      if (lockRef.current) {
-        runnerRef.current.requestSkip();
+      if (lockRef.current && runnerRef.current.requestSkip() === 'spin') {
         stage.snapInFlight();
       }
     });
@@ -209,8 +209,9 @@ export function HandOfAnubisView({
   const handleSpaceAction = useEffectEvent(() => {
     if (modal || autoMenu || !stageReady) return;
     if (lockRef.current) {
-      runnerRef.current.requestSkip();
-      stageRef.current?.snapInFlight();
+      if (runnerRef.current.requestSkip() === 'spin') {
+        stageRef.current?.snapInFlight();
+      }
       return;
     }
     if (auto > 0) {
@@ -347,7 +348,7 @@ export function HandOfAnubisView({
           subtitle: bonusKind === 'underworld' ? '3 SCATTERS · BÓNUS ATIVADO' : '4+ SCATTERS · BÓNUS ATIVADO',
           title: bonusKind === 'underworld' ? 'UNDERWORLD · 10 FREE SPINS' : 'JUDGMENT · 3 RESPINS',
         });
-        await runner.wait(runner.currentProfile().bonusBannerHold);
+        await runner.waitOverlay(runner.currentProfile().bonusBannerHold);
         if (!mountedRef.current) return;
         setBanner(null);
 
@@ -449,7 +450,7 @@ export function HandOfAnubisView({
           subtitle: `${bonusKind} · ${summary}`,
           title: `Total do bónus · ${formatPopupAmount(bonusWin).primary}`,
         });
-        await runner.wait(exitDuration);
+        await runner.waitOverlay(exitDuration);
         if (!mountedRef.current) return;
         setBanner(null);
       }
@@ -538,6 +539,13 @@ export function HandOfAnubisView({
   const displayBalance = busy && !round.battleOption ? shownBalance : balance;
   const activeInventory = buySelection === 'judgment' ? superVouchers : vouchers;
 
+  const maxAffordableIndex = resolveMaxBetIndex(steps, steps.length - 1, balance, 1);
+  const selectMaxBet = () => {
+    if (locked || tournament) return;
+    audioManager.play('click');
+    setBetIndex(maxAffordableIndex);
+  };
+
   const betControls = (
     <div className="hoa-bet">
       <button
@@ -567,6 +575,17 @@ export function HandOfAnubisView({
         onClick={() => adjustBet(1)}
       >
         {nextTier && currentIndex === steps.length - 1 ? <Lock className="text-[#E5B84B]" /> : <Plus />}
+      </button>
+      <button
+        type="button"
+        className="hoa-max-btn"
+        data-active={currentIndex === maxAffordableIndex ? 'true' : 'false'}
+        aria-label="Aposta máxima"
+        title="Selecionar a maior aposta coberta pelo saldo"
+        disabled={locked || tournament}
+        onClick={selectMaxBet}
+      >
+        MAX
       </button>
     </div>
   );
@@ -840,11 +859,12 @@ export function HandOfAnubisView({
               type="button"
               aria-label="Rodar"
               className="hoa-spin btn-primary-emerald h-10 rounded-lg px-5 text-sm font-bold md:h-11 md:px-6"
-              disabled={!stageReady || (!busy && (auto > 0 || autoMenu || !!round.recovery))}
+              disabled={!stageReady || Boolean(bonusCounter) || (!busy && (auto > 0 || autoMenu || !!round.recovery))}
               onClick={() => {
                 if (busy) {
-                  runnerRef.current.requestSkip();
-                  stageRef.current?.snapInFlight();
+                  if (runnerRef.current.requestSkip() === 'spin') {
+                    stageRef.current?.snapInFlight();
+                  }
                 } else {
                   void play('base', false);
                 }

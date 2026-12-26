@@ -29,7 +29,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { resolveMaxBetIndex } from '../../core/betUtils';
 import { formatHudAmount } from '../../core/formatMoney';
+import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -1472,6 +1474,15 @@ export function ZeusVsHadesView({
                         <Plus className="h-3 w-3" />
                       )}
                     </button>
+                    <MaxBetButton
+                      compact
+                      disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
+                      isAtMax={safeBetIndex === resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1)}
+                      onClick={() => {
+                        audioManager.play('click');
+                        setBetIndex(resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1));
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -1595,6 +1606,14 @@ export function ZeusVsHadesView({
                           <Plus className="h-3.5 w-3.5" />
                         )}
                       </button>
+                      <MaxBetButton
+                        disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
+                        isAtMax={safeBetIndex === resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1)}
+                        onClick={() => {
+                          audioManager.play('click');
+                          setBetIndex(resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1));
+                        }}
+                      />
                     </div>
                   </div>
                 </div>

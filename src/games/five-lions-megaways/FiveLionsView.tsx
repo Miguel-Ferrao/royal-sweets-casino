@@ -27,6 +27,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { resolveMaxBetIndex } from '../../core/betUtils';
+import { formatHudAmount } from '../../core/formatMoney';
+import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -122,7 +125,7 @@ export function FiveLionsView({
   const rightDockRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<PixiStage | null>(null);
 
-  const { isMobileLandscape } = useViewportMode();
+  const { isMobileLandscape, isCompactFooter } = useViewportMode();
 
   const [audioSettings, setAudioSettings] = useState<AudioSettings>(
     audioManager.getSettings()
@@ -1555,31 +1558,48 @@ export function FiveLionsView({
               </div>
             )}
 
-            <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-2.5">
-              {/* MOBILE PORTRAIT CONSOLE (< sm) */}
-              <div className="flex flex-col gap-1.5 sm:hidden">
-                <div className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.1] bg-[#0B1328]/78 px-2.5 py-1.5">
+            <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] lg:px-6 lg:py-2.5">
+              {(() => {
+                const stakeMult = anteBet ? FIVE_LIONS_MATH_CONFIG.anteBetMultiplier : 1;
+                const maxAffordableIdx = resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, stakeMult);
+                const hudBalCompact = formatHudAmount(balance, { compact: true });
+                const hudBalDesktop = formatHudAmount(balance, { compact: false });
+                const hudWinCompact = formatHudAmount(displayWin, { compact: true });
+                const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
+                const selectMaxBet = () => {
+                  if (tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins) return;
+                  audioManager.play('click');
+                  setBetIndex(maxAffordableIdx);
+                };
+                return isCompactFooter ? (
+              /* MOBILE & TABLET PORTRAIT 2-ROW CONSOLE */
+              <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.1] bg-[#0B1328]/78 px-2.5 py-1.5">
                   <div className="min-w-0">
                     <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Saldo
                     </div>
-                    <div className="tabular truncate text-xs font-bold text-white">
-                      {formatCoins(balance)}
+                    <div
+                      className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
+                      title={hudBalCompact.full}
+                    >
+                      {hudBalCompact.display}
                     </div>
                   </div>
-                  <div className="text-center">
+                  <div className="min-w-0 text-center">
                     <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Prémio
                     </div>
                     <div
-                      className={`tabular text-xs font-bold ${
+                      className={`tabular truncate whitespace-nowrap text-xs font-bold sm:text-sm ${
                         displayWin > 0 ? 'text-[#FFE484]' : 'text-[#8B95A5]'
                       }`}
+                      title={hudWinCompact.full}
                     >
-                      {formatCoins(displayWin)}
+                      {hudWinCompact.display}
                     </div>
                   </div>
-                  <div className="flex flex-col items-end">
+                  <div className="flex shrink-0 flex-col items-end">
                     <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Aposta {anteBet ? '(Ante)' : ''}
                     </div>
@@ -1593,7 +1613,7 @@ export function FiveLionsView({
                       >
                         <Minus className="h-3 w-3" />
                       </button>
-                      <span className="tabular min-w-[46px] text-center text-xs font-bold text-white">
+                      <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
                         <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
                       </span>
                       <button
@@ -1618,6 +1638,12 @@ export function FiveLionsView({
                           <Plus className="h-3 w-3" />
                         )}
                       </button>
+                      <MaxBetButton
+                        compact
+                        disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
+                        isAtMax={safeBetIndex === maxAffordableIdx}
+                        onClick={selectMaxBet}
+                      />
                     </div>
                   </div>
                 </div>
@@ -1630,7 +1656,7 @@ export function FiveLionsView({
                       audioManager.play('click');
                       setTurbo((t) => !t);
                     }}
-                    className={`flex h-10 items-center justify-center gap-1 rounded-lg border px-3 text-xs font-semibold transition ${
+                    className={`flex h-10 shrink-0 items-center justify-center gap-1 rounded-lg border px-3 text-xs font-semibold transition ${
                       turbo
                         ? 'border-[#00E5FF]/50 bg-[#00E5FF]/15 text-[#00E5FF]'
                         : 'btn-ghost-dark'
@@ -1640,7 +1666,7 @@ export function FiveLionsView({
                     <span>Turbo</span>
                   </button>
 
-                  <div className="relative">
+                  <div className="relative shrink-0">
                     {autoSpinsLeft > 0 ? (
                       <button
                         type="button"
@@ -1699,32 +1725,33 @@ export function FiveLionsView({
                     type="button"
                     disabled={!stageReady || isSpinning || inFreeSpins}
                     onClick={() => executeSpin(false)}
-                    className="btn-primary-emerald flex h-10 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
+                    className="btn-primary-emerald flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
                   >
-                    <RotateCw className={`h-4 w-4 ${isSpinning ? 'animate-spin' : ''}`} />
-                    <span className="tabular">
+                    <RotateCw className={`h-4 w-4 shrink-0 ${isSpinning ? 'animate-spin' : ''}`} />
+                    <span className="tabular truncate">
                       {inFreeSpins ? `FS (${freeSpinsLeft})` : 'RODAR'}
                     </span>
                   </button>
                 </div>
               </div>
-
-              {/* DESKTOP SINGLE-ROW CONSOLE (sm+) */}
-              <div className="mx-auto hidden max-w-6xl items-center justify-between gap-3 sm:flex">
-                <div className="flex items-center gap-4">
-                  <div>
+                ) : (
+              /* DESKTOP & TABLET LANDSCAPE SINGLE-ROW CONSOLE */
+              <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-4">
+                  <div className="min-w-0">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Saldo
                     </div>
                     <div
                       id="fl-hud-balance"
-                      className="tabular text-sm font-bold text-white md:text-base"
+                      className="tabular truncate whitespace-nowrap text-sm font-bold text-white md:text-base"
+                      title={hudBalDesktop.full}
                     >
-                      {formatCoins(balance)}
+                      {hudBalDesktop.display}
                     </div>
                   </div>
-                  <div className="h-7 w-px bg-white/[0.08]" />
-                  <div>
+                  <div className="h-7 w-px shrink-0 bg-white/[0.08]" />
+                  <div className="shrink-0">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                       Aposta {anteBet ? '(Ante)' : ''}
                     </div>
@@ -1768,25 +1795,31 @@ export function FiveLionsView({
                           <Plus className="h-3.5 w-3.5" />
                         )}
                       </button>
+                      <MaxBetButton
+                        disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
+                        isAtMax={safeBetIndex === maxAffordableIdx}
+                        onClick={selectMaxBet}
+                      />
                     </div>
                   </div>
                 </div>
 
-                <div className="flex flex-col items-center text-center">
+                <div className="flex min-w-0 flex-col items-center text-center">
                   <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                     {inFreeSpins ? 'Prémio da Rodada Grátis' : `Megaways: ${currentMegaways.toLocaleString('pt-PT')}`}
                   </div>
                   <div
                     id="fl-hud-win"
-                    className={`tabular text-lg font-bold transition md:text-xl ${
+                    className={`tabular max-w-full truncate whitespace-nowrap text-lg font-bold transition md:text-xl ${
                       displayWin > 0 ? 'text-[#FFE484]' : 'text-[#8B95A5]'
                     }`}
+                    title={hudWinDesktop.full}
                   >
-                    {formatCoins(displayWin)}
+                    {hudWinDesktop.display}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
                   <button
                     id="fl-turbo-btn"
                     type="button"
@@ -1801,7 +1834,7 @@ export function FiveLionsView({
                     }`}
                   >
                     <Zap className="h-3.5 w-3.5" />
-                    <span className="hidden md:inline">Turbo</span>
+                    <span className="hidden lg:inline">Turbo</span>
                   </button>
 
                   <div className="relative">
@@ -1829,7 +1862,7 @@ export function FiveLionsView({
                         className="btn-ghost-dark flex h-10 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold disabled:opacity-40"
                       >
                         <Repeat className="h-3.5 w-3.5" />
-                        <span className="hidden md:inline">Auto</span>
+                        <span className="hidden lg:inline">Auto</span>
                       </button>
                     )}
 
@@ -1872,6 +1905,8 @@ export function FiveLionsView({
                   </button>
                 </div>
               </div>
+                );
+              })()}
             </footer>
           </div>
         )}

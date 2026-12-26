@@ -19,7 +19,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { resolveMaxBetIndex } from '../../core/betUtils';
 import { formatHudAmount } from '../../core/formatMoney';
+import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -1175,6 +1177,20 @@ export function PowerOfMerlinView({
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
+                <MaxBetButton
+                  compact={isCompactFooter}
+                  disabled={tournament || controlsDisabled || autoSpinsLeft > 0}
+                  isAtMax={
+                    Math.min(betIndex, availableBetSteps.length - 1) ===
+                    resolveMaxBetIndex(availableBetSteps, availableBetSteps.length - 1, balance, 1)
+                  }
+                  onClick={() => {
+                    audioManager.play('click');
+                    setBetIndex(
+                      resolveMaxBetIndex(availableBetSteps, availableBetSteps.length - 1, balance, 1)
+                    );
+                  }}
+                />
               </div>
 
               {/* Right: Desktop Autoplay + Primary SPIN Button */}

@@ -736,3 +736,91 @@ test('Bónus: tempo de ponta a ponta da timeline Pixi, incluindo espera após as
   assert.equal(await measure(timeline.buildUnderworldSpinSteps(spin)),
     1800 + clusters * 770 + (specials + spin.cascades.length) * 750);
 });
+
+test('Bónus (Underworld e Judgment): toque/clique no ecrã nunca acelera nem salta o spin/respin, só o botão Turbo controla a velocidade', async (t) => {
+  let frame;
+  globalThis.requestAnimationFrame = (fn) => { frame = fn; return 1; };
+  globalThis.cancelAnimationFrame = () => { frame = null; };
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+
+  const runner = new StepRunner(false);
+
+  // 1) Underworld / Judgment bonus spin: requestSkip() é ignorado (retorna 'none'), não altera modo nem encurta esperas
+  const seenModes = [];
+  const skipResults = [];
+  const originalWait = runner.wait.bind(runner);
+  let waitedBetweenSpinsMs = 0;
+
+  // Use short real timer for steps & spy on the trailing betweenSpins wait
+  runner.wait = async (ms) => {
+    if (ms >= 800) {
+      // Simulate user tapping screen during the inter-spin pause as well
+      skipResults.push(runner.requestSkip());
+      waitedBetweenSpinsMs = ms;
+      return originalWait(40);
+    }
+    return originalWait(ms);
+  };
+
+  const t0 = performance.now();
+  const ok = await runner.runBonusSpin(
+    ['drop_grid', 'underworld_specials', 'judgment_settle'],
+    async (_step, ctx) => {
+      seenModes.push(ctx.profile.mode);
+      assert.equal(ctx.skipped, false);
+      assert.equal(runner.isInBonus(), true);
+      setTimeout(() => {
+        skipResults.push(runner.requestSkip());
+      }, 8);
+      await ctx.wait(45);
+      assert.equal(runner.isSkipped(), false);
+      assert.equal(ctx.profile.mode, 'normal');
+    },
+    async () => {
+      // Win celebration modal during bonus CAN be dismissed by click/tap...
+      const modalDone = runner.present(2400, () => {});
+      assert.equal(runner.isOverlayActive(), true);
+      frame(1000);
+      assert.equal(runner.requestSkip(), 'overlay');
+      await modalDone;
+      assert.equal(runner.isOverlayActive(), false);
+      // ...and dismissing the modal MUST NOT leak skip into betweenSpins or the next spin!
+      assert.equal(runner.isSkipped(), false);
+      assert.equal(runner.currentMode(), 'normal');
+    },
+  );
+  const elapsed = performance.now() - t0;
+
+  assert.equal(ok, true);
+  assert.equal(runner.isInBonus(), false);
+  assert.deepEqual(seenModes, ['normal', 'normal', 'normal']);
+  assert.ok(skipResults.length >= 4 && skipResults.every((r) => r === 'none'),
+    `cliques durante bónus devem ser ignorados: ${JSON.stringify(skipResults)}`);
+  assert.equal(waitedBetweenSpinsMs, motion.getMotionProfile('normal', true).betweenSpins);
+  assert.ok(elapsed >= 150, `esperas do bónus não foram encurtadas pelo clique (${elapsed.toFixed(1)} ms)`);
+
+  // 2) Fechar o banner de entrada do bónus (waitOverlay) não propaga skip para o 1.º spin do bónus
+  const bannerPromise = runner.waitOverlay(1600);
+  assert.equal(runner.isOverlayActive(), true);
+  assert.equal(runner.requestSkip(), 'overlay');
+  await bannerPromise;
+  assert.equal(runner.isSkipped(), false);
+  assert.equal(runner.currentMode(), 'normal');
+
+  // 3) Apenas o botão Turbo (setTurbo) acelera os bónus
+  let observedTurboMode = null;
+  await runner.runBonusSpin(['judgment_drop', 'judgment_settle'], async (step, ctx) => {
+    if (step === 'judgment_drop') {
+      assert.equal(runner.requestSkip(), 'none');
+      assert.equal(ctx.profile.mode, 'normal');
+      runner.setTurbo(true);
+    } else {
+      observedTurboMode = ctx.profile.mode;
+    }
+  });
+  assert.equal(observedTurboMode, 'turbo');
+});
+

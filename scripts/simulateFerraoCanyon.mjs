@@ -3,7 +3,7 @@ import { resolveRound, triggerRate } from '../src/games/ferrao-canyon/engine.ts'
 const scale = Number(process.argv[2] ?? 20);
 if (!Number.isInteger(scale) || scale < 1) throw Error('Escala inteira mínima de 1');
 let bonusMean;
-for (const [mode, minimum] of [['buy', 30000], ['base', 1000000], ['ante', 1000000]]) {
+for (const [mode, minimum] of [['buy', 30000], ['base', 2000000], ['ante', 1000000]]) {
   const n = scale * minimum;
   const wins = new Float64Array(n);
   let triggers = 0, cost = 0, total = 0, regular = 0, cap = 0;

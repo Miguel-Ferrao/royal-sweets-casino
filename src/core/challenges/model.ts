@@ -10,6 +10,7 @@ import type { ZvhSpinResult } from '../../games/zeus-vs-hades/engine/ZeusVsHades
 import { CATALOG_SIZES, CHALLENGE_SLOTS, outcomeShape } from './registry';
 
 export type Outcome =
+  | import('../../games/ferrao-canyon/engine').CanyonRound
   | import('../../games/ferrao-forge/engine/FerraoForgeEngine').FerraoForgeRound
   | SpinTimeline
   | SugarRushTimeline
@@ -49,8 +50,8 @@ export interface CompleteRound {
 // Maximums are per board. Only separate Golden Square activations accumulate.
 export function observe(events: Mechanics, spin: Outcome) {
   if ('cascades' in spin) events.tumbles = Math.max(events.tumbles ?? 0, spin.cascades.length);
+  if ('cascadesCount' in spin) events.tumbles = Math.max(events.tumbles ?? 0, spin.cascadesCount);
   if ('anubisSeed' in spin) {
-    events.tumbles = Math.max(events.tumbles ?? 0, spin.cascadesCount);
     events.soulOrbMult = Math.max(events.soulOrbMult ?? 0, spin.maxSoulOrbMult);
   } else if ('bombs' in spin && spin.totalWin > 0) {
     events.bombsWithWin = Math.max(events.bombsWithWin ?? 0, spin.bombs.length);

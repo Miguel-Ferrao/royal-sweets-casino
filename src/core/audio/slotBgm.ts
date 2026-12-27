@@ -11,6 +11,7 @@ export const SLOT_BGM: Readonly<Record<string, BgmTrackId>> = Object.freeze({
   // RIP City only switches to its Free Spins track; its base music comes from here.
   'rip-city': 'le-bandit',
   'hand-of-anubis': 'zeus-hades',
+  'ferrao-canyon': 'le-bandit',
   'ferrao-forge': 'merlin',
 });
 

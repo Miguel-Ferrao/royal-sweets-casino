@@ -13,3 +13,5 @@ O `bonus-phoenix.webp` emoldura o escudo oficial real da Ferrão Soluções
 douradas com chamas esmeralda e faixa metálica BONUS.
 A capa/cenário base (`cover.webp`) e o cenário de Jogadas Grátis
 (`bg-freespins.webp`) são ilustrações cinematográficas da forja esmeralda e ouro.
+O topo da máquina usa o escudo oficial (`brand-emblem.webp`) e o wordmark
+metálico em Title Case (`wordmark-forge.webp`).

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, beforeEach, test } from 'node:test';
 import { createServer } from 'vite';
 
@@ -24,10 +25,11 @@ const { useWalletStore: wallet } = await load('core/wallet/walletStore');
 const { useProgressionStore: store, initProgressionEventBus } = await load('core/progression/progressionStore');
 const { createRound } = await load('core/challenges/useSlotRound');
 const { CASINO_GAMES } = await load('core/types/game');
-const { art, brandSymbol } = await load('games/ferrao-forge/assets/index');
+const { art, brandSymbol, forgeWordmark } = await load('games/ferrao-forge/assets/index');
 const { resolveRound, roundMoney } = await load('games/ferrao-forge/engine/FerraoForgeEngine');
 const { frames, fallDistance } = await load('games/ferrao-forge/motion');
 const { prepareRound } = await load('games/ferrao-forge/round');
+const viewSource = readFileSync(new URL('../FerraoForgeView.tsx', import.meta.url), 'utf8');
 const slot = 'ferrao-forge';
 const seed = 'forge-ui';
 const buy = resolveRound({ seed, baseBet: 2, buyBonus: true });
@@ -38,18 +40,26 @@ beforeEach(() => {
   store.setState(store.getInitialState(), true);
 });
 
-test('Capa e arte de todos os símbolos são locais, distintos em .webp e a slot está jogável', () => {
+test('Capa, wordmark e arte de todos os símbolos são locais, distintos em .webp e a slot está jogável', () => {
   const game = CASINO_GAMES.find(g => g.id === slot);
   assert.equal(game.status, 'playable');
   const symbolUrls = Object.values(art);
   assert.equal(symbolUrls.length, 9);
   assert.equal(new Set(symbolUrls).size, 9);
-  for (const url of [game.thumbnail, ...symbolUrls]) {
+  for (const url of [game.thumbnail, brandSymbol, forgeWordmark, ...symbolUrls]) {
     assert.match(url, /^\/src\/games\/ferrao-forge\/assets\/[\w-]+\.webp$/);
   }
-  assert.match(brandSymbol, /^\/src\/games\/ferrao-forge\/assets\/[\w-]+\.(png|webp)$/);
   assert.notEqual(art.nexo_lite, brandSymbol);
   assert.notEqual(art.wild, art.bonus);
+});
+
+test('Auto-Spin usa os patamares globais (10, 25, 50, 100) e o HUD usa o shell unificado do casino', () => {
+  assert.match(viewSource, /AUTO_SPIN_COUNTS\s*=\s*\[10,\s*25,\s*50,\s*100\]/);
+  assert.doesNotMatch(viewSource, /Auto ×10/);
+  assert.match(viewSource, /vip-hud-bar/);
+  assert.match(viewSource, /btn-primary-emerald/);
+  assert.match(viewSource, /btn-vip-gold/);
+  assert.match(viewSource, /forgeWordmark/);
 });
 
 test('A jogada grátis vazia dura 1900 ms e só o Turbo explícito reduz a duração', () => {

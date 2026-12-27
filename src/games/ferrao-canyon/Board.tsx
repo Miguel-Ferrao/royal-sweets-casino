@@ -66,7 +66,11 @@ export function Board({ frame, free, gain, stop }: BoardProps) {
         const pulse = symbol === 'bonus' && plan?.start !== undefined && !suspense;
         return <div key={tile.id} style={style} data-symbol={symbol}
           className={'fc-tile fc-' + kind + (hit ? ' fc-hit' : '') + (moving ? ' fc-moving' : '') + (pulse ? ' fc-coin' : '')}>
-          <img src={sprite(symbol)} draggable={false} alt={names[symbol] ?? symbol.toUpperCase()} />
+          {kind === 'animal' && (
+            <img className="fc-habitat" src={sprite(symbol)} alt="" aria-hidden="true" draggable={false} />
+          )}
+          <img className={kind === 'animal' ? 'fc-portrait' : undefined}
+            src={sprite(symbol)} draggable={false} alt={names[symbol] ?? symbol.toUpperCase()} />
           {free && tile.factor > 1 && <b>{tile.factor}×</b>}
         </div>;
       })}
@@ -105,7 +109,7 @@ export function Rules() {
     <table>
       <thead><tr><th>Símbolo</th>{[2,3,4,5,6].map(n => <th key={n}>{n}</th>)}</tr></thead>
       <tbody>{Object.entries(pays).map(([symbol, values]) => <tr key={symbol}>
-        <th><img src={sprite(symbol)} alt="" />{names[symbol] ?? symbol.toUpperCase()}</th>
+        <th><img data-symbol={symbol} src={sprite(symbol)} alt="" />{names[symbol] ?? symbol.toUpperCase()}</th>
         {values.slice(2).map((pay,i) => <td key={i}>{pay ? pay.toLocaleString('pt-PT') + '×' : '–'}</td>)}
       </tr>)}</tbody>
     </table>

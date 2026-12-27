@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="416" height="416" viewBox="0 0 416 416">
+  <!-- Alpha mask in the original sprite coordinates. Keep the tips above the frame. -->
+  <path fill="white" d="M208 41 Q286 41 316 116 Q353 108 322 39
+    C372 71 371 139 322 160 Q346 171 356 188 Q341 202 322 206
+    L337 242 Q347 298 269 336 Q249 377 210 400 Q175 376 148 336
+    Q72 301 79 248 L94 206 Q75 202 60 188 Q77 168 94 160
+    C45 139 44 71 98 39 Q61 109 100 116 Q131 41 208 41Z"/>
+</svg>

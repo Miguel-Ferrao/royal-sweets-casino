@@ -31,12 +31,12 @@ import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
-import { resolveWinCelebrationTier } from '../../core/winCelebration/winCelebrationConfig';
-import freeSpinsBanner from './assets/banner-freespins.webp';
-import bigWin from './assets/win-big.webp';
-import megaWin from './assets/win-mega.webp';
+import { useFerraoPrize } from '../../core/winCelebration/useFerraoPrize';
+import freeSpins from './assets/banner-freespins.webp';
+import big from './assets/win-big.webp';
+import mega from './assets/win-mega.webp';
 import superWin from './assets/win-super.webp';
-import epicWin from './assets/win-epic.webp';
+import epic from './assets/win-epic.webp';
 import { Board, Rules } from './Board';
 import { canyonSound } from './sound';
 import { BONUS_BUY_COST_MULT, resolveRound } from './engine';
@@ -49,6 +49,8 @@ interface Props extends SlotViewProps {
   onOpenHistory: () => void;
   onBusyChange?: (busy: boolean) => void;
 }
+
+const emblems = { big, mega, super: superWin, epic, freeSpins };
 
 interface FreeSpinsHud {
   current: number;
@@ -81,7 +83,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
   const [turbo, setTurbo] = useState(false);
   const [muted, setMuted] = useState(audioManager.getSettings().muted);
   const [modal, setModal] = useState<'rules' | 'buy' | null>(null);
-  const [prize, setPrize] = useState<{ amount: number; spins: number; cap: boolean } | null>(null);
+  const { prize, celebrate } = useFerraoPrize(emblems, bet);
   const speed = useRef(false);
   const lock = useRef(false);
   const mounted = useRef(true);
@@ -159,6 +161,11 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
       hold.current = wait;
       await wait.done;
       hold.current = null;
+      // A base-only spin is presented once at round close. Inside a bonus,
+      // use the settled delta, after every tumble and any scatter award.
+      if (bonus && next.phase === 'rest' && !tournament && mounted.current) {
+        await celebrate(amount - paid(ev.spinPreviousWin));
+      }
     }
 
     if (!mounted.current) return;
@@ -169,9 +176,10 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
     const playedSpins = bonus?.spinsPlayed ?? 0;
     const capHit = result.maxWinReached;
     if (tournament) round.finish(bet);
-    else if (bonus || capHit || resolveWinCelebrationTier(total / bet) !== 'summary') {
-      setPrize({ amount: total, spins: playedSpins, cap: capHit });
-    } else onBusyChange?.(false);
+    else {
+      await celebrate(total, playedSpins, capHit);
+      if (mounted.current) onBusyChange?.(false);
+    }
   }
 
   useResumeRound(true, round, play);
@@ -316,13 +324,6 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
     speed.current = next;
     setTurbo(next);
   };
-
-  const tier = resolveWinCelebrationTier(prize ? prize.amount / bet : 0, prize?.cap);
-  const emblems = {
-    summary: undefined, big: bigWin, mega: megaWin, super: superWin,
-    legendary: epicWin, max_win: epicWin,
-  };
-  const celebrationTitle = tier === 'legendary' ? 'Ganho Épico' : undefined;
 
   return (
     <div className={'fc-slot bg-night text-white' + (free ? ' fc-free' : '')}>
@@ -677,18 +678,11 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
 
       {prize && (
         <WinCelebrationModal
+          key={prize.kind}
           gameId={game.id}
-          amount={prize.amount}
-          multiplier={prize.amount / bet}
-          isMaxWin={prize.cap}
           turbo={turbo}
           playSound
-          emblemSrc={prize.spins ? freeSpinsBanner : emblems[tier]}
-          emblemAlt={prize.spins ? 'Jogadas grátis' : celebrationTitle ?? 'Ganho'}
-          kind={prize.spins || prize.cap ? 'bonus_summary' : 'celebration'}
-          titleOverride={prize.spins && !prize.cap ? 'Total da ronda' : celebrationTitle}
-          metaLine={prize.spins ? prize.spins + ' jogadas grátis' : undefined}
-          onClose={() => { setPrize(null); onBusyChange?.(false); }}
+          {...prize}
         />
       )}
     </div>

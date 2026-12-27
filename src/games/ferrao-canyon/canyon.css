@@ -80,14 +80,14 @@
 }
 .fc-free main { background-image: url('./assets/bg-freespins.webp'); }
 .fc-panel, .fc-bar {
-  width: min(96cqw, max(420px, 106cqh), 920px);
+  width: min(96cqw, max(420px, 102cqh), 900px);
   position: relative;
   font-weight: 800;
   font-size: clamp(11px, min(3.2cqw, 3cqh), 20px);
   color: #ffdd89;
 }
 .fc-panel {
-  height: min(100cqw, calc(98cqh - 38px), 820px);
+  height: min(94cqw, calc(98cqh - 38px), 840px);
   display: flex;
   flex-direction: column;
 }
@@ -151,7 +151,12 @@
 .fc-dialog th img:is([data-symbol=buffalo], [data-symbol=moose]) {
   mask: var(--silhouette) center / contain no-repeat;
 }
-.fc-animal { container: canyon-animal / size; }
+.fc-ridge .fc-animal:is([data-symbol=buffalo], [data-symbol=moose]) img {
+  object-fit: contain;
+  object-position: center;
+  mask: var(--silhouette) center / contain no-repeat;
+}
+.fc-reel .fc-animal { container: canyon-animal / size; }
 .fc-animal .fc-habitat {
   filter: blur(14px) brightness(.55) saturate(1.1);
   transform: scale(1.25);
@@ -298,20 +303,6 @@
   line-height: 1.1;
   color: #fff0ac;
   text-shadow: 0 3px 0 #853519, 0 0 16px #f90;
-}
-.wcm-theme-canyon .wcm-emblem-wrap {
-  display: flex;
-  width: 100%;
-}
-.wcm-theme-canyon .wcm-emblem {
-  width: 100%;
-  max-width: 100%;
-  height: auto;
-  max-height: 35dvh;
-}
-.wcm-theme-canyon .wcm-emblem-wrap + div,
-.wcm-theme-canyon:not(.wcm-tier-max_win) .wcm-title {
-  display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .fc-award img, .wcm-theme-canyon .wcm-emblem-wrap {

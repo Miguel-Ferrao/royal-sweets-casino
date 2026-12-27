@@ -63,13 +63,14 @@ export function Board({ frame, free, gain, stop }: BoardProps) {
           animationDelay: delay + 'ms',
         } as CSSProperties : undefined;
         const kind = symbol === 'wild' || symbol === 'bonus' ? 'special' : names[symbol] ? 'animal' : 'card';
+        const portrait = !upper && kind === 'animal';
         const pulse = symbol === 'bonus' && plan?.start !== undefined && !suspense;
         return <div key={tile.id} style={style} data-symbol={symbol}
           className={'fc-tile fc-' + kind + (hit ? ' fc-hit' : '') + (moving ? ' fc-moving' : '') + (pulse ? ' fc-coin' : '')}>
-          {kind === 'animal' && (
+          {portrait && (
             <img className="fc-habitat" src={sprite(symbol)} alt="" aria-hidden="true" draggable={false} />
           )}
-          <img className={kind === 'animal' ? 'fc-portrait' : undefined}
+          <img className={portrait ? 'fc-portrait' : undefined}
             src={sprite(symbol)} draggable={false} alt={names[symbol] ?? symbol.toUpperCase()} />
           {free && tile.factor > 1 && <b>{tile.factor}×</b>}
         </div>;

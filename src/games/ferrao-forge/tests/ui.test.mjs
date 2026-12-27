@@ -186,3 +186,41 @@ test('Saldo insuficiente bloqueia a compra sem movimentos nem XP', () => {
   assert.equal(wallet.getState().balance, 199.99);
   assert.equal(store.getState().totalXp, 0);
 });
+
+test('Canyon e Forge usam os quatro patamares próprios sem substituir o prémio pelo banner final', async () => {
+  const { ferraoPrize } = await load('core/winCelebration/useFerraoPrize');
+  const badges = { big: 'big', mega: 'mega', super: 'super', epic: 'epic', freeSpins: 'banner' };
+  const prize = (amount, spins = 0, cap = false) => ferraoPrize(badges, amount, 2, spins, cap);
+  assert.equal(prize(19.99), null);
+  for (const [min, max, tier, art] of [
+    [20, 49.99, 'big', 'big'], [50, 99.99, 'mega', 'mega'],
+    [100, 199.99, 'super', 'super'], [200, 9999.99, 'legendary', 'epic'],
+  ]) {
+    for (const win of [min, max]) {
+      const single = prize(win);
+      assert.equal(single.tierOverride, tier);
+      assert.equal(single.emblemSrc, art);
+      assert.equal(single.kind, 'celebration');
+      assert.equal(single.bannerSrc, undefined);
+      const total = prize(win, 12);
+      assert.equal(total.kind, 'bonus_summary');
+      assert.equal(total.bannerSrc, 'banner');
+      assert.equal(total.emblemSrc, art);
+    }
+  }
+  assert.equal(prize(19.99, 10).emblemSrc, 'banner');
+  assert.equal(prize(10000, 10, true).tierOverride, 'max_win');
+  assert.equal(prize(10000, 10, true).emblemSrc, 'epic');
+});
+
+test('Forge apresenta o total das cascatas e usa apenas o ganho da jogada no bónus', async () => {
+  const { ferraoTier } = await load('core/winCelebration/useFerraoPrize');
+  const tiers = (seed, buyBonus) => {
+    const result = resolveRound({ seed, baseBet: 2, buyBonus });
+    return [...roundSequence(result, () => true)]
+      .filter(e => e.kind === 'frame' && e.frame.phase === 'rest')
+      .map(e => ferraoTier(e.frame.amount - e.spinPreviousWin, 2));
+  };
+  assert.deepEqual(tiers('vp463', false), ['big']);
+  assert.deepEqual(tiers('vp449', true).slice(1, 4), ['mega', 'legendary', 'summary']);
+});

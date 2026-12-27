@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioManager } from '../audio/audioManager';
 import { formatPopupAmount } from '../formatMoney';
 import {
+  type WinCelebrationTier,
   getWinCelebrationTheme,
   getWinCelebrationTierMeta,
   resolveWinCelebrationTier,
@@ -17,6 +18,8 @@ export interface WinCelebrationModalProps {
   amount: number;
   /** Multiplier relative to bet (determines GRANDE / MEGA / SUPER / LENDÁRIO tiers). */
   multiplier?: number;
+  tierOverride?: WinCelebrationTier;
+  bannerSrc?: string;
   /** True when the slot's max win cap was hit. */
   isMaxWin?: boolean;
   /** 'celebration' auto-closes after hold; 'bonus_summary' waits for explicit continue/click/Space. */
@@ -47,6 +50,8 @@ export function WinCelebrationModal({
   themeVariant,
   amount,
   multiplier = 0,
+  tierOverride,
+  bannerSrc,
   isMaxWin = false,
   kind = 'celebration',
   titleOverride,
@@ -64,10 +69,7 @@ export function WinCelebrationModal({
     () => getWinCelebrationTheme(gameId, themeVariant),
     [gameId, themeVariant]
   );
-  const tier = useMemo(
-    () => resolveWinCelebrationTier(multiplier, isMaxWin),
-    [multiplier, isMaxWin]
-  );
+  const tier = tierOverride ?? resolveWinCelebrationTier(multiplier, isMaxWin);
   const tierMeta = useMemo(() => getWinCelebrationTierMeta(tier), [tier]);
 
   const safeAmount = Number.isFinite(amount) ? Math.max(0, amount) : 0;
@@ -176,7 +178,9 @@ export function WinCelebrationModal({
 
   const displayTitle =
     titleOverride ??
-    (kind === 'bonus_summary' ? 'GANHO TOTAL DO BÓNUS' : tierMeta.title);
+    (kind === 'bonus_summary' && (!tierOverride || tier === 'summary')
+      ? 'GANHO TOTAL DO BÓNUS'
+      : tierMeta.title);
   const displayBadge = badgeOverride ?? theme.badgeLabel;
   const particleStep = 360 / theme.particleCount;
 
@@ -201,6 +205,7 @@ export function WinCelebrationModal({
       </div>
 
       <div className="wcm-panel">
+        {bannerSrc && <img className="wcm-fs-header" src={bannerSrc} alt="Jogadas grátis" />}
         {emblemSrc && (
           <div className="wcm-emblem-wrap">
             <img src={emblemSrc} alt={emblemAlt} className="wcm-emblem" />

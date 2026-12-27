@@ -201,7 +201,7 @@ test('cadência de cada cascata, impacto do Wild e ganhos visíveis conciliam co
   }
 });
 
-test('só os animais têm um fundo decorativo e um retrato acessível na mesma célula', async () => {
+test('só os animais dos rolos verticais têm um fundo decorativo e um retrato acessível na mesma célula', async () => {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { Board } = await vite.ssrLoadModule('/src/games/ferrao-canyon/Board.tsx');
@@ -213,11 +213,12 @@ test('só os animais têm um fundo decorativo e um retrato acessível na mesma c
     const html = renderToStaticMarkup(createElement(Board, { frame, free: false, gain: '', stop() {} }));
     const cells = [...html.matchAll(/<div [^>]*data-symbol="(\w+)"[^>]*>(.*?)<\/div>/g)];
     assert.equal(cells.length, frame.board.reels.flat().length + frame.board.ridge.length);
-    for (const [, symbol, contents] of cells) {
+    for (const [index, [, symbol, contents]] of cells.entries()) {
+      const portrait = index >= frame.board.ridge.length && animals.has(symbol);
       seen.add(symbol);
       const images = contents.match(/<img [^>]*>/g);
-      assert.equal(images.length, animals.has(symbol) ? 2 : 1);
-      if (animals.has(symbol)) {
+      assert.equal(images.length, portrait ? 2 : 1);
+      if (portrait) {
         assert.match(images[0], /aria-hidden="true"/);
         assert.match(images[1], /class="fc-portrait"/);
         assert.match(images[1], /alt="[^"]+"/);
@@ -225,4 +226,16 @@ test('só os animais têm um fundo decorativo e um retrato acessível na mesma c
     }
   }
   assert.equal(seen.size, 12);
+});
+
+test('Canyon soma as cinco cascatas e separa o prémio de cada jogada grátis', async () => {
+  const { ferraoTier } = await load('core/winCelebration/useFerraoPrize');
+  const base = resolveRound({ seed: 'vp237', baseBet: 2 });
+  assert.equal(base.base.tumbles.length, 5);
+  const settled = [...roundSequence(base, () => false)].filter(e => e.frame.phase === 'rest');
+  assert.deepEqual(settled.map(e => ferraoTier(e.frame.amount, 2)), ['big']);
+  const bonus = resolveRound({ seed: 'vp74', baseBet: 2, buyBonus: true });
+  const spins = [...roundSequence(bonus, () => true)].filter(e => e.inFreeSpins && e.frame.phase === 'rest');
+  assert.deepEqual(spins.slice(0, 2).map(e => ferraoTier(e.frame.amount - e.spinPreviousWin, 2)),
+    ['legendary', 'summary']);
 });

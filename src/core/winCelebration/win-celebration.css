@@ -491,3 +491,41 @@
     animation: none;
   }
 }
+
+/* In Canyon and Forge the artwork contains the title. Keep both the
+   free spins header and the win tier visible above the final amount. */
+:is(.wcm-theme-canyon, .wcm-theme-forge) {
+  .wcm-panel {
+    width: min(100cqw, 560px);
+    max-height: 100cqh;
+    padding-block: clamp(12px, 3cqh, 26px);
+  }
+  .wcm-emblem-wrap {
+    display: flex;
+    width: 100%;
+  }
+  .wcm-emblem {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    max-height: 35dvh;
+  }
+  .wcm-fs-header {
+    margin: 0 auto 6px;
+    width: 55%;
+    max-height: 12dvh;
+    object-fit: contain;
+  }
+  .wcm-fs-header + .wcm-emblem-wrap .wcm-emblem { max-height: 26dvh; }
+  .wcm-emblem-wrap + div,
+  &:not(.wcm-tier-max_win) .wcm-title { display: none; }
+
+  @media (max-height: 520px) {
+    .wcm-emblem, .wcm-fs-header + .wcm-emblem-wrap .wcm-emblem { max-height: 21dvh; }
+    .wcm-fs-header { max-height: 10dvh; }
+    .wcm-amount-box { margin: 0; padding: 3px; }
+    .wcm-amount { font-size: min(7cqw, 8dvh) !important; }
+    .wcm-title { font-size: 16px; margin: 0; }
+    .wcm-cta { margin-top: 6px; padding: 6px; }
+  }
+}

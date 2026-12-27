@@ -181,25 +181,29 @@ export const FERRAO_FORGE_MATH_CONFIG: FerraoForgeMathConfig = {
 
 /**
  * Calibrated normal-mode pacing budgets (ms) reserved for the Ferrão Forge UI layer.
- * Blank Free Spins spin end-to-end = dropDuration (620) + 4 * colStagger (280) + fsBetweenSpins (1000) = 1900 ms.
+ * Blank Free Spins spin end-to-end = dropDuration (740) + 4 * colStagger (360) + fsBetweenSpins (1200) = 2300 ms.
  */
 export const FERRAO_FORGE_MOTION_TIMINGS = {
   normal: {
-    dropDuration: 620,
-    colStagger: 70,
-    winHighlight: 640,
-    explodeAndHotspot: 450,
-    tumbleFall: 520,
-    fsBetweenSpins: 1000,
-    fsTransitionHold: 1550,
+    dropDuration: 740,
+    colStagger: 90,
+    winHighlight: 800,
+    explodeAndHotspot: 580,
+    tumbleFall: 620,
+    fsBetweenSpins: 1200,
+    fsTransitionHold: 2000,
+    fsRetriggerHold: 1800,
+    fsSummaryHold: 1450,
   },
   turbo: {
-    dropDuration: 230,
-    colStagger: 26,
-    winHighlight: 240,
-    explodeAndHotspot: 180,
-    tumbleFall: 200,
-    fsBetweenSpins: 360,
-    fsTransitionHold: 620,
+    dropDuration: 240,
+    colStagger: 28,
+    winHighlight: 260,
+    explodeAndHotspot: 200,
+    tumbleFall: 220,
+    fsBetweenSpins: 380,
+    fsTransitionHold: 680,
+    fsRetriggerHold: 620,
+    fsSummaryHold: 480,
   },
 } as const;

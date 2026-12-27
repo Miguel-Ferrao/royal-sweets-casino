@@ -41,65 +41,81 @@
   container-type: size;
   overflow: hidden;
 }
-.ff-slot main:before,
+.ff-bg-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-position: center;
+  background-size: cover;
+  transition: opacity 780ms ease;
+  pointer-events: none;
+}
+.ff-bg-base {
+  background-image: url('./assets/cover.webp');
+  filter: brightness(.68);
+  opacity: 1;
+}
+.ff-bg-fs {
+  background-image: url('./assets/bg-freespins.webp');
+  filter: brightness(.78);
+  opacity: 0;
+}
+.ff-free .ff-bg-fs {
+  opacity: 1;
+}
 .ff-slot main:after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
-}
-.ff-slot main:before {
-  background: url('./assets/cover.webp') center/cover;
-  filter: brightness(.68);
-}
-.ff-free main:before {
-  background-image: url('./assets/bg-freespins.webp');
-  filter: brightness(.78);
-}
-.ff-slot main:after {
   background:
     linear-gradient(90deg, transparent, #07160fec 22%, #04110c 50%, #07160fec 78%, transparent),
     linear-gradient(#07150e80, transparent, #04150cba);
 }
 
 .ff-cabinet {
-  width: min(94cqw, 126cqh, 1020px);
+  width: min(94cqw, 108cqh, 960px);
   container-type: inline-size;
   text-align: center;
 }
 
-/* Integrated Forge Crown with Official Emblem + Title Case Wordmark */
+/* Sculpted Forged Crown Arch (Phoenix Wings, Official Emblem, Title Case Wordmark, Emerald Jewels & Dual Braziers) */
 .ff-crown {
   position: relative;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 1.5cqw;
-  margin: auto;
-  width: 74%;
-  height: 8.6cqw;
-  padding: 0.7cqw 3.2cqw;
-  background:
-    radial-gradient(ellipse 70% 100% at 50% 0%, rgba(133, 187, 57, 0.22), transparent 72%),
-    linear-gradient(180deg, #2b4b34 0%, #10271b 46%, #07140d 100%);
-  clip-path: polygon(6% 0, 94% 0, 100% 100%, 0 100%);
-  border-top: 2px solid #f4d88a;
-  box-shadow: inset 0 1px 0 rgba(255, 245, 205, 0.35), 0 -4px 18px rgba(0, 0, 0, 0.5);
+  z-index: 3;
+  width: 86%;
+  margin: 0 auto -1.2cqw;
+  pointer-events: none;
 }
-.ff-crown-emblem {
-  height: 76%;
-  width: auto;
-  object-fit: contain;
-  flex-shrink: 0;
-  filter: drop-shadow(0 0 7px rgba(133, 187, 57, 0.55));
+.ff-crown-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.78));
+  transition: filter 650ms ease;
 }
-.ff-crown-wordmark {
-  height: 68%;
-  width: auto;
-  max-width: 76%;
-  object-fit: contain;
-  filter: drop-shadow(0 2px 7px rgba(0, 0, 0, 0.85));
+.ff-free .ff-crown-img {
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 18px rgba(133, 187, 57, 0.55));
+}
+
+/* Animated Glowing Brazier Cores sitting inside the two sculpted bronze cups */
+.ff-brazier {
+  position: absolute;
+  top: 41%;
+  width: 5.2%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 50% 60%, #fff9cf 0%, #fde436 42%, #ff931e 72%, transparent 100%);
+  box-shadow: 0 0 1.4cqw 0.45cqw rgba(255, 191, 46, 0.82), 0 -0.5cqw 1.6cqw rgba(255, 130, 20, 0.6);
+  animation: ff-brazier-flicker 1.9s ease-in-out infinite;
+  transition: background 650ms ease, box-shadow 650ms ease;
+}
+.ff-brazier-l { left: 9.53%; }
+.ff-brazier-r { left: 90.47%; animation-delay: -0.85s; }
+.ff-free .ff-brazier {
+  background: radial-gradient(circle at 50% 60%, #f4ffe0 0%, #b5ff63 42%, #3ca62f 74%, transparent 100%);
+  box-shadow: 0 0 1.8cqw 0.6cqw rgba(133, 187, 57, 0.95), 0 -0.6cqw 2cqw rgba(181, 255, 99, 0.75);
 }
 
 /* Sculpted Forged Bezel with Corner Rivets & Lateral Emerald-Gold Energy Conduits */
@@ -434,16 +450,32 @@
 
 .ff-banner {
   position: absolute;
-  inset: 32% 3%;
-  display: grid;
-  place-items: center;
-  background: #051a10ee;
-  color: var(--sun);
-  border-block: 2px solid #f9dd6a;
-  font: 800 4.6cqw var(--font-sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  inset: 28% 5%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6cqw;
+  padding: 2cqw 3cqw;
+  border-radius: 1.6cqw;
+  background: linear-gradient(180deg, rgba(12, 34, 21, 0.96), rgba(5, 18, 11, 0.97));
+  border: 2px solid #f9dd6a;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.82), 0 0 36px rgba(133, 187, 57, 0.45);
   z-index: 7;
+  animation: ff-banner-in 420ms cubic-bezier(.16, 1, .3, 1) both;
+}
+.ff-banner small {
+  font-size: clamp(10px, 2cqw, 16px);
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #b7f780;
+}
+.ff-banner strong {
+  font: 900 clamp(16px, 4.4cqw, 38px)/1.05 var(--font-sans);
+  letter-spacing: 0.03em;
+  color: var(--sun);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 18px rgba(253, 228, 54, 0.45);
 }
 
 /* Cabinet Bottom Readout & Live Tumble Accumulator Pill */
@@ -667,8 +699,19 @@
   100% { transform: scale(1); }
 }
 
+@keyframes ff-brazier-flicker {
+  0%, 100% { transform: translate(-50%, -50%) scale(0.94); opacity: 0.88; }
+  45% { transform: translate(-50%, -54%) scale(1.12); opacity: 1; }
+  75% { transform: translate(-50%, -49%) scale(0.99); opacity: 0.94; }
+}
+
+@keyframes ff-banner-in {
+  0% { transform: scale(0.84); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
 @media (max-aspect-ratio: 1/1) {
-  .ff-slot main:before {
+  .ff-bg-layer {
     background-position: left center;
     background-size: max(520%, 190cqh) auto;
   }

@@ -349,16 +349,58 @@ test('Max Win 5.000x limita ganho e termina Free Spins imediatamente descartando
   assert.ok(cappedSession.spinsDiscardedByCap > 0);
 });
 
-test('timings documentados cumprem mínimos de modo normal e Turbo mais rápido', () => {
+test('Free Spins executam integralmente 10, 15 e 20 spins e +5 por cada retrigger (nunca comem o último spin)', () => {
+  // Exact 10, 15, and 20 Free Spins sessions without cap
+  for (const initial of [10, 15, 20]) {
+    const sess = engine.resolveFreeSpinsSession({
+      baseBet: 2,
+      rng: engine.createSeededRng(`ff-exact-${initial}`),
+      initialFreeSpins: initial,
+      remainingCapMult: 5000,
+    });
+    assert.equal(sess.maxWinReached, false);
+    const expected = initial + sess.retriggers * 5;
+    assert.equal(sess.spinsPlayed, expected, `initial=${initial} retriggers=${sess.retriggers}`);
+    assert.equal(sess.spins.length, expected);
+    assert.deepEqual(
+      sess.spins.map((s) => s.spinIndex),
+      Array.from({ length: expected }, (_, i) => i),
+    );
+  }
+
+  // Find a deterministic 10-spin Bonus Buy session with exactly 1 retrigger (10 + 5 = 15 spins)
+  let retriggerRound = null;
+  for (let i = 0; i < 400; i++) {
+    const r = engine.resolveRound({ baseBet: 2, seed: `ff-retrig-search-${i}`, buyBonus: true });
+    if (
+      r.freeSpins &&
+      !r.freeSpins.maxWinReached &&
+      r.freeSpins.initialFreeSpins === 10 &&
+      r.freeSpins.retriggers === 1
+    ) {
+      retriggerRound = r;
+      break;
+    }
+  }
+  assert.ok(retriggerRound, 'Deve existir sessão determinística 10 + 5 = 15 com 1 retrigger');
+  assert.equal(retriggerRound.freeSpins.spinsPlayed, 15);
+  assert.equal(retriggerRound.freeSpins.spins.length, 15);
+  assert.equal(retriggerRound.freeSpins.spins[14].spinIndex, 14);
+});
+
+test('timings documentados cumprem mínimos de modo normal mais calmo e Turbo mais rápido', () => {
   const { normal, turbo } = math.FERRAO_FORGE_MOTION_TIMINGS;
   const normalBlankFsMs = normal.dropDuration + 4 * normal.colStagger + normal.fsBetweenSpins;
-  assert.ok(normalBlankFsMs >= 1600 && normalBlankFsMs <= 2100, `blank FS duration=${normalBlankFsMs}ms`);
-  assert.ok(normal.fsBetweenSpins >= 900 && normal.fsBetweenSpins <= 1100);
-  assert.ok(normal.dropDuration >= 580 && normal.dropDuration <= 680);
-  assert.ok(normal.winHighlight >= 580 && normal.winHighlight <= 700);
-  assert.ok(normal.explodeAndHotspot >= 400 && normal.explodeAndHotspot <= 500);
-  assert.ok(normal.tumbleFall >= 480 && normal.tumbleFall <= 580);
-  assert.ok(normal.fsTransitionHold >= 1400 && normal.fsTransitionHold <= 1700);
+  assert.ok(normalBlankFsMs >= 1900 && normalBlankFsMs <= 2400, `blank FS duration=${normalBlankFsMs}ms`);
+  assert.ok(normal.dropDuration >= 680 && normal.dropDuration <= 780);
+  assert.ok(normal.colStagger >= 85 && normal.colStagger <= 100);
+  assert.ok(normal.winHighlight >= 720 && normal.winHighlight <= 880);
+  assert.ok(normal.explodeAndHotspot >= 520 && normal.explodeAndHotspot <= 650);
+  assert.ok(normal.tumbleFall >= 560 && normal.tumbleFall <= 680);
+  assert.ok(normal.fsBetweenSpins >= 1100 && normal.fsBetweenSpins <= 1300);
+  assert.ok(normal.fsTransitionHold >= 1800 && normal.fsTransitionHold <= 2200);
+  assert.ok(normal.fsRetriggerHold >= 1600 && normal.fsRetriggerHold <= 2000);
+  assert.ok(normal.fsSummaryHold >= 1300 && normal.fsSummaryHold <= 1600);
 
   for (const key of Object.keys(normal)) {
     assert.ok(normal[key] > turbo[key], `${key}: normal (${normal[key]}) > turbo (${turbo[key]})`);

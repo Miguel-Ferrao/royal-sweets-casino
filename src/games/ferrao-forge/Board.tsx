@@ -117,7 +117,10 @@ export function Board({ frame }: { frame: Frame }) {
                   }
                   style={style}
                 >
-                  <div key={`${phase}-${step?.tumbleIndex ?? 0}`} className={tileAnimClass}>
+                  <div
+                    key={`${spin.mode}-${spin.spinIndex}-${phase}-${step?.tumbleIndex ?? 0}`}
+                    className={tileAnimClass}
+                  >
                     <Tile id={id} />
                   </div>
 

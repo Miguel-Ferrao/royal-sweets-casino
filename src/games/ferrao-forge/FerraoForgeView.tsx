@@ -32,11 +32,11 @@ import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { resolveWinCelebrationTier } from '../../core/winCelebration/winCelebrationConfig';
-import { brandSymbol, forgeWordmark } from './assets';
+import { brandSymbol, crownArch } from './assets';
 import { Board } from './Board';
 import { BONUS_BUY_COST_MULT } from './config/mathConfig';
 import { resolveRound } from './engine/FerraoForgeEngine';
-import { frames, type Frame } from './motion';
+import { roundSequence, type Frame } from './motion';
 import { prepareRound } from './round';
 import { Rules } from './Rules';
 import './forge.css';
@@ -45,6 +45,12 @@ interface Props extends SlotViewProps {
   onOpenRefill: () => void;
   onOpenHistory: () => void;
   onBusyChange?: (busy: boolean) => void;
+}
+
+interface FreeSpinsHud {
+  current: number;
+  total: number;
+  remaining: number;
 }
 
 const preview = resolveRound({ baseBet: 2, seed: 'ferrao-forge-preview' }).base;
@@ -66,20 +72,23 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(0);
   const [autoMenu, setAutoMenu] = useState(false);
-  const [remaining, setRemaining] = useState<number | null>(null);
+  const [fsHud, setFsHud] = useState<FreeSpinsHud | null>(null);
   const [turbo, setTurbo] = useState(false);
   const [muted, setMuted] = useState(audioManager.getSettings().muted);
   const [modal, setModal] = useState<'rules' | 'buy' | null>(null);
   const [prize, setPrize] = useState<{ amount: number; spins: number; cap: boolean } | null>(null);
   const speed = useRef(false);
   const lock = useRef(false);
+  const mounted = useRef(true);
   const timer = useRef<number | undefined>(undefined);
   const blocked = busy || !!auto || !!prize || tournament;
   const dialog = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
+    mounted.current = true;
     const unsubscribe = audioManager.subscribe(s => setMuted(s.muted));
     return () => {
+      mounted.current = false;
       unsubscribe();
       window.clearTimeout(timer.current);
     };
@@ -119,44 +128,53 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
     setSpinTumbleTotal(0);
     if (bonus || result.maxWinReached) setAuto(0);
     else setAuto(n => consumeAutoSpin(n));
-    let previous = 0;
-    let left = 0;
-    for (const spin of [result.base, ...(bonus?.spins ?? [])]) {
-      if (spin.mode === 'free_spins') setRemaining(left--);
-      setSpinTumbleTotal(0);
-      for (const next of frames(spin, speed.current, previous)) {
-        const amount = paid(next.amount);
-        const currentSpinCumulative = Math.max(0, next.amount - previous);
-        flushSync(() => {
-          setFrame(next);
-          setWon(amount);
-          setSpinTumbleTotal(paid(currentSpinCumulative));
-          round.report(amount);
-        });
-        switch (next.phase) {
-          case 'drop': audioManager.play('spin_start'); break;
-          case 'win': audioManager.playCascade(next.step!.tumbleIndex); break;
-          case 'burst': audioManager.play('bomb_explode'); break;
-          case 'fall': audioManager.playDrop(); break;
-          case 'scatter':
-            left += spin.scatter.freeSpinsAwarded;
-            audioManager.play('free_spins_trigger');
-            break;
-          case 'rest': break;
-        }
-        if (next.duration) await new Promise<void>(resolve => {
+
+    let summaryEvent: { totalWin: number; spinsPlayed: number; maxWinReached: boolean } | null = null;
+    for (const ev of roundSequence(result, () => speed.current)) {
+      if (!mounted.current) return;
+      if (ev.kind === 'summary') {
+        summaryEvent = ev;
+        break;
+      }
+      const next = ev.frame;
+      const amount = paid(next.amount);
+      const currentSpinCumulative = next.phase === 'drop' ? 0 : Math.max(0, next.amount - ev.spinPreviousWin);
+      flushSync(() => {
+        setFrame(next);
+        setWon(amount);
+        setSpinTumbleTotal(paid(currentSpinCumulative));
+        setFsHud(
+          ev.inFreeSpins
+            ? { current: ev.fsCurrent, total: ev.fsTotal, remaining: ev.fsRemaining }
+            : null,
+        );
+        round.report(amount);
+      });
+      switch (next.phase) {
+        case 'drop': audioManager.play('spin_start'); break;
+        case 'win': audioManager.playCascade(next.step!.tumbleIndex); break;
+        case 'burst': audioManager.play('bomb_explode'); break;
+        case 'fall': audioManager.playDrop(); break;
+        case 'scatter': audioManager.play('free_spins_trigger'); break;
+        case 'rest': break;
+      }
+      if (next.duration) {
+        await new Promise<void>(resolve => {
           timer.current = window.setTimeout(resolve, next.duration);
         });
       }
-      previous += spin.totalWin;
     }
+
+    if (!mounted.current) return;
     setWon(total);
-    setRemaining(null);
+    setFsHud(null);
     setBusy(false);
     lock.current = false;
+    const playedSpins = summaryEvent?.spinsPlayed ?? bonus?.spinsPlayed ?? 0;
+    const capHit = summaryEvent?.maxWinReached ?? result.maxWinReached;
     if (tournament) round.finish(bet);
-    else if (bonus || result.maxWinReached || resolveWinCelebrationTier(total / bet) !== 'summary') {
-      setPrize({ amount: total, spins: bonus?.spinsPlayed ?? 0, cap: result.maxWinReached });
+    else if (bonus || capHit || resolveWinCelebrationTier(total / bet) !== 'summary') {
+      setPrize({ amount: total, spins: playedSpins, cap: capHit });
     } else onBusyChange?.(false);
   }
 
@@ -193,11 +211,14 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   const showing = frame.phase === 'win' || frame.phase === 'burst';
   const lines = showing ? frame.step?.lineWins.length : 0;
   const tumbleIndex = frame.step ? frame.step.tumbleIndex + 1 : 0;
-  const free = remaining !== null;
+  const free = fsHud !== null;
+  const fsLabelShort = fsHud ? `FS ${fsHud.current}/${fsHud.total}` : '';
   const statusText = lines
     ? `${lines} ${lines === 1 ? 'linha' : 'linhas'} · +${formatCompactCoins(frame.step!.stepWin)}`
-    : free
-      ? `Jogadas Grátis · ${remaining} restantes`
+    : fsHud
+      ? fsHud.remaining === 0
+        ? `Jogada ${fsHud.current}/${fsHud.total} · Última jogada`
+        : `Jogada ${fsHud.current}/${fsHud.total} · ${fsHud.remaining} restantes`
       : '20 Linhas • Hot Spots até 5.000×';
 
   const betControls = (compact: boolean) => (
@@ -374,10 +395,13 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
 
       {/* Forge Game Stage (Rich Sculpted Forge Frame, 3D Jewels & Living Hot Spots) */}
       <main>
+        <div className="ff-bg-layer ff-bg-base" aria-hidden="true" />
+        <div className="ff-bg-layer ff-bg-fs" aria-hidden="true" />
         <div className="ff-cabinet">
           <div className="ff-crown" aria-label="Ferrão Forge">
-            <img className="ff-crown-emblem" src={brandSymbol} alt="" draggable={false} />
-            <img className="ff-crown-wordmark" src={forgeWordmark} alt="Ferrão Forge" draggable={false} />
+            <img className="ff-crown-img" src={crownArch} alt="Ferrão Forge" draggable={false} />
+            <i className="ff-brazier ff-brazier-l" aria-hidden="true" />
+            <i className="ff-brazier ff-brazier-r" aria-hidden="true" />
           </div>
 
           <div className="ff-bezel">
@@ -393,22 +417,29 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
 
             {frame.phase === 'scatter' && frame.spin.scatter.freeSpinsAwarded > 0 && (
               <div className="ff-banner">
-                {free ? '+' : ''}{frame.spin.scatter.freeSpinsAwarded} jogadas grátis
+                <small>{free ? 'Retrigger' : 'Bónus Ativado'}</small>
+                <strong>{free ? '+' : ''}{frame.spin.scatter.freeSpinsAwarded} Jogadas Grátis</strong>
               </div>
             )}
           </div>
 
           <div className="ff-readout" aria-live="polite">
-            <span>{free ? `${remaining} grátis` : '20 linhas'}</span>
+            <span>{fsHud ? `${fsHud.current}/${fsHud.total} grátis` : '20 linhas'}</span>
             {spinTumbleTotal > 0 ? (
               <b key={`tb-${tumbleIndex}-${spinTumbleTotal}`} className="ff-tumble-pill" title={tumbleHud.full}>
                 {tumbleIndex > 0 ? `Tumble ${tumbleIndex} · ` : 'Tumble · '}
                 {tumbleHud.display}
               </b>
             ) : (
-              <b>{free ? 'Hot Spots acumulados' : 'Ferrão Soluções'}</b>
+              <b>
+                {fsHud
+                  ? fsHud.remaining === 0
+                    ? 'Última jogada grátis'
+                    : 'Hot Spots acumulados'
+                  : 'Ferrão Soluções'}
+              </b>
             )}
-            <span>{free ? 'NEXO' : 'Máx. 5 000×'}</span>
+            <span>{fsHud ? `${fsHud.remaining} rest.` : 'Máx. 5 000×'}</span>
           </div>
         </div>
       </main>
@@ -500,7 +531,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
               >
                 <RotateCw className={`h-4 w-4 shrink-0 ${busy ? 'animate-spin' : ''}`} />
                 <span className="tabular truncate">
-                  {free ? `FS (${remaining})` : 'RODAR'}
+                  {free ? fsLabelShort : 'RODAR'}
                 </span>
               </button>
             </div>
@@ -593,7 +624,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
               >
                 <RotateCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
                 <span className="tabular">
-                  {free ? `FS (${remaining})` : 'RODAR'}
+                  {free ? fsLabelShort : 'RODAR'}
                 </span>
               </button>
             </div>

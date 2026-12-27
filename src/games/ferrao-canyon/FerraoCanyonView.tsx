@@ -54,7 +54,7 @@ interface FreeSpinsHud {
 
 const preview = resolveRound({ baseBet: 2, seed: 'ferrao-canyon-preview' }).base;
 
-export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHistory, onBusyChange }: Props) {
+export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHistory, onBusyChange, overlayOpen }: Props) {
   const { round, tournament, balance } = useSlotRound(game.id);
   const { isCompactFooter, isMobileLandscape } = useViewportMode();
   const level = useProgressionStore(s => s.level);
@@ -182,14 +182,14 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
         setAutoMenu(false);
         return;
       }
-      if (e.code !== 'Space' || e.repeat || e.target instanceof HTMLButtonElement) return;
-      if (busy || modal || prize || tournament || auto) return;
+      if (e.code !== 'Space' || e.repeat || e.defaultPrevented || e.target !== document.body) return;
+      if (busy || modal || prize || tournament || auto || autoMenu || overlayOpen) return;
       e.preventDefault();
       spin();
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [busy, modal, prize, tournament, auto, autoMenu]);
+  }, [busy, modal, prize, tournament, auto, autoMenu, overlayOpen]);
 
   const displayedBalance = busy && !tournament ? stakeBalance + won : balance;
   const hudBalanceCompact = formatHudAmount(displayedBalance, { compact: true });

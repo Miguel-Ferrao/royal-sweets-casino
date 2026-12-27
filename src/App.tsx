@@ -181,6 +181,7 @@ export function App() {
             {(!tournamentId || playing) && (
               <Slot
                 game={activeGame}
+                overlayOpen={historyOpen || refillOpen}
                 onExitToLobby={handleExitToLobby}
                 onOpenRefill={() => {
                   if (!tournamentId && !match) setRefillOpen(true);

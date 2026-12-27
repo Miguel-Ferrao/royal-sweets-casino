@@ -60,6 +60,7 @@ export interface SlotGameMeta {
 
 export interface SlotViewProps {
   game: SlotGameMeta;
+  overlayOpen?: boolean;
   onExitToLobby: () => void;
 }
 
@@ -290,4 +291,3 @@ export const CASINO_GAMES: SlotGameMeta[] = [
 ];
 
 export { formatCoins, formatCompactCoins, formatWholeCoins } from '../formatMoney';
-

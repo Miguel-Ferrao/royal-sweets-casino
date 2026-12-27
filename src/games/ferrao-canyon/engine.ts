@@ -145,13 +145,15 @@ function spin(rng: SeededPRNG, bet: number, free: boolean, trigger: boolean, lim
   return settle({ reels, ridge }, draw, bet, free, limit);
 }
 
-export function resolveRound({ baseBet, seed, buyBonus = false, ante = false }: {
-  baseBet: number; seed: string; buyBonus?: boolean; ante?: boolean;
+export function resolveRound({ baseBet, seed, buyBonus = false, ante = false, coinMultiplier = 1 }: {
+  baseBet: number; seed: string; buyBonus?: boolean; ante?: boolean; coinMultiplier?: number;
 }) {
   if (ante && buyBonus) throw new Error('Desativa a Aposta Extra para comprar o bónus.');
   if (!Number.isFinite(baseBet) || baseBet <= 0) throw new Error('Aposta inválida');
   const cost = roundMoney(baseBet * (buyBonus ? BONUS_BUY_COST_MULT : ante ? 1.25 : 1));
-  const limit = baseBet * MAX_WIN_MULTIPLIER;
+  // First unboosted cent whose rounded wallet credit reaches the cap.
+  const capCents = Math.round(baseBet * MAX_WIN_MULTIPLIER * 100);
+  const limit = Math.ceil((capCents - 0.5) / coinMultiplier) / 100;
   const rng = new SeededPRNG(seed);
   const trigger = rng.nextBool(triggerRate * (ante ? 2 : 1)) || buyBonus;
   const base = spin(rng, baseBet, false, trigger, limit);

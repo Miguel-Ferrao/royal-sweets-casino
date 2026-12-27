@@ -16,10 +16,12 @@ export function prepareRound(route: ReturnType<typeof createRound>, bet: number,
     if (!route.debitBet({ ...meta, amount: cost, isBonusBuy: buy }).ok) return null;
     route.emit('SPIN_PLACED', { gameId: meta.gameId, bet: cost, isBonusBuy: buy });
   }
-  const result = route.base(() => resolveRound({ baseBet: bet, seed: seed ?? generateEntropySeed(), buyBonus: buy, ante }));
   const boost = route.fixedBet ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
+  const result = route.base(() => resolveRound({
+    baseBet: bet, seed: seed ?? generateEntropySeed(), buyBonus: buy, ante, coinMultiplier: boost,
+  }));
   const cap = bet * MAX_WIN_MULTIPLIER;
-  const paid = (value: number) => Math.min(cap, roundMoney(value * boost));
+  const paid = (value: number) => Math.min(cap, Math.round(Math.round(value * 100) * boost) / 100);
   const total = paid(result.totalWin);
   const base = paid(result.base.totalWin);
   function credit(win: number, mode: 'base' | 'free_spins') {

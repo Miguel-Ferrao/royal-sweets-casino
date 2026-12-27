@@ -71,7 +71,25 @@ const { prepareRound } = await load('games/ferrao-canyon/round');
 const slot = 'ferrao-canyon';
 initProgressionEventBus();
 
+test('o reforço de 50% termina a ronda na primeira jogada que atinge o teto', t => {
+  const seed = 'boost1222';
+  const normal = resolveRound({ seed, baseBet: 2, buyBonus: true });
+  assert.equal(normal.freeSpins.spinsPlayed, 12);
+  assert.equal(normal.maxWinReached, false);
+  t.mock.method(store.getState(), 'getActiveCoinMultiplier', () => 1.5);
+  wallet.setState({ balance: 1000 });
+  const session = prepareRound(createRound(slot), 2, true, false, seed);
+  assert.equal(session.result.freeSpins.spinsPlayed, 1);
+  assert.equal(session.result.maxWinReached, true);
+  assert.equal(session.total, 10000);
+  assert.equal(wallet.getState().balance, 10800);
+  const frames = [...roundSequence(session.result, () => false)];
+  assert.equal(frames.at(-1).fsCurrent, 1);
+  assert.equal(session.paid(frames.at(-1).frame.amount), 10000);
+});
+
 test('carteira e XP liquidam cada ronda uma vez e bloqueiam compras inválidas', () => {
+  store.setState(store.getInitialState(), true);
   wallet.setState({ balance: 199.99 });
   assert.equal(prepareRound(createRound(slot), 2, true, false, 'ui2'), null);
   assert.equal(wallet.getState().balance, 199.99);

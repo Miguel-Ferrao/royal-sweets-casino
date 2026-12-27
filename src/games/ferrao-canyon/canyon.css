@@ -80,14 +80,14 @@
 }
 .fc-free main { background-image: url('./assets/bg-freespins.webp'); }
 .fc-panel, .fc-bar {
-  width: min(96cqw, max(420px, 119cqh), 1000px);
+  width: min(96cqw, max(420px, 106cqh), 920px);
   position: relative;
   font-weight: 800;
   font-size: clamp(11px, min(3.2cqw, 3cqh), 20px);
   color: #ffdd89;
 }
 .fc-panel {
-  height: min(140cqw, calc(98cqh - 38px), 820px);
+  height: min(100cqw, calc(98cqh - 38px), 820px);
   display: flex;
   flex-direction: column;
 }
@@ -145,6 +145,41 @@
   box-shadow: inset 0 0 9px #180707ad;
 }
 .fc-tile img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; object-position: center 35%; }
+/* The antlers extend into the painted frames of the original WebPs. */
+.fc-slot [data-symbol=buffalo] { --silhouette: url('./assets/buffalo-mask.svg'); }
+.fc-slot [data-symbol=moose] { --silhouette: url('./assets/moose-mask.svg'); }
+.fc-dialog th img:is([data-symbol=buffalo], [data-symbol=moose]) {
+  mask: var(--silhouette) center / contain no-repeat;
+}
+.fc-animal { container: canyon-animal / size; }
+.fc-animal .fc-habitat {
+  filter: blur(14px) brightness(.55) saturate(1.1);
+  transform: scale(1.25);
+}
+.fc-animal .fc-portrait {
+  position: relative;
+  display: block;
+  object-fit: contain;
+  object-position: center;
+  /* The square artwork occupies the short side of the cell. Start the
+     blend at the edge of the artwork, not in the empty object-fit area. */
+  --margin: calc(50% - 50cqmin);
+  --blend: calc(var(--margin) + 17cqmin);
+  --fade: linear-gradient(var(--axis, to bottom), transparent var(--margin),
+    black var(--blend), black calc(100% - var(--blend)), transparent calc(100% - var(--margin)));
+  -webkit-mask-image: var(--silhouette, linear-gradient(black,black)), var(--fade);
+  mask-image: var(--silhouette, linear-gradient(black,black)), var(--fade);
+  mask-size: contain, 100% 100%;
+  mask-repeat: no-repeat;
+  mask-position: center;
+  mask-composite: intersect;
+}
+.fc-animal:is([data-symbol=buffalo], [data-symbol=moose]) .fc-portrait {
+  --blend: calc(var(--margin) + 5cqmin);
+}
+@container canyon-animal (aspect-ratio > 1) {
+  .fc-animal .fc-portrait { --axis: to right; }
+}
 .fc-card img, .fc-special img { margin: auto; object-fit: contain; object-position: center; }
 .fc-card { container-type: size; }
 .fc-card img {
@@ -204,7 +239,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .fc-moving { animation: fc-enter both; transform-origin: bottom; }
   .fc-ridge .fc-moving { animation-name: fc-slide; transform-origin: left; }
-  .fc-win .fc-hit img { animation: fc-pulse var(--phase) ease-in-out; }
+  .fc-win .fc-hit img:not(.fc-habitat) { animation: fc-pulse var(--phase) ease-in-out; }
+  .fc-win .fc-animal.fc-hit .fc-portrait { animation-name: fc-animal-pulse; }
   .fc-win .fc-hit::before { animation: fc-glow var(--phase) ease-in-out; }
   .fc-burst .fc-hit { animation: fc-pop var(--phase) ease-in both; }
   .fc-burst .fc-embers i { animation: fc-ember var(--phase) ease-out both; }
@@ -224,6 +260,7 @@
   90% { transform: translateX(1%); }
   100% { transform: none; }
 }
+@keyframes fc-animal-pulse { 25%,75% { transform: scale(.96); } 50% { transform: none; } }
 @keyframes fc-pulse { 46% { transform: scale(1.075); } }
 @keyframes fc-glow { 0%,100% { opacity: .6; } 50% { opacity: 1; } }
 @keyframes fc-flare { 0%,100% { opacity: .55; } 44% { opacity: 1; } }

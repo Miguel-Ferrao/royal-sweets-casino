@@ -200,3 +200,29 @@ test('cadência de cada cascata, impacto do Wild e ganhos visíveis conciliam co
     }
   }
 });
+
+test('só os animais têm um fundo decorativo e um retrato acessível na mesma célula', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { Board } = await vite.ssrLoadModule('/src/games/ferrao-canyon/Board.tsx');
+  const animals = new Set(['buffalo', 'moose', 'cougar', 'wolf', 'eagle']);
+  const seen = new Set();
+  for (const seed of ['fit53', 'fit92', 'fit46']) {
+    const round = resolveRound({ baseBet: 2, seed });
+    const { frame } = roundSequence(round, () => false).next().value;
+    const html = renderToStaticMarkup(createElement(Board, { frame, free: false, gain: '', stop() {} }));
+    const cells = [...html.matchAll(/<div [^>]*data-symbol="(\w+)"[^>]*>(.*?)<\/div>/g)];
+    assert.equal(cells.length, frame.board.reels.flat().length + frame.board.ridge.length);
+    for (const [, symbol, contents] of cells) {
+      seen.add(symbol);
+      const images = contents.match(/<img [^>]*>/g);
+      assert.equal(images.length, animals.has(symbol) ? 2 : 1);
+      if (animals.has(symbol)) {
+        assert.match(images[0], /aria-hidden="true"/);
+        assert.match(images[1], /class="fc-portrait"/);
+        assert.match(images[1], /alt="[^"]+"/);
+      }
+    }
+  }
+  assert.equal(seen.size, 12);
+});

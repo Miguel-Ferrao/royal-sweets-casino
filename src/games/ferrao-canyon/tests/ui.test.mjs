@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
 import { resolveRound } from '../engine.ts';
-import { roundSequence } from '../motion.ts';
+import { displacement, dropPlan, holdFrame, roundSequence } from '../motion.ts';
 
 for (const [seed,expected] of [[2,12],[1,17],[661,22],[0,17],[69,2]]) {
   test('anima até à última jogada · ui'+seed, () => {
@@ -34,7 +34,10 @@ for (const [seed,expected] of [[2,12],[1,17],[661,22],[0,17],[69,2]]) {
 test('apenas o botão Turbo controla a velocidade e a compra respeita a Aposta Extra', () => {
   const source = readFileSync(new URL('../FerraoCanyonView.tsx',import.meta.url),'utf8');
   const board = readFileSync(new URL('../Board.tsx',import.meta.url),'utf8');
-  assert.doesNotMatch(board,/on(?:Click|Touch|Pointer)/);
+  assert.match(board, /phase === 'drop' && <button[^>]+onClick=\{stop\}/);
+  assert.doesNotMatch(board, /setTurbo|onTouch|onPointer/);
+  assert.match(source, /e.target !== document.body && !onSpin/);
+  assert.match(source, /modal \|\| prize \|\| autoMenu \|\| overlayOpen/);
   assert.equal(source.match(/speed\.current = /g).length,1);
   assert.equal(source.match(/onClick=\{toggleTurbo\}/g).length,2);
   assert.match(source,/disabled=\{blocked \|\| ante\}/);
@@ -116,5 +119,84 @@ test('catálogo, rota e os 20 WebP locais de Ferrão Canyon', () => {
   for (const name of ['bg-base','bg-freespins','lobby-cover',...banners,...symbols.map(s => 'sym-' + s)]) {
     const data = readFileSync(new URL('../assets/' + name + '.webp',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WEBP');
+  }
+});
+
+test('quedas escalonadas e antecipação só depois de parar o rolo com a moeda necessária', () => {
+  const grid = coins => ({
+    reels: Array.from({ length: 6 }, (_, i) => [{ id: i, symbol: coins.includes(i) ? 'bonus' : 'a' }]),
+    ridge: [],
+  });
+  for (const [turbo, drop, stagger, tease, gap] of [[false,560,64,790,155],[true,230,24,310,58]]) {
+    const simple = dropPlan(grid([0, 2]), false, turbo);
+    assert.equal(simple.duration, drop + stagger * 5);
+    assert.equal(simple.start, undefined);
+    assert.ok(simple.ridge * 3 + simple.ridgeDuration <= simple.duration);
+    assert.equal(dropPlan(grid([0, 1, 5]), false, turbo).start, undefined);
+    for (const [free, coins] of [[false, [0, 2, 3, 5]], [true, [0, 3]]]) {
+      const plan = dropPlan(grid(coins), free, turbo);
+      assert.equal(plan.trigger, 3);
+      assert.equal(plan.start, drop + 3 * stagger);
+      assert.deepEqual(plan.reels[4], { delay: plan.start, duration: tease });
+      assert.equal(plan.duration, plan.start + gap + tease);
+      assert.equal(dropPlan(grid(coins), free, turbo, true).start, undefined);
+    }
+  }
+});
+
+test('a paragem cancela só a queda atual, incluindo a tensão sonora pendente', async () => {
+  const round = resolveRound({seed:'c0',baseBet:2});
+  const events = [...roundSequence(round, () => false)];
+  const drop = events[0].frame;
+  assert.ok(drop.plan.start > 0);
+  let calls = 0;
+  const first = holdFrame({ ...drop, plan: { ...drop.plan, start: 0 } }, () => calls++);
+  first.stop();
+  first.stop();
+  await first.done;
+  const rest = holdFrame({ ...events.at(-1).frame, duration: 2 }, () => calls++);
+  assert.equal(rest.stop, undefined);
+  await rest.done;
+  assert.equal(calls, 0);
+  const next = holdFrame({ ...drop, duration: 5, plan: { ...drop.plan, start: 0 } }, () => calls++);
+  await next.done;
+  assert.equal(calls, 1);
+});
+
+test('reposição segue identidades repetidas, para baixo ou para a esquerda na faixa', () => {
+  const tiles = (...ids) => ids.map(id => ({ id, symbol: 'wolf' }));
+  const origin = tiles(1,2,3,4);
+  const moves = (ids, upper) => displacement(tiles(...ids), origin, upper).map(m => m.offset);
+  assert.deepEqual(moves([5,6,1,3], false), [-2,-2,-2,-1]);
+  assert.deepEqual(moves([1,4,5,6], true), [0,2,2,2]);
+  assert.deepEqual(moves([1,2,3,4], false), [0,0,0,0]);
+});
+
+test('cadência de cada cascata, impacto do Wild e ganhos visíveis conciliam com o motor', () => {
+  for (const [turbo, timings] of [[false,[560,350,510]], [true,[230,145,210]]]) {
+    for (const seed of ['c15','ui0','ui69','c75']) {
+      const result = resolveRound({seed,baseBet:2,buyBonus:seed!=='c75'});
+      const events = [...roundSequence(result, () => turbo)];
+      const frames = events.map(e => e.frame);
+      let previous = 0;
+      for (const [i, f] of frames.entries()) {
+        assert.ok(f.amount >= previous && f.amount <= result.totalWin);
+        if (f.phase === 'win') {
+          const burst = frames[i+1];
+          const fall = frames[i+2];
+          assert.equal(burst.phase, 'burst');
+          assert.equal(fall.phase, 'fall');
+          assert.deepEqual([f.duration, burst.duration, fall.duration], timings);
+          assert.equal(burst.multiplier, f.step.multiplier);
+          assert.equal(burst.impact, burst.multiplier > f.multiplier);
+          assert.equal(fall.multiplier, burst.multiplier);
+          assert.equal(f.gain, f.amount - previous);
+          assert.equal(fall.from, f.board);
+        }
+        previous = f.amount;
+      }
+      if (seed==='c15') assert.ok(frames.some(f => f.impact && f.multiplier === 6));
+      assert.equal(previous, result.totalWin);
+    }
   }
 });

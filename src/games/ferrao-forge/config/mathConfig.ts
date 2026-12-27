@@ -128,10 +128,11 @@ const FS_REG = {
 } as const;
 
 /**
- * Ferrão Forge math configuration (calibrated via `node scripts/simulateFerraoForge.mjs 400000 100000 ff-calib-final`):
- * - Base Game (400,000 spins): Stratified RTP 96.22% (Base spins 56.89%, Trigger 0.421% / 1 in 237.4, Hit Rate 35.39%)
- * - Bonus Buy 100x (100,000 sessions): Total RTP 95.92% ± 0.38% (Avg payout 95.92x, FS only 93.37x, Avg FS 11.72, Retriggers 0.262)
- * - Max Win Cap: 5,000x total bet (max observed 2,923.60x; 0 cap breaches)
+ * Real payouts including natural triggers, retriggers and the 5,000× cap.
+ * node scripts/simulateFerraoForge.mjs 200000 30000 ff-calib-1
+ * Base 96.49%, Bonus Buy 100× 96.03%.
+ * Independent validation (4000000 180000 ff-validation):
+ * Base 96.43% ± 0.48 pp, trigger 1 in 237.1. Buy 96.47% ± 0.29 pp.
  */
 export const FERRAO_FORGE_MATH_CONFIG: FerraoForgeMathConfig = {
   reels: REEL_COUNT,
@@ -142,9 +143,9 @@ export const FERRAO_FORGE_MATH_CONFIG: FerraoForgeMathConfig = {
   // Reels 0 and 4 strictly forbid WILD (weight = 0).
   baseInitialWeights: [
     makeReelTable(BASE_REG_REEL_0, 0, 2.66),
-    makeReelTable(BASE_REG_REEL_1, 0.9, 2.66),
-    makeReelTable(BASE_REG_REEL_2, 0.9, 2.66),
-    makeReelTable(BASE_REG_REEL_3, 0.9, 2.66),
+    makeReelTable(BASE_REG_REEL_1, 1.28, 2.66),
+    makeReelTable(BASE_REG_REEL_2, 1.28, 2.66),
+    makeReelTable(BASE_REG_REEL_3, 1.28, 2.66),
     makeReelTable(BASE_REG_REEL_4, 0, 2.66),
   ],
   baseRefillWeights: [

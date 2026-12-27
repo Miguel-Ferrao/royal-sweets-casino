@@ -69,7 +69,7 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
       win = Math.round((win + req.amount) * 100) / 100;
       // Anubis and RIP City resolve ahead of animation. Their stages report visible gains.
       if (battle) {
-        if (slotId !== 'hand-of-anubis' && slotId !== 'rip-city') battle.progress(win);
+        if (slotId !== 'hand-of-anubis' && slotId !== 'rip-city' && slotId !== 'ferrao-forge') battle.progress(win);
       } else if (!id) walletService.creditWin(req);
     },
     emit<K extends keyof CasinoEventMap>(event: K, payload: CasinoEventMap[K]) {

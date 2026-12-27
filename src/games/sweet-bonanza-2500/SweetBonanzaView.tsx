@@ -846,6 +846,21 @@ export function SweetBonanzaView({
         ? 'MEGA WIN!'
         : 'BIG WIN!';
 
+  const maxAffordable = resolveMaxBetIndex(
+    game.betSteps, maxAllowedBetIndex, balance, anteBet ? MATH_CONFIG.anteBetMultiplier : 1
+  );
+  const maxBetControl = (
+    <MaxBetButton
+      compact={isCompactFooter || isMobileLandscape}
+      disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
+      isAtMax={safeBetIndex === maxAffordable}
+      onClick={() => {
+        audioManager.play('click');
+        setBetIndex(maxAffordable);
+      }}
+    />
+  );
+
   return (
     <div className="relative flex h-[100dvh] w-screen flex-col overflow-hidden bg-[#060913] text-white select-none">
       {/* MOBILE LANDSCAPE: Sleek vertical floating left utility rail (zero overlap with top marquee!) */}
@@ -1551,17 +1566,10 @@ export function SweetBonanzaView({
       {!isMobileLandscape && (
       <footer className="vip-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:px-5 lg:py-2.5">
         {(() => {
-          const stakeMult = anteBet ? MATH_CONFIG.anteBetMultiplier : 1;
-          const maxAffordableIdx = resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, stakeMult);
           const hudBalCompact = formatHudAmount(balance, { compact: true });
           const hudBalDesktop = formatHudAmount(balance, { compact: false });
           const hudWinCompact = formatHudAmount(displayWin, { compact: true });
           const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
-          const selectMaxBet = () => {
-            if (tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)) return;
-            audioManager.play('click');
-            setBetIndex(maxAffordableIdx);
-          };
           return isCompactFooter ? (
         /* MOBILE & TABLET PORTRAIT 2-ROW CONSOLE */
         <div className="mx-auto flex max-w-2xl flex-col gap-2">
@@ -1632,12 +1640,7 @@ export function SweetBonanzaView({
                     <Plus className="h-3 w-3" />
                   )}
                 </button>
-                <MaxBetButton
-                  compact
-                  disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
-                  isAtMax={safeBetIndex === maxAffordableIdx}
-                  onClick={selectMaxBet}
-                />
+                {maxBetControl}
               </div>
             </div>
           </div>
@@ -1799,11 +1802,7 @@ export function SweetBonanzaView({
                     <Plus className="h-3.5 w-3.5" />
                   )}
                 </button>
-                <MaxBetButton
-                  disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
-                  isAtMax={safeBetIndex === maxAffordableIdx}
-                  onClick={selectMaxBet}
-                />
+                {maxBetControl}
               </div>
             </div>
           </div>
@@ -2050,7 +2049,7 @@ export function SweetBonanzaView({
 
           {/* Compact Bet Stepper & Turbo/Auto Row */}
           <div className="space-y-1">
-            <div className="flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1.5 py-0.5">
+            <div className="flex items-center justify-between gap-0.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1 py-0.5">
               <button
                 type="button"
                 disabled={tournament || isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
@@ -2090,6 +2089,7 @@ export function SweetBonanzaView({
                   <Plus className="h-3 w-3" />
                 )}
               </button>
+              {maxBetControl}
             </div>
 
             <div className="relative grid grid-cols-2 gap-1">

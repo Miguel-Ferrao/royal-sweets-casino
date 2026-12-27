@@ -783,13 +783,6 @@ export function SugarRushView({
     fsModal,
   ]);
 
-  const selectMaxBet = () => {
-    if (tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)) return;
-    audioManager.play('click');
-    const maxIdx = resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1);
-    setBetIndex(maxIdx);
-  };
-  const maxAffordableBetIndex = resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1);
 
   const adjustBet = (delta: number) => {
     if (isSpinning || freeSpinMode) return;
@@ -833,6 +826,21 @@ export function SugarRushView({
   const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
   const hudWinCompact = formatHudAmount(displayWin, { compact: true });
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
+
+  const maxAffordable = resolveMaxBetIndex(
+    game.betSteps, maxAllowedBetIndex, balance, 1
+  );
+  const maxBetControl = (
+    <MaxBetButton
+      compact={isCompactFooter || isMobileLandscape}
+      disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
+      isAtMax={safeBetIndex === maxAffordable}
+      onClick={() => {
+        audioManager.play('click');
+        setBetIndex(maxAffordable);
+      }}
+    />
+  );
 
   return (
     <div className="relative h-[100dvh] w-screen overflow-hidden bg-[#060913] text-[#F8FAFC] select-none">
@@ -1531,12 +1539,7 @@ export function SugarRushView({
                     <Plus className="h-3 w-3" />
                   )}
                 </button>
-                <MaxBetButton
-                  compact
-                  disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
-                  isAtMax={safeBetIndex === maxAffordableBetIndex}
-                  onClick={selectMaxBet}
-                />
+                {maxBetControl}
               </div>
             </div>
           </div>
@@ -1696,11 +1699,7 @@ export function SugarRushView({
                     <Plus className="h-3.5 w-3.5" />
                   )}
                 </button>
-                <MaxBetButton
-                  disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
-                  isAtMax={safeBetIndex === maxAffordableBetIndex}
-                  onClick={selectMaxBet}
-                />
+                {maxBetControl}
               </div>
             </div>
           </div>
@@ -1904,7 +1903,7 @@ export function SugarRushView({
 
           {/* Compact Bet Stepper & Turbo/Auto Row */}
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1.5 py-1">
+            <div className="flex items-center justify-between gap-0.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-1.5 py-1">
               <button
                 type="button"
                 disabled={tournament || isSpinning || Boolean(freeSpinMode) || safeBetIndex === 0}
@@ -1944,6 +1943,7 @@ export function SugarRushView({
                   <Plus className="h-3 w-3" />
                 )}
               </button>
+              {maxBetControl}
             </div>
 
             <div className="relative grid grid-cols-2 gap-1">

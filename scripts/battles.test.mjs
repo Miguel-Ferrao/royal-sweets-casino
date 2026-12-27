@@ -55,6 +55,9 @@ for (const game of games) {
         if (game.id === duel.slot) {
           assert.equal(base.buy, p.id);
           assert.equal(base.anubisSeed, seed);
+        } else if (game.id === 'ferrao-forge') {
+          assert.equal(base.seed, seed);
+          assert.ok(base.buyBonus && base.freeSpins.spinsPlayed >= 10);
         } else assert.ok(free.length > 0);
         assert.equal(total, Math.min(game.maxWinMultiplier * config.bet,
           coins(free.reduce((sum, o) => sum + o.totalWin, base.totalWin))));

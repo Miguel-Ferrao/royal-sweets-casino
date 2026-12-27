@@ -813,6 +813,21 @@ export function LeBanditView({
   const costGlitters = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier * 100) / 100;
   const costTreasure = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier * 100) / 100;
 
+  const maxAffordable = resolveMaxBetIndex(
+    game.betSteps, maxAllowedBetIndex, balance, bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
+  );
+  const maxBetControl = (
+    <MaxBetButton
+      compact={isCompactFooter || isMobileLandscape}
+      disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
+      isAtMax={safeBetIndex === maxAffordable}
+      onClick={() => {
+        audioManager.play('click');
+        setBetIndex(maxAffordable);
+      }}
+    />
+  );
+
   return (
     <div className="relative h-[100dvh] w-full overflow-hidden bg-[#110e0b] text-[#F8FAFC] select-none">
       {/* Full-Screen WebGL PixiJS Stage */}
@@ -1304,30 +1319,7 @@ export function LeBanditView({
                       >
                         <Plus className="h-3 w-3" />
                       </button>
-                      <MaxBetButton
-                        compact
-                        disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-                        isAtMax={
-                          safeBetIndex ===
-                          resolveMaxBetIndex(
-                            game.betSteps,
-                            maxAllowedBetIndex,
-                            balance,
-                            bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
-                          )
-                        }
-                        onClick={() => {
-                          audioManager.play('click');
-                          setBetIndex(
-                            resolveMaxBetIndex(
-                              game.betSteps,
-                              maxAllowedBetIndex,
-                              balance,
-                              bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
-                            )
-                          );
-                        }}
-                      />
+                      {maxBetControl}
                     </div>
                   </div>
                 </div>
@@ -1464,29 +1456,7 @@ export function LeBanditView({
                     >
                       <Plus className="h-3.5 w-3.5" />
                     </button>
-                    <MaxBetButton
-                      disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-                      isAtMax={
-                        safeBetIndex ===
-                        resolveMaxBetIndex(
-                          game.betSteps,
-                          maxAllowedBetIndex,
-                          balance,
-                          bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
-                        )
-                      }
-                      onClick={() => {
-                        audioManager.play('click');
-                        setBetIndex(
-                          resolveMaxBetIndex(
-                            game.betSteps,
-                            maxAllowedBetIndex,
-                            balance,
-                            bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
-                          )
-                        );
-                      }}
-                    />
+                    {maxBetControl}
                   </div>
                 </div>
               </div>
@@ -1676,6 +1646,7 @@ export function LeBanditView({
               >
                 <Plus className="h-3 w-3" />
               </button>
+              {maxBetControl}
             </div>
 
             <div className="grid grid-cols-2 gap-1">

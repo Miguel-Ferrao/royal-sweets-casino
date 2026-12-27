@@ -98,6 +98,7 @@ export function getWinCelebrationTierMeta(
 }
 
 export type WinCelebrationThemeId =
+  | 'ferrao-forge'
   | 'hand-of-anubis'
   | 'sugar-rush-1000'
   | 'le-bandit'
@@ -125,6 +126,16 @@ export interface WinCelebrationTheme {
 }
 
 const THEMES: Record<WinCelebrationThemeId, WinCelebrationTheme> = {
+  'ferrao-forge': {
+    id: 'ferrao-forge',
+    cssClass: 'wcm-theme-forge',
+    badgeLabel: 'FERRÃO FORGE',
+    particleStyle: 'sparks',
+    accentHex: '#FDE436',
+    lightHex: '#F6FAF5',
+    secondaryHex: '#85BB39',
+    particleCount: 26,
+  },
   'hand-of-anubis': {
     id: 'hand-of-anubis',
     cssClass: 'wcm-theme-anubis',
@@ -191,6 +202,7 @@ export function getWinCelebrationTheme(
   gameId: string,
   variant?: string
 ): WinCelebrationTheme {
+  if (gameId === 'ferrao-forge') return THEMES['ferrao-forge'];
   if (gameId === 'hand-of-anubis') return THEMES['hand-of-anubis'];
   if (gameId === 'sugar-rush-1000' || gameId === 'super-rush') return THEMES['sugar-rush-1000'];
   if (gameId === 'le-bandit') return THEMES['le-bandit'];

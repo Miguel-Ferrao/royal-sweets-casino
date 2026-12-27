@@ -8,7 +8,7 @@ export function outcomeShape(o: Outcome): OutcomeShape | null {
   if ('newExpandingWilds' in o && 'next' in o) return 'lines';
   if ('rawGrid' in o) return 'rawGrid';
   if ('anubisSeed' in o) return 'anubis';
-  return Array.isArray(o.cascades) ? 'cascades' : null;
+  return 'cascades' in o && Array.isArray(o.cascades) ? 'cascades' : null;
 }
 
 export interface ChallengeSlot {

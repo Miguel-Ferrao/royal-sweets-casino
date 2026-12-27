@@ -835,6 +835,21 @@ export function ZeusVsHadesView({
 
   const isOlympus = godMode === 'olympus';
 
+  const maxAffordable = resolveMaxBetIndex(
+    game.betSteps, maxAllowedBetIndex, balance, 1
+  );
+  const maxBetControl = (
+    <MaxBetButton
+      compact={isCompactFooter || isMobileLandscape}
+      disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
+      isAtMax={safeBetIndex === maxAffordable}
+      onClick={() => {
+        audioManager.play('click');
+        setBetIndex(maxAffordable);
+      }}
+    />
+  );
+
   return (
     <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060913] text-white select-none">
       {/* FULL-SCREEN WEBGL PIXIJS STAGE */}
@@ -1474,15 +1489,7 @@ export function ZeusVsHadesView({
                         <Plus className="h-3 w-3" />
                       )}
                     </button>
-                    <MaxBetButton
-                      compact
-                      disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-                      isAtMax={safeBetIndex === resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1)}
-                      onClick={() => {
-                        audioManager.play('click');
-                        setBetIndex(resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1));
-                      }}
-                    />
+                    {maxBetControl}
                   </div>
                 </div>
 
@@ -1606,14 +1613,7 @@ export function ZeusVsHadesView({
                           <Plus className="h-3.5 w-3.5" />
                         )}
                       </button>
-                      <MaxBetButton
-                        disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-                        isAtMax={safeBetIndex === resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1)}
-                        onClick={() => {
-                          audioManager.play('click');
-                          setBetIndex(resolveMaxBetIndex(game.betSteps, maxAllowedBetIndex, balance, 1));
-                        }}
-                      />
+                      {maxBetControl}
                     </div>
                   </div>
                 </div>
@@ -1803,6 +1803,7 @@ export function ZeusVsHadesView({
               >
                 <Plus className="h-3 w-3" />
               </button>
+              {maxBetControl}
             </div>
             <div className="grid grid-cols-2 gap-1">
               <button

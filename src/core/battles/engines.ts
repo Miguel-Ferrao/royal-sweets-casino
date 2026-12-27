@@ -1,3 +1,4 @@
+import { resolveRound as forgeRound, BONUS_BUY_COST_MULT } from '../../games/ferrao-forge/engine/FerraoForgeEngine';
 import type { Outcome, Pending } from '../challenges/model';
 import { SeededPRNG } from '../rng/prng';
 import { CASINO_GAMES } from '../types/game';
@@ -33,6 +34,7 @@ export const purchases: Record<string, Purchase[]> = {
     { id: 'underworld', name: 'Underworld', price: MODE_COST.underworld },
     { id: 'judgment', name: 'Judgment', price: MODE_COST.judgment },
   ],
+  'ferrao-forge': [{ id: 'forge', name: 'Jogadas grátis', price: BONUS_BUY_COST_MULT }],
   'sugar-rush-1000': standard(sugar.buyNormalCostMultiplier, sugar.buySuperCostMultiplier),
   'le-bandit': Object.values(LE_BANDIT_BONUS_MODES).map(o => ({
     id: o.id, name: o.title, price: o.scatters === 3 ? bandit.buyLuckCostMultiplier
@@ -83,6 +85,12 @@ export function runPurchase({ slot, option, bet: baseBet }: Settings, seed: stri
     turns++;
   }
   switch (slot) {
+    case 'ferrao-forge': {
+      base = forgeRound({ baseBet, seed, buyBonus: true });
+      add(base);
+      detail = (base.freeSpins?.spinsPlayed ?? 0) + ' jogadas · ' + (base.freeSpins?.retriggers ?? 0) + ' reativações';
+      break;
+    }
     case 'hand-of-anubis': {
       const result = resolveRound({ baseBet, seed, buy: option === 'underworld' ? 'underworld' : 'judgment' });
       base = toCompactOutcome(result);

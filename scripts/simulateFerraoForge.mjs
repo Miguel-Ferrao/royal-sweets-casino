@@ -103,18 +103,16 @@ try {
   const buyVar = Math.max(0, buySumSq / bonusBuys - buyMean * buyMean);
   const buySe = Math.sqrt(buyVar / bonusBuys);
 
-  // Stratified Base RTP estimate combining Base spins + trigger frequency * Bonus Buy FS-only average
   const triggerRate = baseBonusTriggers / baseSpins;
   const avgBuyTotal = buyMean * BONUS_BUY_COST_MULT;
   const avgFsOnly = buyFsOnlyTotal / bonusBuys;
-  const stratifiedBaseRtp = baseOnlyWin / baseSpins + triggerRate * avgFsOnly;
   const elapsedSec = ((performance.now() - t0) / 1000).toFixed(2);
 
   console.log(`\n=== FERRÃO FORGE RTP SIMULATION (seed="${seedPrefix}", ${elapsedSec}s) ===`);
   console.log(`Base Game (${baseSpins.toLocaleString('en-US')} spins):`);
   console.log(
     `  Total RTP:        ${(baseMean * 100).toFixed(2)}% ± ${(baseSe * 100).toFixed(2)}%` +
-    `  (Stratified: ${(stratifiedBaseRtp * 100).toFixed(2)}% | Base spins: ${((baseOnlyWin / baseSpins) * 100).toFixed(2)}% | FS contrib: ${((baseBonusWin / baseSpins) * 100).toFixed(2)}%)`,
+    `  (Base spins: ${((baseOnlyWin / baseSpins) * 100).toFixed(2)}% | FS contrib: ${((baseBonusWin / baseSpins) * 100).toFixed(2)}%)`,
   );
   console.log(
     `  Hit Rate:         ${((baseHits / baseSpins) * 100).toFixed(2)}%` +

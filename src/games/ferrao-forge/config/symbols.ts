@@ -94,7 +94,7 @@ export const REGULAR_SYMBOL_META: Readonly<Record<RegularSymbolId, RegularSymbol
 export const SPECIAL_SYMBOL_META: Readonly<Record<SpecialSymbolId, SpecialSymbolMeta>> = {
   wild: {
     id: 'wild',
-    name: 'Ferrão Custom · WILD',
+    name: 'Núcleo NEXO · WILD',
     tier: 'wild',
   },
   bonus: {

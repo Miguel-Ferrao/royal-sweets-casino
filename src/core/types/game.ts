@@ -1,3 +1,4 @@
+import forgeThumb from '../../games/ferrao-forge/assets/cover.webp';
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
 import handOfAnubisThumb from '../../lobby/assets/hand-of-anubis.webp';
@@ -233,6 +234,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['5×6 Cluster', 'Soul Orbs', 'Underworld & Judgment'],
     accentColor: '#10b981',
     gridLabel: '5×6 Cluster',
+  },
+  {
+    id: 'ferrao-forge',
+    title: 'Ferrão Forge',
+    subtitle: '20 linhas • Cascatas e multiplicadores persistentes nas jogadas grátis',
+    provider: 'Ferrão Play',
+    thumbnail: forgeThumb,
+    rtp: 96.49,
+    maxWinMultiplier: 5000,
+    volatility: 'high',
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['20 linhas', 'Hot Spots', 'Compra de bónus'],
+    accentColor: '#85BB39',
+    gridLabel: '5×3 · 20 linhas',
   },
   {
     id: 'candy-bomb-blitz',

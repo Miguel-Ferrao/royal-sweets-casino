@@ -697,6 +697,21 @@ export function PowerOfMerlinView({
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
   const hudFsWinCompact = formatHudAmount(fsTotalWin, { compact: true });
 
+  const maxAffordable = resolveMaxBetIndex(
+    availableBetSteps, availableBetSteps.length - 1, balance, 1
+  );
+  const maxBetControl = (
+    <MaxBetButton
+      compact={isCompactFooter || isMobileLandscape}
+      disabled={tournament || controlsDisabled || autoSpinsLeft > 0}
+      isAtMax={betIndex === maxAffordable}
+      onClick={() => {
+        audioManager.play('click');
+        setBetIndex(maxAffordable);
+      }}
+    />
+  );
+
   return (
     <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[#060913] text-[#F8FAFC] select-none">
       {/* Top Bar */}
@@ -993,17 +1008,20 @@ export function PowerOfMerlinView({
                   <Plus className="h-3 w-3" />
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => setTurbo((t) => !t)}
-                className={`w-full rounded-lg py-1 text-[10px] font-bold ${
-                  turbo
-                    ? 'border border-[#00E5FF]/50 bg-[#00E5FF]/15 text-[#00E5FF]'
-                    : 'btn-ghost-dark'
-                }`}
-              >
-                {turbo ? 'Turbo ON' : 'Turbo'}
-              </button>
+              <div className="flex w-full items-center gap-1">
+                {maxBetControl}
+                <button
+                  type="button"
+                  onClick={() => setTurbo((t) => !t)}
+                  className={`w-full rounded-lg py-1 text-[10px] font-bold ${
+                    turbo
+                      ? 'border border-[#00E5FF]/50 bg-[#00E5FF]/15 text-[#00E5FF]'
+                      : 'btn-ghost-dark'
+                  }`}
+                >
+                  Turbo
+                </button>
+              </div>
             </div>
           </aside>
         )}
@@ -1137,7 +1155,7 @@ export function PowerOfMerlinView({
               {/* Stake selector */}
               <div
                 className={`flex items-center justify-between rounded-xl border border-white/[0.1] bg-[#0B1224]/95 py-1 ${
-                  isCompactFooter ? 'min-w-0 flex-1 gap-1.5 px-2.5' : 'flex-none gap-2.5 px-3'
+                  isCompactFooter ? 'min-w-0 flex-1 gap-0.5 px-1 sm:gap-1.5 sm:px-2.5' : 'flex-none gap-2.5 px-3'
                 }`}
               >
                 <button
@@ -1153,7 +1171,7 @@ export function PowerOfMerlinView({
                 >
                   <Minus className="h-3.5 w-3.5" />
                 </button>
-                <div className="min-w-[68px] text-center lg:min-w-[96px]">
+                <div className="min-w-0 text-center sm:min-w-[68px] lg:min-w-[96px]">
                   <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     Aposta
                   </div>
@@ -1177,20 +1195,7 @@ export function PowerOfMerlinView({
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
-                <MaxBetButton
-                  compact={isCompactFooter}
-                  disabled={tournament || controlsDisabled || autoSpinsLeft > 0}
-                  isAtMax={
-                    Math.min(betIndex, availableBetSteps.length - 1) ===
-                    resolveMaxBetIndex(availableBetSteps, availableBetSteps.length - 1, balance, 1)
-                  }
-                  onClick={() => {
-                    audioManager.play('click');
-                    setBetIndex(
-                      resolveMaxBetIndex(availableBetSteps, availableBetSteps.length - 1, balance, 1)
-                    );
-                  }}
-                />
+                {maxBetControl}
               </div>
 
               {/* Right: Desktop Autoplay + Primary SPIN Button */}

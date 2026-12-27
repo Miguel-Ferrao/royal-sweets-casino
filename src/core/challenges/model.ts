@@ -10,6 +10,7 @@ import type { ZvhSpinResult } from '../../games/zeus-vs-hades/engine/ZeusVsHades
 import { CATALOG_SIZES, CHALLENGE_SLOTS, outcomeShape } from './registry';
 
 export type Outcome =
+  | import('../../games/ferrao-forge/engine/FerraoForgeEngine').FerraoForgeRound
   | SpinTimeline
   | SugarRushTimeline
   | FiveLionsTimeline

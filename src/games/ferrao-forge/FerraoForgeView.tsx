@@ -41,7 +41,7 @@ interface Props extends SlotViewProps {
   onBusyChange?: (busy: boolean) => void;
 }
 
-export const AUTO_SPIN_COUNTS = [10, 25, 50, 100] as const;
+const AUTO_SPIN_COUNTS = [10, 25, 50, 100] as const;
 
 const preview = resolveRound({ baseBet: 2, seed: 'ferrao-forge-preview' }).base;
 

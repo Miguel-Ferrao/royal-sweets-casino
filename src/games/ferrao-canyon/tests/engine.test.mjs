@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { evaluate, forms, refill, resolveRound, settle } from '../engine.ts';
+
+let serial = 0;
+const tile = (symbol, factor = 1) => ({ id: serial++, symbol, factor });
+function board(symbol, length) {
+  const reels = Array.from({ length: 6 }, (_, i) =>
+    [tile(i < length ? symbol : 'bonus'), tile('bonus')]);
+  return { reels, ridge: Array.from({length: 4}, () => tile('bonus')) };
+}
+
+test('pagamentos por 2 a 6 rolos e produto de ocorrências', () => {
+  const table = {
+    buffalo: [.8,1.8,4.5,11,24], eagle: [0,.65,1.4,3,7], cougar: [0,.45,.9,1.6,4],
+    wolf: [0,.32,.6,.9,2], moose: [0,.28,.55,.8,1.8], a: [0,.18,.35,.6,1.2],
+    k: [0,.16,.32,.55,1], q: [0,.12,.24,.45,.85], j: [0,.09,.18,.36,.7], 10: [0,.08,.16,.32,.55],
+  };
+  for (const [symbol, values] of Object.entries(table)) {
+    values.forEach((value,i) => assert.equal(evaluate(board(symbol,i+2)).payout,value));
+  }
+  const full = {
+    reels: Array.from({length:6}, () => Array.from({length:7}, () => tile('a'))),
+    ridge: Array.from({length:4}, () => tile('wild')),
+  };
+  assert.equal(forms(full), 200704);
+  assert.equal(evaluate(full).ways, 200704);
+  assert.equal(settle(full, () => tile('k'), 1, false, 5000).totalWin, 5000);
+});
+
+test('gravidade vertical, faixa da direita para a esquerda e persistência das moedas', () => {
+  const grid = board('a', 4);
+  grid.ridge = ['a','k','q','j'].map(s => tile(s));
+  const next = refill(grid, [grid.ridge[1].id,grid.reels[1][0].id], () => tile('wolf'));
+  assert.deepEqual(next.ridge.map(t => t.symbol), ['a','q','j','wolf']);
+  assert.deepEqual(next.reels[1], [next.reels[1][0],grid.reels[1][1]]);
+  assert.equal(next.reels[1][0].symbol, 'wolf');
+});
+
+test('dois Wilds partilhados contam uma vez cada e o terceiro multiplica toda a sequência', () => {
+  const grid = {
+    reels: [[tile('a'),tile('k')],[tile('wild',2),tile('j')],[tile('wild',3),tile('q')],
+      [tile('wolf'),tile('wolf')],[tile('wolf'),tile('wolf')],[tile('j'),tile('j')]],
+    ridge: ['q','j','q','j'].map(s => tile(s)),
+  };
+  const draws = [tile('buffalo'),tile('moose'),tile('wild',5),tile('wolf'),tile('eagle'),tile('wolf')];
+  const spin = settle(grid, () => draws.shift() ?? tile('wolf'), 1, true, 5000);
+  assert.deepEqual(spin.tumbles.map(s => s.multiplier),[6,30]);
+  assert.equal(spin.totalWin,34.2);
+  assert.equal(settle(spin.final, () => tile('k'), 1, true, 5000).multiplier,1);
+});
+
+test('determinismo, alturas, Wilds, prémios de moedas e limite em todas as rondas', () => {
+  const seen = new Set();
+  for (let i=0;i<800;i++) {
+    const options = {baseBet: 2,seed:'ui'+i,buyBonus:true};
+    const result = resolveRound(options);
+    if (!i) assert.deepEqual(resolveRound(options),result);
+    assert.equal(result.cost,200);
+    const {base,freeSpins,totalWin} = result;
+    seen.add(base.scatter);
+    assert.equal(base.awarded, [12,17,22][base.scatter-4]);
+    assert.equal(base.totalWin,Math.min(10000,Math.round(100*(base.tumbles.reduce((sum,s) => sum+s.stepWin,0)
+      + [10,40,200][base.scatter-4]))/100));
+    assert.ok(totalWin <= 10000);
+    for (const spin of [base,...freeSpins.spins]) {
+      const heights = spin.final.reels.map(c => c.length);
+      assert.equal(heights.length,6);
+      assert.ok(heights.every(h => h>=2 && h<=7));
+      for (const grid of [spin.final,...spin.tumbles.map(s => s.board)]) {
+        assert.deepEqual(grid.reels.map(c => c.length),heights);
+        assert.equal(grid.ridge.length,4);
+        assert.ok(![...grid.reels[0],...grid.reels[5]].some(t=>t.symbol==='wild'));
+        for (const t of [...grid.reels.flat(),...grid.ridge]) {
+          if (t.symbol==='wild') assert.ok((spin===base?[1]:[2,3,5]).includes(t.factor));
+        }
+      }
+    }
+  }
+  assert.deepEqual([...seen].sort(),[4,5,6]);
+});
+
+test('Aposta Extra altera o custo e duplica a probabilidade sem aumentar prémios', () => {
+  const options = {baseBet:20,seed:'ante',ante:true};
+  assert.throws(()=>resolveRound({...options,buyBonus:true}));
+  let hits = 0, extra = 0;
+  for(let i=0;i<30000;i++) {
+    const seed = 'paired'+i;
+    const normal = resolveRound({...options,seed,ante:false});
+    const ante = resolveRound({...options,seed});
+    assert.equal(ante.cost,25);
+    if (normal.freeSpins) hits++;
+    if (ante.freeSpins) extra++;
+    if (normal.freeSpins || !ante.freeSpins) assert.equal(ante.totalWin,normal.totalWin);
+  }
+  assert.ok(extra/hits > 1.5 && extra/hits < 2.5);
+});

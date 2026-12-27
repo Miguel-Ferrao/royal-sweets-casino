@@ -1,3 +1,4 @@
+import canyonThumb from '../../games/ferrao-canyon/assets/lobby-cover.webp';
 import forgeThumb from '../../games/ferrao-forge/assets/cover.webp';
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
@@ -251,6 +252,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['20 linhas', 'Hot Spots', 'Compra de bónus'],
     accentColor: '#85BB39',
     gridLabel: '5×3 · 20 linhas',
+  },
+  {
+    id: 'ferrao-canyon',
+    title: 'Ferrão Canyon',
+    subtitle: 'Canyon Ways • Cascatas e Wilds multiplicativos',
+    provider: 'Ferrão Play',
+    thumbnail: canyonThumb,
+    rtp: 96.5,
+    maxWinMultiplier: 5000,
+    volatility: 'high',
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['Canyon Ways', 'Aposta Extra', 'Compra de bónus'],
+    accentColor: '#ffad42',
+    gridLabel: '200.704 Formas',
   },
   {
     id: 'candy-bomb-blitz',

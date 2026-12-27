@@ -98,6 +98,7 @@ export function getWinCelebrationTierMeta(
 }
 
 export type WinCelebrationThemeId =
+  | 'ferrao-canyon'
   | 'ferrao-forge'
   | 'hand-of-anubis'
   | 'sugar-rush-1000'
@@ -126,6 +127,16 @@ export interface WinCelebrationTheme {
 }
 
 const THEMES: Record<WinCelebrationThemeId, WinCelebrationTheme> = {
+  'ferrao-canyon': {
+    id: 'ferrao-canyon',
+    cssClass: 'wcm-theme-canyon',
+    badgeLabel: 'FERRÃO CANYON',
+    particleStyle: 'embers',
+    accentHex: '#ffaf38',
+    lightHex: '#ffeaba',
+    secondaryHex: '#ef6137',
+    particleCount: 28,
+  },
   'ferrao-forge': {
     id: 'ferrao-forge',
     cssClass: 'wcm-theme-forge',
@@ -202,6 +213,7 @@ export function getWinCelebrationTheme(
   gameId: string,
   variant?: string
 ): WinCelebrationTheme {
+  if (gameId === 'ferrao-canyon') return THEMES['ferrao-canyon'];
   if (gameId === 'ferrao-forge') return THEMES['ferrao-forge'];
   if (gameId === 'hand-of-anubis') return THEMES['hand-of-anubis'];
   if (gameId === 'sugar-rush-1000' || gameId === 'super-rush') return THEMES['sugar-rush-1000'];

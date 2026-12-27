@@ -4,12 +4,14 @@ import nexo_hub from './nexo-hub.webp';
 import nexo_connect from './nexo-connect.webp';
 import nexo_growth from './nexo-growth.webp';
 import nexo_wallet from './nexo-wallet.webp';
-import nexo_lite from './nexo-lite.png';
-import symbol from './simbolo-ferrao-solucoes.png';
+import nexo_lite from './nexo-lite.webp';
+import wild_core from './wild-core.webp';
+import bonus_phoenix from './bonus-phoenix.webp';
 import type { SymbolId } from '../config/symbols';
 
 export { default as wordmark } from './logo-ferrao-solucoes.png';
+export { default as brandSymbol } from './simbolo-ferrao-solucoes.png';
 export const art: Record<SymbolId, string> = {
   nexo_crm, nexo_proposta, nexo_hub, nexo_connect, nexo_growth, nexo_wallet, nexo_lite,
-  bonus: symbol, wild: symbol,
+  bonus: bonus_phoenix, wild: wild_core,
 };

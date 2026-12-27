@@ -1,28 +1,13 @@
-import { ChartNoAxesCombined, ContactRound, FileSignature, Network, UsersRound, Wallet } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { art } from './assets';
 import { FERRAO_FORGE_MOTION_TIMINGS } from './config/mathConfig';
 import { isRegularSymbol, REGULAR_SYMBOL_META, SPECIAL_SYMBOL_META, type SymbolId } from './config/symbols';
 import { fallDistance, type Frame } from './motion';
 
-const icons = {
-  nexo_crm: ContactRound, nexo_proposta: FileSignature, nexo_hub: Network,
-  nexo_wallet: Wallet, nexo_connect: UsersRound, nexo_growth: ChartNoAxesCombined, nexo_lite: null,
-};
-
 function Tile({ id }: { id: SymbolId }) {
-  if (!isRegularSymbol(id)) {
-    return <div className={'ff-special ' + id}>
-      <img src={art[id]} alt={SPECIAL_SYMBOL_META[id].name} draggable={false} />
-      <b>{id.toUpperCase()}</b>
-    </div>;
-  }
-  const Icon = icons[id];
-  const product = REGULAR_SYMBOL_META[id];
-  return <div className={'ff-disc ' + id + ' ' + product.tier} title={product.name}>
-    <img src={art[id]} alt={product.name} draggable={false} />
-    {Icon && <Icon aria-hidden strokeWidth={2.3} />}
-    <b>{product.name.slice(5)}</b>
+  const meta = isRegularSymbol(id) ? REGULAR_SYMBOL_META[id] : SPECIAL_SYMBOL_META[id];
+  return <div className={'ff-sprite ' + id + ' tier-' + meta.tier} title={meta.name}>
+    <img src={art[id]} alt={meta.name} draggable={false} />
   </div>;
 }
 

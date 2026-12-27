@@ -11,7 +11,7 @@ import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { resolveWinCelebrationTier } from '../../core/winCelebration/winCelebrationConfig';
-import { art } from './assets';
+import { brandSymbol } from './assets';
 import { Board } from './Board';
 import { BONUS_BUY_COST_MULT } from './config/mathConfig';
 import { resolveRound } from './engine/FerraoForgeEngine';
@@ -154,7 +154,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
     </header>
     <main>
       <div className="ff-cabinet">
-        <div className="ff-crown"><img src={art.bonus} alt=""/>Ferrão <strong>Forge</strong></div>
+        <div className="ff-crown"><img src={brandSymbol} alt=""/>Ferrão <strong>Forge</strong></div>
         <div className="ff-bezel">
           <Board frame={frame} />
           {frame.phase === 'scatter' && frame.spin.scatter.freeSpinsAwarded > 0 &&
@@ -199,7 +199,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
       </>}
     </dialog>}
     {prize && <WinCelebrationModal gameId={game.id} amount={prize.amount} multiplier={prize.amount / bet}
-      isMaxWin={prize.cap} turbo={turbo} playSound emblemSrc={art.bonus}
+      isMaxWin={prize.cap} turbo={turbo} playSound emblemSrc={brandSymbol}
       kind={prize.spins || prize.cap ? 'bonus_summary' : 'celebration'}
       titleOverride={prize.spins && !prize.cap ? 'Total da ronda' : undefined}
       metaLine={prize.spins ? prize.spins + ' jogadas grátis' : undefined}

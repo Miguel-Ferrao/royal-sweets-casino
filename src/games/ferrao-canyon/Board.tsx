@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { forms, pays, type Tile } from './engine';
 import type { Frame } from './motion';
+import freeSpinsBanner from './assets/banner-freespins.webp';
 
 const art = import.meta.glob<string>('./assets/sym-*.webp', { eager: true, import: 'default' });
 const sprite = (symbol: string) => art['./assets/sym-' + symbol + '.webp'];
@@ -36,7 +37,7 @@ export function Board({ frame, free }: { frame: Frame; free: boolean }) {
         const hit = step?.hits.includes(tile.id) || (phase === 'scatter' && tile.symbol === 'bonus');
         const moving = (phase === 'drop' || phase === 'fall') && offset;
         const style = {
-          '--offset': (upper ? offset * 100 + '%,0' : '0,' + offset * 100 + '%'),
+          '--offset': upper ? `${offset * 100}%,0` : `0,calc(${offset * 100}% + ${offset} * var(--tile-gap))`,
           animationDuration: duration * .72 + 'ms',
           animationDelay: Math.max(0, index) * duration * .045 + 'ms',
         } as CSSProperties;
@@ -57,7 +58,12 @@ export function Board({ frame, free }: { frame: Frame; free: boolean }) {
       {lane(board.ridge, -1)}
       {board.reels.map(lane)}
     </div>
-    {frame.award && <div className="fc-award">+{frame.award} jogadas grátis</div>}
+    {frame.award && (
+      <div className="fc-award" role="status">
+        <img src={freeSpinsBanner} alt="Jogadas grátis" />
+        <strong>{free ? '+' : ''}{frame.award}</strong>
+      </div>
+    )}
   </div>;
 }
 

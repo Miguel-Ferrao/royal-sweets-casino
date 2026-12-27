@@ -106,13 +106,14 @@ test('carteira e XP liquidam cada ronda uma vez e bloqueiam compras inválidas',
   assert.ok(store.getState().totalXp > 0);
 });
 
-test('catálogo, rota e os 15 WebP locais de Ferrão Canyon', () => {
+test('catálogo, rota e os 20 WebP locais de Ferrão Canyon', () => {
   const game = CASINO_GAMES.find(g => g.id === slot);
   assert.equal(game.status, 'playable');
   assert.equal(game.title, 'Ferrão Canyon');
   assert.match(readFileSync(new URL('../../../App.tsx', import.meta.url),'utf8'), /'ferrao-canyon': FerraoCanyonView/);
   const symbols = ['buffalo','eagle','cougar','wolf','moose','a','k','q','j','10','wild','bonus'];
-  for (const name of ['bg-base','bg-freespins','lobby-cover',...symbols.map(s => 'sym-' + s)]) {
+  const banners = ['win-big', 'win-mega', 'win-super', 'win-epic', 'banner-freespins'];
+  for (const name of ['bg-base','bg-freespins','lobby-cover',...banners,...symbols.map(s => 'sym-' + s)]) {
     const data = readFileSync(new URL('../assets/' + name + '.webp',import.meta.url));
     assert.equal(data.toString('ascii',8,12),'WEBP');
   }

@@ -32,7 +32,11 @@ import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { resolveWinCelebrationTier } from '../../core/winCelebration/winCelebrationConfig';
-import brandSymbol from './assets/sym-buffalo.webp';
+import freeSpinsBanner from './assets/banner-freespins.webp';
+import bigWin from './assets/win-big.webp';
+import megaWin from './assets/win-mega.webp';
+import superWin from './assets/win-super.webp';
+import epicWin from './assets/win-epic.webp';
 import { Board, Rules } from './Board';
 import { canyonSound } from './sound';
 import { BONUS_BUY_COST_MULT, resolveRound } from './engine';
@@ -300,6 +304,13 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
     speed.current = next;
     setTurbo(next);
   };
+
+  const tier = resolveWinCelebrationTier(prize ? prize.amount / bet : 0, prize?.cap);
+  const emblems = {
+    summary: undefined, big: bigWin, mega: megaWin, super: superWin,
+    legendary: epicWin, max_win: epicWin,
+  };
+  const celebrationTitle = tier === 'legendary' ? 'Ganho Épico' : undefined;
 
   return (
     <div className={'fc-slot bg-night text-white' + (free ? ' fc-free' : '')}>
@@ -658,9 +669,10 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
           isMaxWin={prize.cap}
           turbo={turbo}
           playSound
-          emblemSrc={brandSymbol}
+          emblemSrc={prize.spins ? freeSpinsBanner : emblems[tier]}
+          emblemAlt={prize.spins ? 'Jogadas grátis' : ''}
           kind={prize.spins || prize.cap ? 'bonus_summary' : 'celebration'}
-          titleOverride={prize.spins && !prize.cap ? 'Total da ronda' : undefined}
+          titleOverride={prize.spins && !prize.cap ? 'Total da ronda' : celebrationTitle}
           metaLine={prize.spins ? prize.spins + ' jogadas grátis' : undefined}
           onClose={() => { setPrize(null); onBusyChange?.(false); }}
         />

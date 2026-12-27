@@ -40,7 +40,7 @@ import epicWin from './assets/win-epic.webp';
 import { Board, Rules } from './Board';
 import { canyonSound } from './sound';
 import { BONUS_BUY_COST_MULT, resolveRound } from './engine';
-import { roundSequence, type Frame } from './motion';
+import { holdFrame, roundSequence, type Frame } from './motion';
 import { prepareRound } from './round';
 import './canyon.css';
 
@@ -85,7 +85,9 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
   const speed = useRef(false);
   const lock = useRef(false);
   const mounted = useRef(true);
-  const timer = useRef<number | undefined>(undefined);
+  const hold = useRef<ReturnType<typeof holdFrame> | null>(null);
+  const stopDrop = () => hold.current?.stop?.();
+  const dropping = busy && frame.phase === 'drop';
   const blocked = busy || !!auto || !!prize || tournament;
   const dialog = useRef<HTMLDialogElement>(null);
 
@@ -95,7 +97,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
     return () => {
       mounted.current = false;
       unsubscribe();
-      window.clearTimeout(timer.current);
+      hold.current?.finish();
     };
   }, []);
 
@@ -131,18 +133,20 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
     setBusy(true);
     setWon(0);
     setSpinTumbleTotal(0);
-    if (bonus || result.maxWinReached) setAuto(0);
+    if (result.maxWinReached) setAuto(0);
     else setAuto(n => consumeAutoSpin(n));
 
-    for (const ev of roundSequence(result, () => speed.current)) {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    for (const ev of roundSequence(result, () => speed.current, reduced)) {
       if (!mounted.current) return;
       const next = ev.frame;
       const amount = paid(next.amount);
-      const currentSpinCumulative = next.phase === 'drop' ? 0 : Math.max(0, next.amount - ev.spinPreviousWin);
+      const currentSpinCumulative = Math.max(0, amount - paid(ev.spinPreviousWin));
+      const gain = next.gain ? amount - paid(next.amount - next.gain) : 0;
       flushSync(() => {
-        setFrame(next);
+        setFrame({ ...next, gain });
         setWon(amount);
-        setSpinTumbleTotal(paid(currentSpinCumulative));
+        setSpinTumbleTotal(currentSpinCumulative);
         setFsHud(
           ev.inFreeSpins
             ? { current: ev.fsCurrent, total: ev.fsTotal, remaining: ev.fsRemaining }
@@ -150,12 +154,11 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
         );
         round.report(amount);
       });
-      canyonSound(next.phase);
-      if (next.duration) {
-        await new Promise<void>(resolve => {
-          timer.current = window.setTimeout(resolve, next.duration);
-        });
-      }
+      canyonSound(next);
+      const wait = holdFrame(next, () => audioManager.play('anticipation', { rate: speed.current ? 1.7 : 1 }));
+      hold.current = wait;
+      await wait.done;
+      hold.current = null;
     }
 
     if (!mounted.current) return;
@@ -175,10 +178,10 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
   const spin = useEffectEvent(() => { void play(); });
 
   useEffect(() => {
-    if (!auto || busy || modal || prize || tournament) return;
+    if (!auto || busy || modal || prize || tournament || overlayOpen || document.hidden) return;
     const id = window.setTimeout(spin, turbo ? 220 : 520);
     return () => window.clearTimeout(id);
-  }, [auto, busy, modal, prize, tournament, turbo]);
+  }, [auto, busy, modal, prize, tournament, turbo, overlayOpen]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -186,9 +189,17 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
         setAutoMenu(false);
         return;
       }
-      if (e.code !== 'Space' || e.repeat || e.defaultPrevented || e.target !== document.body) return;
-      if (busy || modal || prize || tournament || auto || autoMenu || overlayOpen) return;
+      if (e.code !== 'Space' || e.defaultPrevented || modal || prize || autoMenu || overlayOpen) return;
+      // Never steal Space from a select, Turbo, a dialog or a lobby control.
+      const onSpin = e.target instanceof Element && e.target.matches('[data-fc-spin], .fc-stop');
+      if (e.target !== document.body && !onSpin) return;
       e.preventDefault();
+      if (e.repeat) return;
+      if (busy) {
+        stopDrop();
+        return;
+      }
+      if (tournament || auto) return;
       spin();
     };
     window.addEventListener('keydown', key);
@@ -202,9 +213,10 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
   const hudWinDesktop = formatHudAmount(won, { compact: false });
   const free = fsHud !== null;
   const fsLabelShort = fsHud ? `FS ${fsHud.current}/${fsHud.total}` : '';
+  const gain = formatCompactCoins(frame.gain ?? 0);
   const ways = frame.step?.ways;
   const statusText = ways
-    ? `${ways} ${ways === 1 ? 'forma' : 'formas'} · +${formatCompactCoins(frame.step!.stepWin)}`
+    ? `${ways} ${ways === 1 ? 'forma' : 'formas'} · +${gain}`
     : fsHud
       ? fsHud.remaining === 0
         ? `Jogada ${fsHud.current}/${fsHud.total} · Última jogada`
@@ -391,7 +403,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
       </header>
 
       <main>
-        <Board frame={frame} free={free} />
+        <Board frame={frame} free={free} gain={gain} stop={stopDrop} />
         <div className="fc-bar">
           {free ? <b>{fsLabelShort}</b> :
             <button type="button" disabled={blocked} aria-pressed={ante} onClick={() => setAnte(!ante)}>
@@ -482,13 +494,14 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
 
               <button
                 type="button"
-                disabled={blocked}
-                onClick={() => void play()}
+                data-fc-spin
+                disabled={blocked && !dropping}
+                onClick={dropping ? stopDrop : () => void play()}
                 className="btn-primary-emerald flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-lg px-4 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <RotateCw className={`h-4 w-4 shrink-0 ${busy ? 'animate-spin' : ''}`} />
                 <span className="tabular truncate">
-                  {free ? fsLabelShort : 'RODAR'}
+                  {dropping && !free ? 'PARAR' : free ? fsLabelShort : 'RODAR'}
                 </span>
               </button>
             </div>
@@ -575,13 +588,14 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
 
               <button
                 type="button"
-                disabled={blocked}
-                onClick={() => void play()}
+                data-fc-spin
+                disabled={blocked && !dropping}
+                onClick={dropping ? stopDrop : () => void play()}
                 className="btn-primary-emerald flex h-10 items-center gap-2 rounded-lg px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45 md:h-11 md:px-6"
               >
                 <RotateCw className={`h-4 w-4 ${busy ? 'animate-spin' : ''}`} />
                 <span className="tabular">
-                  {free ? fsLabelShort : 'RODAR'}
+                  {dropping && !free ? 'PARAR' : free ? fsLabelShort : 'RODAR'}
                 </span>
               </button>
             </div>
@@ -670,7 +684,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
           turbo={turbo}
           playSound
           emblemSrc={prize.spins ? freeSpinsBanner : emblems[tier]}
-          emblemAlt={prize.spins ? 'Jogadas grátis' : ''}
+          emblemAlt={prize.spins ? 'Jogadas grátis' : celebrationTitle ?? 'Ganho'}
           kind={prize.spins || prize.cap ? 'bonus_summary' : 'celebration'}
           titleOverride={prize.spins && !prize.cap ? 'Total da ronda' : celebrationTitle}
           metaLine={prize.spins ? prize.spins + ' jogadas grátis' : undefined}

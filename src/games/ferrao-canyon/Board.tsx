@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { forms, pays, type Tile } from './engine';
-import type { Frame } from './motion';
+import { displacement, type Frame } from './motion';
 import freeSpinsBanner from './assets/banner-freespins.webp';
 
 const art = import.meta.glob<string>('./assets/sym-*.webp', { eager: true, import: 'default' });
@@ -10,53 +10,81 @@ const names: Record<string, string> = {
   wild: 'Wild', bonus: 'Bónus',
 };
 
-export function Board({ frame, free }: { frame: Frame; free: boolean }) {
-  const { board, from, phase, step, duration } = frame;
-  const panel = useRef<HTMLDivElement>(null);
-  const counter = useRef<HTMLElement>(null);
-  useLayoutEffect(() => {
-    if (phase !== 'burst' || !counter.current || !panel.current) return;
-    const target = counter.current.getBoundingClientRect();
-    for (const badge of panel.current.querySelectorAll('.fc-hit b')) {
-      const start = badge.getBoundingClientRect();
-      const x = target.x + target.width / 2 - start.x - start.width / 2;
-      const y = target.y + target.height / 2 - start.y - start.height / 2;
-      badge.animate([{ transform: 'scale(1.3)' }, { transform: 'translate(' + x + 'px,' + y + 'px)', opacity: 0 }],
-        { duration, easing: 'ease-in', fill: 'forwards' });
-    }
-  }, [frame, duration, phase]);
+// Reuse the same twelve emitters across cascades. Positions are fractions
+// of the grid, so there is no DOM measurement or JS animation loop.
+const sparks = Array.from({ length: 6 }, (_, i) => <i key={i} style={{ '--angle': i * 60 + 'deg' } as CSSProperties} />);
+const emitters = Array.from({ length: 12 }, (_, i) => i);
+function Embers({ frame }: { frame: Frame }) {
+  const points: string[] = [];
+  if (frame.phase === 'burst') {
+    const collect = (tiles: Tile[], col: number) => tiles.forEach((tile, row) => {
+      if (!frame.step?.hits.includes(tile.id)) return;
+      const x = ((col < 0 ? row + 1 : col) + .5) / 6;
+      const y = col < 0 ? .085 : .17 + .83 * (row + .5) / tiles.length;
+      points.push('translate(' + x * 100 + '%, ' + y * 100 + '%)');
+    });
+    collect(frame.board.ridge, -1);
+    frame.board.reels.forEach(collect);
+  }
+  return <div className="fc-embers" aria-hidden>
+    {emitters.map(i => {
+      const position = points[Math.floor(i * Math.max(1, points.length / emitters.length))];
+      return <span key={i} hidden={!position} style={{ transform: position }}>{sparks}</span>;
+    })}
+  </div>;
+}
+
+interface BoardProps {
+  frame: Frame;
+  free: boolean;
+  gain: string;
+  stop: () => void;
+}
+
+export function Board({ frame, free, gain, stop }: BoardProps) {
+  const { board, from, phase, step, duration, plan } = frame;
 
   function lane(tiles: Tile[], index: number) {
     const upper = index === -1;
     const previous = upper ? from?.ridge : from?.reels[index];
-    const incoming = tiles.filter(t => !previous?.some(p => p.id === t.id)).length;
-    return <div className={upper ? 'fc-ridge' : 'fc-reel'} key={index}>
+    const moves = displacement(tiles, previous, upper);
+    const suspense = !upper && plan?.start !== undefined && index > plan.trigger;
+    return <div className={(upper ? 'fc-ridge' : 'fc-reel') + (suspense ? ' fc-tension' : '')} key={index}>
       {tiles.map((tile, row) => {
-        const before = previous?.findIndex(p => p.id === tile.id) ?? -1;
-        const offset = before < 0 ? (upper ? incoming : -incoming) : before - row;
-        const hit = step?.hits.includes(tile.id) || (phase === 'scatter' && tile.symbol === 'bonus');
-        const moving = (phase === 'drop' || phase === 'fall') && offset;
-        const style = {
-          '--offset': upper ? `${offset * 100}%,0` : `0,calc(${offset * 100}% + ${offset} * var(--tile-gap))`,
-          animationDuration: duration * .72 + 'ms',
-          animationDelay: Math.max(0, index) * duration * .045 + 'ms',
-        } as CSSProperties;
-        return <div key={tile.id} style={style}
-          className={'fc-tile' + (hit ? ' fc-hit' : '') + (moving ? ' fc-moving' : '')}>
-          <img src={sprite(tile.symbol)} draggable={false} alt={names[tile.symbol] ?? tile.symbol.toUpperCase()} />
+        const { offset, fresh } = moves[row];
+        const { symbol } = tile;
+        const hit = step?.hits.includes(tile.id) || (phase === 'scatter' && symbol === 'bonus');
+        const moving = (phase === 'drop' || phase === 'fall') && offset !== 0;
+        const timing = plan && (upper ? { delay: row * plan.ridge, duration: plan.ridgeDuration } : plan.reels[index]);
+        const delay = timing?.delay ?? (fresh ? frame.refillDelay ?? 0 : 0);
+        const style = moving ? {
+          '--from': upper ? `${offset * 100}%,0` : `0,${offset * 100}%`,
+          animationDuration: (timing?.duration ?? (fresh ? duration - delay : duration * .78)) + 'ms',
+          animationDelay: delay + 'ms',
+        } as CSSProperties : undefined;
+        const kind = symbol === 'wild' || symbol === 'bonus' ? 'special' : names[symbol] ? 'animal' : 'card';
+        const pulse = symbol === 'bonus' && plan?.start !== undefined && !suspense;
+        return <div key={tile.id} style={style} data-symbol={symbol}
+          className={'fc-tile fc-' + kind + (hit ? ' fc-hit' : '') + (moving ? ' fc-moving' : '') + (pulse ? ' fc-coin' : '')}>
+          <img src={sprite(symbol)} draggable={false} alt={names[symbol] ?? symbol.toUpperCase()} />
           {free && tile.factor > 1 && <b>{tile.factor}×</b>}
         </div>;
       })}
     </div>;
   }
-  return <div ref={panel} className={'fc-panel fc-' + phase}>
+  return <div className={'fc-panel fc-' + phase} style={{
+    '--phase': duration + 'ms', '--tease': (plan?.start ?? 0) + 'ms',
+  } as CSSProperties}>
     <div className="fc-counter">
-      <span>{forms(board).toLocaleString('fr-FR')} FORMAS</span>
-      <strong ref={counter}>{free ? 'Cascata · ' + frame.multiplier + '×' : 'Canyon Ways'}</strong>
+      <span>{forms(board).toLocaleString('pt-PT')} FORMAS</span>
+      {step && <output className="fc-gain">+{gain}</output>}
+      <strong className={frame.impact ? 'fc-impact' : ''}>{free ? 'Cascata · ' + frame.multiplier + '×' : 'Canyon Ways'}</strong>
     </div>
     <div className="fc-grid">
       {lane(board.ridge, -1)}
       {board.reels.map(lane)}
+      <Embers frame={frame} />
+      {phase === 'drop' && <button type="button" className="fc-stop" aria-label="Parar rolos" onClick={stop} />}
     </div>
     {frame.award && (
       <div className="fc-award" role="status">

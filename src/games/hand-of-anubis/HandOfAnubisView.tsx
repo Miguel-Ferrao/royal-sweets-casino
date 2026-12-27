@@ -18,6 +18,12 @@ import {
 } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
+import {
+  AUTO_SPIN_OPTIONS,
+  consumeAutoSpin,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { resolveMaxBetIndex } from '../../core/betUtils';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { formatHudAmount, formatPopupAmount } from '../../core/formatMoney';
@@ -487,7 +493,7 @@ export function HandOfAnubisView({
       }
 
       if (auto > 0) {
-        setAuto((n) => Math.max(0, n - 1));
+        setAuto((n) => consumeAutoSpin(n));
       }
 
       const prof = runner.currentProfile();
@@ -812,7 +818,7 @@ export function HandOfAnubisView({
                   onClick={() => setAuto(0)}
                 >
                   <Square className="fill-white" />
-                  {auto}
+                  {formatAutoSpinBadge(auto)}
                 </button>
               ) : (
                 <button
@@ -836,18 +842,21 @@ export function HandOfAnubisView({
                     Rodadas Automáticas
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-1.5">
-                    {[10, 25, 50, 100].map((count) => (
+                    {AUTO_SPIN_OPTIONS.map((count) => (
                       <button
-                        key={count}
+                        key={String(count)}
                         type="button"
-                        className="tabular rounded-lg bg-white/[0.06] py-2 font-bold text-white hover:bg-coral hover:text-night"
+                        className={
+                          'tabular rounded-lg bg-white/[0.06] py-2 font-bold text-white hover:bg-coral hover:text-night ' +
+                          (isAutoSpinInfinite(count) ? 'col-span-2' : '')
+                        }
                         onClick={() => {
                           setAutoMenu(false);
                           nextAutoDelayRef.current = 0;
                           setAuto(count);
                         }}
                       >
-                        {count}
+                        {isAutoSpinInfinite(count) ? '∞ Infinitas' : count}
                       </button>
                     ))}
                   </div>
@@ -1033,9 +1042,10 @@ export function HandOfAnubisView({
                 <button
                   type="button"
                   className="btn-primary-emerald mt-2 h-11 w-full rounded-xl text-sm font-bold"
+                  title={formatCoins(bet * MODE_COST[buySelection])}
                   onClick={() => void play(buySelection, false)}
                 >
-                  Comprar {MODE_NAMES[buySelection]} · {formatCoins(bet * MODE_COST[buySelection])}
+                  Comprar {MODE_NAMES[buySelection]} · {compact(bet * MODE_COST[buySelection])}
                 </button>
 
                 {activeInventory > 0 && (

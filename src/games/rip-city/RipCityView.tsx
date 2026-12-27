@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { showMaxWin, showPrize } from '../../core/PrizeDialog';
 import { pace, reelStops, visibleCats, winTitle } from './motion';
 import { audioManager } from '../../core/audio/audioManager';
+import { consumeAutoSpin } from '../../core/autoSpin';
 import { resolveMaxBetIndex } from '../../core/betUtils';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
@@ -277,7 +278,7 @@ export function RipCityView({
       const maxWin = final?.next.paid === CAP * bet;
       if (!tournament && maxWin) stream.next();
       if (tournament || maxWin) round.finish(bet);
-      if (auto) setAuto((n) => Math.max(0, n - 1));
+      if (auto) setAuto((n) => consumeAutoSpin(n));
       if (final?.next.bonus) {
         audioManager.switchBgmTrack('le-bandit');
         if (!maxWin && !round.battleOption) {

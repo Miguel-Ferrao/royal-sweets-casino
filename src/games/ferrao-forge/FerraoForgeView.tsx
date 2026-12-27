@@ -16,6 +16,12 @@ import {
   Zap,
 } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
+import {
+  AUTO_SPIN_OPTIONS,
+  consumeAutoSpin,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { resolveMaxBetIndex } from '../../core/betUtils';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { formatCoins, formatCompactCoins, formatHudAmount } from '../../core/formatMoney';
@@ -41,8 +47,6 @@ interface Props extends SlotViewProps {
   onBusyChange?: (busy: boolean) => void;
 }
 
-const AUTO_SPIN_COUNTS = [10, 25, 50, 100] as const;
-
 const preview = resolveRound({ baseBet: 2, seed: 'ferrao-forge-preview' }).base;
 
 export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHistory, onBusyChange }: Props) {
@@ -57,6 +61,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   const price = bet * BONUS_BUY_COST_MULT;
   const [frame, setFrame] = useState<Frame>({ spin: preview, duration: 0, turbo: false, phase: 'rest', amount: 0 });
   const [won, setWon] = useState(0);
+  const [spinTumbleTotal, setSpinTumbleTotal] = useState(0);
   const [stakeBalance, setStakeBalance] = useState(balance);
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(0);
@@ -111,17 +116,21 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
     setStakeBalance(balance - result.cost);
     setBusy(true);
     setWon(0);
+    setSpinTumbleTotal(0);
     if (bonus || result.maxWinReached) setAuto(0);
-    else setAuto(n => Math.max(0, n - 1));
+    else setAuto(n => consumeAutoSpin(n));
     let previous = 0;
     let left = 0;
     for (const spin of [result.base, ...(bonus?.spins ?? [])]) {
       if (spin.mode === 'free_spins') setRemaining(left--);
+      setSpinTumbleTotal(0);
       for (const next of frames(spin, speed.current, previous)) {
         const amount = paid(next.amount);
+        const currentSpinCumulative = Math.max(0, next.amount - previous);
         flushSync(() => {
           setFrame(next);
           setWon(amount);
+          setSpinTumbleTotal(paid(currentSpinCumulative));
           round.report(amount);
         });
         switch (next.phase) {
@@ -180,8 +189,10 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   const hudBalanceDesktop = formatHudAmount(displayedBalance, { compact: false });
   const hudWinCompact = formatHudAmount(won, { compact: true });
   const hudWinDesktop = formatHudAmount(won, { compact: false });
+  const tumbleHud = formatHudAmount(spinTumbleTotal, { compact: true });
   const showing = frame.phase === 'win' || frame.phase === 'burst';
   const lines = showing ? frame.step?.lineWins.length : 0;
+  const tumbleIndex = frame.step ? frame.step.tumbleIndex + 1 : 0;
   const free = remaining !== null;
   const statusText = lines
     ? `${lines} ${lines === 1 ? 'linha' : 'linhas'} · +${formatCompactCoins(frame.step!.stepWin)}`
@@ -254,18 +265,21 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
           Rodadas Automáticas
         </div>
         <div className="mt-1 grid grid-cols-2 gap-1.5">
-          {AUTO_SPIN_COUNTS.map(count => (
+          {AUTO_SPIN_OPTIONS.map(count => (
             <button
-              key={count}
+              key={String(count)}
               type="button"
               onClick={() => {
                 audioManager.play('click');
                 setAutoMenu(false);
                 setAuto(count);
               }}
-              className="tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-coral hover:text-night"
+              className={
+                'tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-coral hover:text-night ' +
+                (isAutoSpinInfinite(count) ? 'col-span-2' : '')
+              }
             >
-              {count}
+              {isAutoSpinInfinite(count) ? '∞ Infinitas' : count}
             </button>
           ))}
         </div>
@@ -291,7 +305,11 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
             type="button"
             aria-label="Voltar ao lobby"
             disabled={busy || !!auto}
-            onClick={() => { audioManager.play('click'); onExitToLobby(); }}
+            onClick={() => {
+              setAuto(0);
+              audioManager.play('click');
+              onExitToLobby();
+            }}
             className="btn-ghost-dark flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold disabled:opacity-40 sm:px-2.5"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -354,28 +372,42 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
         </div>
       </header>
 
-      {/* Forge Game Stage (Emerald & Gold preserved exclusively for the stage) */}
+      {/* Forge Game Stage (Rich Sculpted Forge Frame, 3D Jewels & Living Hot Spots) */}
       <main>
         <div className="ff-cabinet">
           <div className="ff-crown" aria-label="Ferrão Forge">
             <img className="ff-crown-emblem" src={brandSymbol} alt="" draggable={false} />
             <img className="ff-crown-wordmark" src={forgeWordmark} alt="Ferrão Forge" draggable={false} />
           </div>
+
           <div className="ff-bezel">
+            {/* Sculpted Forged Corner Ornaments & Side Energy Conduits */}
+            <i className="ff-corner ff-corner-tl" aria-hidden="true" />
+            <i className="ff-corner ff-corner-tr" aria-hidden="true" />
+            <i className="ff-corner ff-corner-bl" aria-hidden="true" />
+            <i className="ff-corner ff-corner-br" aria-hidden="true" />
+            <i className="ff-rail ff-rail-l" aria-hidden="true" />
+            <i className="ff-rail ff-rail-r" aria-hidden="true" />
+
             <Board frame={frame} />
+
             {frame.phase === 'scatter' && frame.spin.scatter.freeSpinsAwarded > 0 && (
               <div className="ff-banner">
                 {free ? '+' : ''}{frame.spin.scatter.freeSpinsAwarded} jogadas grátis
               </div>
             )}
           </div>
+
           <div className="ff-readout" aria-live="polite">
-            <span>{free ? remaining + ' grátis' : '20 linhas'}</span>
-            <b>
-              {lines
-                ? `${lines} ${lines === 1 ? 'linha' : 'linhas'} · +${formatCompactCoins(frame.step!.stepWin)}`
-                : free ? 'Hot Spots acumulados' : 'Ferrão Soluções'}
-            </b>
+            <span>{free ? `${remaining} grátis` : '20 linhas'}</span>
+            {spinTumbleTotal > 0 ? (
+              <b key={`tb-${tumbleIndex}-${spinTumbleTotal}`} className="ff-tumble-pill" title={tumbleHud.full}>
+                {tumbleIndex > 0 ? `Tumble ${tumbleIndex} · ` : 'Tumble · '}
+                {tumbleHud.display}
+              </b>
+            ) : (
+              <b>{free ? 'Hot Spots acumulados' : 'Ferrão Soluções'}</b>
+            )}
             <span>{free ? 'NEXO' : 'Máx. 5 000×'}</span>
           </div>
         </div>
@@ -443,7 +475,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
                     className="tabular flex h-10 items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-xs font-semibold text-white"
                   >
                     <Square className="h-3 w-3 fill-white" />
-                    <span>{auto}</span>
+                    <span>{formatAutoSpinBadge(auto)}</span>
                   </button>
                 ) : (
                   <button
@@ -536,7 +568,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
                     className="tabular flex h-10 items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-xs font-semibold text-white"
                   >
                     <Square className="h-3 w-3 fill-white" />
-                    <span>{auto}</span>
+                    <span>{formatAutoSpinBadge(auto)}</span>
                   </button>
                 ) : (
                   <button
@@ -577,42 +609,62 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
           aria-label={modal === 'rules' ? 'Regras' : 'Comprar bónus'}
           className="ff-dialog glass-panel"
         >
-          <button
-            type="button"
-            className="ff-close btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg"
-            aria-label="Fechar"
-            onClick={() => setModal(null)}
-          >
-            <X className="h-4 w-4" />
-          </button>
           {modal === 'rules' ? (
-            <Rules />
+            <>
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#94A3B8]">
+                  Regras & Pagamentos
+                </span>
+                <button
+                  type="button"
+                  className="btn-ghost-dark flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                  aria-label="Fechar"
+                  onClick={() => setModal(null)}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <Rules />
+            </>
           ) : (
-            <div className="space-y-3 pt-1">
-              <h2>Comprar Bónus</h2>
-              <p className="text-sm text-[#CBD5E1]">
+            <div className="space-y-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="!my-0">Comprar Bónus</h2>
+                <button
+                  type="button"
+                  className="btn-ghost-dark flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                  aria-label="Fechar"
+                  onClick={() => setModal(null)}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="!my-0 text-sm text-[#CBD5E1]">
                 10, 15 ou 20 jogadas grátis com Hot Spots acumulados durante toda a ronda.
               </p>
               <div className="rounded-xl border border-white/[0.08] bg-[#0B132B]/70 px-4 py-3 text-sm">
                 <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Custo Total</div>
-                <div className="tabular mt-0.5 text-lg font-bold text-white">
-                  {formatCoins(price)}{' '}
-                  <span className="text-xs font-medium text-[#94A3B8]">
-                    ({formatCoins(bet)} × {BONUS_BUY_COST_MULT})
+                <div className="tabular mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  <span className="whitespace-nowrap text-lg font-extrabold text-white" title={formatCoins(price)}>
+                    {formatCompactCoins(price)}
+                  </span>
+                  <span className="whitespace-nowrap text-xs font-medium text-[#94A3B8]" title={`${formatCoins(bet)} × ${BONUS_BUY_COST_MULT}`}>
+                    ({formatCompactCoins(bet)} × {BONUS_BUY_COST_MULT})
                   </span>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={price > balance}
+                title={formatCoins(price)}
                 onClick={() => void play(true)}
                 className="btn-vip-gold flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
               >
-                <Gift className="h-4 w-4" />
-                Comprar por {formatCoins(price)}
+                <Gift className="h-4 w-4 shrink-0" />
+                <span className="tabular whitespace-nowrap">Comprar por {formatCompactCoins(price)}</span>
               </button>
               {price > balance && (
-                <p className="text-xs font-medium text-rose-400">
+                <p className="!my-0 text-xs font-medium text-rose-400">
                   Saldo insuficiente. Reduz a aposta ou usa a recarga.
                 </p>
               )}

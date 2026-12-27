@@ -185,3 +185,56 @@ test('resolveMaxBetIndex selects highest valid affordable bet step respecting le
   assert.equal(resolveMaxBetIndex(steps, steps.length - 1, 0.5), 0);
 });
 
+test('Auto-Spin infinito (∞) arranca, mantém estado entre jogadas, para manualmente e para sem saldo', async () => {
+  const {
+    AUTO_SPIN_INFINITE,
+    AUTO_SPIN_OPTIONS,
+    advanceAutoSpin,
+    consumeAutoSpin,
+    formatAutoSpinBadge,
+    isAutoSpinActive,
+    isAutoSpinInfinite,
+    stopAutoSpin,
+  } = await import('../autoSpin.ts');
+
+  // Options include finite tiers + infinite
+  assert.deepEqual([...AUTO_SPIN_OPTIONS], [10, 25, 50, 100, Infinity]);
+
+  // Start infinite mode
+  let state = AUTO_SPIN_INFINITE;
+  assert.equal(isAutoSpinActive(state), true);
+  assert.equal(isAutoSpinInfinite(state), true);
+  assert.equal(formatAutoSpinBadge(state), '∞');
+
+  // Stays infinite across repeated spins while balance covers spin cost
+  let balance = 100;
+  const bet = 20;
+  for (let i = 0; i < 5; i++) {
+    const step = advanceAutoSpin(state, balance, bet);
+    assert.equal(step.shouldSpin, true);
+    assert.equal(step.nextRemaining, Infinity);
+    state = step.nextRemaining;
+    balance -= bet;
+  }
+  assert.equal(balance, 0);
+
+  // Stops automatically when balance becomes insufficient
+  const insufficient = advanceAutoSpin(state, balance, bet);
+  assert.equal(insufficient.shouldSpin, false);
+  assert.equal(insufficient.nextRemaining, 0);
+  assert.equal(isAutoSpinActive(insufficient.nextRemaining), false);
+
+  // Manual stop clears infinite state immediately
+  state = AUTO_SPIN_INFINITE;
+  assert.equal(consumeAutoSpin(state), Infinity);
+  state = stopAutoSpin();
+  assert.equal(state, 0);
+  assert.equal(isAutoSpinActive(state), false);
+
+  // Finite countdown decrements normally down to 0
+  assert.equal(consumeAutoSpin(10), 9);
+  assert.equal(consumeAutoSpin(1), 0);
+  assert.equal(formatAutoSpinBadge(25), '25');
+});
+
+

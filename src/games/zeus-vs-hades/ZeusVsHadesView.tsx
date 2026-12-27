@@ -1,4 +1,10 @@
 import { showMaxWin } from '../../core/PrizeDialog';
+import {
+  AUTO_SPIN_OPTIONS,
+  consumeAutoSpin,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -738,7 +744,7 @@ export function ZeusVsHadesView({
       return;
     }
     const t = window.setTimeout(() => {
-      setAutoSpinsLeft((n) => Math.max(0, n - 1));
+      setAutoSpinsLeft((n) => consumeAutoSpin(n));
       void executeBaseSpin();
     }, turbo ? 240 : 620);
     return () => window.clearTimeout(t);
@@ -1517,7 +1523,7 @@ export function ZeusVsHadesView({
                       className="flex h-10 shrink-0 items-center justify-center gap-1 rounded-xl border border-rose-500/45 bg-rose-500/20 px-3 text-xs font-bold text-rose-200"
                     >
                       <Square className="h-3 w-3 fill-current" />
-                      <span className="tabular">{autoSpinsLeft}</span>
+                      <span className="tabular">{formatAutoSpinBadge(autoSpinsLeft)}</span>
                     </button>
                   ) : (
                     <button
@@ -1537,18 +1543,18 @@ export function ZeusVsHadesView({
                         Rodadas Automáticas
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
-                        {[10, 25, 50, 100].map((n) => (
+                        {AUTO_SPIN_OPTIONS.map((n) => (
                           <button
-                            key={n}
+                            key={String(n)}
                             type="button"
                             onClick={() => {
                               audioManager.play('click');
                               setShowAutoMenu(false);
                               setAutoSpinsLeft(n);
                             }}
-                            className="tabular rounded-lg border border-white/[0.08] bg-[#161C2C] py-1.5 text-xs font-bold text-white hover:border-[#10B981]/50 hover:text-[#10B981]"
+                            className={`tabular rounded-lg border border-white/[0.08] bg-[#161C2C] py-1.5 text-xs font-bold text-white hover:border-[#10B981]/50 hover:text-[#10B981] ${isAutoSpinInfinite(n) ? 'col-span-2' : ''}`}
                           >
-                            {n}
+                            {isAutoSpinInfinite(n) ? '∞ Infinitas' : n}
                           </button>
                         ))}
                       </div>
@@ -1657,7 +1663,7 @@ export function ZeusVsHadesView({
                       className="flex h-10 items-center gap-1.5 rounded-xl border border-rose-500/45 bg-rose-500/20 px-3.5 text-xs font-bold text-rose-200"
                     >
                       <Square className="h-3 w-3 fill-current" />
-                      <span className="tabular">Parar ({autoSpinsLeft})</span>
+                      <span className="tabular">Parar ({formatAutoSpinBadge(autoSpinsLeft)})</span>
                     </button>
                   ) : (
                     <button
@@ -1678,18 +1684,18 @@ export function ZeusVsHadesView({
                         Rodadas Automáticas
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">
-                        {[10, 25, 50, 100].map((n) => (
+                        {AUTO_SPIN_OPTIONS.map((n) => (
                           <button
-                            key={n}
+                            key={String(n)}
                             type="button"
                             onClick={() => {
                               audioManager.play('click');
                               setShowAutoMenu(false);
                               setAutoSpinsLeft(n);
                             }}
-                            className="tabular rounded-lg border border-white/[0.08] bg-[#161C2C] py-1.5 text-xs font-bold text-white hover:border-[#10B981]/50 hover:text-[#10B981]"
+                            className={`tabular rounded-lg border border-white/[0.08] bg-[#161C2C] py-1.5 text-xs font-bold text-white hover:border-[#10B981]/50 hover:text-[#10B981] ${isAutoSpinInfinite(n) ? 'col-span-2' : ''}`}
                           >
-                            {n}
+                            {isAutoSpinInfinite(n) ? '∞ Infinitas' : n}
                           </button>
                         ))}
                       </div>
@@ -1825,7 +1831,7 @@ export function ZeusVsHadesView({
                     : 'btn-ghost-dark'
                 }`}
               >
-                {autoSpinsLeft > 0 ? `Stop (${autoSpinsLeft})` : 'Auto'}
+                {autoSpinsLeft > 0 ? `Stop (${formatAutoSpinBadge(autoSpinsLeft)})` : 'Auto'}
               </button>
             </div>
           </div>

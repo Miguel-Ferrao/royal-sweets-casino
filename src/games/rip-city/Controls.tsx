@@ -15,6 +15,11 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
+import {
+  AUTO_SPIN_OPTIONS,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { missionReward } from '../../core/progression/vipConfig';
 import { formatCoins, formatCompactCoins as compact } from '../../core/types/game';
@@ -263,7 +268,7 @@ export function SpinControls({
             onClick={() => setAuto(0)}
           >
             <Square className="fill-white" />
-            {auto}
+            {formatAutoSpinBadge(auto)}
           </button>
         ) : (
           <button
@@ -286,13 +291,16 @@ export function SpinControls({
               Rodadas Automáticas
             </div>
             <div className="mt-1 grid grid-cols-2 gap-1.5">
-              {[10, 25, 50, 100].map((count) => (
+              {AUTO_SPIN_OPTIONS.map((count) => (
                 <button
-                  key={count}
-                  className="tabular rounded-lg bg-white/[0.06] py-2 font-bold text-white hover:bg-coral hover:text-night"
+                  key={String(count)}
+                  className={
+                    'tabular rounded-lg bg-white/[0.06] py-2 font-bold text-white hover:bg-coral hover:text-night ' +
+                    (isAutoSpinInfinite(count) ? 'col-span-2' : '')
+                  }
                   onClick={() => setAuto(count)}
                 >
-                  {count}
+                  {isAutoSpinInfinite(count) ? '∞ Infinitas' : count}
                 </button>
               ))}
             </div>

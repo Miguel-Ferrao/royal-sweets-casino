@@ -53,13 +53,16 @@ test('Capa, wordmark e arte de todos os símbolos são locais, distintos em .web
   assert.notEqual(art.wild, art.bonus);
 });
 
-test('Auto-Spin usa os patamares globais (10, 25, 50, 100) e o HUD usa o shell unificado do casino', () => {
-  assert.match(viewSource, /AUTO_SPIN_COUNTS\s*=\s*\[10,\s*25,\s*50,\s*100\]/);
+test('Auto-Spin usa os patamares globais (10, 25, 50, 100, ∞) e o HUD usa o shell unificado do casino', () => {
+  assert.match(viewSource, /AUTO_SPIN_OPTIONS/);
+  assert.match(viewSource, /consumeAutoSpin/);
+  assert.match(viewSource, /formatAutoSpinBadge/);
   assert.doesNotMatch(viewSource, /Auto ×10/);
   assert.match(viewSource, /vip-hud-bar/);
   assert.match(viewSource, /btn-primary-emerald/);
   assert.match(viewSource, /btn-vip-gold/);
   assert.match(viewSource, /forgeWordmark/);
+  assert.match(viewSource, /Comprar por \{formatCompactCoins\(price\)\}/);
 });
 
 test('A jogada grátis vazia dura 1900 ms e só o Turbo explícito reduz a duração', () => {

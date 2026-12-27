@@ -1,4 +1,10 @@
 import { showMaxWin } from '../../core/PrizeDialog';
+import {
+  AUTO_SPIN_OPTIONS,
+  consumeAutoSpin,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -745,7 +751,7 @@ export function LeBanditView({
     }
     const timer = window.setTimeout(() => {
       if (!mountedRef.current || spinningRef.current) return;
-      setAutoSpinsLeft((n) => Math.max(0, n - 1));
+      setAutoSpinsLeft((n) => consumeAutoSpin(n));
       void executeBaseSpin();
     }, turbo ? 240 : 480);
     return () => window.clearTimeout(timer);
@@ -1218,8 +1224,8 @@ export function LeBanditView({
                     </div>
                     <div className="text-[10px] text-[#94A3B8]">5 Modos</div>
                   </div>
-                  <span className="tabular font-extrabold text-[#FFE484]">
-                    {formatCoins(costLuck)}
+                  <span className="tabular font-extrabold text-[#FFE484]" title={formatCoins(costLuck)}>
+                    {formatCompactCoins(costLuck)}
                   </span>
                 </button>
 
@@ -1352,7 +1358,7 @@ export function LeBanditView({
                         className="flex h-10 items-center gap-1.5 rounded-xl border border-[#F43F5E]/55 bg-[#F43F5E]/15 px-3 text-xs font-bold text-[#FDA4AF]"
                       >
                         <Square className="h-3 w-3 fill-current" />
-                        <span className="tabular">{autoSpinsLeft}</span>
+                        <span className="tabular">{formatAutoSpinBadge(autoSpinsLeft)}</span>
                       </button>
                     ) : (
                       <button
@@ -1370,10 +1376,10 @@ export function LeBanditView({
                     )}
 
                     {showAutoMenu && (
-                      <div className="glass-panel absolute bottom-12 left-0 z-40 w-36 rounded-xl p-1.5 shadow-2xl">
-                        {[10, 25, 50, 100].map((cnt) => (
+                      <div className="glass-panel absolute bottom-12 left-0 z-40 w-40 rounded-xl p-1.5 shadow-2xl">
+                        {AUTO_SPIN_OPTIONS.map((cnt) => (
                           <button
-                            key={cnt}
+                            key={String(cnt)}
                             type="button"
                             onClick={() => {
                               audioManager.play('click');
@@ -1382,7 +1388,7 @@ export function LeBanditView({
                             }}
                             className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-bold text-white hover:bg-white/[0.08]"
                           >
-                            <span>{cnt} Rodadas</span>
+                            <span>{isAutoSpinInfinite(cnt) ? '∞ Infinitas' : `${cnt} Rodadas`}</span>
                             <Play className="h-3 w-3 text-[#10B981]" />
                           </button>
                         ))}
@@ -1506,7 +1512,7 @@ export function LeBanditView({
                       className="flex h-10 items-center gap-1.5 rounded-xl border border-[#F43F5E]/55 bg-[#F43F5E]/15 px-3 text-xs font-bold text-[#FDA4AF]"
                     >
                       <Square className="h-3 w-3 fill-current" />
-                      <span className="tabular">{autoSpinsLeft}</span>
+                      <span className="tabular">{formatAutoSpinBadge(autoSpinsLeft)}</span>
                     </button>
                   ) : (
                     <button
@@ -1524,10 +1530,10 @@ export function LeBanditView({
                   )}
 
                   {showAutoMenu && (
-                    <div className="glass-panel absolute bottom-12 right-0 w-36 rounded-xl p-1.5 shadow-2xl">
-                      {[10, 25, 50, 100].map((cnt) => (
+                    <div className="glass-panel absolute bottom-12 right-0 w-40 rounded-xl p-1.5 shadow-2xl">
+                      {AUTO_SPIN_OPTIONS.map((cnt) => (
                         <button
-                          key={cnt}
+                          key={String(cnt)}
                           type="button"
                           onClick={() => {
                             audioManager.play('click');
@@ -1536,7 +1542,7 @@ export function LeBanditView({
                           }}
                           className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-xs font-bold text-white hover:bg-white/[0.08]"
                         >
-                          <span>{cnt} Rodadas</span>
+                          <span>{isAutoSpinInfinite(cnt) ? '∞ Infinitas' : `${cnt} Rodadas`}</span>
                           <Play className="h-3 w-3 text-[#10B981]" />
                         </button>
                       ))}
@@ -1673,7 +1679,7 @@ export function LeBanditView({
                 }`}
               >
                 <Repeat className="h-3 w-3" />
-                {autoSpinsLeft > 0 ? autoSpinsLeft : 'Auto'}
+                {autoSpinsLeft > 0 ? formatAutoSpinBadge(autoSpinsLeft) : 'Auto'}
               </button>
             </div>
           </div>
@@ -1736,7 +1742,7 @@ export function LeBanditView({
                   }}
                   className="btn-ghost-dark mt-4 w-full rounded-xl py-2.5 text-xs font-bold text-white"
                 >
-                  {bonusHunt ? 'Desativar BonusHunt' : `Ativar Toggle ($<span title={formatCoins(costBonusHunt)}>{formatCompactCoins(costBonusHunt)}</span>/spin)`}
+                  {bonusHunt ? 'Desativar BonusHunt' : (<>Ativar Toggle (<span title={formatCoins(costBonusHunt)}>{formatCompactCoins(costBonusHunt)}</span>/spin)</>)}
                 </button>
               </div>
 

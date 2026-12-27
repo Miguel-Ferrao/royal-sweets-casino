@@ -19,6 +19,12 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import {
+  AUTO_SPIN_OPTIONS,
+  consumeAutoSpin,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { resolveMaxBetIndex } from '../../core/betUtils';
 import { formatHudAmount } from '../../core/formatMoney';
 import { MaxBetButton } from '../../core/MaxBetButton';
@@ -650,7 +656,7 @@ export function PowerOfMerlinView({
     }
     const id = window.setTimeout(() => {
       if (!mountedRef.current || spinningRef.current) return;
-      setAutoSpinsLeft((prev) => Math.max(0, prev - 1));
+      setAutoSpinsLeft((prev) => consumeAutoSpin(prev));
       executeSpin(false);
     }, turbo ? 280 : 620);
     return () => window.clearTimeout(id);
@@ -1114,7 +1120,7 @@ export function PowerOfMerlinView({
                       className="tabular flex h-8 items-center gap-1 rounded-xl border border-rose-500/50 bg-rose-500/20 px-2.5 text-[11px] font-bold text-rose-200 sm:h-9"
                     >
                       <X className="h-3.5 w-3.5" />
-                      <span>Parar ({autoSpinsLeft})</span>
+                      <span>Parar ({formatAutoSpinBadge(autoSpinsLeft)})</span>
                     </button>
                   ) : (
                     <button
@@ -1130,9 +1136,9 @@ export function PowerOfMerlinView({
 
                   {showAutoMenu && (
                     <div className="glass-panel absolute bottom-10 right-0 z-40 flex gap-1.5 rounded-xl border border-white/[0.12] p-2 shadow-2xl">
-                      {[10, 25, 50, 100].map((n) => (
+                      {AUTO_SPIN_OPTIONS.map((n) => (
                         <button
-                          key={n}
+                          key={String(n)}
                           type="button"
                           onClick={() => {
                             audioManager.play('click');
@@ -1140,8 +1146,9 @@ export function PowerOfMerlinView({
                             setAutoSpinsLeft(n);
                           }}
                           className="tabular rounded-lg border border-white/[0.1] bg-[#0B1224] px-2.5 py-1.5 text-xs font-bold text-white hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
+                          title={isAutoSpinInfinite(n) ? 'Rodadas infinitas até parar ou sem saldo' : undefined}
                         >
-                          {n}
+                          {isAutoSpinInfinite(n) ? '∞' : n}
                         </button>
                       ))}
                     </div>
@@ -1209,7 +1216,7 @@ export function PowerOfMerlinView({
                         className="tabular flex h-9 items-center gap-1 rounded-xl border border-rose-500/50 bg-rose-500/20 px-3 text-xs font-bold text-rose-200"
                       >
                         <X className="h-3.5 w-3.5" />
-                        <span>Parar ({autoSpinsLeft})</span>
+                        <span>Parar ({formatAutoSpinBadge(autoSpinsLeft)})</span>
                       </button>
                     ) : (
                       <button
@@ -1226,9 +1233,9 @@ export function PowerOfMerlinView({
 
                     {showAutoMenu && (
                       <div className="glass-panel absolute bottom-12 right-12 z-40 flex gap-1.5 rounded-xl border border-white/[0.12] p-2 shadow-2xl">
-                        {[10, 25, 50, 100].map((n) => (
+                        {AUTO_SPIN_OPTIONS.map((n) => (
                           <button
-                            key={n}
+                            key={String(n)}
                             type="button"
                             onClick={() => {
                               audioManager.play('click');
@@ -1236,8 +1243,9 @@ export function PowerOfMerlinView({
                               setAutoSpinsLeft(n);
                             }}
                             className="tabular rounded-lg border border-white/[0.1] bg-[#0B1224] px-2.5 py-1.5 text-xs font-bold text-white hover:border-[#00E5FF]/50 hover:text-[#00E5FF]"
+                            title={isAutoSpinInfinite(n) ? 'Rodadas infinitas até parar ou sem saldo' : undefined}
                           >
-                            {n}
+                            {isAutoSpinInfinite(n) ? '∞' : n}
                           </button>
                         ))}
                       </div>

@@ -1,4 +1,10 @@
 import { showMaxWin } from '../../core/PrizeDialog';
+import {
+  AUTO_SPIN_OPTIONS,
+  consumeAutoSpin,
+  formatAutoSpinBadge,
+  isAutoSpinInfinite,
+} from '../../core/autoSpin';
 import { missionReward } from '../../core/progression/vipConfig';
 import gsap from 'gsap';
 import {
@@ -851,7 +857,7 @@ export function FiveLionsView({
       return;
     }
     const timer = window.setTimeout(() => {
-      setAutoSpinsLeft((n) => Math.max(0, n - 1));
+      setAutoSpinsLeft((n) => consumeAutoSpin(n));
       executeSpin(false);
     }, turbo ? 260 : 520);
     return () => window.clearTimeout(timer);
@@ -1680,7 +1686,7 @@ export function FiveLionsView({
                         className="tabular flex h-10 items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-xs font-semibold text-white"
                       >
                         <Square className="h-3 w-3 fill-white" />
-                        <span>{autoSpinsLeft}</span>
+                        <span>{formatAutoSpinBadge(autoSpinsLeft)}</span>
                       </button>
                     ) : (
                       <button
@@ -1704,18 +1710,18 @@ export function FiveLionsView({
                           Rodadas Automáticas
                         </div>
                         <div className="mt-1 grid grid-cols-2 gap-1.5">
-                          {[10, 25, 50, 100].map((count) => (
+                          {AUTO_SPIN_OPTIONS.map((count) => (
                             <button
-                              key={count}
+                              key={String(count)}
                               type="button"
                               onClick={() => {
                                 audioManager.play('click');
                                 setShowAutoMenu(false);
                                 setAutoSpinsLeft(count);
                               }}
-                              className="tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E]"
+                              className={`tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E] ${isAutoSpinInfinite(count) ? 'col-span-2' : ''}`}
                             >
-                              {count}
+                              {isAutoSpinInfinite(count) ? '∞ Infinitas' : count}
                             </button>
                           ))}
                         </div>
@@ -1847,7 +1853,7 @@ export function FiveLionsView({
                         className="tabular flex h-10 items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-600/90 px-3 text-xs font-semibold text-white"
                       >
                         <Square className="h-3 w-3 fill-white" />
-                        <span>{autoSpinsLeft}</span>
+                        <span>{formatAutoSpinBadge(autoSpinsLeft)}</span>
                       </button>
                     ) : (
                       <button
@@ -1871,18 +1877,18 @@ export function FiveLionsView({
                           Rodadas Automáticas
                         </div>
                         <div className="mt-1 grid grid-cols-2 gap-1.5">
-                          {[10, 25, 50, 100].map((count) => (
+                          {AUTO_SPIN_OPTIONS.map((count) => (
                             <button
-                              key={count}
+                              key={String(count)}
                               type="button"
                               onClick={() => {
                                 audioManager.play('click');
                                 setShowAutoMenu(false);
                                 setAutoSpinsLeft(count);
                               }}
-                              className="tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E]"
+                              className={`tabular rounded-lg bg-white/[0.06] py-1.5 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E] ${isAutoSpinInfinite(count) ? 'col-span-2' : ''}`}
                             >
-                              {count}
+                              {isAutoSpinInfinite(count) ? '∞ Infinitas' : count}
                             </button>
                           ))}
                         </div>
@@ -2080,7 +2086,7 @@ export function FiveLionsView({
                   className="tabular flex h-7 items-center justify-center gap-1 rounded-lg border border-rose-500/45 bg-rose-600/90 text-[10px] font-bold text-white"
                 >
                   <Square className="h-2.5 w-2.5 fill-white" />
-                  <span>{autoSpinsLeft}</span>
+                  <span>{formatAutoSpinBadge(autoSpinsLeft)}</span>
                 </button>
               ) : (
                 <button
@@ -2104,18 +2110,18 @@ export function FiveLionsView({
                     Auto Spins
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-1">
-                    {[10, 25, 50, 100].map((count) => (
+                    {AUTO_SPIN_OPTIONS.map((count) => (
                       <button
-                        key={count}
+                        key={String(count)}
                         type="button"
                         onClick={() => {
                           audioManager.play('click');
                           setShowAutoMenu(false);
                           setAutoSpinsLeft(count);
                         }}
-                        className="tabular rounded-lg bg-white/[0.06] py-1 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E]"
+                        className={`tabular rounded-lg bg-white/[0.06] py-1 text-xs font-bold text-white transition hover:bg-[#10B981] hover:text-[#04150E] ${isAutoSpinInfinite(count) ? 'col-span-2' : ''}`}
                       >
-                        {count}
+                        {isAutoSpinInfinite(count) ? '∞ Infinitas' : count}
                       </button>
                     ))}
                   </div>

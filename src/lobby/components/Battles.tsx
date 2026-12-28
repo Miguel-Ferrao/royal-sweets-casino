@@ -5,7 +5,7 @@ import { bets, startBattle, type Match } from '../../core/battles/actions';
 import { games, purchases, coins, type Settings } from '../../core/battles/engines';
 import { rank, rivals, type Battle } from '../../core/battles/model';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { formatCoins, formatCompactCoins } from '../../core/types/game';
+import { formatCompactCoins } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import './battles.css';
 
@@ -63,8 +63,8 @@ export function Battles({ last, launch, classic }: Props) {
         </div>
       </div>
       <div className="battle-totals">
-        <div>Pote total<b>{formatCoins(pot)}</b></div>
-        <div>O teu prémio<b>{formatCoins(player.prize)}</b></div>
+        <div>Pote total<b>{formatCompactCoins(pot)}</b></div>
+        <div>O teu prémio<b>{formatCompactCoins(player.prize)}</b></div>
         <div>Progresso<b>+{number(result.xp)} XP</b></div>
       </div>
       <ol className="battle-ranking">
@@ -72,11 +72,11 @@ export function Battles({ last, launch, classic }: Props) {
           <b>{s.place}.º</b>
           <div><b>{s.seat === 0 ? 'Tu' : rivals[s.seat - 1]}</b> {s.seat > 0 && <em>CPU</em>}
             <small>{s.detail}</small></div>
-          <div><strong>{number(s.total / result.bet)}×</strong><small>{formatCoins(s.total)} para o pote</small></div>
-          <div><small>Prémio</small><b>{formatCoins(s.prize)}</b></div>
+          <div><strong>{number(s.total / result.bet)}×</strong><small>{formatCompactCoins(s.total)} para o pote</small></div>
+          <div><small>Prémio</small><b>{formatCompactCoins(s.prize)}</b></div>
         </li>)}
       </ol>
-      <p>{date(result.time)} · Aposta {formatCoins(result.bet)} · Entrada {formatCoins(result.cost)} · Saldo {formatCoins(balance)}</p>
+      <p>{date(result.time)} · Aposta {formatCompactCoins(result.bet)} · Entrada {formatCompactCoins(result.cost)} · Saldo {formatCompactCoins(balance)}</p>
       {error && <p role="alert">{error}</p>}
       <div className="battle-actions">
         <button className="action" disabled={connecting || !rematch} onClick={() => play(result)}><RotateCcw size={15} /> Revanche</button>
@@ -87,7 +87,7 @@ export function Battles({ last, launch, classic }: Props) {
     </section>;
   }
   return <section className="battle-panel" aria-label="Batalhas de bónus">
-    <div className="battle-heading"><h3>Batalhas de bónus</h3><span><Coins size={15} /> {formatCoins(balance)}</span></div>
+    <div className="battle-heading"><h3>Batalhas de bónus</h3><span><Coins size={15} /> {formatCompactCoins(balance)}</span></div>
     <div className="battle-formats">
       {([2,4] as const).map(n => <button key={n} aria-pressed={size === n} onClick={() => change({ size: n })}>
         {n === 2 ? <Swords size={21} /> : <UsersRound size={21} />}
@@ -117,7 +117,7 @@ export function Battles({ last, launch, classic }: Props) {
         </select>
         <button aria-label="Aumentar aposta" disabled={index >= steps.length - 1} onClick={() => change({ bet: steps[index+1] })}><Plus size={14} /></button>
       </div></div>
-      <div><small>Entrada · {number(price)}×</small><b>{formatCoins(cost)}</b></div>
+      <div><small>Entrada · {number(price)}×</small><b>{formatCompactCoins(cost)}</b></div>
       <button className="action" disabled={connecting || !!battles.active || balance < cost || index < 0} onClick={() => play(config)}>
         <Swords size={16} /> Iniciar batalha
       </button>
@@ -130,13 +130,13 @@ export function Battles({ last, launch, classic }: Props) {
       <div>2.ºs lugares<b>{battles.seconds}</b></div>
       <div>Derrotas<b>{battles.played - battles.wins - battles.seconds}</b></div>
       <div>Taxa de vitória<b>{battles.played ? number(Math.round(1000 * battles.wins / battles.played) / 10) : '0'}%</b></div>
-      <div>Maior pote ganho<b>{formatCoins(battles.bestPot)}</b></div>
+      <div>Maior pote ganho<b>{formatCompactCoins(battles.bestPot)}</b></div>
     </div>
     {battles.recent.map(b => {
       const { player } = rank(b.scores);
       return <button className="battle-history" key={b.id} onClick={e => { e.currentTarget.closest('.challenge-content')?.scrollTo(0,0); setResult(b); setError(''); }}>
         <Medal size={16} /> {player.place}.º <span>{slotName(b.slot)}<small>{format(b.size)} · {date(b.time)}</small></span>
-        <strong>{formatCoins(player.prize)}</strong><ChevronRight size={14} />
+        <strong>{formatCompactCoins(player.prize)}</strong><ChevronRight size={14} />
       </button>;
     })}
   </section>;

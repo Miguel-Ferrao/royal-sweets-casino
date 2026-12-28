@@ -80,8 +80,9 @@ test('formatHudAmount compacts large HUD balances while preserving full exact to
   assert.equal(mobileMid.full, formatCoins(25_400));
 
   const desktopMid = formatHudAmount(25_400, { compact: false });
-  assert.equal(desktopMid.isCompact, false);
-  assert.equal(desktopMid.display, formatCoins(25_400));
+  assert.equal(desktopMid.isCompact, true);
+  assert.equal(desktopMid.display, '25,4K');
+  assert.equal(desktopMid.full, formatCoins(25_400));
 });
 
 test('computeViewportMode enables 2-row compact footer on mobile & tablet portrait and 1-row on landscape/desktop', () => {
@@ -238,3 +239,16 @@ test('Auto-Spin infinito (∞) arranca, mantém estado entre jogadas, para manua
 });
 
 
+
+test('saldos e prémios compactos nos jogos, incluindo High Roller', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  for (const [value, label] of [[500e6,'500M'],[483980000000,'483,98B'],[7220000000000,'7,22T']]) {
+    assert.equal(formatCompactCoins(value),label);
+    for (const compact of [true,false]) assert.equal(formatHudAmount(value,{compact}).display,label);
+  }
+  const games = new URL('../../games/',import.meta.url);
+  for (const path of readdirSync(games,{recursive:true}).filter(p=>p.endsWith('.tsx'))) {
+    const visible = readFileSync(new URL(path,games),'utf8').replace(/(?:title|aria-label)=\{[^}]+\}/g,'');
+    assert.doesNotMatch(visible,/format(?:Whole)?Coins\((?:balance|displayBalance|displayedBalance|freeSpinsTotalWin|cumWin|buyNormalCost|buySuperCost|displayWin|price)\)|balance\.to(?:LocaleString|Fixed)\(/i,path);
+  }
+});

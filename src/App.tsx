@@ -260,7 +260,7 @@ export function App() {
       />
       <AchievementToast onOpenAchievements={() => handleOpenRecords('achievements')} />
       <ImportLocalModal />
-      <LevelUpModal suppress={slotBusy || !!match || (challenges && !!summary)} />
+      <LevelUpModal />
     </>
   );
 }

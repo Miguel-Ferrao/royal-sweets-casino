@@ -1,7 +1,7 @@
 import { HelpCircle, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
-import { formatCoins } from '../../core/types/game';
+import { formatCompactCoins } from '../../core/types/game';
 import { FIVE_LIONS_SPRITE_URLS } from './assets';
 import {
   FREE_SPIN_OPTIONS,
@@ -117,7 +117,7 @@ export function FreeSpinsPicker({
 
           {scatterPayout > 0 && (
             <div className="tabular rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/12 px-3 py-1 text-xs font-bold text-[#FFE484]">
-              Prémio Scatter: +{formatCoins(scatterPayout)}
+              Prémio Scatter: +{formatCompactCoins(scatterPayout)}
             </div>
           )}
         </div>

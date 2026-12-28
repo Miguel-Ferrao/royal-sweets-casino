@@ -113,7 +113,7 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
       <button aria-label="Voltar ao átrio" onClick={onExitToLobby}><ArrowLeft /></button>
       <div><small>Ferrão Originals</small><h1>{game.title}</h1></div>
       <button className="fm-balance" title={formatCoins(balance)} aria-label={'Saldo de ' + formatCoins(balance) + ' moedas. Recarregar'} onClick={onOpenRefill}>
-        <Coins />{balance >= 1e6 ? formatCompactCoins(balance) : formatCoins(balance)}
+        <Coins />{formatCompactCoins(balance)}
       </button>
       <button aria-label="Histórico" onClick={onOpenHistory}><History /></button>
       <button aria-label="Regras" onClick={() => rules.current?.showModal()}><Info /></button>
@@ -134,13 +134,13 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
             {current >= 10 && <Sparks />}
             <small>{last.status === 'cleared' ? 'Tabuleiro limpo' : 'Prémio levantado'}</small>
             <strong>{factor(current)}</strong>
-            <span><Coins />{formatCoins(last.payout)}</span>
+            <span><Coins />{formatCompactCoins(last.payout)}</span>
           </button>}
         </div>
         <div className="fm-profit" role="status">
-          {next ? <>Lucro no próximo diamante <b>{profit === null ? '—' : '+' + formatCoins(profit)}</b></>
-            : last?.status === 'lost' ? <span>Mina atingida · −{formatCoins(last.bet)}</span>
-              : <>Prémio <b>{formatCoins(last?.payout ?? 0)}</b></>}
+          {next ? <>Lucro no próximo diamante <b>{profit === null ? '—' : '+' + formatCompactCoins(profit)}</b></>
+            : last?.status === 'lost' ? <span>Mina atingida · −{formatCompactCoins(last.bet)}</span>
+              : <>Prémio <b>{formatCompactCoins(last?.payout ?? 0)}</b></>}
         </div>
       </section>
       <section className="fm-controls" aria-label="Aposta">
@@ -168,7 +168,7 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
         <div className="fm-actions">
           {active ? <>
             <button className="fm-primary fm-cash" disabled={!found} onClick={() => act('cashout')}>
-              {found ? <>Levantar {formatCoins(prize(bet, found, count))} <small>{factor(current)}</small></> : 'Escolhe uma casa'}
+              {found ? <>Levantar {formatCompactCoins(prize(bet, found, count))} <small>{factor(current)}</small></> : 'Escolhe uma casa'}
             </button>
             <button className="fm-random" onClick={() => act(randomCell(active))}><Dices /> Casa aleatória</button>
           </> : max < game.minBet ? <button className="fm-primary" onClick={onOpenRefill}>Recarregar saldo</button>

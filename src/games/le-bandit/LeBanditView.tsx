@@ -706,7 +706,7 @@ export function LeBanditView({
         } else {
           setStatusBanner(
             finalWin > 0
-              ? `Ganho ${formatCoins(finalWin)} (${(finalWin / baseBet).toFixed(1)}×)`
+              ? `Ganho ${formatCompactCoins(finalWin)} (${(finalWin / baseBet).toFixed(1)}×)`
               : 'Cluster Pays • Quadrados de Ouro & Multiplicadores'
           );
         }
@@ -974,7 +974,7 @@ export function LeBanditView({
                       {freeSpinsLeft}/{freeSpinsTotalSpins}
                     </span>
                     <span className="h-3 w-px bg-white/[0.14]" />
-                    <span className="text-[#10B981]">{formatCoins(freeSpinsTotalWin)}</span>
+                    <span className="text-[#10B981]">{formatCompactCoins(freeSpinsTotalWin)}</span>
                   </div>
                 ) : (
                   <div
@@ -1101,7 +1101,7 @@ export function LeBanditView({
                 <span className="truncate text-[#E5B84B]">
                   {LE_BANDIT_BONUS_MODES[activeBonusMode].title} ({freeSpinsLeft}/{freeSpinsTotalSpins})
                 </span>
-                <span className="tabular text-[#10B981]">{formatCoins(freeSpinsTotalWin)}</span>
+                <span className="tabular text-[#10B981]">{formatCompactCoins(freeSpinsTotalWin)}</span>
               </div>
             )}
           </div>
@@ -1269,7 +1269,7 @@ export function LeBanditView({
                       className="tabular truncate whitespace-nowrap text-xs font-extrabold text-white sm:text-sm"
                       title={hudBalanceCompact.full}
                     >
-                      {hudBalanceCompact.display}
+                      <span className="hud-money">{hudBalanceCompact.display}</span>
                     </div>
                   </div>
 
@@ -1284,7 +1284,7 @@ export function LeBanditView({
                       }`}
                       title={hudWinCompact.full}
                     >
-                      {hudWinCompact.display}
+                      <span className="hud-money">{hudWinCompact.display}</span>
                     </div>
                   </div>
 
@@ -1421,7 +1421,7 @@ export function LeBanditView({
                     className="tabular truncate whitespace-nowrap text-sm font-extrabold text-white lg:text-base"
                     title={hudBalanceDesktop.full}
                   >
-                    {hudBalanceDesktop.display}
+                    <span className="hud-money">{hudBalanceDesktop.display}</span>
                   </div>
                 </div>
 
@@ -1479,7 +1479,7 @@ export function LeBanditView({
                   }`}
                   title={hudWinDesktop.full}
                 >
-                  {hudWinDesktop.display}
+                  <span className="hud-money">{hudWinDesktop.display}</span>
                 </div>
               </div>
 
@@ -1580,7 +1580,7 @@ export function LeBanditView({
             </div>
             <div className="flex justify-between">
               <span className="text-[#8B95A5]">GANHO</span>
-              <span className="tabular font-bold text-[#E5B84B]">{formatCoins(displayWin)}</span>
+              <span className="tabular font-bold text-[#E5B84B]">{formatCompactCoins(displayWin)}</span>
             </div>
           </div>
 
@@ -2061,10 +2061,10 @@ export function LeBanditView({
                         />
                         <div className="mt-1 text-[11px] font-bold text-white">{def.shortLabel}</div>
                         <div className="tabular mt-1 space-y-0.5 text-[10px] text-[#94A3B8]">
-                          <div>5+: {formatCoins(def.payouts[5] * baseBet)}</div>
-                          <div>9–10: {formatCoins(def.payouts[9] * baseBet)}</div>
+                          <div>5+: {formatCompactCoins(def.payouts[5] * baseBet)}</div>
+                          <div>9–10: {formatCompactCoins(def.payouts[9] * baseBet)}</div>
                           <div className="font-bold text-[#FFE484]">
-                            13+: {formatCoins(def.payouts[13] * baseBet)}
+                            13+: {formatCompactCoins(def.payouts[13] * baseBet)}
                           </div>
                         </div>
                       </div>

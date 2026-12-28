@@ -12,7 +12,7 @@ import {
   type Texture,
   type Ticker,
 } from 'pixi.js';
-import { formatCoins } from '../../../core/types/game';
+import { formatCompactCoins } from '../../../core/types/game';
 import {
   SUGAR_RUSH_BG_URL,
   SUGAR_RUSH_CABINET_METRICS,
@@ -836,7 +836,7 @@ export class PixiStage {
         .fill({ color: 0xfbbf24, alpha: 0.22 });
       const multSuffix =
         this.currentPeakMult >= 2 ? `  ×${this.currentPeakMult}` : '';
-      this.winDisplayText.text = `${this.currentWinPrefix} ${formatCoins(this.currentWinAmount)}${multSuffix}`;
+      this.winDisplayText.text = `${this.currentWinPrefix} ${formatCompactCoins(this.currentWinAmount)}${multSuffix}`;
       const targetFont = Math.max(11, Math.min(22, Math.round(bh * 0.56)));
       this.winDisplayText.style.fontSize = targetFont;
       this.winDisplayText.style.fill = 0xfef08a;

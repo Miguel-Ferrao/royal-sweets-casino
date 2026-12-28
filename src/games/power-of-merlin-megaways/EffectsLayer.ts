@@ -1,6 +1,6 @@
 import gsap from 'gsap';
 import { Container, Graphics, Text, TextStyle } from 'pixi.js';
-import { formatCoins } from '../../core/types/game';
+import { formatCompactCoins } from '../../core/types/game';
 
 interface AmbientMote {
   gfx: Graphics;
@@ -347,8 +347,8 @@ export class EffectsLayer {
   ): void {
     const labelStr =
       multiplier > 1
-        ? `+${formatCoins(amount)} (${multiplier}×)`
-        : `+${formatCoins(amount)}`;
+        ? `+${formatCompactCoins(amount)} (${multiplier}×)`
+        : `+${formatCompactCoins(amount)}`;
 
     const txt = new Text({
       text: labelStr,

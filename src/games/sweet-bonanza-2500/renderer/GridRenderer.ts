@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { audioManager } from '../../../core/audio/audioManager';
-import { formatCoins } from '../../../core/types/game';
+import { formatCompactCoins } from '../../../core/types/game';
 import { GRID_COLS, GRID_ROWS } from '../config/mathConfig';
 import { SYMBOLS, type SymbolId } from '../config/symbols';
 import type { GridCell } from '../engine/SweetBonanzaEngine';
@@ -603,8 +603,8 @@ export class GridRenderer {
         const cy = avgPos.y / mainCluster.positions.length;
         const label =
           step.cascadeIndex > 0
-            ? `+${formatCoins(step.stepWin)}  (×${step.cascadeIndex + 1} CASCATA)`
-            : `+${formatCoins(step.stepWin)}`;
+            ? `+${formatCompactCoins(step.stepWin)}  (×${step.cascadeIndex + 1} CASCATA)`
+            : `+${formatCompactCoins(step.stepWin)}`;
         this.effects.spawnFloatingText(cx, cy, label, {
           color: '#fef08a',
           strokeColor: '#881337',
@@ -773,7 +773,7 @@ export class GridRenderer {
         this.effects.spawnFloatingText(
           this.metrics.x + this.metrics.width / 2,
           this.metrics.y + this.metrics.height * 0.45,
-          `${formatCoins(timeline.tumbleWin)} × ${timeline.totalMultiplier} = ${formatCoins(timeline.totalWin)}!`,
+          `${formatCompactCoins(timeline.tumbleWin)} × ${timeline.totalMultiplier} = ${formatCompactCoins(timeline.totalWin)}!`,
           {
             color: '#fef08a',
             strokeColor: '#7f1d1d',

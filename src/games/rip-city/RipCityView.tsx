@@ -248,7 +248,7 @@ export function RipCityView({
             label: game.title + ' · ' + formatCoins(totalWin / bet) + '×',
             amount: totalWin,
             message: prior?.bonus
-              ? 'Total do bónus · ' + formatCoins(next.paid - entry)
+              ? 'Total do bónus · ' + compact(next.paid - entry)
               : undefined,
             duration: speed.celebration,
             hold: speed.win,
@@ -604,7 +604,7 @@ export function RipCityView({
                   }}
                 >
                   {buy
-                    ? 'Comprar · ' + formatCoins(bet * COST[selection])
+                    ? 'Comprar · ' + compact(bet * COST[selection])
                     : 'Ativar · ' + compact(bet * COST[selection]) + ' por rodada'}
                 </button>
                 {buy && inventory > 0 && (

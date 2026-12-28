@@ -18,8 +18,8 @@ const COMPACT_UNITS = ['', 'K', 'M', 'B', 'T', 'Q'] as const;
 export const POPUP_COMPACT_THRESHOLD = 1_000_000_000;
 
 /** Default thresholds for HUD balance/win compaction. */
-export const HUD_COMPACT_THRESHOLD_DESKTOP = 1_000_000;
-export const HUD_COMPACT_THRESHOLD_COMPACT = 10_000;
+export const HUD_COMPACT_THRESHOLD_DESKTOP = 1_000;
+export const HUD_COMPACT_THRESHOLD_COMPACT = 1_000;
 
 export function formatCoins(value: number): string {
   const safe = Number.isFinite(value) ? value : 0;

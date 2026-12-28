@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { audioManager } from '../../../core/audio/audioManager';
-import { formatCoins } from '../../../core/types/game';
+import { formatCompactCoins } from '../../../core/types/game';
 import { LE_BANDIT_COLS, LE_BANDIT_ROWS } from '../config/mathConfig';
 import {
   LE_BANDIT_SYMBOLS,
@@ -576,7 +576,7 @@ export class GridRenderer {
 
       const centerX = this.board.x + this.board.width * 0.5;
       const centerY = this.board.y + this.board.height * 0.46;
-      this.effects.spawnFloatingWin(centerX, centerY, step.stepWin, formatCoins);
+      this.effects.spawnFloatingWin(centerX, centerY, step.stepWin, formatCompactCoins);
       callbacks?.onCascadeWin?.(step.stepIndex, step.stepWin, step.cumulativeClusterWin);
 
       // Pop all cluster + Super Cascade symbols
@@ -959,7 +959,7 @@ export class GridRenderer {
         centerX,
         centerY,
         feature.totalWin,
-        formatCoins,
+        formatCompactCoins,
         `OURO `
       );
       callbacks?.onGoldenFeatureWin?.(feature.totalWin, priorClusterWin + feature.totalWin);

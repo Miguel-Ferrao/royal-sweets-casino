@@ -321,13 +321,7 @@ export function SpinControls({
 }
 
 export function CoinAmount({ value }: { value: number }) {
-  if (value < 100000) return formatCoins(value);
-  return (
-    <>
-      <span className="md:hidden">{compact(value)}</span>
-      <span className="hidden md:inline">{formatCoins(value)}</span>
-    </>
-  );
+  return <span className="hud-money" title={formatCoins(value)}>{compact(value)}</span>;
 }
 
 // Keep the animated value local so counting coins doesn't redraw the reels.

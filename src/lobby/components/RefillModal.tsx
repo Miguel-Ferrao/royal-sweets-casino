@@ -1,3 +1,4 @@
+import { refillReward } from '../../core/progression/progressionConfig';
 import {
   Clock,
   Coins,
@@ -12,7 +13,7 @@ import { useEffect, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { getVipTierForXp } from '../../core/progression/vipConfig';
-import { formatCoins, formatWholeCoins } from '../../core/types/game';
+import { formatCompactCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import {
   EMERGENCY_REFILL_THRESHOLD,
@@ -63,16 +64,14 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
   const coinBoostActive =
     activeBoosters.coins_50 !== null && activeBoosters.coins_50 > now;
   const coinBoostMult = coinBoostActive ? 1.5 : 1.0;
-  const effectiveAmount = Math.round(
-    status.baseAmount * vip.rewardMultiplier * coinBoostMult
-  );
+  const effectiveAmount = refillReward(status, level, vip.rewardMultiplier, coinBoostMult);
 
   const handleClaim = () => {
     const res = claimTimedRefill();
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setClaimedMessage(
-        `+${formatWholeCoins(res.coinsAwarded ?? effectiveAmount)} moedas creditadas na carteira.`
+        `+${formatCompactCoins(res.coinsAwarded ?? effectiveAmount)} moedas creditadas na carteira.`
       );
       setNow(Date.now());
     }
@@ -111,10 +110,10 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted">
               {status.isEmergency
                 ? 'Resgate de Emergência'
-                : 'Recarga Periódica (2h)'}
+                : 'Recarga grátis (2h)'}
             </div>
             <div className="tabular mt-1 text-3xl font-bold text-white">
-              +{formatWholeCoins(effectiveAmount)}
+              +{formatCompactCoins(effectiveAmount)}
             </div>
 
             <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
@@ -131,7 +130,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
             </div>
 
             <p className="tabular mt-2.5 text-xs text-muted">
-              Saldo atual: <span className="font-semibold text-white">{formatCoins(balance)}</span>
+              Saldo atual: <span className="font-semibold text-white">{formatCompactCoins(balance)}</span>
             </p>
           </div>
 
@@ -188,7 +187,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-reward" />
             <p>
               Moedas 100% fictícias para entretenimento social. Se o saldo baixar de{' '}
-              {formatCoins(EMERGENCY_REFILL_THRESHOLD)}, o Resgate de Emergência é
+              {formatCompactCoins(EMERGENCY_REFILL_THRESHOLD)}, o Resgate de Emergência é
               desbloqueado de imediato.
             </p>
           </div>

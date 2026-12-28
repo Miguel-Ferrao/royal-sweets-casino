@@ -1,3 +1,4 @@
+import { refillReward } from '../progression/progressionConfig';
 import type { Round } from '../../games/ferrao-minas/engine';
 import { rank, type Battle } from '../battles/model';
 import { casinoEvents } from '../progression/casinoEvents';
@@ -90,6 +91,7 @@ export interface IWalletService {
   getRefillStatus(now?: number): RefillAvailability;
   freeRefill(opts?: {
     now?: number;
+    level?: number;
     vipMultiplier?: number;
     coinBoosterMultiplier?: number;
   }): WalletOperationResult;
@@ -573,6 +575,7 @@ class LocalWalletService implements IWalletService {
 
   public freeRefill(opts?: {
     now?: number;
+    level?: number;
     vipMultiplier?: number;
     coinBoosterMultiplier?: number;
   }): WalletOperationResult {
@@ -590,8 +593,8 @@ class LocalWalletService implements IWalletService {
       };
     }
 
-    const mult = (opts?.vipMultiplier ?? 1) * (opts?.coinBoosterMultiplier ?? 1);
-    const awarded = roundCoins(status.baseAmount * mult);
+    const awarded = refillReward(status, opts?.level ?? 1,
+      opts?.vipMultiplier ?? 1, opts?.coinBoosterMultiplier ?? 1);
     const txId = makeTxId();
     const balanceAfter = roundCoins(store.balance + awarded);
 

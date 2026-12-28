@@ -13,7 +13,7 @@ import {
   Texture,
 } from 'pixi.js';
 import { audioManager } from '../../core/audio/audioManager';
-import { formatCoins } from '../../core/types/game';
+import { formatCompactCoins } from '../../core/types/game';
 import { MERLIN_STAGE_ASSETS, MERLIN_SPRITE_URLS } from './assets';
 import { EffectsLayer, type Point2D } from './EffectsLayer';
 import { MERLIN_MAX_WAYS, MERLIN_REELS, MERLIN_RETRIGGER_SCATTERS, MERLIN_TRACKER_SLOTS } from './mathConfig';
@@ -740,7 +740,7 @@ export class MerlinStage {
       return;
     }
     this.winBannerContainer.visible = true;
-    this.winBannerText.text = `${label}  ${formatCoins(amount)}`;
+    this.winBannerText.text = `${label}  ${formatCompactCoins(amount)}`;
     const padX = 22;
     const bw = Math.max(180, this.winBannerText.width + padX * 2);
     const bh = Math.max(30, this.winBannerText.height + 10);
@@ -1047,7 +1047,7 @@ export class MerlinStage {
         this.winTween = gsap.to(counter, {
           amount: step.cumulativeWin, duration: 0.42, ease: 'power2.out',
           onUpdate: () => {
-            if (this.winBannerText) this.winBannerText.text = `${label}  ${formatCoins(counter.amount)}`;
+            if (this.winBannerText) this.winBannerText.text = `${label}  ${formatCompactCoins(counter.amount)}`;
           },
         });
       }

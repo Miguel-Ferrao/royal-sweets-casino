@@ -7,7 +7,6 @@ import { casinoEvents, type WinRecordMode } from './casinoEvents';
 import {
   BOOSTERS,
   DAILY_CHEST_REWARD,
-  DAILY_STREAK_REWARDS,
   wheelSlices,
   MISSION_POOL,
   MISSION_REROLL_COST_DIAMONDS,
@@ -24,7 +23,7 @@ import {
   levelUpCoinRewardBase,
   levelUpDiamondRewardBase,
   maxBetForLevel,
-  benefits, missionReward, shopPrice, spinXpFactor,
+  benefits, dailyStreakReward, missionReward, shopPrice, spinXpFactor,
   xpFromSpinBet,
   xpRequiredForLevel,
   type VipTierId,
@@ -552,12 +551,9 @@ export const useProgressionStore = create<ProgressionState>()(
         if (!st.canClaimDailyStreak()) return { ok: false };
 
         const dayIdx = st.getNextStreakDayIndex();
-        const reward = DAILY_STREAK_REWARDS[dayIdx];
+        const reward = dailyStreakReward(dayIdx, st);
         const vip = getVipTierForXp(st.totalXp, st.level);
-        const coinBoost = st.getActiveCoinMultiplier();
-
-        const coins = Math.round(reward.coins * vip.rewardMultiplier * coinBoost);
-        const diamonds = reward.diamonds;
+        const { coins, diamonds } = reward;
 
         walletService.creditReward({
           coins,
@@ -703,6 +699,7 @@ export const useProgressionStore = create<ProgressionState>()(
         const vip = getVipTierForXp(st.totalXp, st.level);
         const coinBoost = st.getActiveCoinMultiplier();
         const res = walletService.freeRefill({
+          level: st.level,
           vipMultiplier: vip.rewardMultiplier,
           coinBoosterMultiplier: coinBoost,
         });

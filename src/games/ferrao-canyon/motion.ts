@@ -1,10 +1,10 @@
 import type { Board, CanyonRound, Step, Tile } from './engine';
 
 const speeds = {
-  normal: { drop: 560, stagger: 64, ridge: 44, tease: 790, suspenseGap: 155,
-    win: 560, burst: 350, fall: 510, refillDelay: 80, scatter: 1600, freeRest: 980, rest: 280 },
-  turbo: { drop: 230, stagger: 24, ridge: 16, tease: 310, suspenseGap: 58,
-    win: 230, burst: 145, fall: 210, refillDelay: 32, scatter: 780, freeRest: 380, rest: 115 },
+  normal: { drop: 740, stagger: 90, ridge: 64, tease: 980, suspenseGap: 180,
+    win: 800, burst: 580, fall: 720, refillDelay: 100, collect: 950, apply: 780, scatter: 2000, freeRest: 1200, rest: 420 },
+  turbo: { drop: 260, stagger: 30, ridge: 20, tease: 370, suspenseGap: 70,
+    win: 285, burst: 200, fall: 265, refillDelay: 40, collect: 390, apply: 310, scatter: 850, freeRest: 450, rest: 160 },
 };
 
 export function dropPlan(board: Board, free: boolean, turbo: boolean, reduced = false) {
@@ -30,11 +30,13 @@ export type Frame = {
   board: Board;
   from?: Board;
   step?: Step;
-  phase: 'drop' | 'win' | 'burst' | 'fall' | 'scatter' | 'rest';
+  phase: 'drop' | 'win' | 'burst' | 'fall' | 'collect' | 'apply' | 'scatter' | 'rest';
   duration: number;
   amount: number;
   multiplier: number;
   award?: number;
+  scatterCount?: number;
+  collect?: number[];
   plan?: ReturnType<typeof dropPlan>;
   cascade?: number;
   gain?: number;
@@ -86,10 +88,17 @@ export function* roundSequence(result: CanyonRound, turbo: () => boolean, reduce
       yield event('fall', pace().fall, { board: spin.tumbles[cascade+1]?.board ?? spin.final,
         from: board, multiplier, refillDelay: pace().refillDelay });
     }
+    if (spin.collected.length) {
+      yield event('collect', pace().collect, { collect: spin.collected, multiplier });
+    }
+    const gain = end - amount;
     amount = end;
+    if (index && spin.multiplier > 1) {
+      yield event('apply', pace().apply, { impact: true, gain });
+    }
     if (spin.awarded && !(result.maxWinReached && index === spins.length - 1)) {
       if (index) fsTotal += spin.awarded;
-      yield event('scatter', pace().scatter, { award: spin.awarded });
+      yield event('scatter', pace().scatter, { award: spin.awarded, scatterCount: spin.scatter });
     }
     yield event('rest', index ? pace().freeRest : pace().rest);
   }

@@ -28,6 +28,7 @@ export type Step = {
 export type Spin = {
   tumbles: Step[];
   final: Board;
+  collected: number[];
   scatter: number;
   awarded: number;
   totalWin: number;
@@ -85,6 +86,12 @@ export function refill(board: Board, hits: number[], draw: (i: number) => Tile):
   return { reels, ridge };
 }
 
+export const scatterAwards: Record<number, { spins: number; pay: number }> = {
+  4: { spins: 12, pay: 5 },
+  5: { spins: 17, pay: 20 },
+  6: { spins: 22, pay: 100 },
+};
+
 export function settle(board: Board, draw: (i: number) => Tile, bet: number, free: boolean, limit: number): Spin {
   const tumbles: Step[] = [];
   let multiplier = 1;
@@ -99,16 +106,30 @@ export function settle(board: Board, draw: (i: number) => Tile, bet: number, fre
     board = refill(board, hits, draw);
     if (subtotal * multiplier >= limit) break;
   }
-  const scatter = board.reels.filter(col => col.some(t => t.symbol === 'bonus')).length;
-  const awarded = free ? (scatter >= 3 ? 5 : 0) : [0, 0, 0, 0, 12, 17, 22][scatter];
-  const scatterPay = [0, 0, 0, 0, 5, 20, 100][scatter] * bet;
+  // Each winning Wild has already been removed by refill. Only survivors
+  // (including the final refill and the ridge) still need to be collected.
+  const collected: number[] = [];
+  let scatter = 0;
+  for (const lane of [...board.reels, board.ridge]) {
+    for (const tile of lane) {
+      if (tile.symbol === 'bonus') scatter++;
+      if (free && tumbles.length && tile.symbol === 'wild') {
+        collected.push(tile.id);
+        multiplier *= tile.factor;
+      }
+    }
+  }
+  const award = scatterAwards[Math.min(6, scatter)];
+  const awarded = free ? (scatter >= 3 ? 5 : 0) : award?.spins ?? 0;
+  const scatterPay = (award?.pay ?? 0) * bet;
   const totalWin = Math.min(limit, roundMoney(subtotal * multiplier + scatterPay));
-  return { tumbles, final: board, totalWin, multiplier, scatter, awarded };
+  return { tumbles, collected, final: board, totalWin, multiplier, scatter, awarded };
 }
 
 export const triggerRate = .00252;
 const wildRate = .01842;
-const freeWildRate = .03348;
+// 600k compras (canyon-buy) com recolha final de todos os Wilds: 96,54%.
+const freeWildRate = .03115;
 
 // Draw a single count per board, then distribute the persistent coins
 // without replacement. Natural triggers and purchases share the same mix.

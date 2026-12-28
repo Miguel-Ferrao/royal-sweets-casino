@@ -75,7 +75,7 @@ const slot = 'ferrao-canyon';
 initProgressionEventBus();
 
 test('o reforço de 50% termina a ronda na primeira jogada que atinge o teto', t => {
-  const seed = 'boost1222';
+  const seed = 'boost22511';
   const normal = resolveRound({ seed, baseBet: 2, buyBonus: true });
   assert.equal(normal.freeSpins.spinsPlayed, 12);
   assert.equal(normal.maxWinReached, false);
@@ -127,7 +127,7 @@ test('quedas escalonadas e antecipação só depois de parar o rolo com a moeda 
     reels: Array.from({ length: 6 }, (_, i) => [{ id: i, symbol: coins.includes(i) ? 'bonus' : 'a' }]),
     ridge: [],
   });
-  for (const [turbo, drop, stagger, tease, gap] of [[false,560,64,790,155],[true,230,24,310,58]]) {
+  for (const [turbo, drop, stagger, tease, gap] of [[false,740,90,980,180],[true,260,30,370,70]]) {
     const simple = dropPlan(grid([0, 2]), false, turbo);
     assert.equal(simple.duration, drop + stagger * 5);
     assert.equal(simple.start, undefined);
@@ -173,7 +173,7 @@ test('reposição segue identidades repetidas, para baixo ou para a esquerda na 
 });
 
 test('cadência de cada cascata, impacto do Wild e ganhos visíveis conciliam com o motor', () => {
-  for (const [turbo, timings] of [[false,[560,350,510]], [true,[230,145,210]]]) {
+  for (const [turbo, timings] of [[false,[800,580,720]], [true,[285,200,265]]]) {
     for (const seed of ['c15','ui0','ui69','c75']) {
       const result = resolveRound({seed,baseBet:2,buyBonus:seed!=='c75'});
       const events = [...roundSequence(result, () => turbo)];
@@ -238,4 +238,14 @@ test('Canyon soma as cinco cascatas e separa o prémio de cada jogada grátis', 
   const spins = [...roundSequence(bonus, () => true)].filter(e => e.inFreeSpins && e.frame.phase === 'rest');
   assert.deepEqual(spins.slice(0, 2).map(e => ferraoTier(e.frame.amount - e.spinPreviousWin, 2)),
     ['legendary', 'summary']);
+});
+
+test('recolhe antes de aplicar e apresenta o número de moedas', () => {
+  const round = resolveRound({ seed: 'ui0', baseBet: 2, buyBonus: true });
+  const frames = [...roundSequence(round, () => false)].map(e => e.frame);
+  assert.equal(frames.find(f => f.phase === 'scatter').scatterCount, round.base.scatter);
+  const i = frames.findIndex(f => f.phase === 'collect');
+  assert.ok(i > 0);
+  assert.equal(frames[i+1].phase, 'apply');
+  assert.ok(frames[i+1].multiplier > frames[i].multiplier);
 });

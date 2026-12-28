@@ -95,3 +95,35 @@ test('Aposta Extra altera o custo e duplica a probabilidade sem aumentar prémio
   }
   assert.ok(extra/hits > 1.5 && extra/hits < 2.5);
 });
+
+test('Wild sobrevivente e novo sem ligação contam uma vez, apenas com vitória', () => {
+  const grid = {
+    reels: [[tile('buffalo')],[tile('wild',2)],[tile('k')],[tile('q')],[tile('wild',5)],[tile('j')]],
+    ridge: ['a','a','a','a'].map(s => tile(s)),
+  };
+  const spin = settle(grid, i => i === 1 ? tile('wild',3) : tile('eagle'), 1, true, 5000);
+  assert.equal(spin.multiplier,30);
+  assert.equal(spin.totalWin,24);
+  assert.equal(new Set(spin.collected).size,2);
+  const empty = settle(spin.final, () => assert.fail(), 1, true, 5000);
+  assert.deepEqual([empty.multiplier,empty.totalWin,empty.collected],[1,0,[]]);
+});
+
+test('conta moedas físicas, incluindo duas no mesmo rolo e a faixa', () => {
+  for (const [count, award, pay] of [[3,0,0],[4,12,5],[5,17,20],[6,22,100]]) {
+    const grid = {reels: [[tile('bonus'),tile('bonus')],...Array.from({length:5},(_,i)=>[tile(i<count-3?'bonus':'k')])],
+      ridge: [tile('bonus'),tile('a'),tile('q'),tile('j')]};
+    const spin = settle(grid, () => assert.fail(), 1, false, 5000);
+    assert.deepEqual([spin.scatter,spin.awarded,spin.totalWin],[count,award,pay]);
+    assert.equal(settle(grid, () => assert.fail(), 1, true, 5000).awarded,5);
+  }
+});
+
+test('entradas naturais com quatro, cinco e seis moedas', () => {
+  for (const [id, count, spins, pay] of [[263,4,12,5],[4542,5,17,20],[10778,6,22,100]]) {
+    const { base, freeSpins } = resolveRound({ seed: 'canyon-base'+id, baseBet: 1 });
+    const regular = base.tumbles.reduce((sum, step) => sum + step.stepWin, 0);
+    assert.deepEqual([base.scatter, base.awarded, freeSpins.initialFreeSpins], [count, spins, spins]);
+    assert.equal(base.totalWin, Math.round((regular + pay)*100)/100);
+  }
+});

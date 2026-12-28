@@ -22,7 +22,7 @@ import { getVipTierForXp } from '../core/progression/vipConfig';
 import { ACHIEVEMENTS_CATALOG } from '../core/progression/vipEconomyConfig';
 import {
   CASINO_GAMES,
-  formatCoins,
+  formatCompactCoins,
   type SlotGameMeta,
 } from '../core/types/game';
 import { useWalletStore } from '../core/wallet/walletStore';
@@ -34,7 +34,7 @@ import { VipProfilePanel } from './components/VipProfilePanel';
 import type { VipShopTab } from './components/VipShopModal';
 import type { VipVaultModalTab } from './components/VipVaultModal';
 
-export type LobbyTab = 'slots' | 'missions' | 'wheel' | 'vip';
+export type LobbyTab = 'slots' | 'originals' | 'missions' | 'wheel' | 'vip';
 
 interface LobbyViewProps {
   activeTab: LobbyTab;
@@ -119,10 +119,10 @@ export function LobbyView({
 
   const completedMissionsCount = missions.filter((m) => m.completed).length;
 
-  const visibleGames =
-    slotFilter === 'favorites'
-      ? CASINO_GAMES.filter((g) => favoriteGameIds.includes(g.id))
-      : CASINO_GAMES;
+  const originals = activeTab === 'originals';
+  const catalog = CASINO_GAMES.filter(game => (game.provider === 'Ferrão Originals') === originals);
+  const favorites = catalog.filter(game => favoriteGameIds.includes(game.id));
+  const visibleGames = slotFilter === 'favorites' ? favorites : catalog;
 
   const handleLaunch = (game: SlotGameMeta) => {
     if (game.status !== 'playable') return;
@@ -140,6 +140,7 @@ export function LobbyView({
     badge?: number;
   }[] = [
     { id: 'slots', label: 'Slots', shortLabel: 'Slots', icon: Gamepad2 },
+    { id: 'originals', label: 'Originals', shortLabel: 'Originals', icon: Gem },
     {
       id: 'missions',
       label: 'Missões',
@@ -176,7 +177,7 @@ export function LobbyView({
           aria-label="Navegação do Casino"
           className="border-b border-edge bg-night/95 backdrop-blur-xl"
         >
-          <div className="mx-auto grid max-w-7xl grid-cols-5 gap-1 px-2 py-2 lg:flex lg:items-center lg:gap-1.5 lg:px-6">
+          <div className="mx-auto grid max-w-7xl grid-cols-6 gap-0.5 px-1 py-2 lg:flex lg:items-center lg:gap-1.5 lg:px-6">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
@@ -252,8 +253,9 @@ export function LobbyView({
         )}
 
         {/* TAB 1: SLOTS CATALOG */}
-        {activeTab === 'slots' && (
+        {(activeTab === 'slots' || originals) && (
           <div className="space-y-7">
+            {!originals && <>
             <ChallengeLink open={onChallenges} banner />
             {/* VIP shortcuts */}
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -274,8 +276,8 @@ export function LobbyView({
                     </div>
                     <div className="tabular mt-1 truncate text-base font-bold text-white">
                       {rakebackBalance >= 0.01
-                        ? `+${formatCoins(rakebackBalance)}`
-                        : formatCoins(vaultBalance)}
+                        ? `+${formatCompactCoins(rakebackBalance)}`
+                        : formatCompactCoins(vaultBalance)}
                     </div>
                     <div className="tabular mt-0.5 truncate text-xs text-muted">
                       {rakebackBalance >= 0.01
@@ -544,16 +546,16 @@ export function LobbyView({
               </div>
             </section>
 
-            {/* Futuristic Luxury Slot Catalog */}
+            </>}
             <section>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
-                    Catálogo de Slots
+                    {originals ? 'Ferrão Originals' : 'Catálogo de Slots'}
                   </h2>
                   <p className="tabular mt-0.5 text-xs text-muted">
                     {totalSpins} rodadas • Maior prémio:{' '}
-                    <span className="font-semibold text-reward">{formatCoins(biggestWin)}</span>
+                    <span className="font-semibold text-reward">{formatCompactCoins(biggestWin)}</span>
                   </p>
                 </div>
 
@@ -568,7 +570,7 @@ export function LobbyView({
                         : 'text-muted hover:text-white'
                     }`}
                   >
-                    Todas ({CASINO_GAMES.length})
+                    {originals ? 'Todos' : 'Todas'} ({catalog.length})
                   </button>
                   <button
                     id="filter-slots-favorites"
@@ -581,7 +583,7 @@ export function LobbyView({
                     }`}
                   >
                     <Heart className="h-3 w-3" />
-                    Favoritos ({favoriteGameIds.length})
+                    Favoritos ({favorites.length})
                   </button>
                 </div>
               </div>

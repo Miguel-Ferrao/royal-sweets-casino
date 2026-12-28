@@ -9,7 +9,7 @@ import {
   type Ticker,
 } from 'pixi.js';
 import { audioManager } from '../../../core/audio/audioManager';
-import { formatCoins } from '../../../core/types/game';
+import { formatCompactCoins } from '../../../core/types/game';
 import {
   SUGAR_RUSH_ATLAS_DATA,
   SUGAR_RUSH_ATLAS_URL,
@@ -370,7 +370,7 @@ export class GridRenderer {
     this.isPlayingSpin = true;
     this.skipRequested = false;
     // Normal = 1.0 (readable, juicy cadence); Turbo = 0.42 (~58% faster); Skip = 0.18 (snappy fast-forward)
-    const getSpeed = () => (this.skipRequested ? 0.18 : turbo ? 0.42 : 1.0);
+    const getSpeed = () => (this.skipRequested ? 0.18 : turbo ? 0.504 : 1.2);
 
     try {
       // 1) Sweep old symbols out downward
@@ -572,7 +572,7 @@ export class GridRenderer {
           this.effects.spawnClusterWinText(
             cx,
             cy,
-            `+${formatCoins(cl.totalPayout)}`,
+            `+${formatCompactCoins(cl.totalPayout)}`,
             cl.multiplierSum
           );
         }

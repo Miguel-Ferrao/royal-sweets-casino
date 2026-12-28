@@ -44,7 +44,6 @@ import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfi
 import {
   formatCoins,
   formatCompactCoins,
-  formatWholeCoins,
   type SlotViewProps,
   type WinTier,
 } from '../../core/types/game';
@@ -489,7 +488,7 @@ export function SweetBonanzaView({
             round.preview(cumWin);
             setCascadeCombo(idx + 1);
             setTumbleWin(cumWin);
-            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
+            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCompactCoins(cumWin)}`);
           },
           onBombApplied: (_val, runningMult) => {
             setActiveMultiplier(runningMult);
@@ -670,7 +669,7 @@ export function SweetBonanzaView({
             round.preview(cumWin);
             setCascadeCombo(idx + 1);
             setTumbleWin(cumWin);
-            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
+            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCompactCoins(cumWin)}`);
           },
           onAnticipationChange: (active) => {
             setAnticipationActive(active);
@@ -814,8 +813,8 @@ export function SweetBonanzaView({
       const nextTier = nextBetTierInfo(playerLevel);
       showTempToast(
         nextTier
-          ? `Limite atual: ${formatWholeCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatWholeCoins(nextTier.maxBet)}!`
-          : `Limite atual: ${formatCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
+          ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatCompactCoins(nextTier.maxBet)}!`
+          : `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
       );
       return;
     }
@@ -998,7 +997,7 @@ export function SweetBonanzaView({
               <span className="text-[#8B95A5]">
                 GANHO:{' '}
                 <strong className="text-[#10B981]">
-                  {formatCoins(freeSpinsTotalWin)}
+                  {formatCompactCoins(freeSpinsTotalWin)}
                 </strong>
               </span>
             </div>
@@ -1158,7 +1157,7 @@ export function SweetBonanzaView({
               <span className="text-[#8B95A5]">
                 GANHO:{' '}
                 <strong className="text-[#10B981]">
-                  {formatCoins(freeSpinsTotalWin)}
+                  {formatCompactCoins(freeSpinsTotalWin)}
                 </strong>
               </span>
             </>
@@ -1319,7 +1318,7 @@ export function SweetBonanzaView({
                   {cascadeCombo > 1 ? `Cascata ×${cascadeCombo}` : 'Ganho'}
                 </div>
                 <div className="tabular text-base font-bold leading-tight text-white sm:text-lg">
-                  {formatCoins(tumbleWin)}
+                  {formatCompactCoins(tumbleWin)}
                 </div>
               </div>
               {activeMultiplier > 0 && (
@@ -1589,7 +1588,7 @@ export function SweetBonanzaView({
                 className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
                 title={hudBalCompact.full}
               >
-                {hudBalCompact.display}
+                <span className="hud-money">{hudBalCompact.display}</span>
               </div>
             </div>
 
@@ -1603,7 +1602,7 @@ export function SweetBonanzaView({
                 }`}
                 title={hudWinCompact.full}
               >
-                {hudWinCompact.display}
+                <span className="hud-money">{hudWinCompact.display}</span>
               </div>
             </div>
 
@@ -1752,7 +1751,7 @@ export function SweetBonanzaView({
                 className="tabular truncate whitespace-nowrap text-sm font-bold text-white md:text-base"
                 title={hudBalDesktop.full}
               >
-                {hudBalDesktop.display}
+                <span className="hud-money">{hudBalDesktop.display}</span>
               </div>
             </div>
 
@@ -1796,7 +1795,7 @@ export function SweetBonanzaView({
                   title={
                     safeBetIndex >= maxAllowedBetIndex &&
                     maxAllowedBetIndex < game.betSteps.length - 1
-                      ? `Limite atual: ${formatCoins(unlockedMaxBet)} — Sobe de nível para desbloquear`
+                      ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)} — Sobe de nível para desbloquear`
                       : 'Aumentar aposta'
                   }
                   aria-label="Aumentar aposta"
@@ -1825,7 +1824,7 @@ export function SweetBonanzaView({
               }`}
               title={hudWinDesktop.full}
             >
-              {hudWinDesktop.display}
+              <span className="hud-money">{hudWinDesktop.display}</span>
             </div>
           </div>
 
@@ -2200,7 +2199,7 @@ export function SweetBonanzaView({
                 Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
               </div>
               <div className="tabular mt-1 text-2xl font-bold text-reward">
-                {formatCoins(
+                {formatCompactCoins(
                   showBuyConfirm === 'super' ? buySuperCost : buyStandardCost
                 )}
               </div>
@@ -2274,7 +2273,7 @@ export function SweetBonanzaView({
                   Ganho Total em {fsModal.spinsCount} Rodadas
                 </div>
                 <div className="tabular mt-1 text-3xl font-extrabold text-[#E5B84B] sm:text-4xl">
-                  {formatCoins(fsSummaryDisplay)}
+                  {formatCompactCoins(fsSummaryDisplay)}
                 </div>
               </div>
             )}
@@ -2308,7 +2307,7 @@ export function SweetBonanzaView({
               {celebrationTitle}
             </div>
             <div className="tabular mt-3 text-4xl font-extrabold text-white sm:text-5xl">
-              {formatCoins(celebrationDisplay)}
+              {formatCompactCoins(celebrationDisplay)}
             </div>
             <div className="tabular mt-3 inline-block rounded-lg border border-[#E5B84B]/35 bg-[#E5B84B]/12 px-3.5 py-1 text-sm font-bold text-[#E5B84B]">
               {celebration.multiplier.toFixed(1)}× Aposta
@@ -2372,16 +2371,16 @@ export function SweetBonanzaView({
                           <div className="flex justify-between">
                             <span>12+</span>
                             <span className="font-bold text-[#E5B84B]">
-                              {formatCoins(baseBet * p.tier12Plus)}
+                              {formatCompactCoins(baseBet * p.tier12Plus)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>10-11</span>
-                            <span className="text-white">{formatCoins(baseBet * p.tier10_11)}</span>
+                            <span className="text-white">{formatCompactCoins(baseBet * p.tier10_11)}</span>
                           </div>
                           <div className="flex justify-between">
                             <span>8-9</span>
-                            <span className="text-white">{formatCoins(baseBet * p.tier8_9)}</span>
+                            <span className="text-white">{formatCompactCoins(baseBet * p.tier8_9)}</span>
                           </div>
                         </div>
                       </div>
@@ -2452,7 +2451,7 @@ export function SweetBonanzaView({
                     <div>
                       <span>Prémio Total:</span>{' '}
                       <strong className="text-[#10B981]">
-                        {formatCoins(lastTimeline.totalWin)}
+                        {formatCompactCoins(lastTimeline.totalWin)}
                       </strong>
                     </div>
                   </div>

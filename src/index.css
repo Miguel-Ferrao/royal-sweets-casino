@@ -361,3 +361,18 @@ button:focus-visible {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 94, 75, 0.34);
 }
+
+/* Keep wallet figures within narrow portrait and landscape controls. */
+.hud-money, [id*="-hud-balance"], [id*="-hud-win"], [id$="-balance-value"],
+[id$="-bet-value"], .vip-hud-bar .tabular {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.hud-money {
+  display: inline-block;
+  vertical-align: bottom;
+  font-size: min(1em, clamp(11px, 3.2vw, 18px));
+}

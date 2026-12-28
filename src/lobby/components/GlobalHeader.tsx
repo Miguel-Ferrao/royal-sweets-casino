@@ -221,9 +221,9 @@ export function GlobalHeader({
                 title={formatCoins(balance)}
               >
                 <span className="sm:hidden">
-                  {balance >= 10_000 ? formatCompactCoins(balance) : formatCoins(balance)}
+                  {formatCompactCoins(balance)}
                 </span>
-                <span className="hidden sm:inline">{balance >= 1_000_000 ? formatCompactCoins(balance) : formatCoins(balance)}</span>
+                <span className="hidden sm:inline">{formatCompactCoins(balance)}</span>
               </div>
             </div>
             <button

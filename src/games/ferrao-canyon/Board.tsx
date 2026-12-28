@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { forms, pays, type Tile } from './engine';
+import { forms, pays, scatterAwards, type Tile } from './engine';
 import { displacement, type Frame } from './motion';
 import freeSpinsBanner from './assets/banner-freespins.webp';
 
@@ -53,7 +53,7 @@ export function Board({ frame, free, gain, stop }: BoardProps) {
       {tiles.map((tile, row) => {
         const { offset, fresh } = moves[row];
         const { symbol } = tile;
-        const hit = step?.hits.includes(tile.id) || (phase === 'scatter' && symbol === 'bonus');
+        const hit = frame.collect?.includes(tile.id) || step?.hits.includes(tile.id) || (phase === 'scatter' && symbol === 'bonus');
         const moving = (phase === 'drop' || phase === 'fall') && offset !== 0;
         const timing = plan && (upper ? { delay: row * plan.ridge, duration: plan.ridgeDuration } : plan.reels[index]);
         const delay = timing?.delay ?? (fresh ? frame.refillDelay ?? 0 : 0);
@@ -82,10 +82,18 @@ export function Board({ frame, free, gain, stop }: BoardProps) {
   } as CSSProperties}>
     <div className="fc-counter">
       <span>{forms(board).toLocaleString('pt-PT')} FORMAS</span>
-      {step && <output className="fc-gain">+{gain}</output>}
+      {(step || (phase === 'apply' && !!frame.gain)) && <output className="fc-gain">+{gain}</output>}
       <strong className={frame.impact ? 'fc-impact' : ''}>{free ? 'Cascata · ' + frame.multiplier + '×' : 'Canyon Ways'}</strong>
     </div>
     <div className="fc-grid">
+      {frame.collect && [board.ridge, ...board.reels].map((lane, i) =>
+        lane.map((tile, row) => frame.collect?.includes(tile.id) && (
+          <span key={tile.id} aria-hidden className="fc-flight" style={{
+            '--x': ((i ? i - 1 : row + 1) + .5) * 100 / 6 + '%',
+            '--y': (i ? 17 + 83 * (row + .5) / lane.length : 8.5) + '%',
+          } as CSSProperties}><b>{tile.factor}×</b></span>
+        )))}
+
       {lane(board.ridge, -1)}
       {board.reels.map(lane)}
       <Embers frame={frame} />
@@ -94,6 +102,7 @@ export function Board({ frame, free, gain, stop }: BoardProps) {
     {frame.award && (
       <div className="fc-award" role="status">
         <img src={freeSpinsBanner} alt="Jogadas grátis" />
+        <small>{frame.scatterCount} moedas</small>
         <strong>{free ? '+' : ''}{frame.award}</strong>
       </div>
     )}
@@ -117,9 +126,15 @@ export function Rules() {
     <p>Os vencedores desaparecem. Os símbolos descem sem mudar a altura dos rolos e a faixa desliza para a esquerda.
       O Wild surge nos rolos 2 a 5 e substitui qualquer símbolo regular.</p>
     <p>As moedas de bónus ficam nos rolos verticais durante as cascatas.
-      4, 5 ou 6 moedas pagam 5×, 20× ou 100× e dão 12, 17 ou 22 jogadas grátis, respetivamente.</p>
+      A mesma tabela aplica-se à entrada natural e à compra.</p>
+    <table>
+      <thead><tr><th>Moedas</th><th>Prémio</th><th>Jogadas grátis</th></tr></thead>
+      <tbody>{Object.entries(scatterAwards).map(([count, award]) => (
+        <tr key={count}><th>{count}</th><td>{award.pay}×</td><td>{award.spins}</td></tr>
+      ))}</tbody>
+    </table>
     <p>Nas jogadas grátis, três ou mais moedas dão mais cinco jogadas sem limite de reativações.
-      Cada Wild vencedor multiplica o acumulador por 2, 3 ou 5 uma vez.
+      Se houver prémio nas cascatas, todos os Wilds dessa jogada multiplicam o acumulador por 2, 3 ou 5, uma única vez por símbolo. Os que ficam na grelha são recolhidos no fim.
       O acumulador aplica-se à soma das cascatas e volta a 1× a cada jogada.</p>
     <p>A Aposta Extra custa mais 25% e duplica a probabilidade de bónus.
       Desativa-a para comprar o bónus por 100×. Os prémios usam a aposta base.

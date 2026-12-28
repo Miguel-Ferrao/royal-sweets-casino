@@ -534,7 +534,7 @@ export function PowerOfMerlinView({
             round.preview(step.cumulativeWin);
             setDisplayWin(step.cumulativeWin);
             setStatusBanner(
-              `CASCATA ×${step.stepIndex + 1} • ${formatCoins(step.cumulativeWin)}`
+              `CASCATA ×${step.stepIndex + 1} • ${formatCompactCoins(step.cumulativeWin)}`
             );
           },
           onMaxMegawaysAnticipation: () => setStatusBanner('MAX MEGAWAYS • 117 649'),
@@ -844,7 +844,7 @@ export function PowerOfMerlinView({
                     Ganho Bónus
                   </div>
                   <div className="tabular mt-0.5 text-sm font-extrabold text-[#10B981]">
-                    {formatCoins(fsTotalWin)}
+                    {formatCompactCoins(fsTotalWin)}
                   </div>
                 </div>
               </div>
@@ -907,7 +907,7 @@ export function PowerOfMerlinView({
             <span className="tabular shrink-0 text-[#FFE484]">×{fsMultiplier}</span>
             <span className="text-[#38BDF8]">•</span>
             <span className="tabular truncate text-[#10B981]" title={hudFsWinCompact.full}>
-              {hudFsWinCompact.display}
+              <span className="hud-money">{hudFsWinCompact.display}</span>
             </span>
           </div>
         )}

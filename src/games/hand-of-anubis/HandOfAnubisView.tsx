@@ -315,7 +315,7 @@ export function HandOfAnubisView({
 
       const baseOk = await runner.run(baseSteps, async (step, ctx) => {
         await stage.playStep(step, ctx.profile, {
-          formatAmount: (v) => formatCoins(v * coinBoost),
+          formatAmount: (v) => compact(v * coinBoost),
           onCascadeWin: (_stepWin, cumWin) => {
             const boosted = Math.round(cumWin * coinBoost * 100) / 100;
             round.report(boosted);
@@ -375,7 +375,7 @@ export function HandOfAnubisView({
             const uwSteps = buildUnderworldSpinSteps(uwSpin, runningBonus);
             const ok = await runner.runBonusSpin(uwSteps, async (step, ctx) => {
               await stage.playStep(step, ctx.profile, {
-                formatAmount: (v) => formatCoins(v * coinBoost),
+                formatAmount: (v) => compact(v * coinBoost),
                 onCascadeWin: (_sw, cum) => {
                   const boosted = Math.round(cum * coinBoost * 100) / 100;
                   setBonusTotal(boosted);
@@ -415,7 +415,7 @@ export function HandOfAnubisView({
             const jdSteps = buildJudgmentRespinSteps(respin);
             const ok = await runner.runBonusSpin(jdSteps, async (step, ctx) => {
               await stage.playStep(step, ctx.profile, {
-                formatAmount: (v) => formatCoins(v * coinBoost),
+                formatAmount: (v) => compact(v * coinBoost),
                 onBoardMultiplier: (mult) => {
                   displayedBoardMult = mult;
                   setStatusMessage(
@@ -481,11 +481,11 @@ export function HandOfAnubisView({
         const mult = totalPaid / full.baseBet;
         setStatusMessage(
           totalPaid > 0
-            ? `Ganho ${formatCoins(totalPaid)} (${formatCoins(mult)}×)`
+            ? `Ganho ${compact(totalPaid)} (${formatCoins(mult)}×)`
             : '5×6 Cluster Pays • Soul Orbs até 9.999×',
         );
       } else {
-        setStatusMessage(`Total da ronda: ${formatCoins(totalPaid)}`);
+        setStatusMessage(`Total da ronda: ${compact(totalPaid)}`);
       }
 
       if (tournament) {

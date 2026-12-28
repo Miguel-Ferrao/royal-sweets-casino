@@ -44,7 +44,6 @@ import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfi
 import {
   formatCoins,
   formatCompactCoins,
-  formatWholeCoins,
   type SlotViewProps,
   type WinTier,
 } from '../../core/types/game';
@@ -393,7 +392,7 @@ export function SugarRushView({
       stageRef.current?.setSpotsMatrix(stickySpots, mode === 'super_free_spin');
       if (mode === 'super_free_spin') {
         audioManager.playSpotCharge(2);
-        await new Promise((r) => window.setTimeout(r, 650));
+        await new Promise((r) => window.setTimeout(r, 780));
         if (!mountedRef.current) return;
       }
 
@@ -443,7 +442,7 @@ export function SugarRushView({
               setPeakSpotMult((prev) => Math.max(prev, highestMult));
             }
             stageRef.current?.setMachineWin(cumWin, highestMult, true);
-            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
+            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCompactCoins(cumWin)}`);
           },
           onAnticipationChange: (active) => setAnticipationActive(active),
         });
@@ -519,7 +518,7 @@ export function SugarRushView({
         }
 
         if (timeline.maxWinCapped) break;
-        await new Promise((r) => window.setTimeout(r, turboRef.current ? 310 : 760));
+        await new Promise((r) => window.setTimeout(r, turboRef.current ? 372 : 912));
       }
 
       if (!mountedRef.current) return;
@@ -644,7 +643,7 @@ export function SugarRushView({
               setPeakSpotMult((prev) => Math.max(prev, highestMult));
             }
             stageRef.current?.setMachineWin(cumWin, highestMult, true);
-            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`);
+            setStatusBanner(`CASCATA ×${idx + 1} • ${formatCompactCoins(cumWin)}`);
           },
           onAnticipationChange: (active) => {
             setAnticipationActive(active);
@@ -754,7 +753,7 @@ export function SugarRushView({
     const timer = window.setTimeout(() => {
       setAutoSpinsLeft((n) => consumeAutoSpin(n));
       executeSpin();
-    }, turbo ? 260 : 520);
+    }, turbo ? 312 : 624);
     return () => window.clearTimeout(timer);
   }, [autoSpinsLeft, isSpinning, freeSpinMode, celebration, fsModal, executeSpin, turbo]);
 
@@ -797,8 +796,8 @@ export function SugarRushView({
       const nextTier = nextBetTierInfo(playerLevel);
       showTempToast(
         nextTier
-          ? `Limite atual: ${formatWholeCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatWholeCoins(nextTier.maxBet)}!`
-          : `Limite atual: ${formatCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
+          ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatCompactCoins(nextTier.maxBet)}!`
+          : `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
       );
       return;
     }
@@ -1008,7 +1007,7 @@ export function SugarRushView({
                   <span className="text-[#8B95A5]">
                     Ganho:{' '}
                     <strong className="text-[#10B981]">
-                      {formatCoins(freeSpinsTotalWin)}
+                      {formatCompactCoins(freeSpinsTotalWin)}
                     </strong>
                   </span>
                   {peakSpotMult >= 2 && (
@@ -1170,7 +1169,7 @@ export function SugarRushView({
                   <span className="text-[#8B95A5]">
                     Ganho:{' '}
                     <strong className="text-[#10B981]">
-                      {formatCoins(freeSpinsTotalWin)}
+                      {formatCompactCoins(freeSpinsTotalWin)}
                     </strong>
                   </span>
                   {peakSpotMult >= 2 && (
@@ -1488,7 +1487,7 @@ export function SugarRushView({
                 className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
                 title={hudBalanceCompact.full}
               >
-                {hudBalanceCompact.display}
+                <span className="hud-money">{hudBalanceCompact.display}</span>
               </div>
             </div>
 
@@ -1502,7 +1501,7 @@ export function SugarRushView({
                 }`}
                 title={hudWinCompact.full}
               >
-                {hudWinCompact.display}
+                <span className="hud-money">{hudWinCompact.display}</span>
               </div>
             </div>
 
@@ -1649,7 +1648,7 @@ export function SugarRushView({
                 className="tabular truncate whitespace-nowrap text-sm font-bold text-white md:text-base"
                 title={hudBalanceDesktop.full}
               >
-                {hudBalanceDesktop.display}
+                <span className="hud-money">{hudBalanceDesktop.display}</span>
               </div>
             </div>
 
@@ -1693,7 +1692,7 @@ export function SugarRushView({
                   title={
                     safeBetIndex >= maxAllowedBetIndex &&
                     maxAllowedBetIndex < game.betSteps.length - 1
-                      ? `Limite atual: ${formatCoins(unlockedMaxBet)} — Sobe de nível para desbloquear`
+                      ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)} — Sobe de nível para desbloquear`
                       : 'Aumentar aposta'
                   }
                   aria-label="Aumentar aposta"
@@ -1721,7 +1720,7 @@ export function SugarRushView({
               }`}
               title={hudWinDesktop.full}
             >
-              {hudWinDesktop.display}
+              <span className="hud-money">{hudWinDesktop.display}</span>
             </div>
           </div>
 
@@ -2054,7 +2053,7 @@ export function SugarRushView({
                 Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
               </div>
               <div className="tabular mt-1 text-2xl font-bold text-reward">
-                {formatCoins(
+                {formatCompactCoins(
                   showBuyConfirm === 'super' ? buySuperCost : buyNormalCost
                 )}
               </div>
@@ -2220,16 +2219,16 @@ export function SugarRushView({
                           <div className="flex justify-between">
                             <span>15+</span>
                             <span className="font-bold text-[#E5B84B]">
-                              {formatCoins(baseBet * p[10])}
+                              {formatCompactCoins(baseBet * p[10])}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span>10</span>
-                            <span className="text-white">{formatCoins(baseBet * p[5])}</span>
+                            <span className="text-white">{formatCompactCoins(baseBet * p[5])}</span>
                           </div>
                           <div className="flex justify-between">
                             <span>5</span>
-                            <span className="text-white">{formatCoins(baseBet * p[0])}</span>
+                            <span className="text-white">{formatCompactCoins(baseBet * p[0])}</span>
                           </div>
                         </div>
                       </div>
@@ -2292,7 +2291,7 @@ export function SugarRushView({
                     <div>
                       <span>Prémio Total:</span>{' '}
                       <strong className="text-[#10B981]">
-                        {formatCoins(lastTimeline.totalWin)}
+                        {formatCompactCoins(lastTimeline.totalWin)}
                       </strong>
                     </div>
                   </div>

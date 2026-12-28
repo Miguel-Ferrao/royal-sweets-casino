@@ -43,7 +43,6 @@ import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfi
 import {
   formatCoins,
   formatCompactCoins,
-  formatWholeCoins,
   type SlotViewProps,
   type WinTier,
 } from '../../core/types/game';
@@ -544,8 +543,8 @@ export function FiveLionsView({
             stageRef.current?.setMachineWin(cumWin, wildMult, `CASCATA ×${idx + 1}`);
             setStatusBanner(
               wildMult > 1
-                ? `LEÃO WILD ${wildMult}× • ${formatCoins(cumWin)}`
-                : `CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`
+                ? `LEÃO WILD ${wildMult}× • ${formatCompactCoins(cumWin)}`
+                : `CASCATA ×${idx + 1} • ${formatCompactCoins(cumWin)}`
             );
           },
           onAnticipationChange: (active) => setAnticipationActive(active),
@@ -729,8 +728,8 @@ export function FiveLionsView({
             stageRef.current?.setMachineWin(cumWin, wildMult, `CASCATA ×${idx + 1}`);
             setStatusBanner(
               wildMult > 1
-                ? `LEÃO WILD ${wildMult}× • ${formatCoins(cumWin)}`
-                : `CASCATA ×${idx + 1} • ${formatCoins(cumWin)}`
+                ? `LEÃO WILD ${wildMult}× • ${formatCompactCoins(cumWin)}`
+                : `CASCATA ×${idx + 1} • ${formatCompactCoins(cumWin)}`
             );
           },
           onAnticipationChange: (active) => {
@@ -907,8 +906,8 @@ export function FiveLionsView({
       const nextTier = nextBetTierInfo(playerLevel);
       showTempToast(
         nextTier
-          ? `Limite atual: ${formatWholeCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatWholeCoins(nextTier.maxBet)}!`
-          : `Limite atual: ${formatCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
+          ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatCompactCoins(nextTier.maxBet)}!`
+          : `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
       );
       return;
     }
@@ -1101,7 +1100,7 @@ export function FiveLionsView({
                     </span>
                     <span className="h-3 w-px bg-white/[0.14]" />
                     <span className="text-[#10B981]">
-                      {formatCoins(freeSpinsTotalWin)}
+                      {formatCompactCoins(freeSpinsTotalWin)}
                     </span>
                   </div>
                 ) : (
@@ -1243,7 +1242,7 @@ export function FiveLionsView({
                     </span>
                     <span className="h-3 w-px bg-white/[0.15]" />
                     <span className="text-[#10B981]">
-                      {formatCoins(freeSpinsTotalWin)}
+                      {formatCompactCoins(freeSpinsTotalWin)}
                     </span>
                   </>
                 ) : (
@@ -1597,7 +1596,7 @@ export function FiveLionsView({
                       className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
                       title={hudBalCompact.full}
                     >
-                      {hudBalCompact.display}
+                      <span className="hud-money">{hudBalCompact.display}</span>
                     </div>
                   </div>
                   <div className="min-w-0 text-center">
@@ -1610,7 +1609,7 @@ export function FiveLionsView({
                       }`}
                       title={hudWinCompact.full}
                     >
-                      {hudWinCompact.display}
+                      <span className="hud-money">{hudWinCompact.display}</span>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-col items-end">
@@ -1756,7 +1755,7 @@ export function FiveLionsView({
                       className="tabular truncate whitespace-nowrap text-sm font-bold text-white md:text-base"
                       title={hudBalDesktop.full}
                     >
-                      {hudBalDesktop.display}
+                      <span className="hud-money">{hudBalDesktop.display}</span>
                     </div>
                   </div>
                   <div className="h-7 w-px shrink-0 bg-white/[0.08]" />
@@ -1820,7 +1819,7 @@ export function FiveLionsView({
                     }`}
                     title={hudWinDesktop.full}
                   >
-                    {hudWinDesktop.display}
+                    <span className="hud-money">{hudWinDesktop.display}</span>
                   </div>
                 </div>
 
@@ -2222,7 +2221,7 @@ export function FiveLionsView({
             </div>
             <h2 className="mt-1 text-2xl font-black text-white">Prémio Total</h2>
             <div className="tabular mt-3 text-4xl font-black text-[#FFE484] text-stroke-gold">
-              {formatCoins(fsSummaryDisplay)}
+              {formatCompactCoins(fsSummaryDisplay)}
             </div>
             <p className="tabular mt-2 text-xs text-[#94A3B8]">
               {fsSummary.spinsPlayed} rodadas jogadas • Wilds{' '}
@@ -2252,7 +2251,7 @@ export function FiveLionsView({
               {celebrationTitle}
             </div>
             <div className="tabular mt-3 text-4xl font-black text-white sm:text-5xl">
-              {formatCoins(celebrationDisplay)}
+              {formatCompactCoins(celebrationDisplay)}
             </div>
             <div className="tabular mt-2 inline-block rounded-full border border-[#E5B84B]/40 bg-[#E5B84B]/15 px-3 py-1 text-xs font-bold text-[#FFE484]">
               {celebration.multiplier.toFixed(1)}× Aposta
@@ -2338,12 +2337,12 @@ export function FiveLionsView({
                           <div>
                             6×:{' '}
                             <strong className="text-[#FFE484]">
-                              {formatCoins(def.payouts[6] * baseBet)}
+                              {formatCompactCoins(def.payouts[6] * baseBet)}
                             </strong>
                           </div>
-                          <div>5×: {formatCoins(def.payouts[5] * baseBet)}</div>
-                          <div>4×: {formatCoins(def.payouts[4] * baseBet)}</div>
-                          <div>3×: {formatCoins(def.payouts[3] * baseBet)}</div>
+                          <div>5×: {formatCompactCoins(def.payouts[5] * baseBet)}</div>
+                          <div>4×: {formatCompactCoins(def.payouts[4] * baseBet)}</div>
+                          <div>3×: {formatCompactCoins(def.payouts[3] * baseBet)}</div>
                         </div>
                       </div>
                     );
@@ -2376,7 +2375,7 @@ export function FiveLionsView({
                 <div className="tabular rounded-lg border border-white/[0.06] bg-[#060913]/60 px-3 py-2 text-[10px] text-[#8B95A5]">
                   Última rodada: {lastTimeline.megaways.toLocaleString('pt-PT')} Megaways •{' '}
                   {lastTimeline.cascades.length} cascatas • Ganho:{' '}
-                  {formatCoins(lastTimeline.totalWin)}
+                  {formatCompactCoins(lastTimeline.totalWin)}
                 </div>
               )}
             </div>

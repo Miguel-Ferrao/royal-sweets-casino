@@ -1,7 +1,7 @@
 import gsap from 'gsap';
 import { Container, Graphics, Sprite, Text, TextStyle, Texture } from 'pixi.js';
 import { audioManager } from '../../../core/audio/audioManager';
-import { formatCoins } from '../../../core/types/game';
+import { formatCompactCoins } from '../../../core/types/game';
 import {
   ZVH_BATTLE_MULTIPLIERS,
   ZVH_COLS,
@@ -736,7 +736,7 @@ export class GridRenderer {
 
       const cx = this.board.x + this.board.width * 0.5;
       const cy = this.board.y + this.board.height * 0.48;
-      this.effects.spawnFloatingWin(cx, cy, result.totalWin, formatCoins, this.mode);
+      this.effects.spawnFloatingWin(cx, cy, result.totalWin, formatCompactCoins, this.mode);
       callbacks?.onPaylineWin?.(result.totalWin, result.lineWins.length);
 
       await this.wait(turbo ? 320 : 880);

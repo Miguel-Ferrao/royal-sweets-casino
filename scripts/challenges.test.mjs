@@ -939,3 +939,43 @@ test('XP curve does not skip 2 levels on a single 100x bonus buy at Level 1 and 
 });
 
 
+
+for (const level of [1,25,50,100,200,250]) {
+  test('aviso diário e recarga coincidem com a carteira · nível ' + level, async () => {
+    const { DAILY_STREAK_REWARDS } = await load('core/progression/missionsConfig');
+    const { walletService } = await load('core/wallet/walletService');
+    const totalXp = vip.cumulativeXpForLevel(level);
+    const factor = vip.getVipTierForXp(totalXp, level).rewardMultiplier;
+    const yesterday = getTodayKey(new Date(Date.now()-86400000));
+    let last = 0;
+    for (const [i, base] of DAILY_STREAK_REWARDS.entries()) {
+      store.setState({ level, totalXp, streakDay: i, lastDailyClaimDate: yesterday });
+      const state = store.getState();
+      const { coins } = vip.dailyStreakReward(i, state);
+      if (level < 50) assert.equal(coins, Math.round(base.coins * factor));
+      else assert.ok(coins > last && coins >= vip.maxBetForLevel(level));
+      last = coins;
+      const before = wallet.getState().balance;
+      assert.equal(state.claimDailyStreak().coins, coins);
+      assert.equal(wallet.getState().balance, before + coins);
+      assert.equal(store.getState().claimDailyStreak().ok, false);
+    }
+    const status = walletService.getRefillStatus();
+    const expected = vip.refillReward(status, level, factor, 1);
+    assert.equal(store.getState().claimTimedRefill().coinsAwarded, expected);
+    assert.equal(store.getState().claimTimedRefill().ok, false);
+    assert.equal(vip.refillReward({baseAmount:1000,isEmergency:true}, level, factor, 1), 1000*factor);
+  });
+}
+
+test('subidas seguidas agregam valores e o aviso dispensado não volta', () => {
+  grantXp(vip.xpRequiredForLevel(1));
+  const first = store.getState().pendingLevelUp;
+  grantXp(vip.xpRequiredForLevel(2));
+  const merged = store.getState().pendingLevelUp;
+  assert.deepEqual([merged.previousLevel, merged.newLevel, merged.levelsGained], [1,3,2]);
+  assert.ok(merged.coinsAwarded > first.coinsAwarded);
+  store.getState().dismissLevelUp();
+  grantXp(1);
+  assert.equal(store.getState().pendingLevelUp, null);
+});

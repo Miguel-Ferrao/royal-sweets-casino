@@ -1,4 +1,4 @@
-import type { BoosterType } from './missionsConfig';
+import { DAILY_STREAK_REWARDS, type BoosterType } from './missionsConfig';
 
 export type VipTierId =
   | 'bronze'
@@ -394,4 +394,22 @@ export function levelUpBoosterReward(level: number): BoosterType | null {
     return 'xp_2x';
   }
   return null;
+}
+
+// Daily rewards use 1–4 unlocked bets before VIP and active boosters.
+export function dailyStreakReward(dayIndex: number, state: {
+  level: number; totalXp: number; getActiveCoinMultiplier(): number;
+}) {
+  const reward = DAILY_STREAK_REWARDS[dayIndex];
+  const floor = state.level >= 50 ? maxBetForLevel(state.level) * (1 + dayIndex / 2) : 0;
+  const vip = getVipTierForXp(state.totalXp, state.level);
+  const coins = Math.round(Math.max(reward.coins, floor) * vip.rewardMultiplier * state.getActiveCoinMultiplier());
+  return { ...reward, coins };
+}
+
+export function refillReward(status: { baseAmount: number; isEmergency: boolean },
+  level: number, vipMultiplier: number, coinBoost: number) {
+  // Emergency grants have no cooldown, so only the timed grant scales.
+  const floor = level >= 50 && !status.isEmergency ? maxBetForLevel(level) / 2 : 0;
+  return Math.round(Math.max(status.baseAmount, floor) * vipMultiplier * coinBoost * 100) / 100;
 }

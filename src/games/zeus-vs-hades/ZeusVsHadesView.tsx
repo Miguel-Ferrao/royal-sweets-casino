@@ -45,7 +45,6 @@ import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfi
 import {
   formatCoins,
   formatCompactCoins,
-  formatWholeCoins,
   type SlotViewProps,
   type WinTier,
 } from '../../core/types/game';
@@ -465,7 +464,7 @@ export function ZeusVsHadesView({
           onPaylineWin: (win, lineCount) => {
             round.preview(win);
             setStatusBanner(
-              `${lineCount} ${lineCount === 1 ? 'Linha' : 'Linhas'} • +${formatCoins(win)}`
+              `${lineCount} ${lineCount === 1 ? 'Linha' : 'Linhas'} • +${formatCompactCoins(win)}`
             );
             animateWinCounter(accumulatedWin + win);
           },
@@ -643,7 +642,7 @@ export function ZeusVsHadesView({
           onPaylineWin: (win, lineCount) => {
             round.preview(win);
             setStatusBanner(
-              `${lineCount} ${lineCount === 1 ? 'Linha Vencedora' : 'Linhas Vencedoras'} • ${formatCoins(win)}`
+              `${lineCount} ${lineCount === 1 ? 'Linha Vencedora' : 'Linhas Vencedoras'} • ${formatCompactCoins(win)}`
             );
             animateWinCounter(win);
           },
@@ -702,7 +701,7 @@ export function ZeusVsHadesView({
         } else {
           setStatusBanner(
             finalWin > 0
-              ? `Ganho ${formatCoins(finalWin)} (${(finalWin / baseBet).toFixed(1)}×)`
+              ? `Ganho ${formatCompactCoins(finalWin)} (${(finalWin / baseBet).toFixed(1)}×)`
               : '15 Linhas • Wilds Expansíveis até 100× • Olympus & Hades'
           );
         }
@@ -808,8 +807,8 @@ export function ZeusVsHadesView({
       const nextTier = nextBetTierInfo(playerLevel);
       showTempToast(
         nextTier
-          ? `Aposta máxima atual: ${formatWholeCoins(unlockedMaxBet)}. Desbloqueia ${formatWholeCoins(nextTier.maxBet)} no Nível ${nextTier.unlockLevel}!`
-          : `Aposta máxima atual: ${formatWholeCoins(unlockedMaxBet)}.`
+          ? `Aposta máxima atual: ${formatCompactCoins(unlockedMaxBet)}. Desbloqueia ${formatCompactCoins(nextTier.maxBet)} no Nível ${nextTier.unlockLevel}!`
+          : `Aposta máxima atual: ${formatCompactCoins(unlockedMaxBet)}.`
       );
       return;
     }
@@ -957,7 +956,7 @@ export function ZeusVsHadesView({
                     <span className="text-[#8B95A5]">
                       Ganho:{' '}
                       <strong className="text-[#10B981]">
-                        {formatCoins(freeSpinsTotalWin)}
+                        {formatCompactCoins(freeSpinsTotalWin)}
                       </strong>
                     </span>
                   </div>
@@ -1105,7 +1104,7 @@ export function ZeusVsHadesView({
                       </strong>
                     </span>
                     <span className="h-3 w-px bg-white/[0.15]" />
-                    <span className="text-[#10B981]">{formatCoins(freeSpinsTotalWin)}</span>
+                    <span className="text-[#10B981]">{formatCompactCoins(freeSpinsTotalWin)}</span>
                   </>
                 ) : (
                   <span className="animate-pulse text-[#E5B84B]">{statusBanner}</span>
@@ -1454,7 +1453,7 @@ export function ZeusVsHadesView({
                       className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
                       title={hudBalCompact.full}
                     >
-                      {hudBalCompact.display}
+                      <span className="hud-money">{hudBalCompact.display}</span>
                     </div>
                   </div>
                   <div className="min-w-0 text-center">
@@ -1467,7 +1466,7 @@ export function ZeusVsHadesView({
                       }`}
                       title={hudWinCompact.full}
                     >
-                      {hudWinCompact.display}
+                      <span className="hud-money">{hudWinCompact.display}</span>
                     </div>
                   </div>
                   <div className="flex shrink-0 items-center gap-1">
@@ -1585,7 +1584,7 @@ export function ZeusVsHadesView({
                       className="tabular truncate whitespace-nowrap text-base font-bold text-white"
                       title={hudBalDesktop.full}
                     >
-                      {hudBalDesktop.display}
+                      <span className="hud-money">{hudBalDesktop.display}</span>
                     </div>
                   </div>
 
@@ -1634,7 +1633,7 @@ export function ZeusVsHadesView({
                     }`}
                     title={hudWinDesktop.full}
                   >
-                    {hudWinDesktop.display}
+                    <span className="hud-money">{hudWinDesktop.display}</span>
                   </div>
                 </div>
 
@@ -1735,7 +1734,7 @@ export function ZeusVsHadesView({
               </div>
               <div className="mt-0.5 flex items-center justify-between text-[9px] text-[#8B95A5]">
                 <span>GANHO</span>
-                <span className="tabular font-bold text-[#10B981]">{formatCoins(displayWin)}</span>
+                <span className="tabular font-bold text-[#10B981]">{formatCompactCoins(displayWin)}</span>
               </div>
             </div>
 

@@ -263,7 +263,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
           onChange={e => { audioManager.play('click'); setIndex(e.currentTarget.selectedIndex); }}
           className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
         >
-          {steps.map(n => <option value={n} key={n}>{formatCoins(n)}</option>)}
+          {steps.map(n => <option value={n} key={n}>{formatCompactCoins(n)}</option>)}
         </select>
       </label>
       <button
@@ -471,7 +471,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
                   title={hudBalanceCompact.full}
                   className="tabular block max-w-full truncate whitespace-nowrap text-left text-xs font-extrabold text-white sm:text-sm"
                 >
-                  {hudBalanceCompact.display}
+                  <span className="hud-money">{hudBalanceCompact.display}</span>
                 </button>
               </div>
 
@@ -485,7 +485,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
                     won > 0 ? 'text-[#10B981]' : 'text-[#8B95A5]'
                   }`}
                 >
-                  {hudWinCompact.display}
+                  <span className="hud-money">{hudWinCompact.display}</span>
                 </div>
               </div>
 
@@ -561,7 +561,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
                   title={hudBalanceDesktop.full}
                   className="tabular block max-w-full truncate whitespace-nowrap text-left text-sm font-bold text-white md:text-base"
                 >
-                  {hudBalanceDesktop.display}
+                  <span className="hud-money">{hudBalanceDesktop.display}</span>
                 </button>
               </div>
 
@@ -583,7 +583,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
                   won > 0 ? 'text-[#10B981]' : 'text-[#8B95A5]'
                 }`}
               >
-                {hudWinDesktop.display}
+                <span className="hud-money">{hudWinDesktop.display}</span>
               </div>
             </div>
 

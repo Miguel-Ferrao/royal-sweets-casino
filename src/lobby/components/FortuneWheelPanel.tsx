@@ -1,3 +1,4 @@
+import { dailyStreakReward, refillReward } from '../../core/progression/progressionConfig';
 import gsap from 'gsap';
 import { Calendar, Check, Clock, Coins, Gem, Gift, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -11,7 +12,7 @@ import {
 } from '../../core/progression/missionsConfig';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel, getVipTierForXp } from '../../core/progression/vipConfig';
-import { formatCompactCoins, formatWholeCoins } from '../../core/types/game';
+import { formatCompactCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
@@ -77,9 +78,7 @@ export function FortuneWheelPanel() {
   const dailyAvailable = canClaimDailyStreak();
   const nextStreakIdx = getNextStreakDayIndex();
   const refillStatus = walletService.getRefillStatus(now);
-  const expectedRefillCoins = Math.round(
-    refillStatus.baseAmount * vip.rewardMultiplier * coinBoost
-  );
+  const expectedRefillCoins = refillReward(refillStatus, level, vip.rewardMultiplier, coinBoost);
 
   const slices =
     (spinning && played) ||
@@ -146,7 +145,7 @@ export function FortuneWheelPanel() {
         audioManager.play('free_spins_trigger');
         const prize = prep.slice!;
         setPrizeBanner(
-          `Ganhaste ${formatWholeCoins(prize.amount)} ${prize.booster ? BOOSTERS[prize.booster].name + ' · Inventário' : prize.label}`
+          `Ganhaste ${formatCompactCoins(prize.amount)} ${prize.booster ? BOOSTERS[prize.booster].name + ' · Inventário' : prize.label}`
         );
         setSpinning(false);
       },
@@ -158,7 +157,7 @@ export function FortuneWheelPanel() {
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setPrizeBanner(
-        `Bónus Diário resgatado: +${formatWholeCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes.`
+        `Bónus Diário resgatado: +${formatCompactCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes.`
       );
     }
   };
@@ -167,7 +166,7 @@ export function FortuneWheelPanel() {
     const res = claimTimedRefill();
     if (res.ok) {
       audioManager.play('free_spins_trigger');
-      setPrizeBanner(`Recarga creditada: +${formatWholeCoins(res.coinsAwarded ?? 0)} Moedas.`);
+      setPrizeBanner(`Recarga creditada: +${formatCompactCoins(res.coinsAwarded ?? 0)} Moedas.`);
       setNow(Date.now());
     }
   };
@@ -265,7 +264,7 @@ export function FortuneWheelPanel() {
                   return (
                     <g key={i}>
                       <title>
-                        {formatWholeCoins(slice.amount)} {slice.label}
+                        {formatCompactCoins(slice.amount)} {slice.label}
                       </title>
                       <path
                         d={`M180 180 L${polar(a, 155)} A155 155 0 0 1 ${polar(a + sliceAngle, 155)} Z`}
@@ -393,7 +392,7 @@ export function FortuneWheelPanel() {
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-reward">
                 <Clock className="h-3.5 w-3.5" />
-                <span>Recarga Ritmada 2h</span>
+                <span>Recarga grátis · 2h</span>
               </span>
               {coinBoost > 1 && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-reward/15 px-2 py-0.5 text-[11px] font-semibold text-reward">
@@ -419,7 +418,7 @@ export function FortuneWheelPanel() {
                   : `Prémio Atual • VIP ${vip.name} ${vip.rewardMultiplier}×`}
               </div>
               <div className="tabular mt-1 text-3xl font-bold text-white">
-                +{formatWholeCoins(expectedRefillCoins)}
+                +{formatCompactCoins(expectedRefillCoins)}
               </div>
             </div>
           </div>
@@ -459,11 +458,11 @@ export function FortuneWheelPanel() {
             <div className="flex items-center gap-2">
               <Calendar className="h-4 w-4 text-reward" />
               <h3 className="text-lg font-bold tracking-tight text-white">
-                Bónus Diário — Streak de 7 Dias
+                Bónus Diário · 7 dias seguidos
               </h3>
             </div>
             <p className="mt-1 text-xs text-muted">
-              Prémios crescentes multiplicados pelo teu escalão VIP {vip.name} (
+              A partir do nível 50, os prémios acompanham a aposta máxima. Valores multiplicados pelo teu escalão VIP {vip.name} (
               {vip.rewardMultiplier}×).
             </p>
           </div>
@@ -490,7 +489,7 @@ export function FortuneWheelPanel() {
               lastDailyClaimDate !== null &&
               ((!dailyAvailable && idx < streakDay) || (dailyAvailable && idx < nextStreakIdx));
             const isCurrent = dailyAvailable && idx === nextStreakIdx;
-            const scaledCoins = Math.round(item.coins * vip.rewardMultiplier * coinBoost);
+            const scaledCoins = dailyStreakReward(idx, { level, totalXp, getActiveCoinMultiplier: () => coinBoost }).coins;
 
             return (
               <div
@@ -507,9 +506,9 @@ export function FortuneWheelPanel() {
                   {item.label}
                 </div>
 
-                <div className="tabular my-2.5 space-y-1">
+                <div className="tabular min-w-0 max-w-full overflow-hidden whitespace-nowrap my-2.5 space-y-1">
                   <div className="text-sm font-bold text-white">
-                    +{formatWholeCoins(scaledCoins)}
+                    +{formatCompactCoins(scaledCoins)}
                   </div>
                   <div className="flex items-center justify-center gap-1 text-xs font-semibold text-reward">
                     <Gem className="h-3 w-3" />

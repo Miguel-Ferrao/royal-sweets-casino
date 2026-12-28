@@ -10,7 +10,7 @@ import {
   TextStyle,
   Texture,
 } from 'pixi.js';
-import { formatCoins } from '../../../core/types/game';
+import { formatCompactCoins } from '../../../core/types/game';
 import {
   cabinetFrameUrl,
   FIVE_LIONS_SPRITE_URLS,
@@ -603,13 +603,13 @@ export class PixiStage {
       onUpdate: () => {
         this.currentDisplayedWin = obj.val;
         if (this.bottomWinText) {
-          this.bottomWinText.text = `${label}  ${formatCoins(obj.val)}${multPart}`;
+          this.bottomWinText.text = `${label}  ${formatCompactCoins(obj.val)}${multPart}`;
         }
       },
       onComplete: () => {
         this.currentDisplayedWin = amount;
         if (this.bottomWinText) {
-          this.bottomWinText.text = `${label}  ${formatCoins(amount)}${multPart}`;
+          this.bottomWinText.text = `${label}  ${formatCompactCoins(amount)}${multPart}`;
         }
       },
     });

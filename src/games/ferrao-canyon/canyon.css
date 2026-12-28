@@ -316,3 +316,23 @@
 @container (max-height: 300px) {
   .fc-panel, .fc-bar { width: min(96cqw, 170cqh); }
 }
+
+.fc-flight { display: none; }
+.fc-award small { color: #ffeab2; font-weight: 800; }
+@media (prefers-reduced-motion: no-preference) {
+  .fc-collect .fc-hit::before { animation: fc-glow var(--phase) ease-in-out; }
+  .fc-flight {
+    display: block; position: absolute; inset: 0; z-index: 5; pointer-events: none;
+    animation: fc-gather var(--phase) ease-in-out both;
+  }
+  .fc-flight b {
+    display: inline-block; transform: translate(-50%, -50%); color: #fff6bd;
+    font-size: clamp(18px, 4vw, 38px); text-shadow: 0 2px 3px #320900, 0 0 10px #ffae00;
+  }
+}
+@keyframes fc-gather {
+  from { transform: translate(var(--x), var(--y)); opacity: 0; }
+  25% { transform: translate(var(--x), var(--y)); opacity: 1; }
+  85% { opacity: 1; }
+  to { transform: translate(84%, 2%); opacity: 0; }
+}

@@ -1,3 +1,4 @@
+import { restoreRound, saveProgress } from '../../games/ferrao-minas/engine';
 import { restoreLedger } from '../battles/model';
 /**
  * Royal Sweets — serviço de sincronização cloud (cPanel / PHP + MySQL).
@@ -283,6 +284,7 @@ function buildSnapshot(): Snapshot {
 
   const wallet: Record<string, unknown> = {};
   for (const k of WALLET_SYNC_KEYS) wallet[k] = w[k];
+  wallet.minas = saveProgress(useWalletStore.getState().minas);
   wallet.history = (w.history as WalletTransaction[]).slice(0, MAX_HISTORY_ITEMS);
 
   const progression: Record<string, unknown> = {};
@@ -407,6 +409,7 @@ function applyPlayerToStores(data: StateResponse): void {
   const pickedWallet = pickTyped(w, walletInit, WALLET_SYNC_KEYS);
   useWalletStore.setState({
     ...(pickedWallet as object),
+    minas: restoreRound(w.minas),
     battles: restoreLedger(pickedWallet.battles),
     balance: player.coins,
     diamonds: player.diamonds,
@@ -476,6 +479,7 @@ function localDiffersFrom(player: PlayerDto): boolean {
     Math.abs(Number(localWallet.rakebackBalance ?? 0) - Number(serverWallet.rakebackBalance ?? 0)) > 0.005 ||
     snap.diamonds !== player.diamonds ||
     snap.level !== player.level ||
+    JSON.stringify(localWallet.minas) !== JSON.stringify(serverWallet.minas ?? null) ||
     JSON.stringify(localWallet.battles) !== JSON.stringify(restoreLedger(serverWallet.battles)) ||
     JSON.stringify(localProg.tournamentState) !== JSON.stringify(serverProg.tournamentState ?? { tournamentSession: null, attempts: {} }) ||
     JSON.stringify(localProg.tournamentHistory) !== JSON.stringify(serverProg.tournamentHistory ?? []) ||

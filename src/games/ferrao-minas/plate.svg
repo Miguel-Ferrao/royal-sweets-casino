@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="edge" x2=".6" y2="1">
+      <stop stop-color="#edd09a"/><stop offset=".42" stop-color="#90744c"/>
+      <stop offset=".75" stop-color="#695234"/><stop offset="1" stop-color="#bd9458"/>
+    </linearGradient>
+    <linearGradient id="slate" x2=".4" y2="1">
+      <stop stop-color="#46515a"/><stop offset=".58" stop-color="#2d363e"/><stop offset="1" stop-color="#20262e"/>
+    </linearGradient>
+    <g id="corner">
+      <path d="M5 21V9Q5 5 9 5H21Z" fill="url(#edge)"/>
+      <circle cx="10" cy="10" r="1.7" fill="#322b23" stroke="#e5bf7d" stroke-width=".6"/>
+      <path d="M5 27 27 5M5 42H17L42 17V5M5 47H19L47 19V5" stroke="url(#edge)" stroke-width="1.25" fill="none"/>
+    </g>
+  </defs>
+  <rect x="1" y="1" width="98" height="98" rx="9" fill="url(#slate)" stroke="url(#edge)" stroke-width="2"/>
+  <rect x="4" y="4" width="92" height="92" rx="6" fill="none" stroke="#11171e" stroke-width="2"/>
+  <use href="#corner"/><use href="#corner" transform="rotate(90 50 50)"/>
+  <use href="#corner" transform="rotate(180 50 50)"/><use href="#corner" transform="rotate(270 50 50)"/>
+  <path d="M40 26H60L74 40V60L60 74H40L26 60V40Z" fill="#18222a" stroke="url(#edge)" stroke-width="1.8"/>
+  <path d="M41 29H59L71 41V59L59 71H41L29 59V41Z" fill="url(#slate)"/>
+  <path d="M50 37 60 50 50 63 40 50Z" stroke="#121a20" fill="#242f37"/>
+  <path d="M50 37 60 50H50L40 50Z" fill="#53606a"/>
+  <path d="M50 37V63L40 50Z" fill="#96a5ac" opacity=".25"/>
+</svg>

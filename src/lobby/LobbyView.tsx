@@ -596,6 +596,7 @@ export function LobbyView({
               ) : (
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
                   {visibleGames.map((game) => {
+                    const original = game.provider === 'Ferrão Originals';
                     const isPlayable = game.status === 'playable';
                     const isFav = favoriteGameIds.includes(game.id);
                     return (
@@ -607,7 +608,7 @@ export function LobbyView({
                             : 'neo-glass opacity-70'
                         }`}
                       >
-                        <div className="relative aspect-[16/10] overflow-hidden bg-night">
+                        <div className={`relative overflow-hidden bg-night ${original ? 'aspect-video' : 'aspect-[16/10]'}`}>
                           <img
                             src={game.thumbnail}
                             alt={game.title}
@@ -618,9 +619,9 @@ export function LobbyView({
                           {/* Thumbnail scrim */}
                           <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-night/95 via-night/40 to-transparent" />
 
-                          {game.id === 'rip-city' && (
+                          {(original || game.id === 'rip-city') && (
                             <span className="absolute left-2.5 top-2.5 rounded-md bg-night/90 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-lime-300">
-                              {game.gridLabel}
+                              {original ? 'Original' : game.gridLabel}
                             </span>
                           )}
                           {/* Top-right Minimalist Favorite Toggle */}
@@ -651,10 +652,10 @@ export function LobbyView({
                           {/* Minimalist bottom metadata */}
                           <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between text-[11px] font-medium">
                             <span className="text-[#CBD5E1]">
-                              Vol. {VOLATILITY_LABELS[game.volatility]}
+                              {original ? 'Risco variável' : `Vol. ${VOLATILITY_LABELS[game.volatility]}`}
                             </span>
                             <span className="tabular font-semibold text-coral">
-                              RTP {game.rtp.toFixed(2)}%
+                              RTP {original ? 'teórico 98' : game.rtp.toFixed(2)}%
                             </span>
                           </div>
                         </div>

@@ -12,6 +12,7 @@ import { audioManager } from './core/audio/audioManager';
 import { initProgressionEventBus, useProgressionStore } from './core/progression/progressionStore';
 import { applyCasinoTheme } from './core/progression/vipEconomyConfig';
 import type { SlotGameMeta } from './core/types/game';
+import { FerraoMinasView } from './games/ferrao-minas/FerraoMinasView';
 import { FerraoCanyonView } from './games/ferrao-canyon/FerraoCanyonView';
 import { FerraoForgeView } from './games/ferrao-forge/FerraoForgeView';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
@@ -52,6 +53,7 @@ const slotViews: Record<string, typeof SweetBonanzaView> = {
   'zeus-vs-hades': ZeusVsHadesView,
   'power-of-merlin-megaways': PowerOfMerlinView,
   'hand-of-anubis': HandOfAnubisView,
+  'ferrao-minas': FerraoMinasView,
   'ferrao-canyon': FerraoCanyonView,
   'ferrao-forge': FerraoForgeView,
 };

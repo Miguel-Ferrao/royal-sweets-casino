@@ -1,3 +1,4 @@
+import minasThumb from '../../games/ferrao-minas/assets/cover.webp';
 import canyonThumb from '../../games/ferrao-canyon/assets/lobby-cover.webp';
 import forgeThumb from '../../games/ferrao-forge/assets/cover.webp';
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
@@ -270,6 +271,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['Canyon Ways', 'Aposta Extra', 'Compra de bónus'],
     accentColor: '#ffad42',
     gridLabel: '200.704 Formas',
+  },
+  {
+    id: 'ferrao-minas',
+    title: 'Ferrão Minas',
+    subtitle: 'Encontra diamantes e levanta antes de tocar numa mina.',
+    provider: 'Ferrão Originals',
+    thumbnail: minasThumb,
+    rtp: 98,
+    maxWinMultiplier: 5_096_294,
+    volatility: 'medium',
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['Original', 'Minas', 'Diamantes'],
+    accentColor: '#64edb4',
+    gridLabel: '5×5',
   },
   {
     id: 'candy-bomb-blitz',

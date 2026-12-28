@@ -1,3 +1,4 @@
+import { restoreRound, saveProgress, type Round } from '../../games/ferrao-minas/engine';
 import { emptyLedger, restoreLedger, type Ledger } from '../battles/model';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -14,6 +15,7 @@ export const EMERGENCY_REFILL_THRESHOLD = 2;
 export const MAX_HISTORY_ITEMS = 120;
 
 export interface WalletState {
+  minas: Round | null;
   battles: Ledger;
   balance: number;
   diamonds: number;
@@ -44,6 +46,7 @@ function safeNonNeg(v: unknown, fallback = 0): number {
 export const useWalletStore = create<WalletState>()(
   persist(
     (set) => ({
+      minas: null,
       battles: emptyLedger(),
       balance: INITIAL_BALANCE,
       diamonds: INITIAL_DIAMONDS,
@@ -68,6 +71,7 @@ export const useWalletStore = create<WalletState>()(
         return {
           ...currentState,
           ...persisted,
+          minas: restoreRound(persisted.minas),
           battles: restoreLedger(persisted.battles),
           balance: safeNonNeg(persisted.balance, currentState.balance),
           diamonds: Math.max(0, Math.floor(safeNonNeg(persisted.diamonds, currentState.diamonds))),
@@ -77,6 +81,7 @@ export const useWalletStore = create<WalletState>()(
         };
       },
       partialize: (state) => ({
+        minas: saveProgress(state.minas),
         battles: state.battles,
         balance: state.balance,
         diamonds: state.diamonds,

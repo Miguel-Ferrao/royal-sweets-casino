@@ -1,3 +1,4 @@
+import type { Round } from '../../games/ferrao-minas/engine';
 import { rank, type Battle } from '../battles/model';
 import { casinoEvents } from '../progression/casinoEvents';
 import type { TransactionType, WalletTransaction } from '../types/game';
@@ -11,6 +12,7 @@ import {
 } from './walletStore';
 
 export interface DebitBetRequest {
+  minas?: Round;
   amount: number;
   gameId: string;
   gameTitle: string;
@@ -19,6 +21,7 @@ export interface DebitBetRequest {
 }
 
 export interface CreditWinRequest {
+  minas?: Round;
   amount: number;
   betAmount: number;
   gameId: string;
@@ -129,6 +132,9 @@ class LocalWalletService implements IWalletService {
         diamondsAfter: store.diamonds,
       };
     }
+    if (req.minas && store.minas) {
+      return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance, diamondsAfter: store.diamonds };
+    }
     if (store.balance < amount) {
       return {
         ok: false,
@@ -154,6 +160,7 @@ class LocalWalletService implements IWalletService {
 
     store._applyState((s) => ({
       balance: balanceAfter,
+      ...(req.minas && { minas: req.minas }),
       totalSpins: s.totalSpins + 1,
       totalWagered: roundCoins(s.totalWagered + amount),
       history: [betTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
@@ -171,6 +178,9 @@ class LocalWalletService implements IWalletService {
     const amount = roundCoins(req.amount);
     const store = useWalletStore.getState();
 
+    if (req.minas && store.minas !== req.minas) {
+      return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance, diamondsAfter: store.diamonds };
+    }
     if (!Number.isFinite(amount) || amount <= 0) {
       return {
         ok: true,
@@ -197,6 +207,7 @@ class LocalWalletService implements IWalletService {
 
     store._applyState((s) => ({
       balance: balanceAfter,
+      ...(req.minas && { minas: null }),
       totalWon: roundCoins(s.totalWon + amount),
       biggestWin: Math.max(s.biggestWin, amount),
       biggestMultiplier: Math.max(s.biggestMultiplier, multiplier ?? 0),

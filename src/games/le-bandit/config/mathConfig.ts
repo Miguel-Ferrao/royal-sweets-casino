@@ -1,7 +1,6 @@
 /**
  * Le Bandit (Hacksaw Gaming faithful 6x5 Cluster Pays + Super Cascade + Golden Squares)
- * Calibrated against the current motor: 100,000 sessions per bonus buy and
- * 200,000 natural base spins per scatter-count stratum. Target RTP: 96.34%.
+ * See tests/calibration-results.json for conditional means by scatter count.
  */
 
 export const LE_BANDIT_COLS = 6;
@@ -43,11 +42,20 @@ export const LE_BANDIT_MATH_CONFIG = {
   },
 
   /** Rainbow probability per spin (at most 1 Rainbow on grid) */
-  rainbowChanceBase: 0.068,
+  ordinaryWildWeight: 68,
+  rainbowChanceBase: 0.364,
   rainbowChanceLuck: 0.22,
   rainbowChanceGlitters: 0.16,
 
   /** Golden Square reveal category weights */
+  // Frequent base reveals use smaller coins. Paid features retain their own tables.
+  revealWeightsBase: {
+    coin_bronze: 992, coin_silver: 3, coin_gold: 0.3, clover: 4, pot: 0.7,
+  },
+  // The paid Rainbow spin guarantees a cluster and has no retriggers.
+  revealWeightsRainbow: {
+    coin_bronze: 824, coin_silver: 131, coin_gold: 13, clover: 22, pot: 10,
+  },
   revealWeightsStandard: {
     coin_bronze: 823,
     coin_silver: 132,
@@ -65,7 +73,7 @@ export const LE_BANDIT_MATH_CONFIG = {
   },
 
   /** Sub-value weights inside each coin & clover tier */
-  bronzeWeights: [30, 26, 20, 12, 7, 5] as const, // 0.2, 0.5, 1, 2, 3, 4
+  bronzeWeights: [50, 33, 11, 4.5, 1, 0.5] as const, // 0.2, 0.5, 1, 2, 3, 4
   // Keep the relative weights of the four integer bronze values in Free Spins.
   bonusBronzeWeights: [0, 0, 20, 12, 7, 5] as const,
   silverWeights: [50, 28, 14, 8] as const,        // 5, 10, 15, 20

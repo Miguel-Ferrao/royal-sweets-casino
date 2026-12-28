@@ -450,6 +450,7 @@ export function ZeusVsHadesView({
           mode: sessionMode,
           isFreeSpin: true,
           stickyWilds,
+          superSession: superMode,
           forceExpandingWild: superMode && spinsPlayed === 1,
         }));
 
@@ -2026,7 +2027,7 @@ export function ZeusVsHadesView({
                   Zeus vs Hades – Gods of War ({modeCfg.label})
                 </h2>
                 <p className="text-xs text-[#8B95A5]">
-                  Grelha 5×5 • 15 Linhas Fixas • Ganho Máximo 15.000× • RTP ~96,3%
+                  Grelha 5×5 • 15 Linhas Fixas • Ganho Máximo 15.000× • RTP {godMode === 'olympus' ? '96,05%' : '96,07%'}
                 </p>
               </div>
               <button

@@ -133,8 +133,10 @@ export function resolveGrid(
       leading = 0;
     for (; count < 5; count++) {
       const row = path[count];
-      const id = row >= rows[count] ? WILD : grid[count * 5 + row];
-      if (id === FS) break;
+      const tile = grid[count * 5 + row];
+      // A scatter remains a line blocker even under an expanded cat.
+      if (tile === FS) break;
+      const id = row >= rows[count] ? WILD : tile;
       if (id === WILD) {
         if (symbol === WILD) leading++;
       } else if (symbol === WILD) symbol = id;

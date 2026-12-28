@@ -1294,7 +1294,7 @@ export function SweetBonanzaView({
                   }`}
                 />
               </div>
-              <div className="mt-1 text-xs font-bold text-white">2× Chance Scatter</div>
+              <div className="mt-1 text-xs font-bold text-white">Mais Scatters</div>
               <div
                 className={`mt-1.5 text-[10px] font-bold uppercase tracking-wider ${
                   anteBet ? 'text-[#10B981]' : 'text-[#8B95A5]'

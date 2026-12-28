@@ -168,16 +168,20 @@ const REG_AND_WILD_IDS: LeBanditSymbolId[] = [...REGULAR_SYMBOL_IDS, 'wild'];
 export class LeBanditEngine {
   private readonly rng: () => number;
   private readonly baseWeights: number[];
+  private readonly regularWeights: number[];
   private readonly fsWeights: number[];
 
   constructor(rng: () => number = Math.random) {
     this.rng = rng;
     this.baseWeights = REG_AND_WILD_IDS.map((id) => LE_BANDIT_SYMBOLS[id].baseWeight);
+    this.regularWeights = REG_AND_WILD_IDS.map((id) =>
+      id === 'wild' ? LE_BANDIT_MATH_CONFIG.ordinaryWildWeight : LE_BANDIT_SYMBOLS[id].baseWeight
+    );
     this.fsWeights = REG_AND_WILD_IDS.map((id) => LE_BANDIT_SYMBOLS[id].freeSpinWeight);
   }
 
-  private pickRegularOrWild(inFreeSpins: boolean): LeBanditSymbolId {
-    const w = inFreeSpins ? this.fsWeights : this.baseWeights;
+  private pickRegularOrWild(inFreeSpins: boolean, ordinary: boolean): LeBanditSymbolId {
+    const w = inFreeSpins ? this.fsWeights : ordinary ? this.regularWeights : this.baseWeights;
     return REG_AND_WILD_IDS[pickWeightedIndex(w, this.rng)];
   }
 
@@ -241,7 +245,7 @@ export class LeBanditEngine {
   private generateInitialGrid(opts: LeBanditSpinOptions): LeBanditSymbolId[][] {
     const inFs = Boolean(opts.bonusMode);
     const grid: LeBanditSymbolId[][] = Array.from({ length: LE_BANDIT_COLS }, () =>
-      Array.from({ length: LE_BANDIT_ROWS }, () => this.pickRegularOrWild(inFs))
+      Array.from({ length: LE_BANDIT_ROWS }, () => this.pickRegularOrWild(inFs, !opts.rainbowFeature && !opts.forcedScatters))
     );
 
     const usedCells = new Set<string>();
@@ -366,10 +370,12 @@ export class LeBanditEngine {
     return clusters;
   }
 
-  private rollRevealItem(noBronze: boolean, integerCoins: boolean): { type: LeBanditRevealId; value: number } {
+  private rollRevealItem(noBronze: boolean, integerCoins: boolean, rainbowFeature = false): { type: LeBanditRevealId; value: number } {
     const wObj = noBronze
       ? LE_BANDIT_MATH_CONFIG.revealWeightsNoBronze
-      : LE_BANDIT_MATH_CONFIG.revealWeightsStandard;
+      : rainbowFeature ? LE_BANDIT_MATH_CONFIG.revealWeightsRainbow
+      : integerCoins ? LE_BANDIT_MATH_CONFIG.revealWeightsStandard
+      : LE_BANDIT_MATH_CONFIG.revealWeightsBase;
     const types: LeBanditRevealId[] = [
       'coin_bronze',
       'coin_silver',
@@ -419,7 +425,8 @@ export class LeBanditEngine {
     rainbowPos: CellPos,
     baseBet: number,
     noBronze: boolean,
-    integerCoins: boolean
+    integerCoins: boolean,
+    rainbowFeature = false
   ): GoldenFeatureResult {
     // Collect Golden Squares ordered top-to-bottom, left-to-right (row 0..4, col 0..5)
     const goldenCells: CellPos[] = [];
@@ -445,7 +452,7 @@ export class LeBanditEngine {
         const key = cellKey(cell.col, cell.row);
         if (lockedPotKeys.has(key)) continue;
 
-        const rolled = this.rollRevealItem(noBronze, integerCoins);
+        const rolled = this.rollRevealItem(noBronze, integerCoins, rainbowFeature);
         const item: RevealedItem = {
           col: cell.col,
           row: cell.row,
@@ -627,7 +634,7 @@ export class LeBanditEngine {
         const missing = LE_BANDIT_ROWS - survivors.length;
         const fresh: LeBanditSymbolId[] = [];
         for (let i = 0; i < missing; i++) {
-          fresh.push(this.pickRegularOrWild(inFs));
+          fresh.push(this.pickRegularOrWild(inFs, !opts.rainbowFeature && !opts.forcedScatters));
         }
         grid[c] = [...fresh, ...survivors];
       }
@@ -685,7 +692,8 @@ export class LeBanditEngine {
         rainbowPos,
         opts.baseBet,
         noBronze,
-        inFs || Boolean(opts.rainbowFeature)
+        inFs || Boolean(opts.rainbowFeature),
+        opts.rainbowFeature
       );
     }
 

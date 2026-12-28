@@ -104,16 +104,15 @@ export class SweetBonanzaEngine {
 
     if (prevRegularSymbol) {
       const isHigh = SYMBOLS[prevRegularSymbol].tier === 'high';
-      const stackChance =
-        mode === 'base'
-          ? isHigh
-            ? MATH_CONFIG.reelStackHighBase
-            : MATH_CONFIG.reelStackLowBase
-          : isHigh
-            ? MATH_CONFIG.reelStackHighFreeSpin
-            : MATH_CONFIG.reelStackLowFreeSpin;
+      const stackChance = mode === 'super_free_spin'
+        ? (isHigh ? MATH_CONFIG.reelStackHighSuper : MATH_CONFIG.reelStackLowSuper)
+        : mode === 'base'
+          ? (isHigh ? MATH_CONFIG.reelStackHighBase : MATH_CONFIG.reelStackLowBase)
+          : (isHigh ? MATH_CONFIG.reelStackHighFreeSpin : MATH_CONFIG.reelStackLowFreeSpin);
       const normalBaseBonus =
-        mode === 'base' && !anteBet && forceScatters <= 0 ? MATH_CONFIG.reelStackBonusNormalBase : 0;
+        mode === 'base' && forceScatters <= 0
+          ? (anteBet ? MATH_CONFIG.reelStackBonusAnte : MATH_CONFIG.reelStackBonusNormalBase)
+          : 0;
       if (prng.nextBool(stackChance + normalBaseBonus)) {
         return {
           uid: this.createUid(),

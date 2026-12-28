@@ -138,7 +138,7 @@ export function runPurchase({ slot, option, bet: baseBet }: Settings, seed: stri
       break;
     }
     case 'sugar-rush-1000': {
-      base = resolveSugarRushSpin({ baseBet, mode: 'base', seed, forceBonusBuyScatters: true });
+      base = resolveSugarRushSpin({ baseBet, mode: 'base', seed, forceBonusBuyScatters: option === 'super' ? 'super' : true });
       add(base);
       let remaining = base.scatterResult.awardedSpins;
       let stickySpots = option === 'super' ? createSuperBonusSpotsMatrix() : createEmptySpotsMatrix();
@@ -187,6 +187,7 @@ export function runPurchase({ slot, option, bet: baseBet }: Settings, seed: stri
       let stickyWilds: Partial<Record<number, StickyExpandingWild>> = {};
       while (turns < ZVH_FREE_SPINS_COUNT && total < cap) {
         const board = engine.spin({ baseBet, mode: god, stickyWilds, isFreeSpin: true,
+          superSession: option.endsWith('-super'),
           forceExpandingWild: turns === 0 && option.endsWith('-super') });
         next(board);
         stickyWilds = board.activeExpandingWilds;

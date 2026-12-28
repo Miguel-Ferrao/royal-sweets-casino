@@ -67,3 +67,10 @@ test('Super Rush: Scatters podem cair durante tumbles (Base e Free Spins) e perm
   assert.ok(baseTumbleTriggers >= 1, `Esperava pelo menos 1 bónus disparado por Scatter em tumble`);
   assert.ok(fsTumbleSpawns > 10, `Esperava Scatters em tumbles nas Free Spins, obtido ${fsTumbleSpawns}`);
 });
+
+test('Normal and Super buys use separate scatter weights for the same draw', () => {
+  const engine = new SugarRushEngine();
+  const entry = { mode: 'base', baseBet: 20, seed: 'sugar/tiers/3561' };
+  assert.equal(engine.spin({ ...entry, forceBonusBuyScatters: true }).scatterResult.count, 6);
+  assert.equal(engine.spin({ ...entry, forceBonusBuyScatters: 'super' }).scatterResult.count, 7);
+});

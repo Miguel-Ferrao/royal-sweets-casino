@@ -147,7 +147,7 @@ function main() {
     const trig = sugarRushEngine.spin({
       baseBet: BASE_BET,
       mode: 'base',
-      forceBonusBuyScatters: true,
+      forceBonusBuyScatters: 'super',
       seed: `mc_buy500_${i}`,
     });
     const fs = runFreeSpins(

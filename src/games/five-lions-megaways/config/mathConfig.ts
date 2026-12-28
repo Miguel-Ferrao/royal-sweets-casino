@@ -76,10 +76,15 @@ export const BASE_WILD_MULTIPLIER_WEIGHTS: WeightedItem<number>[] = [
  */
 export const FS_MULTIPLIER_TRIO_WEIGHTS = [58, 29, 13] as const;
 
+// Inner reel Wild weights keyed by the lowest multiplier in each trio.
+export const FS_WILD_WEIGHTS: Readonly<Record<number, number>> = {
+  2: 59.7, 3: 50.55, 5: 46.15, 8: 38.1, 10: 34.65, 15: 36.7,
+};
+
 export const FIVE_LIONS_MATH_CONFIG = {
   targetRtp: 96.5,
   maxWinCapMultiplier: FIVE_LIONS_MAX_WIN_CAP_MULT,
-  anteBetMultiplier: 1.25, // +25% bet for 2x Scatter probability
+  anteBetMultiplier: 1.25,
   buyBonusCostMultiplier: 100, // 100x bet guarantees 3-6 Scatters
   minScattersForBonus: 3,
 
@@ -87,7 +92,7 @@ export const FIVE_LIONS_MATH_CONFIG = {
    * Per-reel probability that a Yin-Yang Scatter appears on that reel (max 1 Scatter per reel).
    */
   baseScatterProbPerReel: 0.061,
-  anteScatterProbPerReel: 0.078, // ~2x 3+ scatter probability
+  anteScatterProbPerReel: 0.0733,
   freeSpinScatterProbPerReel: 0.044,
 
   /** Bonus buy guaranteed scatter count weights (3 to 6 Scatters) */

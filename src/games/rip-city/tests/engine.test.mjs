@@ -94,3 +94,15 @@ test('guaranteed cats, forced scatters and active Maxx reels never overwrite eac
     }
   }
 });
+
+test('an FS under a Wild Cat blocks the line but still counts for the bonus', () => {
+  const grid = [8,2,7,4,2, 8,7,3,9,2, 8,9,CAT,FS,7, 2,4,0,1,2, FS,6,4,5,2];
+  const result = resolve(grid);
+  assert.equal(result.scatters, 2);
+  assert.equal(result.lines.some(hit => hit.line === 14), false);
+  assert.equal(result.lines.find(hit => hit.line === 4)?.amount, PAY[2][2]);
+  grid[1] = FS;
+  assert.equal(resolve(grid).next.bonus, 'ross');
+  grid[13] = 2;
+  assert.equal(resolve(grid).lines.find(hit => hit.line === 14)?.amount, PAY[2][0]);
+});

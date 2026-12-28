@@ -90,7 +90,7 @@ test('three pots activate strictly one per round with fresh reveals between each
   assert.equal(items.length, 0);
 });
 
-test('zero RNG cannot select a forbidden coin; base bronze distribution stays unchanged', () => {
+test('zero RNG cannot select a forbidden coin; base bronze retains fractional coins', () => {
   const engine = new LeBanditEngine(() => 0);
   assert.deepEqual(engine.rollRevealItem(false, false), { type: 'coin_bronze', value: 0.2 });
   assert.deepEqual(engine.rollRevealItem(false, true), { type: 'coin_bronze', value: 1 });
@@ -188,14 +188,16 @@ test('configured buy prices and natural bonus odds match the calibration report'
     assert.equal(prices[i], report.bonusPurchases[i].suggestedPrice);
     closeToTarget(report.bonusPurchases[i].meanPayout / prices[i] * 100);
   }
+  const total = report.baseBatches.reduce((sum, batch) => sum + batch.countPerStratum, 0);
   const mean = report.baseBatches[0].means.map((_, i) =>
-    report.baseBatches.reduce((sum, batch) => sum + batch.means[i], 0) / report.baseBatches.length);
+    report.baseBatches.reduce((sum, batch) => sum + batch.means[i] * batch.countPerStratum, 0) / total);
   const p = config.baseScatterProbs;
   const ordinary = mean[0] + p.s1 * (mean[1] - mean[0]) + p.s2 * (mean[2] - mean[0]);
   const bonuses = [p.s3, p.s4, p.s5].reduce((sum, prob, i) =>
     sum + prob * (mean[i + 3] + report.bonusPurchases[i].meanBonus - mean[0]), 0);
   closeToTarget((ordinary + bonuses) * 100);
   closeToTarget((ordinary + config.bonusHuntScatterMultiplier * bonuses) / config.bonusHuntCostMultiplier * 100);
-  const rainbowMean = report.baseBatches.reduce((sum, batch) => sum + batch.rainbowMean, 0) / report.baseBatches.length;
+  const rainbowCount = report.rainbowBatches.reduce((sum, batch) => sum + batch.count, 0);
+  const rainbowMean = report.rainbowBatches.reduce((sum, batch) => sum + batch.rainbowMean * batch.count, 0) / rainbowCount;
   closeToTarget(rainbowMean / config.rainbowFeatureCostMultiplier * 100);
 });

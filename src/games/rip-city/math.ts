@@ -63,8 +63,8 @@ export const triggerRate = 0.0041;
 export const profiles = {
   base: { cat: 0.026, wild: 0.005, guaranteed: 0 },
   hunt: { cat: 0.031, wild: 0.006, guaranteed: 0 },
-  two: { cat: 0.0565, wild: 0.0413, guaranteed: 2 },
-  three: { cat: 0.026, wild: 0.0396, guaranteed: 3 },
-  ross: { cat: 0.24365, wild: 0.035, guaranteed: 0 },
-  maxx: { cat: 0.06465, wild: 0.027, guaranteed: 0 },
+  two: { cat: 0.0565, wild: 0.04178, guaranteed: 2 },
+  three: { cat: 0.026, wild: 0.0401, guaranteed: 3 },
+  ross: { cat: 0.2473, wild: 0.035, guaranteed: 0 },
+  maxx: { cat: 0.06626, wild: 0.027, guaranteed: 0 },
 };

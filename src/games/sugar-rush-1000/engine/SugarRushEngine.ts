@@ -87,7 +87,7 @@ export interface SugarRushSpinOptions {
   /** Persistent 7x7 spot hits matrix (used during Free Spins; omitted/zeroed in base game) */
   stickySpots?: number[][];
   /** Force 3..7 scatters on initial grid (used by Normal & Super Bonus Buy) */
-  forceBonusBuyScatters?: boolean;
+  forceBonusBuyScatters?: boolean | 'super';
   /** Remaining cap allowance for an ongoing Free Spins session */
   remainingWinCap?: number;
   seed?: string;
@@ -168,7 +168,7 @@ export class SugarRushEngine {
   private generateInitialGrid(
     rng: SeededPRNG,
     mode: SugarRushSpinMode,
-    forceBonusBuyScatters: boolean
+    forceBonusBuyScatters: boolean | 'super'
   ): SugarRushSymbolId[][] {
     const grid: SugarRushSymbolId[][] = [];
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
@@ -192,8 +192,11 @@ export class SugarRushEngine {
     }
 
     if (forceBonusBuyScatters) {
+      const weights = forceBonusBuyScatters === 'super'
+        ? SUGAR_RUSH_MATH_CONFIG.superBuyScatterWeights
+        : SUGAR_RUSH_MATH_CONFIG.bonusBuyScatterWeights;
       const scatterCount = rng.pickWeighted(
-        SUGAR_RUSH_MATH_CONFIG.bonusBuyScatterWeights.map((x) => ({
+        weights.map((x) => ({
           value: x.count,
           weight: x.weight,
         }))
@@ -319,7 +322,7 @@ export class SugarRushEngine {
     const initialGrid = this.generateInitialGrid(
       rng,
       mode,
-      Boolean(opts.forceBonusBuyScatters)
+      opts.forceBonusBuyScatters ?? false
     );
     const grid = cloneGrid(initialGrid);
 

@@ -6,10 +6,10 @@ export const GRID_ROWS = 5;
 export const MIN_CLUSTER_COUNT = 8;
 
 export const MATH_CONFIG = {
-  targetRtp: 96.04,
+  targetRtp: 96.53,
   maxWinMultiplier: 25_000,
 
-  /** Ante bet multiplies stake by 1.25x and doubles bonus trigger chance */
+  /** Ante bet multiplies stake by 1.25x and increases bonus trigger chance */
   anteBetMultiplier: 1.25,
 
   /** Bonus buy costs as multiples of base bet */
@@ -26,12 +26,15 @@ export const MATH_CONFIG = {
   reelStackLowBase: 0.215,
   reelStackHighBase: 0.22,
   reelStackBonusNormalBase: 0.0625,
-  reelStackLowFreeSpin: 0.246,
-  reelStackHighFreeSpin: 0.233,
+  reelStackBonusAnte: 0.046,
+  reelStackLowSuper: 0.246,
+  reelStackHighSuper: 0.233,
+  reelStackLowFreeSpin: 0.372,
+  reelStackHighFreeSpin: 0.359,
 
   /** Per-column scatter landing probabilities (max 1 scatter per column) */
-  scatterColumnChanceBase: 0.1307,
-  scatterColumnChanceAnte: 0.1675,
+  scatterColumnChanceBase: 0.107,
+  scatterColumnChanceAnte: 0.1405,
   scatterColumnChanceFreeSpin: 0.111,
 
   /** Multiplier bomb spawn probabilities per eligible cell on initial drops and tumbles */

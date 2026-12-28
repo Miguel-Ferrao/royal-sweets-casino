@@ -78,16 +78,16 @@ export function getNextGambleSpins(currentSpins: number): number | null {
  * Bonus Buy (150x) scatter count distribution (4 to 9 Scatters).
  */
 export const BONUS_BUY_SCATTER_WEIGHTS: { count: number; weight: number }[] = [
-  { count: 4, weight: 90 },
-  { count: 5, weight: 7.5 },
-  { count: 6, weight: 1.8 },
-  { count: 7, weight: 0.5 },
-  { count: 8, weight: 0.15 },
-  { count: 9, weight: 0.05 },
+  { count: 4, weight: 93.4 },
+  { count: 5, weight: 5.1 },
+  { count: 6, weight: 1.1 },
+  { count: 7, weight: 0.29 },
+  { count: 8, weight: 0.08 },
+  { count: 9, weight: 0.03 },
 ];
 
 /**
- * Regular paying symbol weights (tuned via Monte Carlo for ~96.5% RTP, high volatility).
+ * Regular paying symbol weights shared by the entry and bonus grids.
  */
 export const BASE_SYMBOL_WEIGHTS: Record<RegularMerlinSymbolId, number> = {
   merlin: 3.4,

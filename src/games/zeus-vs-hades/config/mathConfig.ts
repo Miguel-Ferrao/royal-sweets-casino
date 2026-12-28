@@ -52,6 +52,8 @@ export interface ModeMathProfile {
   baseExpWildChancePerReel: number;
   /** Probability per non-sticky column of an Expanding Wild landing in Free Spins */
   fsExpWildChancePerReel: number;
+  firstWildChance: number;
+  superWildChance: number;
   /** Weighted battle multiplier table in Base Game */
   baseMultWeights: WeightedEntry<number>[];
   /** Weighted battle multiplier table in Free Spins */
@@ -61,8 +63,8 @@ export interface ModeMathProfile {
 export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
   /**
    * OLYMPUS MODE (High Volatility):
-   * More frequent Free Spins (~1 in 190 spins), avg FS ~74x (matches 75x buy),
-   * calibrated to ~96.3% RTP.
+   * More frequent Free Spins (~1 in 190 spins), avg FS ~72x (matches 75x buy),
+   * calibrated to 96.05% RTP.
    */
   olympus: {
     baseReelWeights: {
@@ -93,7 +95,9 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
     },
     scatterChancePerEligibleReel: 0.174, // ~1 in 189.8 spins
     baseExpWildChancePerReel: 0.0268,
-    fsExpWildChancePerReel: 0.0177,
+    firstWildChance: 0.066,
+    fsExpWildChancePerReel: 0.00804,
+    superWildChance: 0.01942,
     baseMultWeights: [
       { value: 2, weight: 220 },
       { value: 3, weight: 170 },
@@ -128,8 +132,8 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
 
   /**
    * HADES MODE (Very High Volatility):
-   * Rarer Free Spins (~1 in 380 spins), avg FS ~145x (matches 150x buy),
-   * bigger Expanding Wild multiplier spikes, calibrated to ~96.2% RTP.
+   * Rarer Free Spins (~1 in 364 spins), avg FS ~145x (matches 150x buy),
+   * bigger Expanding Wild multiplier spikes, calibrated to 96.07% RTP.
    */
   hades: {
     baseReelWeights: {
@@ -158,9 +162,11 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
       ten: 28,
       wild: 1.5,
     },
-    scatterChancePerEligibleReel: 0.138, // ~1 in 380.5 spins
+    scatterChancePerEligibleReel: 0.14, // ~1 in 364 spins
     baseExpWildChancePerReel: 0.0231,
-    fsExpWildChancePerReel: 0.0234,
+    firstWildChance: 0.0365,
+    fsExpWildChancePerReel: 0.01855,
+    superWildChance: 0.01858,
     baseMultWeights: [
       { value: 2, weight: 190 },
       { value: 3, weight: 150 },

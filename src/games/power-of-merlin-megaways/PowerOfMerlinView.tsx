@@ -1044,7 +1044,7 @@ export function PowerOfMerlinView({
                 className="tabular shrink-0 font-bold text-[#FFE484]"
                 title={displayWin > 0 ? hudWinDesktop.full : undefined}
               >
-                {displayWin > 0 ? `Último Prémio: ${hudWinDesktop.display}` : 'RTP 96,56%'}
+                {displayWin > 0 ? `Último Prémio: ${hudWinDesktop.display}` : 'RTP 96,08%'}
               </span>
             </div>
           )}
@@ -1393,7 +1393,7 @@ export function PowerOfMerlinView({
                   Power of Merlin Megaways — Tabela & Regras
                 </h2>
                 <p className="text-xs text-[#8B95A5]">
-                  Até 117.649 Formas • RTP 96,56% • Ganho Máximo {MERLIN_MAX_WIN_MULTIPLIER.toLocaleString('pt-PT')}×
+                  Até 117.649 Formas • RTP 96,08% • Ganho Máximo {MERLIN_MAX_WIN_MULTIPLIER.toLocaleString('pt-PT')}×
                 </p>
               </div>
               <button

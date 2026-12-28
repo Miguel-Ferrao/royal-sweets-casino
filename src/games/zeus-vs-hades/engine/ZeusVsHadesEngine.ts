@@ -51,6 +51,7 @@ export interface ZvhSpinOptions {
   forceScatters?: boolean;
   /** Super Free Spins first spin guarantee: force at least 1 Expanding Wild */
   forceExpandingWild?: boolean;
+  superSession?: boolean;
 }
 
 export interface ZvhSpinResult {
@@ -197,18 +198,22 @@ export class ZeusVsHadesEngine {
     }
 
     // 4. Roll Expanding Wilds on non-sticky reels (skip scatter cell if reel has scatter)
-    const expChance = isFreeSpin
-      ? profile.fsExpWildChancePerReel
-      : profile.baseExpWildChancePerReel;
+    // First contact and stacking are separate events. Re-evaluate on each
+    // reel so a first hit never boosts the other reels on the same board.
+    let hasSticky = Object.keys(activeExpandingWilds).length > 0;
     const newExpandingWilds: ExpandingWildEvent[] = [];
 
     for (let c = 0; c < ZVH_COLS; c++) {
       if (activeExpandingWilds[c]) continue;
       // On forced-scatter bonus buy spins, keep reels clean so 3 scatters shine dramatically
       if (forceScatters) continue;
+      const expChance = !isFreeSpin ? profile.baseExpWildChancePerReel
+        : opts.superSession || forceExpandingWild ? profile.superWildChance
+        : hasSticky ? profile.fsExpWildChancePerReel : profile.firstWildChance;
       if (engineRng.next() < expChance) {
         // Avoid overwriting a Scatter on the same reel (if reel already has Scatter, don't expand over it!)
         if (scatterColsSet.has(c)) continue;
+        hasSticky = true;
         const row = Math.floor(engineRng.next() * ZVH_ROWS);
         rawGrid[c][row] = 'exp_wild';
         const mult = pickWeighted(engineRng, multTable);

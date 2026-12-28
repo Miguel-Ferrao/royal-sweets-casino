@@ -7,6 +7,7 @@ import {
   FIVE_LIONS_REELS,
   FS_INNER_REEL_ROW_WEIGHTS,
   FS_MULTIPLIER_TRIO_WEIGHTS,
+  FS_WILD_WEIGHTS,
   FS_OUTER_REEL_ROW_WEIGHTS,
   INNER_REEL_ROW_WEIGHTS,
   OUTER_REEL_ROW_WEIGHTS,
@@ -157,17 +158,14 @@ export class FiveLionsEngine {
 
   /**
    * Resolves a player's choice from the 7-option Free Spins Volatility Picker.
-   * For `fs_mystery`, randomly picks an independent spin count and multiplier trio!
+   * For `fs_mystery`, draw a paired duration and multiplier tier to keep the same expected value.
    */
   resolveFreeSpinOption(optionId: FreeSpinVolatilityId): ResolvedFreeSpinChoice {
     const opt = FREE_SPIN_OPTIONS.find((o) => o.id === optionId);
     if (!opt || opt.spins === null || opt.multipliers === null) {
-      const spins =
-        MYSTERY_SPIN_POOL[this.rng.nextInt(0, MYSTERY_SPIN_POOL.length - 1)];
-      const multipliers =
-        MYSTERY_MULTIPLIER_POOLS[
-          this.rng.nextInt(0, MYSTERY_MULTIPLIER_POOLS.length - 1)
-        ];
+      const index = this.rng.nextInt(0, MYSTERY_SPIN_POOL.length - 1);
+      const spins = MYSTERY_SPIN_POOL[index];
+      const multipliers = MYSTERY_MULTIPLIER_POOLS[index];
       return {
         optionId: 'fs_mystery',
         spins,
@@ -226,10 +224,10 @@ export class FiveLionsEngine {
     return heights;
   }
 
-  private drawNonScatterSymbol(col: number, isFreeSpin: boolean): FiveLionsSymbolId {
+  private drawNonScatterSymbol(col: number, isFreeSpin: boolean, inner: WeightedItem<FiveLionsSymbolId>[]): FiveLionsSymbolId {
     const allowWild = col >= 1 && col <= 4;
     if (isFreeSpin) {
-      return this.rng.pickWeighted(allowWild ? this.fsInnerWeights : this.fsOuterWeights);
+      return this.rng.pickWeighted(allowWild ? inner : this.fsOuterWeights);
     }
     return this.rng.pickWeighted(allowWild ? this.baseInnerWeights : this.baseOuterWeights);
   }
@@ -253,7 +251,8 @@ export class FiveLionsEngine {
     reelHeights: number[],
     mode: FiveLionsSpinMode,
     anteBet: boolean,
-    forceBonusBuyScatters: boolean
+    forceBonusBuyScatters: boolean,
+    inner: WeightedItem<FiveLionsSymbolId>[]
   ): FiveLionsSymbolId[][] {
     const isFreeSpin = mode === 'free_spin';
     const grid: FiveLionsSymbolId[][] = [];
@@ -267,7 +266,7 @@ export class FiveLionsEngine {
       const rows = reelHeights[col];
       const column: FiveLionsSymbolId[] = [];
       for (let row = 0; row < rows; row++) {
-        column.push(this.drawNonScatterSymbol(col, isFreeSpin));
+        column.push(this.drawNonScatterSymbol(col, isFreeSpin, inner));
       }
       if (!forceBonusBuyScatters && this.rng.next() < scatterProb) {
         const scatterRow = this.rng.nextInt(0, rows - 1);
@@ -435,7 +434,8 @@ export class FiveLionsEngine {
   private applyTumble(
     grid: FiveLionsSymbolId[][],
     removedCells: FiveLionsCellCoord[],
-    isFreeSpin: boolean
+    isFreeSpin: boolean,
+    inner: WeightedItem<FiveLionsSymbolId>[]
   ): {
     nextGrid: FiveLionsSymbolId[][];
     drops: FiveLionsDropMove[];
@@ -468,7 +468,7 @@ export class FiveLionsEngine {
       }
 
       for (let row = 0; row < missingCount; row++) {
-        const sym = this.drawNonScatterSymbol(col, isFreeSpin);
+        const sym = this.drawNonScatterSymbol(col, isFreeSpin, inner);
         newColumn[row] = sym;
         spawns.push({
           col,
@@ -510,6 +510,11 @@ export class FiveLionsEngine {
       request.remainingWinCap ?? baseBet * FIVE_LIONS_MAX_WIN_CAP_MULT;
     const isFreeSpin = mode === 'free_spin';
 
+    const inner = isFreeSpin && freeSpinMultipliers
+      ? this.fsInnerWeights.map(item => item.value === 'wild'
+        ? { ...item, weight: FS_WILD_WEIGHTS[freeSpinMultipliers[0]] ?? item.weight }
+        : item)
+      : this.fsInnerWeights;
     const reelHeights = this.rollReelHeights(isFreeSpin);
     const megaways = reelHeights.reduce((a, b) => a * b, 1);
 
@@ -517,7 +522,8 @@ export class FiveLionsEngine {
       reelHeights,
       mode,
       anteBet,
-      forceBonusBuyScatters
+      forceBonusBuyScatters,
+      inner
     );
     const initialGrid = cloneMegawaysGrid(grid);
 
@@ -552,7 +558,8 @@ export class FiveLionsEngine {
       const { nextGrid, drops, spawns } = this.applyTumble(
         grid,
         evalRes.removedCells,
-        isFreeSpin
+        isFreeSpin,
+        inner
       );
 
       cascades.push({

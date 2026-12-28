@@ -293,7 +293,7 @@ export const FREE_SPIN_OPTIONS: FreeSpinVolatilityOption[] = [
     accentCss: '#E5B84B',
     badgeBg: 'from-amber-700/65 via-yellow-900/75 to-slate-950/95',
     volatilityLabel: 'Aleatória',
-    description: 'Combinação surpresa de rodadas + multiplicadores (até 25 FS & 40×!)',
+    description: 'Sorteio de uma das seis combinações de rodadas e multiplicadores',
   },
 ];
 

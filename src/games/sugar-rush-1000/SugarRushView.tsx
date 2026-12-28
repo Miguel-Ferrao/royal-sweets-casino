@@ -632,7 +632,7 @@ export function SugarRushView({
         const timeline = round.base(() => resolveSugarRushSpin({
           baseBet,
           mode: 'base',
-          forceBonusBuyScatters: Boolean(buyMode),
+          forceBonusBuyScatters: buyMode === 'super' ? 'super' : Boolean(buyMode),
         }));
         setLastTimeline(timeline);
 

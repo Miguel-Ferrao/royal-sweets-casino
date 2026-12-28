@@ -9,9 +9,8 @@
  *   "wins": [ { tx_id, game_id, bet, win, multiplier, ts } ]
  * }
  *
- * Proteção de conflitos entre dispositivos: se o estado no servidor é MAIS RECENTE do que
- * `base_updated_at`, outro dispositivo gravou entretanto -> HTTP 409 com o estado atual do servidor
- * (o cliente adota-o em vez de o sobrescrever).
+ * A revisão tem de coincidir e a gravação não pode recuar o progresso.
+ * Em conflito, devolver a versão bloqueada para reconciliação pelo cliente.
  */
 
 declare(strict_types=1);
@@ -37,9 +36,9 @@ try {
     $row = fetch_state_row($userId, true);
     $currentMs = sql_to_ms((string) $row['updated_at']);
 
-    if ($currentMs > $baseMs) {
+    if ($currentMs !== $baseMs || progress_regresses($row, $payload)) {
         $pdo->rollBack();
-        fail(409, 'conflict', 'O servidor tem um estado mais recente (outro dispositivo).', [
+        fail(409, 'conflict', 'A versão ou o progresso da conta mudou.', [
             'is_fresh' => state_row_is_fresh($row),
             'player' => format_state_row($row),
             'history' => fetch_recent_history($userId),

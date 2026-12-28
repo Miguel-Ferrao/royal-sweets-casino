@@ -8,6 +8,7 @@ export type CloudStatus =
   /** À espera da decisão do utilizador sobre importar progresso local */
   | 'awaiting_import'
   | 'syncing'
+  | 'pending'
   | 'synced'
   /** Sem ligação ao servidor: continua local, tenta novamente automaticamente */
   | 'offline';

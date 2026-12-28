@@ -74,6 +74,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
       ? 'A sincronizar…'
       : status === 'synced'
         ? 'Sincronizado'
+        : status === 'pending' ? 'Gravação pendente'
         : status === 'offline'
           ? 'Sem ligação — a tentar de novo'
           : status === 'connecting'
@@ -161,6 +162,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
               <button
                 type="button"
                 id="account-sync-now"
+                disabled={status === 'connecting' || status === 'awaiting_import'}
                 onClick={() => {
                   audioManager.play('click');
                   void cloudSync.syncNow();

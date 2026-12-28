@@ -38,6 +38,7 @@ jobs:
         run: >-
           node --test
           scripts/challenges.test.mjs
+          scripts/cloudSync.test.mjs
           scripts/battles.test.mjs
           src/core/tests/uiFormatAndCelebration.test.mjs
           src/games/le-bandit/tests/engine.test.mjs
@@ -50,6 +51,9 @@ jobs:
           src/games/ferrao-forge/tests/ui.test.mjs
           src/games/ferrao-canyon/tests/engine.test.mjs
           src/games/ferrao-canyon/tests/ui.test.mjs
+
+      - name: Proteção de progresso da API
+        run: php scripts/cloudProgress.test.php
 
       - name: Build de produção para a raiz do domínio (/)
         env:

@@ -285,12 +285,16 @@ function default_player_state_row(int $userId): void
 
 function state_row_is_fresh(array $row): bool
 {
+    // Uma promoção administrativa pode existir antes do primeiro snapshot JSON.
+    if ((int) $row['level'] > 1 || (int) $row['xp'] > 0) {
+        return false;
+    }
     $json = trim((string) $row['state_json']);
     if ($json === '' || $json === '{}' || $json === '[]') {
         return true;
     }
     $decoded = json_decode($json, true);
-    return !is_array($decoded) || count($decoded) === 0;
+    return is_array($decoded) && count($decoded) === 0;
 }
 
 function format_state_row(array $row): array
@@ -377,6 +381,43 @@ function preserve_challenges(array $state, string $previousJson): array
         }
     }
     return $state;
+}
+
+/**
+ * Defesa contra clientes desatualizados, mesmo com a revisão atual.
+ * Espelha compareProgress. O limite inferior é apenas para comparar estados
+ * antigos e nunca altera o XP, o nível ou o VIP gravado.
+ */
+function progress_regresses(array $row, array $payload): bool
+{
+    foreach (['level', 'xp'] as $key) {
+        if ((int) $row[$key] !== $payload[$key]) {
+            return $payload[$key] < (int) $row[$key];
+        }
+    }
+    $old = json_decode((string) $row['state_json'], true);
+    $new = json_decode($payload['state_json'], true);
+    $oldXp = (int) ($old['progression']['totalXp'] ?? 0);
+    $newXp = (int) ($new['progression']['totalXp'] ?? 0);
+    if ($oldXp !== $newXp) {
+        // Mesma curva de leitura de cumulativeXpForLevel em progressionConfig.ts.
+        $floor = $payload['xp'];
+        $initial = [1 => 600, 2 => 1100, 3 => 1800, 4 => 2900];
+        for ($level = 1; $level < $payload['level']; $level++) {
+            $floor += $initial[$level] ?? (int) floor(140 * pow($level, 2.25));
+        }
+        if (max($oldXp, $newXp) > $floor) {
+            return $newXp < $oldXp;
+        }
+    }
+    foreach (['totalSpins', 'totalWagered'] as $key) {
+        $before = (float) ($old['wallet'][$key] ?? 0);
+        $after = (float) ($new['wallet'][$key] ?? 0);
+        if ($before !== $after) {
+            return $after < $before;
+        }
+    }
+    return false;
 }
 
 /** Valida e normaliza o estado enviado pelo cliente. */

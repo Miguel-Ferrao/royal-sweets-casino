@@ -12,7 +12,8 @@ import { restoreLedger } from '../battles/model';
 
 import { restoreChallenges } from '../challenges/model';
 import { sanitizeRecords, useProgressionStore } from '../progression/progressionStore';
-import { cumulativeXpForLevel, getVipTierForXp } from '../progression/vipConfig';
+import { compareProgress, effectiveTotalXp, exitPayload, mergePermanent } from './cloudConflict';
+import { getVipTierForXp } from '../progression/vipConfig';
 import {
   VALID_THEME_IDS,
   applyCasinoTheme,
@@ -45,7 +46,7 @@ const SAVE_MAX_WAIT_MS = 6_000;
 const POLL_INTERVAL_MS = 30_000;
 const RETRY_MIN_MS = 5_000;
 const RETRY_MAX_MS = 60_000;
-const KEEPALIVE_MAX_BYTES = 60_000;
+const MAX_CONFLICT_RETRIES = 2;
 
 // ---------------------------------------------------------------------------
 // Tipos
@@ -93,6 +94,7 @@ interface CloudMeta {
   baseUpdatedAt: number;
   dirty: boolean;
   lastWinTs: number;
+  pendingReceipt?: string;
 }
 
 export interface CloudResult {
@@ -157,6 +159,7 @@ function loadMeta(): CloudMeta {
       baseUpdatedAt: Number(parsed.baseUpdatedAt) || 0,
       dirty: Boolean(parsed.dirty),
       lastWinTs: Number(parsed.lastWinTs) || 0,
+      pendingReceipt: typeof parsed.pendingReceipt === 'string' ? parsed.pendingReceipt : undefined,
     };
   } catch {
     return defaultMeta();
@@ -196,9 +199,6 @@ async function request<T>(
     headers['X-Auth-Token'] = opts.token;
   }
 
-  const keepalive =
-    opts.keepalive === true && (body?.length ?? 0) < KEEPALIVE_MAX_BYTES ? true : undefined;
-
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -206,7 +206,7 @@ async function request<T>(
       headers,
       body,
       signal: controller.signal,
-      keepalive,
+      keepalive: opts.keepalive,
       cache: 'no-store',
     });
   } catch {
@@ -422,8 +422,7 @@ function applyPlayerToStores(data: StateResponse): void {
   const pickedProg = pickTyped(p, progInit, PROGRESSION_SYNC_KEYS);
   const safeLevel = Math.max(1, Math.floor(Number(player.level) || 1));
   const safeXp = Math.max(0, Math.floor(Number(player.xp) || 0));
-  const alignedTotalXp = typeof p.totalXp === 'number' ? Math.max(0, p.totalXp)
-    : cumulativeXpForLevel(safeLevel) + safeXp;
+  const alignedTotalXp = typeof p.totalXp === 'number' ? Math.max(0, p.totalXp) : effectiveTotalXp(player);
 
   const rawThemes = Array.isArray(pickedProg.unlockedThemes)
     ? (pickedProg.unlockedThemes as unknown[]).filter((t): t is CasinoThemeId =>
@@ -463,29 +462,41 @@ function applyPlayerToStores(data: StateResponse): void {
   }
 }
 
-function backupLocal(): void {
-  lsSet(BACKUP_KEY, JSON.stringify({ savedAt: Date.now(), snapshot: buildSnapshot() }));
+function backupLocal(): boolean {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ savedAt: Date.now(), userId: meta.user?.id, snapshot: buildSnapshot() }));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function localDiffersFrom(player: PlayerDto): boolean {
-  const snap = buildSnapshot();
-  const serverWallet = (player.state?.wallet ?? {}) as Record<string, unknown>;
-  const serverProg = (player.state?.progression ?? {}) as Record<string, unknown>;
-  const localWallet = snap.state.wallet as Record<string, unknown>;
-  const localProg = snap.state.progression as Record<string, unknown>;
-  return (
-    Math.abs(snap.coins - player.coins) > 0.005 ||
-    Math.abs(Number(localWallet.vaultBalance ?? 0) - Number(serverWallet.vaultBalance ?? 0)) > 0.005 ||
-    Math.abs(Number(localWallet.rakebackBalance ?? 0) - Number(serverWallet.rakebackBalance ?? 0)) > 0.005 ||
-    snap.diamonds !== player.diamonds ||
-    snap.level !== player.level ||
-    JSON.stringify(localWallet.minas) !== JSON.stringify(serverWallet.minas ?? null) ||
-    JSON.stringify(localWallet.battles) !== JSON.stringify(restoreLedger(serverWallet.battles)) ||
-    JSON.stringify(localProg.tournamentState) !== JSON.stringify(serverProg.tournamentState ?? { tournamentSession: null, attempts: {} }) ||
-    JSON.stringify(localProg.tournamentHistory) !== JSON.stringify(serverProg.tournamentHistory ?? []) ||
-    Number(localProg.totalXp) !== Number(serverProg.totalXp ?? 0) ||
-    Number(localWallet.totalSpins) !== Number(serverWallet.totalSpins ?? 0)
-  );
+function permanent(snap: Snapshot) {
+  const w = (snap.state.wallet ?? {}) as Record<string, unknown>;
+  const p = (snap.state.progression ?? {}) as Record<string, unknown>;
+  return {
+    unlockedThemes: Array.isArray(p.unlockedThemes) ? p.unlockedThemes.filter(t => VALID_THEME_IDS.includes(t)) : [],
+    records: sanitizeRecords(p.records),
+    achievements: (p.achievements ?? {}) as ReturnType<typeof mergePermanent>['achievements'],
+    biggestWin: safeNonNegCoins(w.biggestWin),
+    biggestMultiplier: safeNonNegCoins(w.biggestMultiplier),
+  };
+}
+
+// Never reconstruct a live wallet (including the current Minas layout) just to merge records.
+function preservePermanent(other: Snapshot): boolean {
+  const before = permanent(buildSnapshot());
+  const merged = mergePermanent(before, permanent(other));
+  const { biggestWin, biggestMultiplier, unlockedThemes, achievements, records } = merged;
+  if (JSON.stringify(before) === JSON.stringify({ unlockedThemes, records, achievements, biggestWin, biggestMultiplier })) return false;
+  applyingRemote = true;
+  try {
+    useWalletStore.setState({ biggestWin, biggestMultiplier });
+    useProgressionStore.setState({ unlockedThemes: unlockedThemes as CasinoThemeId[], achievements, records });
+  } finally {
+    applyingRemote = false;
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -495,6 +506,13 @@ let initialized = false;
 let subscribed = false;
 let syncEnabled = false;
 let applyingRemote = false;
+let sessionToken: string | null = null;
+let restoring = false;
+let observingOffline = false;
+let conflictRetries = 0;
+let retryAfter = 0;
+let checkAfterSpin = false;
+let pendingExit = false;
 let saving = false;
 let savePending = false;
 let busy = false;
@@ -516,7 +534,13 @@ function clearTimers(): void {
 }
 
 function scheduleSave(delay = SAVE_DEBOUNCE_MS): void {
-  if (!syncEnabled) return;
+  if (!syncEnabled || retryAfter > Date.now()) return;
+  if (deferredRemote || checkAfterSpin) {
+    // A Turbo sequence can overtake a pending snapshot before the animation ends.
+    if (!deferredRemote || compareProgress(buildSnapshot(), deferredRemote.player) <= 0) return;
+    resolveRemote(deferredRemote, 'deferred');
+    return;
+  }
   if (saveTimer !== null) window.clearTimeout(saveTimer);
   const now = Date.now();
   if (!firstDirtyAt) firstDirtyAt = now;
@@ -537,7 +561,7 @@ function scheduleRetry(fn: () => void): void {
 }
 
 function onLocalChange(): void {
-  if (!syncEnabled || applyingRemote) return;
+  if (applyingRemote || (!syncEnabled && !observingOffline) || sessionToken !== getToken()) return;
   if (fingerprint(buildSnapshot()) === lastSavedFp) return;
   if (!meta.dirty) {
     meta.dirty = true;
@@ -554,6 +578,8 @@ function ensureSubscribed(): void {
 }
 
 function startSync(): void {
+  sessionToken = getToken();
+  observingOffline = false;
   syncEnabled = true;
   ensureSubscribed();
   lastSavedFp = fingerprint(buildSnapshot());
@@ -563,6 +589,11 @@ function startSync(): void {
 
 function stopSync(): void {
   syncEnabled = false;
+  sessionToken = null;
+  observingOffline = false;
+  restoring = false;
+  checkAfterSpin = pendingExit = saving = false;
+  retryAfter = conflictRetries = 0;
   clearTimers();
   firstDirtyAt = 0;
   savePending = false;
@@ -572,16 +603,19 @@ function stopSync(): void {
 /** Substitui o estado local pelo do servidor (guarda cópia de segurança se houver diferenças). */
 function adoptRemote(data: StateResponse, opts: { backup: boolean; notice?: string }): void {
   let backedUp = false;
-  if (opts.backup && hasLocalProgress() && localDiffersFrom(data.player)) {
-    backupLocal();
-    backedUp = true;
+  if (opts.backup && (meta.dirty || hasLocalProgress()) && fingerprint(buildSnapshot()) !== fingerprint(snapshotOf(data.player))) {
+    backedUp = backupLocal();
+    if (!backedUp) throw new Error('Sem espaço para guardar a cópia local. Liberta espaço e volta a sincronizar.');
   }
+  clearTimers();
+  retryAfter = conflictRetries = 0;
   applyingRemote = true;
   try {
     applyPlayerToStores(data);
   } finally {
     applyingRemote = false;
   }
+  meta.pendingReceipt = undefined;
   meta.baseUpdatedAt = data.player.updated_at;
   meta.dirty = false;
   firstDirtyAt = 0;
@@ -604,18 +638,92 @@ function adoptRemote(data: StateResponse, opts: { backup: boolean; notice?: stri
   });
 }
 
-async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
-  const token = getToken();
-  if (!syncEnabled || !token) return;
-  if (saving) {
-    savePending = true;
+function snapshotOf({ coins, diamonds, level, xp, vip_tier, state }: PlayerDto): Snapshot {
+  return { coins, diamonds, level, xp, vip_tier, state };
+}
+
+function queueLocalSave() {
+  meta.dirty = true;
+  lastSavedFp = '';
+  saveMeta();
+  if (conflictRetries > MAX_CONFLICT_RETRIES) {
+    retryAfter = Date.now() + POLL_INTERVAL_MS;
+    clearTimers();
+    cloud()._set({ status: 'pending', notice: 'Conflitos repetidos. O progresso ficou neste dispositivo. Vamos voltar a tentar.' });
     return;
   }
-  if (saveTimer !== null) {
-    window.clearTimeout(saveTimer);
-    saveTimer = null;
+  cloud()._set({ status: 'syncing' });
+  scheduleSave(0);
+}
+
+type Source = 'restore' | 'poll' | 'conflict' | 'deferred' | 'login';
+
+/** Only compare snapshots belonging to the same account. New accounts still require explicit import. */
+function resolveRemote(data: StateResponse, source: Source) {
+  const local = buildSnapshot();
+  const remote = data.player;
+  const order = compareProgress(local, remote);
+  const retries = source === 'conflict' ? conflictRetries + 1 : 0;
+  const sameRevision = remote.updated_at === meta.baseUpdatedAt;
+  // A POST may have reached the server mid-spin without its response reaching this device.
+  // At parity only our own pending receipt proves this is an intermediate save.
+  const ownWrite = meta.dirty && !!meta.pendingReceipt && remote.state.syncReceipt === meta.pendingReceipt;
+  const retain = order > 0 || (order === 0 && (ownWrite || source === 'deferred' ||
+    ((source === 'restore' || source === 'login') && sameRevision && meta.dirty)));
+
+  if (retain) {
+    deferredRemote = null;
+    checkAfterSpin = false;
+    meta.baseUpdatedAt = remote.updated_at;
+    preservePermanent(remote);
+    conflictRetries = retries;
+    cloud()._set({ notice: 'Mantivemos o progresso mais avançado deste dispositivo.' });
+    queueLocalSave();
+    return;
   }
 
+  if (order === 0 && source === 'restore' && sameRevision) {
+    if (preservePermanent(remote) || remote.vip_tier !== local.vip_tier) queueLocalSave();
+    return;
+  }
+
+  if (busy) {
+    // At parity do not retain a stale financial snapshot. Ask the server again after settlement.
+    if (order < 0) deferredRemote = data;
+    else checkAfterSpin = true;
+    clearTimers();
+    cloud()._set({ status: 'pending', notice: 'Vamos verificar o progresso da conta no fim da jogada.' });
+    return;
+  }
+  try {
+    adoptRemote(data, {
+      backup: meta.dirty || source === 'conflict' || source === 'deferred',
+      notice: 'Progresso atualizado a partir da tua conta.',
+    });
+  } catch (error) {
+    // Quota failure: retain the original local state and repeat the GET, never POST over it.
+    stopSync();
+    cloud()._set({ status: 'offline', notice: (error as Error).message });
+    scheduleRetry(() => void restoreSession());
+    return;
+  }
+  if (preservePermanent(local) || remote.vip_tier !== buildSnapshot().vip_tier) {
+    conflictRetries = retries;
+    queueLocalSave();
+  }
+}
+
+async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
+  const token = getToken();
+  if (!syncEnabled || !token || sessionToken !== token || deferredRemote || checkAfterSpin) return;
+  if (retryAfter > Date.now()) return;
+  if (retryAfter) retryAfter = conflictRetries = 0;
+  if (saving) {
+    savePending = true;
+    pendingExit ||= !!opts.keepalive;
+    return;
+  }
+  clearTimers();
   const snap = buildSnapshot();
   const fp = fingerprint(snap);
   const wins = collectWins(meta.lastWinTs);
@@ -626,61 +734,70 @@ async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
     return;
   }
 
+  const syncReceipt = meta.pendingReceipt ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
+  const full = { base_updated_at: meta.baseUpdatedAt, ...snap, state: { ...snap.state, syncReceipt }, wins };
+  const body = opts.keepalive ? exitPayload(full) : full;
+  if (!body) {
+    // The critical state alone exceeds the browser quota. Do not lose or truncate it.
+    meta.dirty = true;
+    saveMeta();
+    cloud()._set({ status: 'pending', notice: 'Gravação completa pendente. Vamos retomá-la quando voltares.' });
+    scheduleRetry(() => void saveNow());
+    return;
+  }
+
+  // Keep the previous receipt through a retry: the preceding response can be lost.
+  meta.pendingReceipt = syncReceipt;
+  meta.dirty = true;
+  saveMeta();
   saving = true;
   cloud()._set({ status: 'syncing' });
   try {
     const res = await request<{ updated_at: number }>('POST', '/state/save.php', {
-      token,
-      keepalive: opts.keepalive,
-      body: { base_updated_at: meta.baseUpdatedAt, ...snap, wins },
+      token, keepalive: opts.keepalive, body,
     });
+    if (token !== sessionToken || token !== getToken()) return;
+    retryAfter = conflictRetries = 0;
     meta.baseUpdatedAt = res.updated_at;
-    meta.lastWinTs = maxWinTs(wins, meta.lastWinTs);
-    lastSavedFp = fp;
-    meta.dirty = fingerprint(buildSnapshot()) !== fp;
-    firstDirtyAt = meta.dirty ? firstDirtyAt : 0;
+    // A reduced exit request must not acknowledge omitted history or skip unsent wins.
+    meta.pendingReceipt = undefined;
+    if (body.wins.length === wins.length) meta.lastWinTs = maxWinTs(wins, meta.lastWinTs);
+    lastSavedFp = body === full ? fp : '';
+    meta.dirty = body !== full || fingerprint(buildSnapshot()) !== fp;
+    firstDirtyAt = 0;
     saveMeta();
     retryDelay = RETRY_MIN_MS;
-    cloud()._set({ status: 'synced', lastSyncAt: Date.now() });
+    cloud()._set({ status: meta.dirty ? 'pending' : 'synced', lastSyncAt: Date.now() });
   } catch (err) {
+    if (token !== sessionToken || token !== getToken()) return;
     const e = err as ApiError;
     if (e.status === 409 && e.code === 'conflict') {
-      handleConflict(e.data as unknown as StateResponse);
+      resolveRemote(e.data as unknown as StateResponse, 'conflict');
     } else if (e.status === 401) {
       handleUnauthorized();
     } else {
-      cloud()._set({
-        status: 'offline',
-        notice: e.isNetwork ? null : e.message,
-      });
+      cloud()._set({ status: 'offline', notice: e.isNetwork ? null : e.message });
       scheduleRetry(() => void saveNow());
     }
   } finally {
-    saving = false;
-    if (savePending && syncEnabled) {
-      savePending = false;
-      scheduleSave(0);
-    } else if (meta.dirty && syncEnabled && !retryTimer) {
-      scheduleSave();
+    if (token === sessionToken && token === getToken()) {
+      saving = false;
+      const exit = pendingExit && (!opts.keepalive || fingerprint(buildSnapshot()) !== fp);
+      const pending = savePending;
+      pendingExit = savePending = false;
+      if (meta.dirty && syncEnabled && !retryTimer && !deferredRemote && !checkAfterSpin) {
+        if (exit || (opts.keepalive && conflictRetries > 0)) void saveNow({ keepalive: true });
+        else if (pending || conflictRetries) scheduleSave(0);
+        else if (saveTimer === null) scheduleSave();
+      }
     }
   }
-}
-
-function handleConflict(data: StateResponse): void {
-  if (busy) {
-    deferredRemote = data;
-    return;
-  }
-  adoptRemote(data, {
-    backup: true,
-    notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
-  });
 }
 
 function handleUnauthorized(): void {
   stopSync();
   lsDel(TOKEN_KEY);
-  meta = defaultMeta();
+  // Retain account ownership for re-authentication after expiry, never for another user.
   saveMeta();
   cloud()._set({
     status: 'anonymous',
@@ -726,90 +843,65 @@ function reconcile(res: StateResponse): void {
 
 async function restoreSession(): Promise<void> {
   const token = getToken();
-  if (!token) return;
-  meta = loadMeta();
+  if (!token || restoring || syncEnabled) return;
+  restoring = true;
+  sessionToken = token;
+  const before = fingerprint(buildSnapshot());
   cloud()._set({ status: 'connecting', user: meta.user });
   try {
     const res = await request<StateResponse>('GET', '/state/get.php', { token });
-    cloud()._set({ user: res.user ?? meta.user });
-    if (res.user) {
-      meta.user = res.user;
-      saveMeta();
-    }
-    if (res.is_fresh) {
+    if (token !== sessionToken || token !== getToken()) return;
+    clearTimers();
+    const switched = res.user && meta.user && meta.user.id !== res.user.id;
+    if (res.user) meta.user = res.user;
+    if (before !== fingerprint(buildSnapshot())) meta.dirty = true;
+    cloud()._set({ user: meta.user });
+    saveMeta();
+    if (res.is_fresh || switched) {
       reconcile(res);
       return;
     }
-    if (meta.dirty && res.player.updated_at <= meta.baseUpdatedAt) {
-      // Alterações locais por enviar (ex.: jogou offline) e o servidor não mudou.
-      startSync();
-      // O snapshot local ainda não foi enviado, mesmo sem vitórias na carteira.
-      lastSavedFp = '';
-      void saveNow();
-    } else if (meta.dirty) {
-      adoptRemote(res, {
-        backup: true,
-        notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
-      });
-      startSync();
-      if (res.player.vip_tier !== buildSnapshot().vip_tier) {
-        meta.dirty = true;
-        saveMeta();
-        lastSavedFp = '';
-        scheduleSave(1_000);
-      }
-    } else {
-      if (res.player.updated_at !== meta.baseUpdatedAt) {
-        adoptRemote(res, { backup: false });
-      }
-      startSync();
-      if (res.player.vip_tier !== buildSnapshot().vip_tier) {
-        meta.dirty = true;
-        saveMeta();
-        lastSavedFp = '';
-        scheduleSave(1_000);
-      }
-    }
+    startSync();
+    resolveRemote(res, 'restore');
   } catch (err) {
+    if (token !== sessionToken || token !== getToken()) return;
     const e = err as ApiError;
-    if (e.status === 401) {
-      handleUnauthorized();
-    } else {
-      // Sem ligação: continua em modo local com sincronização pendente.
-      syncEnabled = true;
+    if (e.status === 401) handleUnauthorized();
+    else {
+      // Observe offline play, but no POST is allowed until GET has validated the session.
+      observingOffline = true;
       ensureSubscribed();
-      lastSavedFp = meta.dirty ? '' : fingerprint(buildSnapshot());
+      lastSavedFp = before;
+      onLocalChange();
       cloud()._set({ status: 'offline', user: meta.user });
       scheduleRetry(() => void restoreSession());
     }
+  } finally {
+    if (sessionToken === token) restoring = false;
   }
 }
 
 async function pollRemote(): Promise<void> {
   const token = getToken();
-  if (!token || !syncEnabled || saving || busy) return;
+  if (!token || token !== sessionToken || !syncEnabled || saving || busy) return;
   if (meta.dirty) {
     void saveNow();
     return;
   }
+  const base = meta.baseUpdatedAt;
+  const stale = () => token !== sessionToken || token !== getToken() || saving || base !== meta.baseUpdatedAt;
   try {
     const me = await request<{ updated_at: number }>('GET', '/auth/me.php', { token });
-    if (me.updated_at > meta.baseUpdatedAt) {
+    if (stale()) return;
+    if (me.updated_at !== base) {
       const res = await request<StateResponse>('GET', '/state/get.php', { token });
-      if (busy || meta.dirty) {
-        deferredRemote = busy ? res : null;
-        return;
-      }
-      adoptRemote(res, {
-        backup: false,
-        notice: 'Progresso atualizado a partir de outro dispositivo.',
-      });
+      if (!stale()) resolveRemote(res, 'poll');
     } else if (cloud().status === 'offline') {
       cloud()._set({ status: 'synced', lastSyncAt: Date.now() });
     }
   } catch (err) {
-    const e = err as ApiError;
-    if (e.status === 401) handleUnauthorized();
+    if (stale()) return;
+    if ((err as ApiError).status === 401) handleUnauthorized();
     else cloud()._set({ status: 'offline' });
   }
 }
@@ -827,7 +919,7 @@ function attachGlobalListeners(): void {
   });
   window.addEventListener('online', () => {
     if (!getToken()) return;
-    if (cloud().status === 'connecting' || (!syncEnabled && cloud().status === 'offline')) {
+    if (!syncEnabled && cloud().status === 'offline') {
       void restoreSession();
     } else {
       void pollRemote();
@@ -851,12 +943,20 @@ async function authenticate(
       mode === 'login' ? '/auth/login.php' : '/auth/register.php',
       { body: creds }
     );
+    const sameAccount = !!res.user && res.user.id === meta.user?.id;
+    if (!sameAccount && !res.is_fresh && hasLocalProgress() && !backupLocal()) {
+      return { ok: false, message: 'Sem espaço para guardar a cópia local. Liberta espaço e tenta novamente.' };
+    }
     stopSync();
     lsSet(TOKEN_KEY, res.token);
-    meta = { user: res.user, baseUpdatedAt: res.player.updated_at, dirty: false, lastWinTs: 0 };
+    meta = sameAccount ? { ...meta, user: res.user } :
+      { user: res.user, baseUpdatedAt: res.player.updated_at, dirty: false, lastWinTs: 0 };
     saveMeta();
     cloud()._set({ user: res.user, notice: null });
-    reconcile(res);
+    if (sameAccount && !res.is_fresh) {
+      startSync();
+      resolveRemote(res, 'login');
+    } else reconcile(res);
     return { ok: true };
   } catch (err) {
     const e = err as ApiError;
@@ -874,7 +974,7 @@ async function authenticate(
 
 async function confirmImport(): Promise<CloudResult> {
   const token = getToken();
-  if (!token) return { ok: false, message: 'Sessão em falta.' };
+  if (!token || !pendingFresh) return { ok: false, message: 'Sessão em falta.' };
   const snap = buildSnapshot();
   const wins = collectWins(0);
   try {
@@ -882,13 +982,15 @@ async function confirmImport(): Promise<CloudResult> {
       token,
       body: { ...snap, wins },
     });
+    if (token !== getToken()) return { ok: false, message: 'A sessão mudou.' };
     meta.baseUpdatedAt = res.updated_at;
     meta.lastWinTs = maxWinTs(wins, 0);
-    meta.dirty = false;
+    meta.dirty = fingerprint(snap) !== fingerprint(buildSnapshot());
     saveMeta();
     pendingFresh = null;
     startSync();
     lastSavedFp = fingerprint(snap);
+    if (meta.dirty) scheduleSave(0);
     cloud()._set({
       pendingImport: null,
       status: 'synced',
@@ -898,9 +1000,11 @@ async function confirmImport(): Promise<CloudResult> {
     return { ok: true };
   } catch (err) {
     const e = err as ApiError;
+    if (token !== getToken()) return { ok: false, message: 'A sessão mudou.' };
     if (e.status === 409 && e.code === 'not_fresh') {
+      if (!backupLocal()) return { ok: false, message: 'Sem espaço para a cópia local. O progresso foi mantido.' };
       adoptRemote(e.data as unknown as StateResponse, {
-        backup: true,
+        backup: false,
         notice: 'A conta já tinha progresso na cloud — foi carregado esse progresso.',
       });
       pendingFresh = null;
@@ -928,7 +1032,10 @@ function declineImport(): void {
     cloud()._set({ pendingImport: null });
     return;
   }
-  backupLocal();
+  if (!backupLocal()) {
+    cloud()._set({ notice: 'Sem espaço para guardar uma cópia. O progresso local foi mantido.' });
+    return;
+  }
   adoptRemote(fresh, {
     backup: false,
     notice: 'Cópia de segurança do progresso local guardada neste dispositivo.',
@@ -940,6 +1047,7 @@ function declineImport(): void {
 
 async function logout(): Promise<void> {
   const token = getToken();
+  if (token && sessionToken && sessionToken !== token) return;
   if (token && syncEnabled && meta.dirty) {
     try {
       await saveNow();
@@ -955,6 +1063,7 @@ async function logout(): Promise<void> {
       /* best effort */
     }
   }
+  if (token !== getToken()) return;
   lsDel(TOKEN_KEY);
   meta = defaultMeta();
   saveMeta();
@@ -971,13 +1080,14 @@ async function logout(): Promise<void> {
 /** Indica se uma slot está a meio de uma rodada (evita trocar o estado a meio da animação). */
 function setBusy(value: boolean): void {
   busy = value;
-  if (!busy && deferredRemote && syncEnabled) {
+  if (busy || !syncEnabled || sessionToken !== getToken()) return;
+  if (deferredRemote) {
     const data = deferredRemote;
     deferredRemote = null;
-    adoptRemote(data, {
-      backup: true,
-      notice: 'Outro dispositivo atualizou a tua conta — carregámos o progresso mais recente.',
-    });
+    resolveRemote(data, 'deferred');
+  } else if (checkAfterSpin) {
+    checkAfterSpin = false;
+    void pollRemote();
   }
 }
 
@@ -1006,5 +1116,9 @@ export const cloudSync = {
   declineImport,
   setBusy,
   clearNotice,
-  syncNow: () => saveNow(),
+  syncNow: () => {
+    if (!syncEnabled) return cloud().status === 'offline' ? restoreSession() : Promise.resolve();
+    if (retryAfter) retryAfter = conflictRetries = 0;
+    return saveNow();
+  },
 };

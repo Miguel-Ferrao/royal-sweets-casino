@@ -1,0 +1,320 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { createServer } from 'vite';
+
+const token = 'a'.repeat(64);
+const user = { id: 8, username: 'Teste', email: 'teste@example.invalid' };
+const base = 'royal-sweets-cloud-';
+const tick = () => new Promise(resolve => setImmediate(resolve));
+
+function player(level, updated_at = 1, totalSpins = 0) {
+  return {
+    level, xp: 0, updated_at, coins: 123, diamonds: 3, vip_tier: 'bronze',
+    state: { progression: { totalXp: 0 }, wallet: { totalSpins, totalWagered: 2 * totalSpins } },
+  };
+}
+
+async function setup(t, dirty = false) {
+  const vite = await createServer({
+    configFile: false, optimizeDeps: { noDiscovery: true },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  });
+  t.after(() => vite.close());
+  const memory = new Map([
+    [base + 'token', token],
+    [base + 'meta', JSON.stringify({ user, baseUpdatedAt: 1, dirty })],
+  ]);
+  const timers = new Map();
+  let id = 0;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: key => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: key => memory.delete(key),
+  } });
+  globalThis.window = Object.assign(new EventTarget(), {
+    localStorage,
+    setTimeout: (fn, delay) => { timers.set(++id, { fn, delay }); return id; },
+    clearTimeout: key => timers.delete(key),
+    setInterval: () => 1,
+  });
+  const load = path => vite.ssrLoadModule('/src/core/' + path + '.ts');
+  const { cloudSync } = await load('api/cloudSyncService');
+  const { useProgressionStore: xp } = await load('progression/progressionStore');
+  const { useWalletStore: wallet } = await load('wallet/walletStore');
+  const { useCloudStore: cloud } = await load('api/cloudStore');
+  globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible',
+    documentElement: { setAttribute() {}, style: { setProperty() {} }, dataset: {} } });
+  t.after(() => { delete globalThis.document; });
+  const server = { data: player(1), posts: [], conflicts: 0 };
+  t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (url.endsWith('save.php')) {
+      const body = JSON.parse(opts.body);
+      server.posts.push({ body, keepalive: opts.keepalive });
+      if (server.conflicts-- > 0) {
+        return Response.json({ ok: false, error: 'conflict', player: server.data, history: [] }, { status: 409 });
+      }
+      return Response.json({ ok: true, updated_at: server.data.updated_at + 1 });
+    }
+    if (server.gate) await server.gate;
+    if (server.offline) throw new Error('offline');
+    return Response.json({ ok: true, user, is_fresh: false, player: server.data, updated_at: server.data.updated_at, history: [] });
+  });
+  const flush = async (ms = 0) => {
+    await tick();
+    for (const [key, timer] of [...timers]) {
+      if (timer.delay > ms || !timers.delete(key)) continue;
+      timer.fn();
+      await tick();
+    }
+  };
+  return { cloudSync, xp, wallet, cloud, server, flush, memory, load,
+    meta: () => JSON.parse(memory.get(base + 'meta')) };
+}
+
+test('XP efetivo, nível administrativo, rodadas e volume, nunca saldo ou diamantes', async t => {
+  const { load } = await setup(t);
+  const { compareProgress, effectiveTotalXp } = await load('api/cloudConflict');
+  const { cumulativeXpForLevel } = await load('progression/vipConfig');
+  const a = player(202);
+  const b = player(185, 2, 500);
+  b.coins = 1e9;
+  b.diamonds = 1e5;
+  assert.ok(compareProgress(a, b) > 0);
+  b.level = 202;
+  assert.ok(compareProgress(a, b) < 0);
+  a.xp = 10;
+  assert.equal(effectiveTotalXp(a), cumulativeXpForLevel(202) + 10);
+  assert.ok(compareProgress(a, b) > 0);
+  a.xp = 0;
+  a.state.progression.totalXp = cumulativeXpForLevel(202) + 1;
+  assert.ok(compareProgress(a, b) > 0);
+  a.state.progression.totalXp = 0;
+  a.state.wallet.totalSpins = 500;
+  assert.ok(compareProgress(a, b) < 0);
+  a.state.wallet.totalWagered = 1000;
+  assert.equal(compareProgress(a, b), 0);
+});
+
+test('Turbo 202 vs 185: reenvia durante busy com saldo local, recordes e conquistas unidos', async t => {
+  const { cloudSync, xp, wallet, server, flush, meta } = await setup(t);
+  cloudSync.init();
+  await tick();
+  cloudSync.setBusy(true);
+  xp.setState({ level: 202, xp: 55, achievements: { first: { progress: 10, unlockedAt: 4, claimed: false } } });
+  wallet.setState({ balance: 42, vaultBalance: 3, diamonds: 7, totalSpins: 4000, biggestWin: 90 });
+  server.data = player(185, 23);
+  server.data.state.progression = {
+    unlockedThemes: ['obsidian-gold'], bonusVouchers: 500,
+    achievements: { first: { progress: 2, unlockedAt: 9, claimed: true } },
+    records: { maxSingleBet: 555, perSlot: { demo: { spins: 40 } }, topWins: [{ id: 'win', gameId: 'demo', multiplier: 5, win: 20 }] },
+  };
+  Object.assign(server.data.state.wallet, { vaultBalance: 100, biggestWin: 2, biggestMultiplier: 21 });
+  server.conflicts = 1;
+  await cloudSync.syncNow();
+  assert.equal(meta().baseUpdatedAt, 23);
+  assert.ok(meta().dirty);
+  await flush();
+  assert.equal(server.posts.length, 2);
+  const saved = server.posts[1].body;
+  assert.equal(saved.base_updated_at, 23);
+  assert.equal(saved.coins, 42);
+  assert.equal(saved.diamonds, 7);
+  assert.equal(saved.state.wallet.totalSpins, 4000);
+  assert.equal(saved.state.wallet.vaultBalance, 3);
+  assert.equal(saved.state.wallet.biggestWin, 90);
+  assert.equal(saved.state.wallet.biggestMultiplier, 21);
+  const p = saved.state.progression;
+  assert.ok(p.unlockedThemes.includes('obsidian-gold'));
+  assert.equal(p.bonusVouchers, 0);
+  assert.equal(p.records.maxSingleBet, 555);
+  assert.equal(p.records.perSlot.demo.spins, 40);
+  assert.equal(p.records.topWins.length, 1);
+  assert.deepEqual(p.achievements.first, { progress: 10, unlockedAt: 4, claimed: true });
+  cloudSync.setBusy(false);
+  assert.equal(xp.getState().level, 202);
+  assert.equal(meta().dirty, false);
+});
+
+for (const overtakes of [true, false]) {
+  test('409 diferido reavaliado ao parar: ' + (overtakes ? 'ultrapassa' : 'adota com backup'), async t => {
+    const { cloudSync, xp, server, flush, memory } = await setup(t);
+    cloudSync.init();
+    await tick();
+    cloudSync.setBusy(true);
+    xp.setState({ level: 185 });
+    server.data = player(200, 39);
+    server.conflicts = 1;
+    await cloudSync.syncNow();
+    await flush(6000);
+    assert.equal(server.posts.length, 1);
+    assert.equal(xp.getState().level, 185);
+    if (overtakes) xp.setState({ level: 205 });
+    cloudSync.setBusy(false);
+    await flush();
+    if (overtakes) {
+      assert.equal(xp.getState().level, 205);
+      assert.equal(server.posts.at(-1).body.base_updated_at, 39);
+    } else {
+      assert.equal(xp.getState().level, 200);
+      assert.equal(JSON.parse(memory.get('royal-sweets-local-backup-v1')).snapshot.level, 185);
+    }
+  });
+}
+
+test('dois retries no máximo, com dirty preservado', async t => {
+  const { cloudSync, xp, server, flush, meta } = await setup(t);
+  cloudSync.init();
+  await tick();
+  xp.setState({ level: 202 });
+  server.conflicts = 200;
+  await cloudSync.syncNow();
+  for (let i = 0; i < 8; i++) await flush(6000);
+  assert.equal(server.posts.length, 3);
+  assert.equal(meta().dirty, true);
+});
+
+test('arranque offline: zero POST até GET, recupera mesmo sem dirty inicial e com servidor mais recente', async t => {
+  const { cloudSync, xp, server, flush } = await setup(t);
+  server.offline = true;
+  server.data = player(185, 18);
+  xp.setState({ level: 202 });
+  cloudSync.init();
+  await tick();
+  xp.setState({ xp: 12 });
+  await flush(2000);
+  window.dispatchEvent(new Event('pagehide'));
+  assert.equal(server.posts.length, 0);
+  server.offline = false;
+  window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(server.posts[0].body.level, 202);
+  assert.equal(server.posts[0].body.base_updated_at, 18);
+});
+
+test('poll: protege progresso local mais avançado e aceita promoção administrativa', async t => {
+  const { cloudSync, xp, server, flush } = await setup(t);
+  xp.setState({ level: 202 });
+  server.data = player(202);
+  cloudSync.init();
+  await flush();
+  server.data = player(185, 7);
+  window.dispatchEvent(new Event('online'));
+  await flush();
+  assert.equal(server.posts.at(-1).body.base_updated_at, 7);
+  assert.equal(xp.getState().level, 202);
+  server.data = player(209, 12);
+  window.dispatchEvent(new Event('online'));
+  await tick();
+  assert.equal(xp.getState().level, 209);
+});
+
+test('saída UTF-8: reduz só históricos, preserva a carteira local e volta a enviar o pedido completo', async t => {
+  const { cloudSync, wallet, server, meta, memory } = await setup(t);
+  cloudSync.init();
+  await tick();
+  const history = Array.from({ length: 120 }, (_, i) => ({
+    type: 'win', timestamp: 200 - i, amount: 10, multiplier: 2, id: 'w' + i, gameId: 'minas', label: 'á💎'.repeat(120),
+  }));
+  wallet.setState({ history, vaultBalance: 21, totalSpins: 400, balance: 987 });
+  window.dispatchEvent(new Event('pagehide'));
+  await tick();
+  const { body, keepalive } = server.posts[0];
+  assert.ok(keepalive && Buffer.byteLength(JSON.stringify(body)) <= 60000);
+  assert.equal(body.coins, 987);
+  assert.equal(body.state.wallet.vaultBalance, 21);
+  assert.equal(body.state.wallet.history[0].id, 'w0');
+  assert.ok(body.state.wallet.history.length < 120);
+  assert.equal(JSON.parse(memory.get('royal-sweets-casino-wallet-v2')).state.history.length, 120);
+  assert.equal(meta().dirty, true);
+  await cloudSync.syncNow();
+  assert.equal(server.posts[1].body.state.wallet.history.length, 120);
+  assert.equal(meta().dirty, false);
+});
+
+test('arranque lento e VIP desatualizado: nenhum envio antes da leitura inicial', async t => {
+  const { cloudSync, server, xp, flush } = await setup(t);
+  const gate = Promise.withResolvers();
+  server.gate = gate.promise;
+  cloudSync.init();
+  xp.getState().ensureDailyReset();
+  xp.getState().evaluateAchievements({ silent: true });
+  await cloudSync.syncNow();
+  await flush(6000);
+  assert.equal(server.posts.length, 0);
+  server.data = player(202, 25);
+  gate.resolve();
+  await flush();
+  assert.equal(xp.getState().level, 202);
+  assert.ok(server.posts.every(post => post.body.level === 202));
+});
+
+test('histórico e prémios enormes: mantém apenas os mais recentes e nunca corta o estado essencial', async t => {
+  const { load } = await setup(t);
+  const { exitPayload } = await load('api/cloudConflict');
+  const body = {
+    state: { wallet: { history: ['a'.repeat(65000)], minas: { opened: [2, 4] } } },
+    wins: Array.from({ length: 10 }, (_, i) => ({ i, text: 'á'.repeat(8000) })),
+  };
+  const small = exitPayload(body);
+  assert.equal(small.wins.at(-1).i, 9);
+  assert.ok(Buffer.byteLength(JSON.stringify(small)) <= 60000);
+  assert.deepEqual(small.state.wallet.minas, body.state.wallet.minas);
+  assert.equal(body.wins.length, 10);
+  assert.equal(body.state.wallet.history.length, 1);
+  body.state.progression = { achievements: 'z'.repeat(62000) };
+  assert.equal(exitPayload(body), null);
+});
+
+test('saída durante POST usa o último estado com keepalive mesmo se a ronda avançou', async t => {
+  const { cloudSync, server, xp } = await setup(t);
+  cloudSync.init();
+  await tick();
+  xp.setState({ level: 200 });
+  const first = cloudSync.syncNow();
+  xp.setState({ level: 201 });
+  window.dispatchEvent(new Event('pagehide'));
+  await first;
+  await tick();
+  assert.equal(server.posts.at(-1).body.level, 201);
+  assert.equal(server.posts.at(-1).keepalive, true);
+});
+
+test('resposta tardia de outra sessão não altera a conta atual', async t => {
+  const { cloudSync, server, xp, memory } = await setup(t);
+  const gate = Promise.withResolvers();
+  server.gate = gate.promise;
+  server.data = player(185);
+  cloudSync.init();
+  memory.set(base + 'token', 'b'.repeat(64));
+  xp.setState({ level: 55 });
+  gate.resolve();
+  await tick();
+  await cloudSync.syncNow();
+  assert.equal(server.posts.length, 0);
+  assert.equal(xp.getState().level, 55);
+});
+
+test('uma gravação intermédia sem resposta não apaga o prémio final no arranque', async t => {
+  const { cloudSync, memory, wallet, server, flush } = await setup(t, true);
+  const key = base + 'meta';
+  memory.set(key, JSON.stringify({ ...JSON.parse(memory.get(key)), pendingReceipt: 'intermedia' }));
+  wallet.setState({ balance: 450, totalSpins: 5, totalWagered: 10 });
+  server.data = player(1, 2, 5);
+  server.data.state.syncReceipt = 'intermedia';
+  cloudSync.init();
+  await flush();
+  assert.equal(wallet.getState().balance, 450);
+  assert.equal(server.posts[0].body.coins, 450);
+  assert.equal(server.posts[0].body.base_updated_at, 2);
+});
+
+test('à mesma progressão uma gravação de outro dispositivo prevalece com backup', async t => {
+  const { cloudSync, memory, wallet, server, flush } = await setup(t, true);
+  wallet.setState({ balance: 450, totalSpins: 5, totalWagered: 10 });
+  server.data = player(1, 2, 5);
+  server.data.state.syncReceipt = 'outro';
+  cloudSync.init();
+  await flush();
+  assert.equal(wallet.getState().balance, 123);
+  assert.equal(JSON.parse(memory.get('royal-sweets-local-backup-v1')).snapshot.coins, 450);
+});

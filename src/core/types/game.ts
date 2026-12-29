@@ -1,4 +1,6 @@
 import minasThumb from '../../games/ferrao-minas/assets/cover.webp';
+import hiloThumb from '../../games/ferrao-hilo/cover.webp';
+import type { Progress as HiLoProgress } from '../../games/ferrao-hilo/engine';
 import canyonThumb from '../../games/ferrao-canyon/assets/lobby-cover.webp';
 import forgeThumb from '../../games/ferrao-forge/assets/cover.webp';
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
@@ -27,6 +29,8 @@ export type TransactionType =
   | 'rakeback_claim';
 
 export interface WalletTransaction {
+  /** Only present on an unsettled Hi-Lo debit, never on a win. */
+  hilo?: HiLoProgress;
   id: string;
   timestamp: number;
   type: TransactionType;
@@ -288,6 +292,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['Original', 'Minas', 'Diamantes'],
     accentColor: '#64edb4',
     gridLabel: '5×5',
+  },
+  {
+    id: 'ferrao-hilo',
+    title: 'Ferrão Hi-Lo',
+    subtitle: 'Mais ou menos? Prevê a próxima carta e decide quando levantar.',
+    provider: 'Ferrão Originals',
+    thumbnail: hiloThumb,
+    rtp: 98,
+    maxWinMultiplier: 10_000,
+    volatility: 'medium',
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 2_500_000_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['Original', 'Cartas', 'Mais ou Menos'],
+    accentColor: '#eec782',
+    gridLabel: 'A a K',
   },
   {
     id: 'candy-bomb-blitz',

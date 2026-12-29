@@ -807,7 +807,7 @@ test('slot music map keeps the seven tracks, adds hand-of-anubis, and has no fal
   for (const id of ['candy-bomb-blitz', 'nova-slot', '', 'constructor', '__proto__', 'toString'])
     assert.equal(bgmTrackForGame(id), null, JSON.stringify(id));
   for (const game of CASINO_GAMES.filter((g) => g.status === 'playable')) {
-    if (game.id === 'ferrao-minas') assert.equal(bgmTrackForGame(game.id), null); // Apenas efeitos Web Audio.
+    if (game.id === 'ferrao-minas' || game.id === 'ferrao-hilo') assert.equal(bgmTrackForGame(game.id), null); // Apenas efeitos Web Audio.
     else assert.notEqual(bgmTrackForGame(game.id), null, game.id);
   }
   for (const id of Object.keys(SLOT_BGM)) assert.ok(CASINO_GAMES.some((g) => g.id === id), id);

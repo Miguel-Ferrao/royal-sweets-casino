@@ -1,4 +1,5 @@
 import { cumulativeXpForLevel } from '../progression/vipConfig';
+import { trimHistory } from '../wallet/history';
 import type { AchievementProgress, PlayerRecordsState } from '../progression/progressionStore';
 
 interface Progress {
@@ -94,7 +95,8 @@ export function exitPayload<T extends { state: Record<string, unknown>; wins: un
   let payload = body;
   const encoder = new TextEncoder();
   while (encoder.encode(JSON.stringify(payload)).length > KEEPALIVE_MAX_BYTES) {
-    if (history.length) history = history.slice(0, Math.floor(history.length / 2));
+    const shorter = trimHistory(history, Math.floor(history.length / 2));
+    if (shorter.length < history.length) history = shorter;
     else if (wins.length) wins = wins.slice(Math.ceil(wins.length / 2));
     else return null;
     payload = { ...body, wins, state: { ...body.state, wallet: { ...wallet, history } } };

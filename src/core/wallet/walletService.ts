@@ -1,4 +1,5 @@
 import { refillReward } from '../progression/progressionConfig';
+import { trimHistory } from './history';
 import type { Round } from '../../games/ferrao-minas/engine';
 import { rank, type Battle } from '../battles/model';
 import { casinoEvents } from '../progression/casinoEvents';
@@ -13,6 +14,7 @@ import {
 } from './walletStore';
 
 export interface DebitBetRequest {
+  hilo?: WalletTransaction['hilo'];
   minas?: Round;
   amount: number;
   gameId: string;
@@ -22,6 +24,7 @@ export interface DebitBetRequest {
 }
 
 export interface CreditWinRequest {
+  hilo?: WalletTransaction;
   minas?: Round;
   amount: number;
   betAmount: number;
@@ -134,7 +137,7 @@ class LocalWalletService implements IWalletService {
         diamondsAfter: store.diamonds,
       };
     }
-    if (req.minas && store.minas) {
+    if ((req.minas && store.minas) || (req.hilo && store.history.some(tx => tx.hilo))) {
       return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance, diamondsAfter: store.diamonds };
     }
     if (store.balance < amount) {
@@ -150,6 +153,7 @@ class LocalWalletService implements IWalletService {
     const balanceAfter = roundCoins(store.balance - amount);
 
     const betTx: WalletTransaction = {
+      ...(req.hilo && { hilo: req.hilo }),
       id: txId,
       timestamp: Date.now(),
       type: req.isBonusBuy ? 'bonus_buy' : 'bet',
@@ -165,7 +169,7 @@ class LocalWalletService implements IWalletService {
       ...(req.minas && { minas: req.minas }),
       totalSpins: s.totalSpins + 1,
       totalWagered: roundCoins(s.totalWagered + amount),
-      history: [betTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([betTx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     return {
@@ -180,7 +184,8 @@ class LocalWalletService implements IWalletService {
     const amount = roundCoins(req.amount);
     const store = useWalletStore.getState();
 
-    if (req.minas && store.minas !== req.minas) {
+    if ((req.minas && store.minas !== req.minas) ||
+        (req.hilo && (!req.hilo.hilo || !store.history.includes(req.hilo)))) {
       return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance, diamondsAfter: store.diamonds };
     }
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -213,7 +218,7 @@ class LocalWalletService implements IWalletService {
       totalWon: roundCoins(s.totalWon + amount),
       biggestWin: Math.max(s.biggestWin, amount),
       biggestMultiplier: Math.max(s.biggestMultiplier, multiplier ?? 0),
-      history: [winTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([winTx, ...s.history.map(tx => tx === req.hilo ? { ...tx, hilo: undefined } : tx)], MAX_HISTORY_ITEMS),
     }));
 
     return {
@@ -242,7 +247,7 @@ class LocalWalletService implements IWalletService {
     };
     state._applyState(s => ({
       balance,
-      history: amount ? [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS) : s.history,
+      history: amount ? trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS) : s.history,
       ...(open ? {
         totalSpins: s.totalSpins + 1,
         totalWagered: roundCoins(s.totalWagered + battle.cost),
@@ -294,7 +299,7 @@ class LocalWalletService implements IWalletService {
       balance: balanceAfter,
       diamonds: diamondsAfter,
       ...(req.battleId ? { battles: { ...s.battles, levelRewardId: req.battleId } } : {}),
-      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     return {
@@ -344,7 +349,7 @@ class LocalWalletService implements IWalletService {
 
     store._applyState((s) => ({
       diamonds: diamondsAfter,
-      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     return {
@@ -396,7 +401,7 @@ class LocalWalletService implements IWalletService {
     store._applyState((s) => ({
       balance: balanceAfter,
       vaultBalance: vaultBalanceAfter,
-      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     casinoEvents.emit('FEATURE_MILESTONE', {
@@ -455,7 +460,7 @@ class LocalWalletService implements IWalletService {
     store._applyState((s) => ({
       balance: balanceAfter,
       vaultBalance: vaultBalanceAfter,
-      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     return {
@@ -521,7 +526,7 @@ class LocalWalletService implements IWalletService {
       totalRakebackClaimed: roundCoins(
         (Number.isFinite(s.totalRakebackClaimed) ? s.totalRakebackClaimed : 0) + available
       ),
-      history: [tx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     if (toVault) {
@@ -615,7 +620,7 @@ class LocalWalletService implements IWalletService {
       balance: balanceAfter,
       // Emergency refills don't reset the 2h timer if already waiting; normal refills start 2h timer
       lastRefillAt: status.isEmergency ? s.lastRefillAt : now,
-      history: [refillTx, ...s.history].slice(0, MAX_HISTORY_ITEMS),
+      history: trimHistory([refillTx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     return {

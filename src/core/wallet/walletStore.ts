@@ -3,6 +3,7 @@ import { emptyLedger, restoreLedger, type Ledger } from '../battles/model';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { WalletTransaction } from '../types/game';
+import { trimHistory } from './history';
 
 export const INITIAL_BALANCE = 10_000;
 export const INITIAL_DIAMONDS = 25;
@@ -62,7 +63,7 @@ export const useWalletStore = create<WalletState>()(
       history: [],
 
       _applyState: (updater) => set((state) => updater(state)),
-      clearHistory: () => set({ history: [] }),
+      clearHistory: () => set(s => ({ history: trimHistory(s.history, 0) })),
     }),
     {
       name: 'royal-sweets-casino-wallet-v2',

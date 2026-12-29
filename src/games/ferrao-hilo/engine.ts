@@ -1,0 +1,115 @@
+export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
+export const SUITS = ['espadas', 'copas', 'ouros', 'paus'] as const;
+export const MAX_SKIPS = 20;
+export const CAP = 10_000;
+export const MAX_BET = 2_500_000_000;
+export type Direction = 'up' | 'down';
+export type Action = Direction | 'skip';
+export type Draw = () => number;
+
+// Card ids 0..51: four independent suits, each ordered A..K.
+export const rank = (card: number) => card % 13 + 1;
+export const suit = (card: number) => Math.floor(card / 13);
+export const cardName = (card: number) => RANKS[rank(card) - 1] + ' de ' + SUITS[suit(card)];
+const validCard = (card: number) => Number.isInteger(card) && card >= 0 && card < 52;
+
+export function drawCard() {
+  const word = new Uint32Array(1);
+  const limit = 2 ** 32 - (2 ** 32 % 52);
+  do crypto.getRandomValues(word); while (word[0] >= limit);
+  return word[0] % 52;
+}
+
+export function option(r: number, direction: Direction) {
+  if (!Number.isInteger(r) || r < 1 || r > 13) throw new RangeError('Valor inválido');
+  const up = direction === 'up';
+  const extreme = r === 1 || r === 13;
+  const equal = up ? r === 13 : r === 1;
+  const label = equal ? 'Igual' : (up ? 'Maior' : 'Menor') + (extreme ? '' : ' ou Igual');
+  const wins = equal ? 1 : extreme ? 12 : up ? 14 - r : r;
+  return {
+    label, wins, symbol: equal ? '=' : up ? '▲' : '▼',
+    probability: wins / 13, multiplier: 637 / (50 * wins),
+    matches: (next: number) => next === r ? !extreme || equal : up ? next > r : next < r,
+  };
+}
+
+// Persist only revealed cards and choices. Rebuild the exact fraction on resume.
+export interface Progress {
+  readonly initial: number;
+  readonly steps: readonly (readonly [Action, number])[];
+}
+
+export interface Round extends Progress {
+  readonly bet: number;
+  readonly card: number;
+  readonly hits: number;
+  readonly skips: number;
+  readonly numerator: bigint;
+  readonly denominator: bigint;
+  readonly multiplier: number;
+  readonly status: 'active' | 'lost' | 'paid' | 'capped';
+  readonly payout: number;
+}
+
+export function start(bet: number, initial: number): Round {
+  if (!Number.isInteger(bet) || bet < 2 || bet > MAX_BET || !validCard(initial)) {
+    throw new RangeError('Aposta ou carta inválida');
+  }
+  return { bet, initial, card: initial, steps: [], hits: 0, skips: 0, numerator: 1n,
+    denominator: 1n, multiplier: 1, status: 'active', payout: 0 };
+}
+
+export function prize(round: Round) {
+  if (round.status === 'lost') return 0;
+  const { numerator, denominator, bet } = round;
+  // Half up once, at settlement. At the cap even a 2.5B bet fits in safe integer cents.
+  const cents = (BigInt(bet) * 100n * numerator + denominator / 2n) / denominator;
+  return Number(cents) / 100;
+}
+
+export function move(round: Round, action: Action | 'cashout', draw: Draw = drawCard): Round {
+  if (round.status !== 'active') return round;
+  if (action === 'cashout') {
+    return round.hits ? { ...round, status: 'paid', payout: prize(round) } : round;
+  }
+  if (action === 'skip' && round.skips >= MAX_SKIPS) return round;
+  const card = draw();
+  if (!validCard(card)) throw new RangeError('Carta inválida');
+  const steps: Progress['steps'] = [...round.steps, [action, card]];
+  const next = { ...round, card, steps };
+  if (action === 'skip') return { ...next, skips: round.skips + 1 };
+  const choice = option(rank(round.card), action);
+  if (!choice.matches(rank(card))) return { ...next, multiplier: 0, status: 'lost' };
+  // 0.98 / (wins / 13) = 637 / (50 * wins); never compound display rounding.
+  const numerator = round.numerator * 637n;
+  const denominator = round.denominator * BigInt(50 * choice.wins);
+  const hits = round.hits + 1;
+  if (numerator >= BigInt(CAP) * denominator) {
+    return { ...next, hits, numerator: BigInt(CAP), denominator: 1n, multiplier: CAP,
+      status: 'capped', payout: round.bet * CAP };
+  }
+  return { ...next, hits, numerator, denominator, multiplier: round.multiplier * choice.multiplier };
+}
+
+export function saveProgress({ initial, steps }: Round): Progress {
+  return { initial, steps };
+}
+
+export function restoreRound(bet: number, raw: unknown): Round | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { initial, steps } = raw as Progress;
+  // Even the slowest winning path (637/600 per hit) reaches the cap in 154 hits.
+  if (!Number.isInteger(bet) || bet < 2 || bet > MAX_BET || !validCard(initial)
+    || !Array.isArray(steps) || steps.length > MAX_SKIPS + 154) return null;
+  let round = start(bet, initial);
+  for (const step of steps) {
+    if (!Array.isArray(step) || step.length !== 2) return null;
+    const [action, card] = step;
+    if (!validCard(card) || (action !== 'up' && action !== 'down' && action !== 'skip')) return null;
+    const next = move(round, action, () => card);
+    if (next === round || next.status !== 'active') return null;
+    round = next;
+  }
+  return round;
+}

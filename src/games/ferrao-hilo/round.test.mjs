@@ -47,7 +47,7 @@ test('retoma o débito e a série sem duplicar saldo, recordes ou XP', async () 
   assert.equal(place(100, 6), false);
   const debit = active();
   assert.equal(play(debit, 'cashout'), null);
-  assert.equal(play(debit, 'up', () => 6).hits, 1);
+  assert.equal(play(debit, 'up', () => 6).multiplier, 1.82);
   assert.equal(play(debit, 'down', () => 6), null);
   play(active(), 'skip', () => 51);
   const tx = active();
@@ -57,16 +57,20 @@ test('retoma o débito e a série sem duplicar saldo, recordes ou XP', async () 
   await wallet.persist.rehydrate();
   assert.deepEqual(resume(active()), resume(tx));
   assert.equal(play(tx, 'cashout'), null);
+  // K → K: 1/13, so the resumed round multiplies by 13, not 12.74.
+  assert.equal(play(active(), 'up', () => 12).multiplier, 23.66);
+  await wallet.persist.rehydrate();
   const current = active();
-  assert.equal(play(current, 'cashout').payout, 182);
+  assert.equal(resume(current).hits, 2);
+  assert.equal(play(current, 'cashout').payout, 2366);
   assert.equal(play(current, 'cashout'), null);
   await wallet.persist.rehydrate();
   assert.equal(active(), undefined);
-  assert.equal(state().balance, 10082);
+  assert.equal(state().balance, 12266);
   assert.equal(xp.getState().totalXp, earned);
   assert.equal(records().spins, 1);
-  assert.equal(records().biggestWin, 182);
-  assert.equal(records().bestMultiplier, 1.82);
+  assert.equal(records().biggestWin, 2366);
+  assert.equal(records().bestMultiplier, 23.66);
   assert.deepEqual(state().history.map(tx => tx.type), ['win', 'bet']);
 });
 

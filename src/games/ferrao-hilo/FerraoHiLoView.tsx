@@ -27,6 +27,7 @@ const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matc
 function Trail({ round, card }: { round: Round | null; card: number }) {
   const list = useRef<HTMLOListElement>(null);
   const length = round?.steps.length ?? 0;
+  const firstDecision = round?.steps.findIndex(([action]) => action !== 'skip');
   useEffect(() => {
     const el = list.current;
     if (el) el.scrollTo({ left: el.scrollWidth, behavior: reduced() ? 'instant' : 'smooth' });
@@ -37,7 +38,7 @@ function Trail({ round, card }: { round: Round | null; card: number }) {
       <li><Card card={round?.initial ?? card} mini /><span>Início</span></li>
       {round?.steps.map(([action, id], i) => {
         const previous = i === 0 ? round.initial : round.steps[i - 1][1];
-        const step = action === 'skip' ? null : option(rank(previous), action);
+        const step = action === 'skip' ? null : option(rank(previous), action, i === firstDecision);
         const lost = i === length - 1 && round.status === 'lost';
         return <li key={i} className={lost ? 'fh-miss' : step ? 'fh-correct' : 'fh-skipped'}>
           <Card card={id} mini />
@@ -49,10 +50,11 @@ function Trail({ round, card }: { round: Round | null; card: number }) {
   </div>;
 }
 
-function Choice({ card, direction, disabled, choose }: {
+function Choice({ card, direction, firstDecision, disabled, choose }: {
+  firstDecision: boolean;
   card: number; direction: Direction; disabled: boolean; choose: (direction: Direction) => void;
 }) {
-  const choice = option(rank(card), direction);
+  const choice = option(rank(card), direction, firstDecision);
   const Icon = choice.label === 'Igual' ? Equal : direction === 'up' ? ArrowUp : ArrowDown;
   return <button className={'fh-choice fh-' + direction} disabled={disabled} onClick={() => choose(direction)}>
     <Icon strokeWidth={2.6} />
@@ -212,8 +214,8 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
         <Stake id="fh-bet" amount={amount} bet={bet} min={game.minBet} max={max} locked={locked}
           onEdit={value => { setAmount(value); setLast(null); }} onSet={configure} />
         <div className="fh-choices fo-panel">
-          <Choice card={card} direction="up" disabled={!active || dealing} choose={act} />
-          <Choice card={card} direction="down" disabled={!active || dealing} choose={act} />
+          <Choice card={card} direction="up" firstDecision={!active?.hits} disabled={!active || dealing} choose={act} />
+          <Choice card={card} direction="down" firstDecision={!active?.hits} disabled={!active || dealing} choose={act} />
         </div>
         <button className="fh-skip fo-secondary" disabled={!skips || dealing || unavailable || celebrate} onClick={() => act('skip')}>
           <SkipForward /> Saltar carta {active && <small>{skips}/{MAX_SKIPS}</small>}
@@ -236,7 +238,8 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
       <p><b>De 2 a Q:</b> o empate ganha em ambas as opções. A régua vai do Ás, a carta mais baixa, ao Rei, a mais alta.</p>
       <p><b>Saltar carta:</b> sem limite antes da aposta e até {MAX_SKIPS} vezes por ronda, sem alterar o multiplicador.</p>
       <p>Cada acerto multiplica o valor em jogo. Podes levantar após o primeiro. Se errares, perdes a aposta. Aos <b>10.000×</b> o levantamento é automático. Se saíres, retomas a ronda quando voltares.</p>
-      <p><b>RTP teórico: 98,00% por palpite</b> antes do teto e do arredondamento final aos cêntimos. O efeito acumula-se: em três palpites obrigatórios o retorno teórico é 94,12%.</p>
+      <p><b>RTP teórico: 98,00% por ronda.</b> A margem da casa de 2% aplica-se apenas ao primeiro palpite. Nos seguintes, o multiplicador é 1 a dividir pela probabilidade de acerto. Saltar cartas ou retomar a ronda não altera esta regra.</p>
+      <p>O número de palpites não acumula margem. O retorno teórico é calculado antes do limite de 10.000× e do arredondamento final aos cêntimos.</p>
       <p>Teclado: ↑ e ↓ para escolher, S para saltar, Espaço ou Enter para apostar ou levantar.</p>
     </dialog>
   </main>;

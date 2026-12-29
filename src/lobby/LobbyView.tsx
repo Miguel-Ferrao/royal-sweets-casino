@@ -657,7 +657,7 @@ export function LobbyView({
                               {original ? 'Risco variável' : `Vol. ${VOLATILITY_LABELS[game.volatility]}`}
                             </span>
                             <span className="tabular font-semibold text-coral">
-                              RTP {game.id === 'ferrao-hilo' ? '98,0% por decisão' : (original ? 'teórico 98' : game.rtp.toFixed(2)) + '%'}
+                              RTP {game.id === 'ferrao-hilo' ? '98,00% por ronda' : (original ? 'teórico 98' : game.rtp.toFixed(2)) + '%'}
                             </span>
                           </div>
                         </div>

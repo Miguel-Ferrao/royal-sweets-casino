@@ -13,6 +13,7 @@ export const SLOT_BGM: Readonly<Record<string, BgmTrackId>> = Object.freeze({
   'hand-of-anubis': 'zeus-hades',
   'ferrao-canyon': 'le-bandit',
   'ferrao-forge': 'merlin',
+  'sticky-diamonds': 'merlin',
 });
 
 /** Track for a slot, or null so the lobby starts no music for a slot without an entry. */

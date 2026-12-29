@@ -17,6 +17,7 @@ import { FerraoHiLoView } from './games/ferrao-hilo/FerraoHiLoView';
 import { FerraoCanyonView } from './games/ferrao-canyon/FerraoCanyonView';
 import { FerraoForgeView } from './games/ferrao-forge/FerraoForgeView';
 import { FiveLionsView } from './games/five-lions-megaways/FiveLionsView';
+import { StickyDiamondsView } from './games/sticky-diamonds/StickyDiamondsView';
 import { HandOfAnubisView } from './games/hand-of-anubis/HandOfAnubisView';
 import { LeBanditView } from './games/le-bandit/LeBanditView';
 import { PowerOfMerlinView } from './games/power-of-merlin-megaways/PowerOfMerlinView';
@@ -58,6 +59,7 @@ const slotViews: Record<string, typeof SweetBonanzaView> = {
   'ferrao-hilo': FerraoHiLoView,
   'ferrao-canyon': FerraoCanyonView,
   'ferrao-forge': FerraoForgeView,
+  'sticky-diamonds': StickyDiamondsView,
 };
 
 export function App() {

@@ -529,3 +529,18 @@
     .wcm-cta { margin-top: 6px; padding: 6px; }
   }
 }
+
+/* ============================================================================
+   STICKY DIAMONDS — Salão europeu: ouro envelhecido e veludo rubi
+   ============================================================================ */
+.wcm-theme-sticky {
+  --wcm-aura: #d9b261;
+  --wcm-light: #fff1c2;
+  --wcm-secondary: #c0142b;
+  --wcm-border: #e9c879;
+  --wcm-backdrop: radial-gradient(ellipse at center, rgba(90, 10, 28, 0.62), rgba(14, 2, 6, 0.9));
+  --wcm-panel-bg: linear-gradient(160deg, rgba(58, 6, 18, 0.97), rgba(120, 14, 34, 0.95) 50%, rgba(30, 3, 10, 0.98));
+  --wcm-title-font: Georgia, 'Times New Roman', serif;
+  --wcm-radius: 18px;
+}
+.wcm-theme-sticky .wcm-emblem { max-height: 22dvh; width: auto; }

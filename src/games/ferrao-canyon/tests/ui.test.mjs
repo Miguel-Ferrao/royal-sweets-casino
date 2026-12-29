@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 import { resolveRound } from '../engine.ts';
 import { displacement, dropPlan, holdFrame, roundSequence } from '../motion.ts';
 
-for (const [seed,expected] of [[2,12],[1,17],[661,22],[0,17],[69,2]]) {
+for (const [seed,expected] of [[2,12],[3,17],[661,22],[73,17],[115866,2]]) {
   test('anima até à última jogada · ui'+seed, () => {
     const result = resolveRound({seed:'ui'+seed,baseBet:2,buyBonus:true});
     const frames = [...roundSequence(result,()=>false)];
@@ -15,11 +15,11 @@ for (const [seed,expected] of [[2,12],[1,17],[661,22],[0,17],[69,2]]) {
     assert.equal(free.at(-1).frame.amount,result.totalWin);
     assert.equal(free.at(-1).frame.phase,'rest');
     assert.ok(free.at(-1).frame.duration>=900);
-    if (seed===0) {
+    if (seed===73) {
       assert.equal(result.base.awarded,12);
       assert.ok(free.some(e=>e.frame.award===5));
     }
-    if (seed===69) {
+    if (seed===115866) {
       assert.equal(result.totalWin,10000);
       assert.ok(result.maxWinReached);
     } else assert.equal(free.at(-1).fsRemaining,0);
@@ -75,7 +75,7 @@ const slot = 'ferrao-canyon';
 initProgressionEventBus();
 
 test('o reforço de 50% termina a ronda na primeira jogada que atinge o teto', t => {
-  const seed = 'boost22511';
+  const seed = 'ui415174';
   const normal = resolveRound({ seed, baseBet: 2, buyBonus: true });
   assert.equal(normal.freeSpins.spinsPlayed, 12);
   assert.equal(normal.maxWinReached, false);
@@ -234,7 +234,7 @@ test('Canyon soma as cinco cascatas e separa o prémio de cada jogada grátis', 
   assert.equal(base.base.tumbles.length, 5);
   const settled = [...roundSequence(base, () => false)].filter(e => e.frame.phase === 'rest');
   assert.deepEqual(settled.map(e => ferraoTier(e.frame.amount, 2)), ['big']);
-  const bonus = resolveRound({ seed: 'vp74', baseBet: 2, buyBonus: true });
+  const bonus = resolveRound({ seed: 'ui135', baseBet: 2, buyBonus: true });
   const spins = [...roundSequence(bonus, () => true)].filter(e => e.inFreeSpins && e.frame.phase === 'rest');
   assert.deepEqual(spins.slice(0, 2).map(e => ferraoTier(e.frame.amount - e.spinPreviousWin, 2)),
     ['legendary', 'summary']);

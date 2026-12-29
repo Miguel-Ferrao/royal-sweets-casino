@@ -128,13 +128,27 @@ export function settle(board: Board, draw: (i: number) => Tile, bet: number, fre
 
 export const triggerRate = .00252;
 const wildRate = .01842;
-// 600k compras (canyon-buy) com recolha final de todos os Wilds: 96,54%.
-const freeWildRate = .03115;
+// Sample each additional wild at a lower rate; every factor remains available.
+const freeWildRates = [.067, .0345, .0177, .005];
+// Cumulative weights for heights 2..7 outside the wind. Keep the base distribution unchanged.
+const freeHeightCuts = [.61, .81, .90, .95, .98];
+
+function reelHeight(rng: SeededPRNG, free: boolean, wind: boolean) {
+  if (wind) return rng.nextInt(4, 7);
+  const roll = rng.next();
+  if (!free) return 2 + Math.floor(6 * roll ** 5);
+  let height = 2;
+  for (const cut of freeHeightCuts) {
+    if (roll < cut) break;
+    height++;
+  }
+  return height;
+}
 
 // Draw a single count per board, then distribute the persistent coins
 // without replacement. Natural triggers and purchases share the same mix.
 function coinCount(roll: number, free: boolean, trigger: boolean) {
-  if (trigger) return roll < .9 ? 4 : roll < .99 ? 5 : 6;
+  if (trigger) return roll < .48 ? 4 : roll < .99 ? 5 : 6;
   if (free && roll < .018) return 3;
   if (roll < .5) return 0;
   if (roll < .85) return 1;
@@ -143,17 +157,20 @@ function coinCount(roll: number, free: boolean, trigger: boolean) {
 
 function spin(rng: SeededPRNG, bet: number, free: boolean, trigger: boolean, limit: number) {
   let id = 0;
+  let wildsDrawn = 0;
   const draw = (i: number): Tile => {
-    if (i > 0 && i < 5 && rng.nextBool(free ? freeWildRate : wildRate)) {
+    const chance = free ? freeWildRates[Math.min(wildsDrawn, freeWildRates.length - 1)] : wildRate;
+    if (i > 0 && i < 5 && rng.nextBool(chance)) {
+      wildsDrawn++;
       const roll = free ? rng.next() : 0;
-      return { id: id++, symbol: 'wild', factor: free ? (roll < .65 ? 2 : roll < .92 ? 3 : 5) : 1 };
+      return { id: id++, symbol: 'wild', factor: free ? (roll < .83 ? 2 : roll < .98 ? 3 : 5) : 1 };
     }
     return { id: id++, symbol: strip[rng.nextInt(0, strip.length - 1)], factor: 1 };
   };
   // A common wind opens the canyon across all six columns on rare spins.
-  const wind = rng.nextBool(.002);
+  const wind = rng.nextBool(free ? .0008 : .002);
   const reels = Array.from({ length: 6 }, (_, i) => {
-    const height = wind ? rng.nextInt(4, 7) : 2 + Math.floor(6 * rng.next() ** 5);
+    const height = reelHeight(rng, free, wind);
     return Array.from({ length: height }, () => draw(i));
   });
   const ridge = Array.from({ length: 4 }, (_, i) => draw(i + 1));

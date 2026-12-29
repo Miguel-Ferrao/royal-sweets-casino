@@ -2,11 +2,28 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
-import sharp from 'sharp';
 import { playRound, seeded, SERIES_LENGTH, LINES } from '../engine.ts';
 import { schedule } from '../motion.ts';
 import { STEPS, startRisk, split, climb } from '../risk.ts';
 import { steps, ladderRows, lineMarkers, linePath, pushCard, blurStrip, HISTORY_SIZE } from '../presentation.ts';
+
+// Cabeçalho RIFF/WEBP em Node puro: dimensões e canal alpha de VP8, VP8L e VP8X.
+function webp(data) {
+  assert.equal(data.toString('ascii', 0, 4), 'RIFF');
+  assert.equal(data.toString('ascii', 8, 12), 'WEBP');
+  const chunk = data.toString('ascii', 12, 16);
+  if (chunk === 'VP8X') return {
+    width: 1 + data.readUIntLE(24, 3), height: 1 + data.readUIntLE(27, 3), alpha: (data[20] & 0x10) !== 0,
+  };
+  if (chunk === 'VP8L') {
+    assert.equal(data[20], 0x2f);
+    const bits = data.readUInt32LE(21);
+    return { width: 1 + (bits & 0x3fff), height: 1 + ((bits >>> 14) & 0x3fff), alpha: ((bits >>> 28) & 1) === 1 };
+  }
+  assert.equal(chunk, 'VP8 ');
+  assert.equal(data.readUIntBE(23, 3), 0x9d012a);
+  return { width: data.readUInt16LE(26) & 0x3fff, height: data.readUInt16LE(28) & 0x3fff, alpha: false };
+}
 
 // Primeira seed cujo resultado cumpre `want`.
 function find(want) {
@@ -162,9 +179,10 @@ test('catálogo, rota, música, tema de celebração e os 14 WebP locais', async
   for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', ...symbols.map(s => 'sym-' + s)]) {
     const url = new URL('../assets/' + name + '.webp', import.meta.url);
     const data = readFileSync(url);
-    assert.equal(data.toString('ascii', 8, 12), 'WEBP', name);
-    const meta = await sharp(data).metadata();
-    assert.equal(meta.hasAlpha, name === 'logo' || name.startsWith('sym-'), name + ' transparência');
+    const meta = webp(data);
+    if (name.startsWith('sym-')) assert.deepEqual([meta.width, meta.height], [416, 416], name);
+    if (name === 'lobby-cover') assert.deepEqual([meta.width, meta.height], [960, 600]);
+    assert.equal(meta.alpha, name === 'logo' || name.startsWith('sym-'), name + ' transparência');
     assert.ok(data.length < 160 * 1024, name + ' leve');
   }
   assert.equal(existsSync(new URL('../../../../public/assets/sticky-diamonds', import.meta.url)), false, 'sem cópias redundantes em public/');

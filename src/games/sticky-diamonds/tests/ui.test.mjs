@@ -5,6 +5,7 @@ import { createServer } from 'vite';
 import { playRound, seeded, SERIES_LENGTH, LINES } from '../engine.ts';
 import { schedule } from '../motion.ts';
 import { STEPS, startRisk, split, climb } from '../risk.ts';
+import { gates, GATE_LABEL, isConfirmKey } from '../bonusFlow.ts';
 import { steps, ladderRows, lineMarkers, linePath, pushCard, blurStrip, HISTORY_SIZE } from '../presentation.ts';
 
 // Cabeçalho RIFF/WEBP em Node puro: dimensões e canal alpha de VP8, VP8L e VP8X.
@@ -50,13 +51,13 @@ test('sequência de apresentação: base e 11 rodadas por série, com diamantes 
   }
 });
 
-test('cadência clássica: 1,35–1,55 s até ao último rolo, turbo mais rápido e antecipação com 2 Raios', () => {
+test('cadência clássica: 1,5–1,7 s até ao último rolo, turbo mais rápido e antecipação com 2 Raios', () => {
   for (let s = 1; s < 400; s++) {
     const spin = playRound(seeded(s)).base;
     const plan = schedule(spin, false);
     if (plan.some(p => p.anticipation)) continue;
     const end = plan.at(-1).time;
-    assert.ok(end >= 1350 && end <= 1550, 'duração ' + end);
+    assert.ok(end >= 1500 && end <= 1700, 'duração ' + end);
     assert.ok(schedule(spin, true).at(-1).time < 600);
     for (let c = 1; c < 5; c++) assert.ok(plan[c].time > plan[c - 1].time, 'paragem sequencial');
   }
@@ -64,6 +65,30 @@ test('cadência clássica: 1,35–1,55 s até ao último rolo, turbo mais rápid
   const plan = schedule(spin, false);
   assert.deepEqual(plan.map(p => p.anticipation), [false, false, true, true, true]);
   assert.ok(plan.at(-1).time - plan[1].time >= 3 * 790, 'abrandamento dramático');
+});
+
+test('bónus manual: entrada, cada rodada, Mystery Retrigger e Recolher esperam pelo jogador', () => {
+  assert.deepEqual(gates(playRound(seeded(baseWin))), [], 'sem bónus não há esperas');
+  const round = playRound(seeded(bonus));
+  const list = gates(round);
+  const total = round.series.length * SERIES_LENGTH;
+  assert.equal(list[0].kind, 'start');
+  assert.equal(list[0].scatterWin, round.base.wins.find(w => w.symbol === 'scatter').multiplier);
+  assert.equal(list.at(-1).kind, 'collect');
+  assert.equal(list.at(-1).total, round.bonus);
+  assert.equal(list.at(-1).spins, total);
+  const spins = list.filter(g => g.kind === 'spin');
+  assert.equal(spins.length, total, 'uma autorização por rodada grátis');
+  assert.deepEqual(spins.map(g => g.current), Array.from({ length: total }, (_, i) => i + 1));
+  assert.equal(list.filter(g => g.kind === 'retrigger').length, round.series.length - 1);
+  for (const [i, g] of list.entries()) if (g.kind === 'retrigger') {
+    assert.equal(list[i - 1].kind, 'spin');
+    assert.equal(list[i - 1].index, SERIES_LENGTH, 'o retrigger só surge depois da 11.ª rodada');
+    assert.equal(list[i + 1].index, 1);
+  }
+  assert.deepEqual(GATE_LABEL, { start: 'Iniciar Rodadas Grátis', spin: 'Rodar', retrigger: 'Iniciar Nova Série', collect: 'Recolher' });
+  for (const key of ['Space', 'Enter', 'NumpadEnter']) assert.ok(isConfirmKey(key));
+  assert.ok(!isConfirmKey('KeyA'));
 });
 
 test('indicadores e traçados das 10 linhas fixas', () => {
@@ -164,7 +189,7 @@ test('Rodadas Grátis creditam logo e nunca abrem o Gamble; saldo insuficiente n
   assert.equal(wallet.getState().balance, 1);
 });
 
-test('catálogo, rota, música, tema de celebração e os 14 WebP locais', async () => {
+test('catálogo, rota, música, tema de celebração e os 15 WebP locais', async () => {
   const game = CASINO_GAMES.find(g => g.id === slot);
   assert.equal(game.status, 'playable');
   assert.equal(game.title, 'Sticky Diamonds');
@@ -176,16 +201,20 @@ test('catálogo, rota, música, tema de celebração e os 14 WebP locais', async
   const { getWinCelebrationTheme } = await load('core/winCelebration/winCelebrationConfig.ts');
   assert.equal(getWinCelebrationTheme(slot).cssClass, 'wcm-theme-sticky');
   const symbols = ['wild', 'scatter', 'seven', 'bell', 'watermelon', 'grapes', 'plum', 'orange', 'lemon', 'cherries'];
-  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', ...symbols.map(s => 'sym-' + s)]) {
+  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', 'frame', ...symbols.map(s => 'sym-' + s)]) {
     const url = new URL('../assets/' + name + '.webp', import.meta.url);
     const data = readFileSync(url);
     const meta = webp(data);
     if (name.startsWith('sym-')) assert.deepEqual([meta.width, meta.height], [416, 416], name);
     if (name === 'lobby-cover') assert.deepEqual([meta.width, meta.height], [960, 600]);
-    assert.equal(meta.alpha, name === 'logo' || name.startsWith('sym-'), name + ' transparência');
+    if (name === 'frame') assert.deepEqual([meta.width, meta.height], [1344, 756]);
+    assert.equal(meta.alpha, name === 'logo' || name === 'frame' || name.startsWith('sym-'), name + ' transparência');
     assert.ok(data.length < 160 * 1024, name + ' leve');
   }
   assert.equal(existsSync(new URL('../../../../public/assets/sticky-diamonds', import.meta.url)), false, 'sem cópias redundantes em public/');
+  assert.equal(existsSync(new URL('../assets/frame.png', import.meta.url)), false, 'o PNG original foi substituído');
+  const { FRAME } = await load('games/sticky-diamonds/symbols.ts');
+  assert.deepEqual([FRAME.left, FRAME.top, FRAME.innerWidth, FRAME.innerHeight].map(n => +n.toFixed(2)), [7.14, 13.1, 85.71, 73.81]);
 });
 
 test('tabuleiro: 15 células, 20 indicadores, diamantes presos visíveis durante o giro e linha traçada', async () => {
@@ -204,6 +233,9 @@ test('tabuleiro: 15 células, 20 indicadores, diamantes presos visíveis durante
   assert.match(html, /sd-reel sd-reel-spin sd-tension/);
   assert.match(html, /<polyline points="50,250 /);
   assert.equal((html.match(/class="sd-strip"/g) ?? []).length, 2);
+  assert.match(html, /<div class="sd-frame"><div class="sd-window"[\s\S]*<img class="sd-frame-art"/, 'a moldura cobre a janela dos rolos');
+  const tops = [...html.matchAll(/style="top:([\d.]+)%"/g)].map(m => +m[1]);
+  assert.ok(tops.every(t => t > 13.09 && t < 86.91), 'medalhões alinhados com a abertura');
 });
 
 test('Gamble: escolha inicial com Escada, Cartas e Recolher; sem Compra de Bónus na interface', async () => {
@@ -216,10 +248,38 @@ test('Gamble: escolha inicial com Escada, Cartas e Recolher; sem Compra de Bónu
   const gamble = readFileSync(new URL('../Gamble.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(view, /Comprar|buyBonus|isBonusBuy: true/);
   assert.match(view, /prepareRound\(round, bet, auto > 0\)/);
+  for (const kind of ['start', 'retrigger', 'spin']) assert.match(view, new RegExp("g\\.kind === '" + kind + "'[\\s\\S]*?await waitGate\\(g\\)"), kind);
+  assert.match(view, /} else \{\s*setWon\(s\.total\);\s*setGateAmount\(s\.bonus\);\s*stickySound\.collect\(\);\s*await waitGate\(g\)/, 'Recolher');
+  assert.match(view, /if \(s\.result\.series\.length\) \{[\s\S]{0,160}setAuto\(0\)/, 'o bónus para o Autoplay');
+  assert.match(view, /gate\?\.kind === 'spin' \? confirmGate\(\) : void play\(\)/, 'o botão Rodar lança cada rodada grátis');
+  assert.match(view, /gate && isConfirmKey\(e\.code\)/, 'Espaço e Enter confirmam');
+  assert.doesNotMatch(view, /setBanner|announce\(/, 'sem anúncios que fecham sozinhos');
   assert.match(view, /session\.current\?\.settle\(riskValue\.current\)/, 'sair a meio recolhe o prémio');
   assert.equal(view.match(/speed\.current = /g).length, 1, 'só o botão Turbo muda a velocidade');
   assert.match(view, /useState\(false\);\s*const \[muted/, 'Turbo desligado por defeito');
   for (const label of ['Arriscar', 'Dividir ½', 'Vermelho', 'Preto']) assert.ok(gamble.includes('>' + label + '<'), label);
+});
+
+test('ecrãs do bónus: botão claro em cada espera, sem fecho automático', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { BonusGate } = await load('games/sticky-diamonds/BonusGate.tsx');
+  const render = gate => renderToStaticMarkup(createElement(BonusGate, { gate, amount: '200', onConfirm() {} }));
+  const start = render({ kind: 'start', scatterWin: 100 });
+  assert.match(start, /data-gate="start"/);
+  assert.match(start, />11 Rodadas Grátis</);
+  assert.match(start, /class="sd-gate-amount">200</);
+  assert.match(start, />Iniciar Rodadas Grátis<\/button>/);
+  const mystery = render({ kind: 'retrigger', series: 1 });
+  assert.match(mystery, /sd-mystery/);
+  assert.match(mystery, />Mystery Retrigger</);
+  assert.match(mystery, />\+11 Rodadas Grátis</);
+  assert.match(mystery, />Iniciar Nova Série<\/button>/);
+  const summary = render({ kind: 'collect', total: 40, spins: 22 });
+  assert.match(summary, />Recolher<\/button>/);
+  assert.match(summary, /22 rodadas jogadas/);
+  const source = readFileSync(new URL('../BonusGate.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /setTimeout|setInterval/);
 });
 
 test('áudio sintetizado é silencioso e seguro sem Web Audio ou com o som desligado', async () => {

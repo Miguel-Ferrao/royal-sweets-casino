@@ -14,10 +14,12 @@ import { WinCelebrationModal, type WinCelebrationModalProps } from '../../core/w
 import { ferraoTier } from '../../core/winCelebration/useFerraoPrize';
 import logo from './assets/logo.webp';
 import { Board, Rules, type ReelState } from './Board';
-import { SERIES_LENGTH, spin as previewSpin, seeded, type Spin } from './engine';
+import { spin as previewSpin, seeded, type Spin } from './engine';
 import { Gamble } from './Gamble';
-import { schedule } from './motion';
-import { steps, totalFreeSpins, type Step } from './presentation';
+import { BonusGate } from './BonusGate';
+import { PAUSE, schedule } from './motion';
+import { gates, isConfirmKey, type Gate } from './bonusFlow';
+import { steps, type Step } from './presentation';
 import { prepareRound, type StickySession } from './round';
 import { stickySound } from './sound';
 import './sticky.css';
@@ -29,7 +31,6 @@ interface Props extends SlotViewProps {
 }
 
 type Prize = Omit<WinCelebrationModalProps, 'gameId'>;
-type Banner = { title: string; detail: string; mystery?: boolean } | null;
 const preview = previewSpin(seeded(20261229));
 const still: ReelState[] = ['still', 'still', 'still', 'still', 'still'];
 
@@ -54,7 +55,8 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   const [tension, setTension] = useState<number[]>([]);
   const [free, setFree] = useState(false);
   const [fs, setFs] = useState<{ current: number; total: number; series: number } | null>(null);
-  const [banner, setBanner] = useState<Banner>(null);
+  const [gate, setGate] = useState<Gate | null>(null);
+  const [gateAmount, setGateAmount] = useState(0);
   const [lineText, setLineText] = useState('');
   const [won, setWon] = useState(0);
   const [stakeBalance, setStakeBalance] = useState(balance);
@@ -72,6 +74,7 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   const mounted = useRef(true);
   const session = useRef<StickySession | null>(null);
   const riskValue = useRef(0);
+  const gateResolve = useRef<(() => void) | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const blocked = busy || !!auto || !!prize || tournament;
 
@@ -114,10 +117,28 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
     }));
   };
 
+  /** Abre uma espera manual do bónus e só continua quando o jogador confirma. */
+  function waitGate(next: Gate) {
+    return new Promise<void>(resolve => {
+      gateResolve.current = () => {
+        gateResolve.current = null;
+        setGate(null);
+        resolve();
+      };
+      setGate(next);
+    });
+  }
+  const confirmGate = () => {
+    if (!gateResolve.current) return;
+    audioManager.play('click');
+    gateResolve.current();
+  };
+
   /** Apresenta uma jogada com a cadência de `motion.ts` e devolve o ganho visível acumulado. */
   async function present(step: Step, shown: number, paid: (m: number) => number) {
     const { spin } = step;
     const turboNow = speed.current;
+    const pause = PAUSE[turboNow ? 'turbo' : 'normal'];
     const plan = schedule(spin, turboNow);
     setHits([]); setActiveLine(null); setWinLines([]); setLineText(''); setFresh([]);
     setHeld(step.free ? spin.held : []);
@@ -146,18 +167,21 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
         p.locks.forEach((_, i) => stickySound.sticky(col + i));
       }
     }
-    await sleep(turboNow ? 120 : 260);
+    // Os rolos assentam antes de qualquer destaque; um Diamante novo tem o seu momento.
+    await sleep(pause.settle);
     if (!mounted.current) return shown;
     setReels(still);
+    if (step.fresh.length) await sleep(pause.lock);
     return showWins(spin, shown, paid, turboNow);
   }
 
   async function showWins(spin: Spin, shown: number, paid: (m: number) => number, turboNow: boolean) {
     if (!spin.wins.length) return shown;
+    const pause = PAUSE[turboNow ? 'turbo' : 'normal'];
     const all = [...new Set(spin.wins.flatMap(w => w.cells))];
     setHits(all);
     setWinLines(spin.wins.flatMap(w => (w.line ? [w.line] : [])));
-    await sleep(turboNow ? 180 : 420);
+    await sleep(pause.allWins);
     let total = shown;
     for (const [i, w] of spin.wins.entries()) {
       if (!mounted.current) return total;
@@ -165,27 +189,20 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
       setHits(w.cells);
       setActiveLine(w.line);
       setLineText(w.line ? `Linha ${w.line} · ${formatCompactCoins(amount)}` : `${w.cells.length} Raios · ${formatCompactCoins(amount)}`);
-      stickySound.line(i);
-      const ticks = turboNow ? 3 : 6;
+      if (w.line) stickySound.line(i); else stickySound.scatter(w.cells.length);
+      const ticks = turboNow ? 3 : 8;
       for (let k = 1; k <= ticks; k++) {
         setWon(Math.round((total + amount * k / ticks) * 100) / 100);
         stickySound.tick();
-        await sleep((turboNow ? 220 : 620) / ticks);
+        await sleep(pause.line / ticks);
       }
       total = Math.round((total + amount) * 100) / 100;
     }
     setHits(all);
     setActiveLine(null);
     setLineText(spin.wins.length > 1 ? `${spin.wins.length} prémios · ${formatCompactCoins(paid(spin.multiplier))}` : '');
-    await sleep(turboNow ? 120 : 300);
+    await sleep(pause.afterWins);
     return total;
-  }
-
-  async function announce(next: Banner, ms: number) {
-    setBanner(next);
-    stickySound.fanfare(next?.mystery);
-    await sleep(speed.current ? ms * 0.55 : ms);
-    if (mounted.current) setBanner(null);
   }
 
   async function play() {
@@ -213,28 +230,47 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
     if (!mounted.current) return;
 
     if (s.result.series.length) {
+      // Os prémios já estão creditados; daqui em diante só a apresentação espera pelo jogador.
+      setAuto(0);
       setHits(s.result.base.scatters);
-      await announce({ title: `${SERIES_LENGTH} Rodadas Grátis`, detail: 'Os Diamantes nos rolos 1, 3 e 5 ficam presos' }, 2200);
-      setFree(true);
-      audioManager.switchBgmTrack('merlin-fs');
-      const total = totalFreeSpins(s.result);
-      for (const step of list.slice(1)) {
+      setLineText(`${s.result.base.scatters.length} Raios · ${formatCompactCoins(paid(s.result.base.multiplier))}`);
+      await sleep(PAUSE[speed.current ? 'turbo' : 'normal'].scatter);
+      let next = 1;
+      for (const g of gates(s.result)) {
         if (!mounted.current) return;
-        if (step.index === 1 && step.series > 0) {
+        if (g.kind === 'start') {
+          setGateAmount(paid(g.scatterWin));
+          stickySound.fanfare();
+          await waitGate(g);
+          setHits([]);
+          setFree(true);
+          audioManager.switchBgmTrack('merlin-fs');
+        } else if (g.kind === 'retrigger') {
+          await sleep(900);
+          stickySound.fanfare(true);
+          await waitGate(g);
           setHeld([]);
-          await announce({ title: 'Mystery Retrigger', detail: `+${SERIES_LENGTH} Rodadas Grátis · Os Diamantes são libertados`, mystery: true }, 2600);
+          setFresh([]);
+          setHits([]);
+        } else if (g.kind === 'spin') {
+          const step = list[next++];
+          setFs({ current: g.current, total: g.total, series: g.series + 1 });
+          setHeld(step.spin.held);
+          await waitGate(g);
+          shown = await present(step, shown, paid);
+        } else {
+          setWon(s.total);
+          setGateAmount(s.bonus);
+          stickySound.collect();
+          await waitGate(g);
+          setFree(false);
+          setFs(null);
+          setHeld([]);
+          setHits([]);
+          setLineText('');
+          audioManager.switchBgmTrack('merlin');
         }
-        setFs({ current: step.series * SERIES_LENGTH + step.index, total, series: step.series + 1 });
-        shown = await present(step, shown, paid);
-        await sleep(speed.current ? 140 : 360);
       }
-      if (!mounted.current) return;
-      setFree(false);
-      setFs(null);
-      setHeld([]);
-      audioManager.switchBgmTrack('merlin');
-      setWon(s.total);
-      await celebrate(s.bonus, total);
     } else {
       setWon(s.total);
     }
@@ -266,7 +302,13 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.code === 'Escape' && autoMenu) { setAutoMenu(false); return; }
-      if (e.code !== 'Space' || e.defaultPrevented || rules || prize || autoMenu || overlayOpen || gamble) return;
+      if (e.defaultPrevented || rules || prize || autoMenu || overlayOpen || gamble) return;
+      if (gate && isConfirmKey(e.code)) {
+        e.preventDefault();
+        if (!e.repeat) confirmGate();
+        return;
+      }
+      if (e.code !== 'Space') return;
       const onSpin = e.target instanceof Element && e.target.matches('[data-sd-spin]');
       if (e.target !== document.body && !onSpin) return;
       e.preventDefault();
@@ -275,7 +317,7 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [busy, rules, prize, tournament, auto, autoMenu, overlayOpen, gamble]);
+  }, [busy, rules, prize, tournament, auto, autoMenu, overlayOpen, gamble, gate]);
 
   const onRisk = useCallback((c: number) => { riskValue.current = c; }, []);
   const toggleTurbo = () => {
@@ -364,11 +406,11 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   );
 
   const spinButton = (wide: boolean) => (
-    <button type="button" data-sd-spin disabled={blocked}
-      onClick={() => void play()}
+    <button type="button" data-sd-spin disabled={blocked && gate?.kind !== 'spin'}
+      onClick={() => (gate?.kind === 'spin' ? confirmGate() : void play())}
       className={`sd-spin flex h-10 items-center justify-center gap-2 rounded-lg px-5 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45 ${wide ? 'min-w-0 flex-1' : 'md:h-11 md:px-6'}`}>
-      <RotateCw className={`h-4 w-4 shrink-0 ${busy && !gamble ? 'animate-spin' : ''}`} />
-      <span className="tabular truncate">{fs ? fsLabel : 'RODAR'}</span>
+      <RotateCw className={`h-4 w-4 shrink-0 ${busy && !gamble && !gate ? 'animate-spin' : ''}`} />
+      <span className="tabular truncate">{gate?.kind === 'spin' ? `RODAR · ${fsLabel}` : fs ? fsLabel : 'RODAR'}</span>
     </button>
   );
 
@@ -418,11 +460,8 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
         <div className="sd-stage">
           <Board grid={grid} stops={stops} reels={reels} free={free} held={held} fresh={fresh}
             hits={hits} activeLine={activeLine} winLines={winLines} tension={tension} turbo={turbo} />
-          {banner && (
-            <div className={'sd-banner' + (banner.mystery ? ' sd-mystery' : '')} role="status">
-              <strong>{banner.title}</strong>
-              <span>{banner.detail}</span>
-            </div>
+          {gate && gate.kind !== 'spin' && (
+            <BonusGate gate={gate} amount={formatCompactCoins(gateAmount)} onConfirm={confirmGate} />
           )}
         </div>
         {gamble && (

@@ -22,7 +22,7 @@
   z-index: -1;
   background-size: cover;
   background-position: center;
-  transition: opacity 1.2s ease;
+  transition: opacity 1.8s ease-in-out;
 }
 .sd-bg-base { background-image: url('./assets/bg-base.webp'); }
 .sd-bg-free { background-image: url('./assets/bg-freespins.webp'); opacity: 0; }
@@ -42,7 +42,7 @@
   gap: clamp(4px, 1.2dvh, 12px);
   padding: clamp(4px, 1.2dvh, 14px) 8px;
   /* Grelha 5×3 + indicadores: a largura acompanha a altura disponível. */
-  --cab: min(96vw, 860px, calc((100dvh - 250px) * 1.86));
+  --cab: min(96vw, 1040px, calc((100dvh - 250px) * 1.9));
 }
 .sd-logo {
   width: min(calc(var(--cab) * .42), 340px);
@@ -53,42 +53,50 @@
 }
 .sd-stage { position: relative; width: var(--cab); }
 
+/* Moldura barroca: frame.webp (1344×756) com abertura X 96–1247, Y 99–656.
+   A janela dos rolos ocupa exatamente essa abertura, com 0,4% por baixo do aro. */
 .sd-cabinet {
   position: relative;
   display: grid;
-  grid-template-columns: clamp(18px, 3.4%, 30px) 1fr clamp(18px, 3.4%, 30px);
-  gap: clamp(3px, .8%, 8px);
-  padding: clamp(6px, 1.6%, 14px);
-  border-radius: 18px;
-  background:
-    radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / .08), transparent 60%),
-    linear-gradient(160deg, var(--gold-hi) 0%, var(--gold) 18%, var(--gold-lo) 46%, var(--gold) 72%, #f1d28b 100%);
-  box-shadow:
-    0 0 0 1px rgb(255 236 180 / .35) inset,
-    0 18px 50px rgb(0 0 0 / .65),
-    0 0 60px rgb(170 20 40 / .28);
+  grid-template-columns: 4% 1fr 4%;
+  align-items: stretch;
 }
-.sd-cabinet-free { box-shadow: 0 0 0 1px rgb(255 236 180 / .5) inset, 0 18px 50px rgb(0 0 0 / .65), 0 0 80px rgb(255 70 90 / .45); }
+.sd-frame { position: relative; aspect-ratio: 1344 / 756; }
+.sd-frame-art {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  filter: drop-shadow(0 14px 28px rgb(0 0 0 / .6));
+  transition: filter 1.8s ease-in-out;
+}
+.sd-cabinet-free .sd-frame-art { filter: drop-shadow(0 14px 28px rgb(0 0 0 / .6)) drop-shadow(0 0 26px rgb(255 60 85 / .55)); }
 
 .sd-window {
-  position: relative;
+  position: absolute;
+  left: calc(96 / 1344 * 100% - .4%);
+  top: calc(99 / 756 * 100% - .7%);
+  width: calc(1152 / 1344 * 100% + .8%);
+  height: calc(558 / 756 * 100% + 1.4%);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: clamp(2px, .7%, 6px);
-  padding: clamp(3px, .8%, 7px);
-  aspect-ratio: 5 / 3;
-  border-radius: 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(2px, .5%, 6px);
+  padding: clamp(3px, .6vw, 7px) clamp(4px, .8vw, 9px);
   background:
     repeating-linear-gradient(90deg, rgb(255 255 255 / .018) 0 2px, transparent 2px 5px),
     radial-gradient(130% 100% at 50% 20%, #5a0b1a 0%, var(--velvet) 70%, #160307 100%);
-  box-shadow: inset 0 0 0 2px #3c0910, inset 0 10px 24px rgb(0 0 0 / .7), inset 0 -10px 24px rgb(0 0 0 / .55);
+  box-shadow: inset 0 10px 24px rgb(0 0 0 / .7), inset 0 -10px 24px rgb(0 0 0 / .55);
   overflow: hidden;
 }
 
 .sd-reel {
   position: relative;
   display: grid;
-  grid-template-rows: repeat(3, 1fr);
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  min-height: 0;
   overflow: hidden;
   border-radius: 6px;
   background: linear-gradient(90deg, rgb(0 0 0 / .32), rgb(255 255 255 / .03) 50%, rgb(0 0 0 / .32));
@@ -106,7 +114,8 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  padding: 7%;
+  min-height: 0;
+  padding: 6% 7%;
   transition: filter .25s, opacity .25s;
 }
 .sd-cell img {
@@ -175,7 +184,7 @@
 .sd-hit { box-shadow: inset 0 0 0 2px rgb(248 226 164 / .85); border-radius: 8px; }
 .sd-dim { opacity: .38; filter: saturate(.5); }
 @keyframes sd-pulse { to { transform: scale(1.08); } }
-.sd-lines { position: absolute; inset: clamp(3px, .8%, 7px); width: calc(100% - 2 * clamp(3px, .8%, 7px)); height: calc(100% - 2 * clamp(3px, .8%, 7px)); z-index: 3; pointer-events: none; }
+.sd-lines { position: absolute; top: clamp(3px, .6vw, 7px); left: clamp(4px, .8vw, 9px); width: calc(100% - 2 * clamp(4px, .8vw, 9px)); height: calc(100% - 2 * clamp(3px, .6vw, 7px)); z-index: 3; pointer-events: none; }
 .sd-lines polyline {
   fill: none;
   stroke: #ffe39a;
@@ -189,7 +198,7 @@
 }
 @keyframes sd-draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
 
-/* Indicadores das 10 linhas. */
+/* Indicadores das 10 linhas: medalhões de rubi escuro com aro dourado em relevo. */
 .sd-markers { position: relative; }
 .sd-markers span {
   position: absolute;
@@ -197,19 +206,39 @@
   translate: -50% -50%;
   display: grid;
   place-items: center;
-  width: clamp(15px, 100%, 26px);
+  width: clamp(15px, 72%, 26px);
   aspect-ratio: 1;
   border-radius: 50%;
-  font-size: clamp(8px, 1.3vw, 11px);
+  font-size: clamp(8px, 1.1vw, 11px);
   font-weight: 800;
-  color: #4a1208;
-  background: radial-gradient(circle at 35% 30%, #fff3cf, var(--gold) 55%, var(--gold-lo));
-  box-shadow: 0 1px 2px rgb(0 0 0 / .5);
-  opacity: .62;
-  transition: opacity .2s, transform .2s, box-shadow .2s;
+  line-height: 1;
+  color: #f3d99a;
+  text-shadow: 0 1px 0 #1a0205;
+  background: radial-gradient(circle at 36% 30%, #a3273d 0%, #5e0817 48%, #250207 100%);
+  box-shadow:
+    0 0 0 1.5px #f6dc95,
+    0 0 0 2.5px #7c561c,
+    0 0 0 3px #e9c879,
+    inset 0 1px 1px rgb(255 255 255 / .35),
+    inset 0 -2px 3px rgb(0 0 0 / .55),
+    0 2px 4px rgb(0 0 0 / .6);
+  filter: saturate(.65) brightness(.78);
+  transition: filter .25s, transform .25s, box-shadow .25s;
 }
-.sd-markers span.sd-won { opacity: 1; }
-.sd-markers span.sd-on { opacity: 1; transform: scale(1.22); box-shadow: 0 0 10px #ffe39a, 0 0 0 2px #fff6d6; color: #fff; background: radial-gradient(circle at 35% 30%, #ff8a98, var(--ruby) 60%, #4a0410); }
+.sd-markers span.sd-won { filter: none; }
+.sd-markers span.sd-on {
+  filter: none;
+  transform: scale(1.2);
+  color: #fff8e0;
+  background: radial-gradient(circle at 36% 30%, #ff6f86 0%, #c0142b 45%, #4a0410 100%);
+  box-shadow:
+    0 0 0 1.5px #fff1c2,
+    0 0 0 2.5px #9b6f24,
+    0 0 0 3px #f8e2a4,
+    inset 0 1px 1px rgb(255 255 255 / .5),
+    0 0 12px rgb(255 70 100 / .9),
+    0 0 22px rgb(255 214 90 / .65);
+}
 
 /* Anúncios das Rodadas Grátis e do Mystery Retrigger. */
 .sd-banner {
@@ -244,6 +273,33 @@
 @keyframes sd-banner { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
 @keyframes sd-storm { 50% { box-shadow: 0 0 90px rgb(255 240 170 / .9), inset 0 0 50px rgb(255 255 255 / .5); background: radial-gradient(circle, rgb(200 40 60 / .96), rgb(40 4 12 / .96)); } }
 
+/* Esperas manuais do bónus: entrada, Mystery Retrigger e resumo final. */
+.sd-gate { inset: 6% 14%; gap: clamp(4px, 1.2dvh, 10px); padding: 12px; }
+.sd-gate small { font-size: clamp(10px, 1.4vw, 13px); text-transform: uppercase; letter-spacing: .16em; color: #e8c98a; font-weight: 700; }
+.sd-gate-amount { font-size: clamp(22px, 4.4vw, 40px); font-weight: 900; color: #fff4d2; text-shadow: 0 0 18px rgb(255 214 90 / .55); line-height: 1; }
+.sd-gate em { font-style: normal; font-size: 10px; color: rgb(246 227 184 / .6); }
+.sd-gate-btn {
+  margin-top: 4px;
+  min-width: min(260px, 80%);
+  height: clamp(36px, 6dvh, 46px);
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: clamp(12px, 1.6vw, 15px);
+  font-weight: 900;
+  letter-spacing: .04em;
+  color: #2a0a05;
+  background: linear-gradient(180deg, #fff1c2, var(--gold) 45%, #a77a2c);
+  box-shadow: 0 0 0 1px rgb(255 240 200 / .6) inset, 0 6px 18px rgb(0 0 0 / .5), 0 0 22px rgb(255 214 90 / .45);
+  animation: sd-ready 1.4s ease-in-out infinite;
+}
+.sd-gate-btn:focus-visible { outline: 2px solid #fff6d6; outline-offset: 3px; }
+@keyframes sd-ready { 50% { box-shadow: 0 0 0 1px rgb(255 240 200 / .6) inset, 0 6px 18px rgb(0 0 0 / .5), 0 0 34px rgb(255 214 90 / .8); } }
+@media (orientation: portrait) {
+  .sd-gate { inset: 2% 3%; }
+  /* Em retrato, quatro linhas partilham ~50 px: medalhões menores para não se tocarem. */
+  .sd-markers span { width: clamp(10px, 3vw, 15px); font-size: clamp(6px, 1.9vw, 8px); }
+}
+
 .sd-bar {
   display: flex;
   gap: 10px;
@@ -271,7 +327,7 @@
   top: 50%;
   translate: -50% -50%;
   width: var(--cab);
-  height: calc(var(--cab) * .62);
+  height: calc(var(--cab) * .52);
   z-index: 12;
   display: flex;
   flex-direction: column;
@@ -390,7 +446,7 @@
 .sd-dialog tr { border-bottom: 1px solid rgb(255 255 255 / .1); }
 
 @media (max-height: 520px) {
-  .sd-main { --cab: min(80vw, calc((100dvh - 150px) * 1.86)); flex-direction: row; }
+  .sd-main { --cab: min(80vw, calc((100dvh - 130px) * 1.9)); flex-direction: row; }
   .sd-logo { width: 18vw; max-height: 40dvh; }
   .sd-bar { display: none; }
 }

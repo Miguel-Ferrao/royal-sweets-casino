@@ -3,7 +3,8 @@ import { formatCompactCoins } from '../../core/formatMoney';
 import { LINES, MYSTERY_PERCENT, PAY, SERIES_LENGTH } from './engine';
 import { blurStrip, lineMarkers, linePath } from './presentation';
 import type { SymbolId } from './strips';
-import { NAMES, sprite } from './symbols';
+import { FRAME, NAMES, sprite } from './symbols';
+import frame from './assets/frame.webp';
 
 export type ReelState = 'spin' | 'land' | 'still';
 
@@ -26,7 +27,7 @@ export interface BoardProps {
 function Markers({ side, active, wins }: { side: 'left' | 'right'; active: number | null; wins: number[] }) {
   return <div className={'sd-markers sd-markers-' + side} aria-hidden>
     {lineMarkers(side).map(m => (
-      <span key={m.line} style={{ top: m.top * 100 + '%' }}
+      <span key={m.line} style={{ top: FRAME.top + m.top * FRAME.innerHeight + '%' }}
         className={(m.line === active ? 'sd-on ' : '') + (wins.includes(m.line) ? 'sd-won' : '')}>
         {m.line}
       </span>
@@ -37,6 +38,7 @@ function Markers({ side, active, wins }: { side: 'left' | 'right'; active: numbe
 export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine, winLines, tension, turbo }: BoardProps) {
   return <div className={'sd-cabinet' + (free ? ' sd-cabinet-free' : '')}>
     <Markers side="left" active={activeLine} wins={winLines} />
+    <div className="sd-frame">
     <div className="sd-window" style={{ '--blur': (turbo ? 90 : 150) + 'ms' } as CSSProperties}>
       {reels.map((state, col) => (
         <div key={col} className={'sd-reel sd-reel-' + state + (tension.includes(col) ? ' sd-tension' : '')}
@@ -69,6 +71,8 @@ export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine,
       <svg className="sd-lines" viewBox="0 0 500 300" preserveAspectRatio="none" aria-hidden>
         {activeLine !== null && <polyline key={activeLine} points={linePath(activeLine)} />}
       </svg>
+    </div>
+    <img className="sd-frame-art" src={frame} alt="" aria-hidden draggable={false} />
     </div>
     <Markers side="right" active={activeLine} wins={winLines} />
   </div>;

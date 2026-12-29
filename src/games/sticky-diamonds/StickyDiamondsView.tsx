@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowLeft, History, Info, Minus, Plus, Repeat, RotateCw, Square, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
 import { AUTO_SPIN_OPTIONS, consumeAutoSpin, formatAutoSpinBadge, isAutoSpinInfinite } from '../../core/autoSpin';
@@ -12,7 +12,12 @@ import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal, type WinCelebrationModalProps } from '../../core/winCelebration/WinCelebrationModal';
 import { ferraoTier } from '../../core/winCelebration/useFerraoPrize';
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import logo from './assets/logo.webp';
+import winBig from './assets/win-big.webp';
+import winMega from './assets/win-mega.webp';
+import winSuper from './assets/win-super.webp';
+import winEpic from './assets/win-epic.webp';
 import { Board, Rules, type ReelState } from './Board';
 import { spin as previewSpin, seeded, type Spin } from './engine';
 import { Gamble } from './Gamble';
@@ -33,6 +38,12 @@ interface Props extends SlotViewProps {
 type Prize = Omit<WinCelebrationModalProps, 'gameId'>;
 const preview = previewSpin(seeded(20261229));
 const still: ReelState[] = ['still', 'still', 'still', 'still', 'still'];
+const WIN_BANNERS: Partial<Record<ReturnType<typeof ferraoTier>, { src: string; alt: string }>> = {
+  big: { src: winBig, alt: 'Grande Vitória' },
+  mega: { src: winMega, alt: 'Mega Vitória' },
+  super: { src: winSuper, alt: 'Super Vitória' },
+  legendary: { src: winEpic, alt: 'Vitória Épica' },
+};
 
 export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHistory, onBusyChange, overlayOpen }: Props) {
   const { round, tournament, balance } = useSlotRound(game.id);
@@ -100,19 +111,23 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
 
   const sleep = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
+  /**
+   * Grandes ganhos com os brasões próprios (10× Grande, 25× Mega, 50× Super, 100× Épica).
+   * Com `spins`, é o resumo final das Rodadas Grátis e espera por Recolher.
+   */
   const celebrate = (amount: number, spins = 0) => {
     const tier = ferraoTier(amount, bet);
     if (tier === 'summary' && !spins) return;
+    const banner = WIN_BANNERS[tier];
     return new Promise<void>(resume => setPrize({
       amount,
       multiplier: amount / bet,
       kind: spins ? 'bonus_summary' : 'celebration',
       tierOverride: tier,
-      emblemSrc: logo,
-      emblemAlt: 'Sticky Diamonds',
-      titleOverride: spins ? 'Rodadas Grátis' : undefined,
+      emblemSrc: banner?.src ?? logo,
+      emblemAlt: banner?.alt ?? 'Rodadas Grátis',
       metaLine: spins ? `Total das Rodadas Grátis · ${spins} rodadas` : undefined,
-      ctaLabel: 'Continuar',
+      ctaLabel: spins ? 'Recolher' : 'Continuar',
       onClose: () => { setPrize(null); resume(); },
     }));
   };
@@ -231,6 +246,8 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
 
     if (s.result.series.length) {
       // Os prémios já estão creditados; daqui em diante só a apresentação espera pelo jogador.
+      // Regra global: bónus em Autoplay desliga o Turbo (o jogador pode voltar a ligá-lo).
+      stopTurboOnAutoBonus(auto > 0, speed.current, () => { speed.current = false; setTurbo(false); });
       setAuto(0);
       setHits(s.result.base.scatters);
       setLineText(`${s.result.base.scatters.length} Raios · ${formatCompactCoins(paid(s.result.base.multiplier))}`);
@@ -258,11 +275,13 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
           setHeld(step.spin.held);
           await waitGate(g);
           shown = await present(step, shown, paid);
+          // Cada rodada grátis com ganho ≥ 10× celebra com o seu brasão.
+          if (mounted.current) await celebrate(paid(step.spin.multiplier));
         } else {
           setWon(s.total);
-          setGateAmount(s.bonus);
           stickySound.collect();
-          await waitGate(g);
+          // Resumo final: espera por Recolher (botão, Espaço ou Enter).
+          await celebrate(s.bonus, g.spins);
           setFree(false);
           setFs(null);
           setHeld([]);

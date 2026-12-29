@@ -57,7 +57,7 @@ test('cadência clássica: 1,5–1,7 s até ao último rolo, turbo mais rápido 
     const plan = schedule(spin, false);
     if (plan.some(p => p.anticipation)) continue;
     const end = plan.at(-1).time;
-    assert.ok(end >= 1500 && end <= 1700, 'duração ' + end);
+    assert.ok(end >= 1750 && end <= 1950, 'duração ' + end);
     assert.ok(schedule(spin, true).at(-1).time < 600);
     for (let c = 1; c < 5; c++) assert.ok(plan[c].time > plan[c - 1].time, 'paragem sequencial');
   }
@@ -99,6 +99,8 @@ test('indicadores e traçados das 10 linhas fixas', () => {
       assert.equal(m.row, LINES[m.line - 1][side === 'left' ? 0 : 4]);
       assert.ok(m.top > m.row / 3 && m.top < (m.row + 1) / 3);
     }
+    const gaps = markers.slice(1).map((m, i) => +(m.top - markers[i].top).toFixed(6));
+    assert.ok(gaps.every(g => g === gaps[0]), 'espaçamento vertical uniforme');
   }
   assert.equal(linePath(4), '50,50 150,150 250,250 350,150 450,50');
   assert.equal(blurStrip(0, true, 3).length, 8);
@@ -201,17 +203,18 @@ test('catálogo, rota, música, tema de celebração e os 15 WebP locais', async
   const { getWinCelebrationTheme } = await load('core/winCelebration/winCelebrationConfig.ts');
   assert.equal(getWinCelebrationTheme(slot).cssClass, 'wcm-theme-sticky');
   const symbols = ['wild', 'scatter', 'seven', 'bell', 'watermelon', 'grapes', 'plum', 'orange', 'lemon', 'cherries'];
-  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', 'frame', ...symbols.map(s => 'sym-' + s)]) {
+  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', 'frame', ...symbols.map(s => 'sym-' + s), 'win-big', 'win-mega', 'win-super', 'win-epic']) {
     const url = new URL('../assets/' + name + '.webp', import.meta.url);
     const data = readFileSync(url);
     const meta = webp(data);
     if (name.startsWith('sym-')) assert.deepEqual([meta.width, meta.height], [416, 416], name);
     if (name === 'lobby-cover') assert.deepEqual([meta.width, meta.height], [960, 600]);
     if (name === 'frame') assert.deepEqual([meta.width, meta.height], [1344, 756]);
-    assert.equal(meta.alpha, name === 'logo' || name === 'frame' || name.startsWith('sym-'), name + ' transparência');
-    assert.ok(data.length < 160 * 1024, name + ' leve');
+    assert.equal(meta.alpha, name === 'logo' || name === 'frame' || name.startsWith('sym-') || name.startsWith('win-'), name + ' transparência');
+    assert.ok(data.length < (name.startsWith('win-') ? 260 : 160) * 1024, name + ' leve');
   }
   assert.equal(existsSync(new URL('../../../../public/assets/sticky-diamonds', import.meta.url)), false, 'sem cópias redundantes em public/');
+  for (const t of ['big', 'mega', 'super', 'epic']) assert.equal(existsSync(new URL('../assets/win-' + t + '.png', import.meta.url)), false, 'PNG win-' + t + ' removido');
   assert.equal(existsSync(new URL('../assets/frame.png', import.meta.url)), false, 'o PNG original foi substituído');
   const { FRAME } = await load('games/sticky-diamonds/symbols.ts');
   assert.deepEqual([FRAME.left, FRAME.top, FRAME.innerWidth, FRAME.innerHeight].map(n => +n.toFixed(2)), [7.14, 13.1, 85.71, 73.81]);
@@ -249,13 +252,17 @@ test('Gamble: escolha inicial com Escada, Cartas e Recolher; sem Compra de Bónu
   assert.doesNotMatch(view, /Comprar|buyBonus|isBonusBuy: true/);
   assert.match(view, /prepareRound\(round, bet, auto > 0\)/);
   for (const kind of ['start', 'retrigger', 'spin']) assert.match(view, new RegExp("g\\.kind === '" + kind + "'[\\s\\S]*?await waitGate\\(g\\)"), kind);
-  assert.match(view, /} else \{\s*setWon\(s\.total\);\s*setGateAmount\(s\.bonus\);\s*stickySound\.collect\(\);\s*await waitGate\(g\)/, 'Recolher');
-  assert.match(view, /if \(s\.result\.series\.length\) \{[\s\S]{0,160}setAuto\(0\)/, 'o bónus para o Autoplay');
+  assert.match(view, /} else \{\s*setWon\(s\.total\);\s*stickySound\.collect\(\);[\s\S]{0,120}await celebrate\(s\.bonus, g\.spins\)/, 'Recolher');
+  assert.match(view, /ctaLabel: spins \? 'Recolher'/, 'resumo final com Recolher');
+  assert.match(view, /shown = await present\(step, shown, paid\);[\s\S]{0,120}await celebrate\(paid\(step\.spin\.multiplier\)\)/, 'celebração em cada rodada grátis');
+  for (const t of ['big', 'mega', 'super', 'epic']) assert.match(view, new RegExp("from './assets/win-" + t + ".webp'"), 'brasão ' + t);
+  assert.match(view, /legendary: \{ src: winEpic/);
+  assert.match(view, /if \(s\.result\.series\.length\) \{[\s\S]{0,400}stopTurboOnAutoBonus\(auto > 0, speed\.current[\s\S]{0,120}setAuto\(0\)/, 'o bónus para o Autoplay e desliga o Turbo');
   assert.match(view, /gate\?\.kind === 'spin' \? confirmGate\(\) : void play\(\)/, 'o botão Rodar lança cada rodada grátis');
   assert.match(view, /gate && isConfirmKey\(e\.code\)/, 'Espaço e Enter confirmam');
   assert.doesNotMatch(view, /setBanner|announce\(/, 'sem anúncios que fecham sozinhos');
   assert.match(view, /session\.current\?\.settle\(riskValue\.current\)/, 'sair a meio recolhe o prémio');
-  assert.equal(view.match(/speed\.current = /g).length, 1, 'só o botão Turbo muda a velocidade');
+  assert.equal(view.match(/speed\.current = /g).length, 2, 'só o botão Turbo e a regra de bónus em Autoplay mudam a velocidade');
   assert.match(view, /useState\(false\);\s*const \[muted/, 'Turbo desligado por defeito');
   for (const label of ['Arriscar', 'Dividir ½', 'Vermelho', 'Preto']) assert.ok(gamble.includes('>' + label + '<'), label);
 });
@@ -292,4 +299,16 @@ test('áudio sintetizado é silencioso e seguro sem Web Audio ou com o som desli
   for (const fn of Object.values(stickySound)) fn(true);
   assert.equal(created, 0, 'com o som desligado não se cria contexto');
   delete globalThis.AudioContext;
+});
+
+test('regra global: bónus em Autoplay com Turbo desliga o Turbo nas 11 slots', async () => {
+  const { stopTurboOnAutoBonus } = await load('core/autoTurbo.ts');
+  for (const [a, t, hit] of [[true, true, 1], [true, false, 0], [false, true, 0], [false, false, 0]]) {
+    let n = 0; stopTurboOnAutoBonus(a, t, () => n++); assert.equal(n, hit, a + '/' + t);
+  }
+  const { readdirSync } = await import('node:fs');
+  const root = new URL('../../', import.meta.url);
+  const views = readdirSync(root, { recursive: true }).filter(f => /View\.tsx$/.test(f) && !/\.test\./.test(f))
+    .map(f => readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8')).filter(v => v.includes('stopTurboOnAutoBonus('));
+  assert.ok(views.length >= 11, 'slots com a regra: ' + views.length);
 });

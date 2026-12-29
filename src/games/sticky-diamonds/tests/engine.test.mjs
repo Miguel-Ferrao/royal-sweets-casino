@@ -120,7 +120,7 @@ test('recolha parcial conserva cêntimos ímpares, limites impedem nova jogada s
 })
 test('cadência, antecipação apenas após ver o segundo raio e bloqueio único',()=>{
   const s={...spin(seeded(7)),scatters:[]}
-  assert.equal(schedule(s,false)[4].time,1600)
+  assert.equal(schedule(s,false)[4].time,1850)
   assert.ok(schedule(s,true)[4].time<500)
   const plan=schedule({...s,scatters:[0,7,13]},false)
   assert.deepEqual(plan.map(p=>p.anticipation),[false,false,false,true,true])

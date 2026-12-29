@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
   AUTO_SPIN_OPTIONS,
@@ -158,6 +159,10 @@ export function SweetBonanzaView({
   // Refs for stable async loops
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
+  // A jogada guarda se nasceu do Autoplay; o bónus usa-o para a regra do Turbo.
+  const autoLiveRef = useRef(0);
+  autoLiveRef.current = autoSpinsLeft;
+  const autoRoundRef = useRef(false);
   const mountedRef = useRef(true);
   const celebrationTweenRef = useRef<gsap.core.Tween | null>(null);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
@@ -588,6 +593,7 @@ export function SweetBonanzaView({
   const executeSpin = useCallback(
     async (buyMode?: 'standard' | 'super', useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      autoRoundRef.current = autoLiveRef.current > 0;
       if (tournament && (buyMode || useVoucher)) return;
       if (buyMode && anteBet) return;
 
@@ -729,6 +735,7 @@ export function SweetBonanzaView({
 
         // Launch Free Spins if 4+ Scatters landed
         if (timeline.scatterResult.triggeredFreeSpins) {
+          stopTurboOnAutoBonus(autoRoundRef.current, turboRef.current, () => { turboRef.current = false; setTurbo(false); });
           setAutoSpinsLeft(0);
           const bonusMode: 'free_spin' | 'super_free_spin' =
             (round.battleOption ?? buyMode) === 'super' ? 'super_free_spin' : 'free_spin';

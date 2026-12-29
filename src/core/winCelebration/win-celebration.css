@@ -494,7 +494,7 @@
 
 /* In Canyon and Forge the artwork contains the title. Keep both the
    free spins header and the win tier visible above the final amount. */
-:is(.wcm-theme-canyon, .wcm-theme-forge) {
+:is(.wcm-theme-canyon, .wcm-theme-forge, .wcm-theme-sticky) {
   .wcm-panel {
     width: min(100cqw, 560px);
     max-height: 100cqh;

@@ -45,8 +45,8 @@
   --cab: min(96vw, 1040px, calc((100dvh - 250px) * 1.9));
 }
 .sd-logo {
-  width: min(calc(var(--cab) * .42), 340px);
-  max-height: 13dvh;
+  width: min(calc(var(--cab) * .5), 480px);
+  max-height: 17dvh;
   object-fit: contain;
   filter: drop-shadow(0 6px 14px rgb(0 0 0 / .55));
   pointer-events: none;
@@ -115,12 +115,14 @@
   display: grid;
   place-items: center;
   min-height: 0;
-  padding: 6% 7%;
+  padding: 0;
+  overflow: hidden;
   transition: filter .25s, opacity .25s;
 }
+/* Cada símbolo ocupa ~78% da célula: nunca toca nos vizinhos nem é cortado. */
 .sd-cell img {
-  width: 100%;
-  height: 100%;
+  width: 78%;
+  height: 78%;
   object-fit: contain;
   filter: drop-shadow(0 4px 6px rgb(0 0 0 / .55));
   pointer-events: none;
@@ -135,7 +137,7 @@
   animation: sd-roll var(--blur, 150ms) linear infinite;
   filter: blur(2.5px) brightness(.9);
 }
-.sd-strip img { flex: 0 0 33.333%; height: 33.333%; padding: 8%; object-fit: contain; }
+.sd-strip img { flex: 0 0 33.333%; height: 33.333%; padding: 3.67% 11%; box-sizing: border-box; object-fit: contain; }
 @keyframes sd-roll { from { transform: translateY(-50%); } to { transform: translateY(0); } }
 .sd-reel-spin { box-shadow: inset 0 0 18px rgb(0 0 0 / .6); }
 
@@ -206,7 +208,7 @@
   translate: -50% -50%;
   display: grid;
   place-items: center;
-  width: clamp(15px, 72%, 26px);
+  width: clamp(13px, calc(var(--cab) * .026), 28px);
   aspect-ratio: 1;
   border-radius: 50%;
   font-size: clamp(8px, 1.1vw, 11px);
@@ -225,6 +227,9 @@
   filter: saturate(.65) brightness(.78);
   transition: filter .25s, transform .25s, box-shadow .25s;
 }
+/* Medalhões acoplados rente às laterais exteriores da moldura. */
+.sd-markers-left span { left: auto; right: 0; translate: 22% -50%; }
+.sd-markers-right span { left: 0; translate: -22% -50%; }
 .sd-markers span.sd-won { filter: none; }
 .sd-markers span.sd-on {
   filter: none;
@@ -297,7 +302,7 @@
 @media (orientation: portrait) {
   .sd-gate { inset: 2% 3%; }
   /* Em retrato, quatro linhas partilham ~50 px: medalhões menores para não se tocarem. */
-  .sd-markers span { width: clamp(10px, 3vw, 15px); font-size: clamp(6px, 1.9vw, 8px); }
+  .sd-markers span { width: clamp(11px, 3.2vw, 15px); font-size: clamp(6px, 1.9vw, 8px); }
 }
 
 .sd-bar {

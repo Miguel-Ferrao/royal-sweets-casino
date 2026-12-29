@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
   AUTO_SPIN_OPTIONS,
@@ -176,6 +177,10 @@ export function FiveLionsView({
 
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
+  // A jogada guarda se nasceu do Autoplay; o bónus usa-o para a regra do Turbo.
+  const autoLiveRef = useRef(0);
+  autoLiveRef.current = autoSpinsLeft;
+  const autoRoundRef = useRef(false);
   const mountedRef = useRef(true);
   const celebrationTweenRef = useRef<gsap.core.Tween | null>(null);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
@@ -658,6 +663,7 @@ export function FiveLionsView({
   const executeSpin = useCallback(
     async (buyBonus = false, useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      autoRoundRef.current = autoLiveRef.current > 0;
       if (tournament && (buyBonus || useVoucher)) return;
       if (buyBonus && anteBet) return;
 
@@ -798,6 +804,7 @@ export function FiveLionsView({
 
         // Open 7-Option Free Spins Volatility Picker if 3+ Yin-Yang Scatters landed!
         if (timeline.scatterResult.triggeredFreeSpins) {
+          stopTurboOnAutoBonus(autoRoundRef.current, turboRef.current, () => { turboRef.current = false; setTurbo(false); });
           setAutoSpinsLeft(0);
           const choice = await round.choice(() => openVolatilityPicker(
             timeline.scatterResult.count,

@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
   AUTO_SPIN_OPTIONS,
@@ -171,6 +172,10 @@ export function ZeusVsHadesView({
 
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
+  // A jogada guarda se nasceu do Autoplay; o bónus usa-o para a regra do Turbo.
+  const autoLiveRef = useRef(0);
+  autoLiveRef.current = autoSpinsLeft;
+  const autoRoundRef = useRef(false);
   const modeRef = useRef<GodMode>(godMode);
   const mountedRef = useRef(true);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
@@ -568,6 +573,7 @@ export function ZeusVsHadesView({
       useVoucher?: boolean;
     }) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      autoRoundRef.current = autoLiveRef.current > 0;
       if (tournament && opts) return;
       const activeMode = modeRef.current;
       audioManager.unlockAndStartMusic(
@@ -697,6 +703,7 @@ export function ZeusVsHadesView({
         }
 
         if (result.triggeredFreeSpins) {
+          stopTurboOnAutoBonus(autoRoundRef.current, turboRef.current, () => { turboRef.current = false; setTurbo(false); });
           setAutoSpinsLeft(0);
           await runFreeSpinsSession(activeMode, baseBet, round.battleOption?.endsWith('-super') ?? opts?.buyBonus === 'super');
         } else {

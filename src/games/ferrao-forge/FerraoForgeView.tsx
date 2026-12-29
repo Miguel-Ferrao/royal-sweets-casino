@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -117,6 +118,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   async function play(buy = false) {
     if (lock.current || prize || (tournament && !round.recovery)) return;
     lock.current = true;
+    const fromAuto = auto > 0;
     setAutoMenu(false);
     const session = prepareRound(round, bet, buy);
     setModal(null);
@@ -137,6 +139,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
     else setAuto(n => consumeAutoSpin(n));
 
     let summaryEvent: { totalWin: number; spinsPlayed: number; maxWinReached: boolean } | null = null;
+    let enteredFree = false;
     for (const ev of roundSequence(result, () => speed.current)) {
       if (!mounted.current) return;
       if (ev.kind === 'summary') {
@@ -144,6 +147,10 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
         break;
       }
       const next = ev.frame;
+      if (ev.inFreeSpins && !enteredFree) {
+        enteredFree = true;
+        stopTurboOnAutoBonus(fromAuto, speed.current, () => { speed.current = false; setTurbo(false); });
+      }
       const amount = paid(next.amount);
       const currentSpinCumulative = next.phase === 'drop' ? 0 : Math.max(0, next.amount - ev.spinPreviousWin);
       flushSync(() => {

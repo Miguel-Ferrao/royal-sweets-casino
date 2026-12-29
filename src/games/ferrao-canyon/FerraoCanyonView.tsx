@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import {
@@ -119,6 +120,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
   async function play(buy = false) {
     if (lock.current || prize || (tournament && !round.recovery)) return;
     lock.current = true;
+    const fromAuto = auto > 0;
     setAutoMenu(false);
     const session = prepareRound(round, bet, buy, ante);
     setModal(null);
@@ -139,9 +141,14 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
     else setAuto(n => consumeAutoSpin(n));
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let enteredFree = false;
     for (const ev of roundSequence(result, () => speed.current, reduced)) {
       if (!mounted.current) return;
       const next = ev.frame;
+      if (ev.inFreeSpins && !enteredFree) {
+        enteredFree = true;
+        stopTurboOnAutoBonus(fromAuto, speed.current, () => { speed.current = false; setTurbo(false); });
+      }
       const amount = paid(next.amount);
       const currentSpinCumulative = Math.max(0, amount - paid(ev.spinPreviousWin));
       const gain = next.gain ? amount - paid(next.amount - next.gain) : 0;

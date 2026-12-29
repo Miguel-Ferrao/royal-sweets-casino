@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import {
   ArrowLeft,
   Gem,
@@ -339,6 +340,7 @@ export function HandOfAnubisView({
 
       // --- 2. Bonus Session (Underworld or Judgment) ---
       if (full.bonus !== null) {
+        stopTurboOnAutoBonus(auto > 0, turbo, () => { setTurbo(false); runnerRef.current.setTurbo(false); });
         setAuto(0);
         const bonusKind: BonusKind =
           full.bonus.kind === 'underworld_session' ? 'underworld' : 'judgment';

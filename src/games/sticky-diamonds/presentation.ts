@@ -32,13 +32,14 @@ export function blurStrip(col: number, free: boolean, stop: number, length = 8):
   return Array.from({ length }, (_, i) => tape[(stop + tape.length - length + i) % tape.length]);
 }
 
-/** Indicadores laterais: posição vertical (0–1) de cada linha junto ao rolo 1 e ao rolo 5. */
+/**
+ * Indicadores laterais: as 10 linhas ordenadas pela fila onde começam (rolo 1) ou acabam (rolo 5),
+ * com espaçamento vertical uniforme (0–1) ao longo da abertura. Cada medalhão fica dentro da faixa da sua fila.
+ */
 export function lineMarkers(side: 'left' | 'right') {
   const col = side === 'left' ? 0 : 4;
-  const groups = [0, 1, 2].map(row => LINES.flatMap((rows, i) => (rows[col] === row ? [i + 1] : [])));
-  return groups.flatMap((lines, row) => lines.map((line, k) => ({
-    line, row, top: (row + (k + 1) / (lines.length + 1)) / 3,
-  })));
+  const order = [0, 1, 2].flatMap(row => LINES.flatMap((rows, i) => (rows[col] === row ? [{ line: i + 1, row }] : [])));
+  return order.map((m, k) => ({ ...m, top: (k + 0.5) / order.length }));
 }
 
 /** Pontos do traçado de uma linha numa grelha de 500 × 300. */

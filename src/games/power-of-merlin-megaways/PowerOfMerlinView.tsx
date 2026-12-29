@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
   ArrowLeft,
@@ -140,6 +141,10 @@ export function PowerOfMerlinView({
   const mountedRef = useRef(true);
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
+  // A jogada guarda se nasceu do Autoplay; o bónus usa-o para a regra do Turbo.
+  const autoLiveRef = useRef(0);
+  autoLiveRef.current = autoSpinsLeft;
+  const autoRoundRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -463,6 +468,7 @@ export function PowerOfMerlinView({
   const executeSpin = useCallback(
     async (buyBonus = false, useVoucher = false) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      autoRoundRef.current = autoLiveRef.current > 0;
       if (tournament && (buyBonus || useVoucher)) return;
 
       audioManager.unlockAndStartMusic('merlin');
@@ -599,6 +605,7 @@ export function PowerOfMerlinView({
 
         // 4+ Scatters -> Mandatory Gamble Wheel when < 30 Free Spins!
         if (timeline.scatterSummary.triggeredFreeSpins) {
+          stopTurboOnAutoBonus(autoRoundRef.current, turboRef.current, () => { turboRef.current = false; setTurbo(false); });
           setAutoSpinsLeft(0);
           let finalSpins = timeline.scatterSummary.awardedSpins;
 

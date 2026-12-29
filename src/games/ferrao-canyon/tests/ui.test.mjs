@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
 import { createServer } from 'vite';
@@ -38,7 +38,8 @@ test('apenas o botão Turbo controla a velocidade e a compra respeita a Aposta E
   assert.doesNotMatch(board, /setTurbo|onTouch|onPointer/);
   assert.match(source, /e.target !== document.body && !onSpin/);
   assert.match(source, /modal \|\| prize \|\| autoMenu \|\| overlayOpen/);
-  assert.equal(source.match(/speed\.current = /g).length,1);
+  assert.equal(source.match(/speed\.current = /g).length,2); // botão Turbo + regra de bónus em Autoplay
+  assert.match(source,/stopTurboOnAutoBonus\(fromAuto, speed\.current/);
   assert.equal(source.match(/onClick=\{toggleTurbo\}/g).length,2);
   assert.match(source,/disabled=\{blocked \|\| ante\}/);
   assert.match(source,/WinCelebrationModal/);

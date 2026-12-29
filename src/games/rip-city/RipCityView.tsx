@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { Lock, Minus, Plus, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { CoinAmount, Missions, SpinControls, TopBar, WinAmount } from './Controls';
@@ -209,6 +210,7 @@ export function RipCityView({
         }
         setPhase('landed');
         setActive(next.active);
+        if (next.bonus) stopTurboOnAutoBonus(auto > 0, turboRef.current, () => { turboRef.current = false; setTurbo(false); });
         if (next.bonus || capped) setAuto(0);
         await wait(speed.impact);
         if (!mounted.current) return;

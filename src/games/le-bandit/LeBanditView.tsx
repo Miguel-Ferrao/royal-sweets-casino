@@ -1,3 +1,4 @@
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
   AUTO_SPIN_OPTIONS,
@@ -167,6 +168,10 @@ export function LeBanditView({
 
   const spinningRef = useRef(false);
   const turboRef = useRef(turbo);
+  // A jogada guarda se nasceu do Autoplay; o bónus usa-o para a regra do Turbo.
+  const autoLiveRef = useRef(0);
+  autoLiveRef.current = autoSpinsLeft;
+  const autoRoundRef = useRef(false);
   const mountedRef = useRef(true);
   const winCountTweenRef = useRef<gsap.core.Tween | null>(null);
 
@@ -565,6 +570,7 @@ export function LeBanditView({
       useVoucher?: boolean;
     }) => {
       if (spinningRef.current || !stageReady || !stageRef.current) return;
+      autoRoundRef.current = autoLiveRef.current > 0;
       if (tournament && opts) return;
       audioManager.unlockAndStartMusic('le-bandit');
 
@@ -701,6 +707,7 @@ export function LeBanditView({
         stageRef.current?.setGoldenSquares(createEmptyGoldenMatrix());
 
         if (result.triggeredBonus) {
+          stopTurboOnAutoBonus(autoRoundRef.current, turboRef.current, () => { turboRef.current = false; setTurbo(false); });
           setAutoSpinsLeft(0);
           await runFreeSpinsSession(result.triggeredBonus, baseBet);
         } else {

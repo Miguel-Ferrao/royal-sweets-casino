@@ -16,7 +16,7 @@ const { ZeusVsHadesEngine } = await vite.ssrLoadModule(
   '/src/games/zeus-vs-hades/engine/ZeusVsHadesEngine.ts'
 );
 
-test('Zeus vs Hades: distribuição de multiplicadores mantém 2× como mais frequente com médios e altos visíveis', () => {
+test('Zeus vs Hades: multiplicadores médios predominam e os extremos continuam mais frequentes em Hades', () => {
   const engine = new ZeusVsHadesEngine(new SeededPRNG('zvh-mult-test'));
 
   const sampleMode = (mode) => {
@@ -41,16 +41,14 @@ test('Zeus vs Hades: distribuição de multiplicadores mantém 2× como mais fre
   const had = sampleMode('hades');
 
   for (const [label, s] of [['olympus', oly], ['hades', had]]) {
-    const c2 = s.counts.get(2) ?? 0;
-    for (const [m, c] of s.counts.entries()) {
-      if (m !== 2) {
-        assert.ok(c2 > c, `${label}: 2× (${c2}) deve continuar mais frequente que ${m}× (${c})`);
-      }
-    }
-    assert.ok(s.share((m) => m === 2) < 0.27, `${label}: 2× demasiado dominante`);
+    const p2 = s.share((m) => m === 2);
+    const high = s.share((m) => m >= 20);
+    const expectedHigh = label === 'olympus' ? 0.02 : 0.035;
+    assert.ok(p2 >= 0.06 && p2 <= 0.14, `${label}: frequência de 2× fora do perfil`);
+    assert.ok(s.share((m) => m >= 4 && m <= 8) >= 0.55, `${label}: 4×–8× demasiado raros`);
     assert.ok(s.share((m) => m >= 3 && m <= 5) >= 0.34, `${label}: 3×–5× demasiado raros`);
-    assert.ok(s.share((m) => m >= 6 && m <= 10) >= 0.25, `${label}: 6×–10× demasiado raros`);
-    assert.ok(s.share((m) => m >= 20) >= 0.04, `${label}: 20×–100× demasiado raros`);
+    assert.ok(s.share((m) => m >= 6 && m <= 10) >= 0.40, `${label}: 6×–10× demasiado raros`);
+    assert.ok(Math.abs(high - expectedHigh) < 0.01, `${label}: frequência de 20×–100× fora do perfil`);
   }
 
   assert.ok(
@@ -63,7 +61,7 @@ test('first Wild, additional sticky reels and Super use independent probabilitie
   const { ZVH_MATH_PROFILES } = await vite.ssrLoadModule('/src/games/zeus-vs-hades/config/mathConfig.ts');
   for (const mode of ['olympus', 'hades']) {
     const profile = ZVH_MATH_PROFILES[mode];
-    const roll = (profile.firstWildChance + Math.max(profile.fsExpWildChancePerReel, profile.superWildChance)) / 2;
+    const roll = (profile.fsWildChances[0] + Math.max(profile.fsWildChances[1], profile.superWildChances[0])) / 2;
     const engine = new ZeusVsHadesEngine({ next: () => roll });
     const request = { mode, baseBet: 20, isFreeSpin: true };
     const regular = engine.spin(request);
@@ -73,5 +71,22 @@ test('first Wild, additional sticky reels and Super use independent probabilitie
     assert.deepEqual(next.activeExpandingWilds, regular.activeExpandingWilds);
     assert.equal(engine.spin({ ...request, superSession: true }).newExpandingWilds.length, 0);
     assert.equal(engine.spin({ ...request, superSession: true, forceExpandingWild: true }).newExpandingWilds.length, 1);
+
+    for (const superSession of [false, true]) {
+      const chances = superSession ? profile.superWildChances : profile.fsWildChances;
+      const [first, second, superSecond] = profile.leadingReelFactors;
+      for (let count = 0; count < chances.length; count++) {
+        const stickyWilds = Object.fromEntries(
+          Array.from({ length: count }, (_, col) => [col, { col, multiplier: 5, winner: mode }])
+        );
+        const leading = count === 0 && !superSession ? first : count === 1 ? (superSession ? superSecond : second) : 1;
+        const threshold = chances[count] * leading;
+        const at = (value) => new ZeusVsHadesEngine({ next: () => value })
+          .spin({ ...request, stickyWilds, superSession }).activeExpandingWilds;
+        assert.ok(at(threshold - 1e-9)[count], `${mode}: falta wild no rolo ${count}`);
+        assert.equal(at(threshold)[count], undefined, `${mode}: limite inclusivo no rolo ${count}`);
+        if (count >= 2) assert.ok(chances[count] > 0 && chances[count] <= chances[count - 1]);
+      }
+    }
   }
 });

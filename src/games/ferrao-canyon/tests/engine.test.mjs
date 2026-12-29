@@ -120,7 +120,7 @@ test('conta moedas físicas, incluindo duas no mesmo rolo e a faixa', () => {
 });
 
 test('entradas naturais com quatro, cinco e seis moedas', () => {
-  for (const [id, count, spins, pay] of [[263,4,12,5],[4542,5,17,20],[10778,6,22,100]]) {
+  for (const [id, count, spins, pay] of [[2342,4,12,5],[4542,5,17,20],[10778,6,22,100]]) {
     const { base, freeSpins } = resolveRound({ seed: 'canyon-base'+id, baseBet: 1 });
     const regular = base.tumbles.reduce((sum, step) => sum + step.stepWin, 0);
     assert.deepEqual([base.scatter, base.awarded, freeSpins.initialFreeSpins], [count, spins, spins]);

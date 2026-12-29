@@ -50,10 +50,11 @@ export interface ModeMathProfile {
   scatterChancePerEligibleReel: number;
   /** Probability per column of an Expanding Wild landing in Base Game */
   baseExpWildChancePerReel: number;
-  /** Probability per non-sticky column of an Expanding Wild landing in Free Spins */
-  fsExpWildChancePerReel: number;
-  firstWildChance: number;
-  superWildChance: number;
+  /** Probability per eligible reel, indexed by the current number of sticky reels. */
+  fsWildChances: readonly [number, number, number, number, number];
+  superWildChances: readonly [number, number, number, number, number];
+  /** Odds adjustment on the three reels from which a minimum payline can start. */
+  leadingReelFactors: readonly [first: number, second: number, superSecond: number];
   /** Weighted battle multiplier table in Base Game */
   baseMultWeights: WeightedEntry<number>[];
   /** Weighted battle multiplier table in Free Spins */
@@ -91,13 +92,13 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
       queen: 25.5,
       jack: 26.5,
       ten: 27.5,
-      wild: 1.7,
+      wild: 5.5,
     },
     scatterChancePerEligibleReel: 0.174, // ~1 in 189.8 spins
     baseExpWildChancePerReel: 0.0268,
-    firstWildChance: 0.066,
-    fsExpWildChancePerReel: 0.00804,
-    superWildChance: 0.01942,
+    fsWildChances: [0.10, 0.012944, 0.00065, 0.0005, 0.0005],
+    leadingReelFactors: [1.45, 0.17, 0.7],
+    superWildChances: [0.01942, 0.067097, 0.0027, 0.0007, 0.0007],
     baseMultWeights: [
       { value: 2, weight: 220 },
       { value: 3, weight: 170 },
@@ -114,19 +115,19 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
       { value: 100, weight: 3.5 },
     ],
     fsMultWeights: [
-      { value: 2, weight: 220 },
-      { value: 3, weight: 170 },
-      { value: 4, weight: 135 },
-      { value: 5, weight: 115 },
-      { value: 6, weight: 75 },
-      { value: 7, weight: 60 },
-      { value: 8, weight: 55 },
-      { value: 9, weight: 45 },
-      { value: 10, weight: 70 },
-      { value: 20, weight: 26 },
-      { value: 25, weight: 16 },
-      { value: 50, weight: 9.5 },
-      { value: 100, weight: 3.5 },
+      { value: 2, weight: 85 },
+      { value: 3, weight: 110 },
+      { value: 4, weight: 145 },
+      { value: 5, weight: 165 },
+      { value: 6, weight: 145 },
+      { value: 7, weight: 115 },
+      { value: 8, weight: 90 },
+      { value: 9, weight: 60 },
+      { value: 10, weight: 65 },
+      { value: 20, weight: 12 },
+      { value: 25, weight: 5 },
+      { value: 50, weight: 2.5 },
+      { value: 100, weight: 0.5 },
     ],
   },
 
@@ -160,13 +161,13 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
       queen: 26,
       jack: 27,
       ten: 28,
-      wild: 1.5,
+      wild: 9,
     },
     scatterChancePerEligibleReel: 0.14, // ~1 in 364 spins
-    baseExpWildChancePerReel: 0.0231,
-    firstWildChance: 0.0365,
-    fsExpWildChancePerReel: 0.01855,
-    superWildChance: 0.01858,
+    baseExpWildChancePerReel: 0.02321,
+    fsWildChances: [0.075, 0.0232, 0.0013, 0.0005, 0.0005],
+    leadingReelFactors: [2.1, 0.235, 0.63],
+    superWildChances: [0.01858, 0.049765, 0.002, 0.0007, 0.0007],
     baseMultWeights: [
       { value: 2, weight: 190 },
       { value: 3, weight: 150 },
@@ -183,19 +184,19 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
       { value: 100, weight: 7 },
     ],
     fsMultWeights: [
-      { value: 2, weight: 205 },
-      { value: 3, weight: 158 },
+      { value: 2, weight: 105 },
+      { value: 3, weight: 120 },
       { value: 4, weight: 130 },
-      { value: 5, weight: 112 },
-      { value: 6, weight: 74 },
-      { value: 7, weight: 62 },
-      { value: 8, weight: 57 },
-      { value: 9, weight: 48 },
+      { value: 5, weight: 145 },
+      { value: 6, weight: 125 },
+      { value: 7, weight: 110 },
+      { value: 8, weight: 90 },
+      { value: 9, weight: 60 },
       { value: 10, weight: 80 },
-      { value: 20, weight: 34 },
-      { value: 25, weight: 21 },
-      { value: 50, weight: 13.5 },
-      { value: 100, weight: 5.5 },
+      { value: 20, weight: 20 },
+      { value: 25, weight: 10 },
+      { value: 50, weight: 4 },
+      { value: 100, weight: 1 },
     ],
   },
 };

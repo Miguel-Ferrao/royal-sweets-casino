@@ -120,33 +120,45 @@ function roundCoins(n: number): number {
   return Math.round(n * 100) / 100;
 }
 
+const baseEntries = REGULAR_SYMBOLS.map((value) => ({
+  value, weight: SUGAR_RUSH_MATH_CONFIG.baseSymbolWeights[value],
+}));
+const freeSpinEntries = REGULAR_SYMBOLS.map((value) => ({
+  value, weight: SUGAR_RUSH_MATH_CONFIG.freeSpinSymbolWeights[value],
+}));
+
+function groupRoot(groups: Int8Array, index: number): number {
+  while (groups[index] >= 0) index = groups[index];
+  return index;
+}
+
 export class SugarRushEngine {
   private pickRegularSymbol(
     rng: SeededPRNG,
     mode: SugarRushSpinMode,
-    neighborHint?: SugarRushRegularSymbolId
+    neighborHint?: SugarRushRegularSymbolId,
+    refill = false
   ): SugarRushRegularSymbolId {
-    const clumpChance =
-      mode === 'super_free_spin'
-        ? SUGAR_RUSH_MATH_CONFIG.superFreeSpinClumpChance
-        : mode === 'free_spin'
-          ? SUGAR_RUSH_MATH_CONFIG.freeSpinClumpChance
-          : SUGAR_RUSH_MATH_CONFIG.baseClumpChance;
+    const config = SUGAR_RUSH_MATH_CONFIG;
+    let clumpChance = config.baseClumpChance;
+    if (mode === 'super_free_spin') {
+      clumpChance = refill ? config.superFreeSpinRefillClumpChance : config.superFreeSpinClumpChance;
+    } else if (mode === 'free_spin') {
+      if (refill) {
+        // Soften vertical runs in the replacement strip. Repeats are still possible.
+        const symbol = rng.pickWeighted(freeSpinEntries);
+        return symbol === neighborHint && rng.next() < config.freeSpinRefillRepeatRedraw
+          ? rng.pickWeighted(freeSpinEntries)
+          : symbol;
+      }
+      clumpChance = config.freeSpinClumpChance;
+    }
 
     if (neighborHint && rng.next() < clumpChance) {
       return neighborHint;
     }
 
-    const weights =
-      mode === 'base'
-        ? SUGAR_RUSH_MATH_CONFIG.baseSymbolWeights
-        : SUGAR_RUSH_MATH_CONFIG.freeSpinSymbolWeights;
-
-    const entries = REGULAR_SYMBOLS.map((value) => ({
-      value,
-      weight: weights[value],
-    }));
-    return rng.pickWeighted(entries);
+    return rng.pickWeighted(mode === 'base' ? baseEntries : freeSpinEntries);
   }
 
   public generateIdleGrid(seed = 'sugar-rush-idle-1000'): SugarRushSymbolId[][] {
@@ -171,6 +183,7 @@ export class SugarRushEngine {
     forceBonusBuyScatters: boolean | 'super'
   ): SugarRushSymbolId[][] {
     const grid: SugarRushSymbolId[][] = [];
+    const groups = mode === 'base' ? null : new Int8Array(SUGAR_RUSH_GRID_COLS * SUGAR_RUSH_GRID_ROWS);
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
       const col: SugarRushSymbolId[] = [];
       for (let r = 0; r < SUGAR_RUSH_GRID_ROWS; r++) {
@@ -186,7 +199,32 @@ export class SugarRushEngine {
         if (candidates.length > 0) {
           hint = candidates[rng.nextInt(0, candidates.length - 1)];
         }
-        col.push(this.pickRegularSymbol(rng, mode, hint));
+        let symbol = this.pickRegularSymbol(rng, mode, hint);
+        if (groups) {
+          // Each negative root stores the size of its connected component. A cell
+          // may join two components, or touch the same one from both directions.
+          const index = c * SUGAR_RUSH_GRID_ROWS + r;
+          const above = r > 0 ? groupRoot(groups, index - 1) : -1;
+          const left = c > 0 ? groupRoot(groups, index - SUGAR_RUSH_GRID_ROWS) : -1;
+          const matchesAbove = above >= 0 && col[r - 1] === symbol;
+          const matchesLeft = left >= 0 && grid[c - 1][r] === symbol;
+          const joined = (matchesAbove ? -groups[above] : 0) +
+            (matchesLeft && left !== above ? -groups[left] : 0);
+          if (joined >= SUGAR_RUSH_MATH_CONFIG.freeSpinSoftClusterSize) {
+            symbol = rng.pickWeighted(freeSpinEntries);
+          }
+
+          groups[index] = -1;
+          if (above >= 0 && col[r - 1] === symbol) {
+            groups[index] += groups[above];
+            groups[above] = index;
+          }
+          if (left >= 0 && left !== above && grid[c - 1][r] === symbol) {
+            groups[index] += groups[left];
+            groups[left] = index;
+          }
+        }
+        col.push(symbol);
       }
       grid.push(col);
     }
@@ -404,7 +442,7 @@ export class SugarRushEngine {
             i > 0 && newTop[i - 1] !== 'scatter'
               ? (newTop[i - 1] as SugarRushRegularSymbolId)
               : undefined;
-          newTop.push(this.pickRegularSymbol(rng, mode, hint));
+          newTop.push(this.pickRegularSymbol(rng, mode, hint, true));
         }
         // Rebuild column top-to-bottom (row 0 is top, row 6 is bottom)
         const nextCol: SugarRushSymbolId[] = [...newTop, ...survivors.reverse()];

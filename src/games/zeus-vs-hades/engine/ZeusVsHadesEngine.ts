@@ -198,22 +198,26 @@ export class ZeusVsHadesEngine {
     }
 
     // 4. Roll Expanding Wilds on non-sticky reels (skip scatter cell if reel has scatter)
-    // First contact and stacking are separate events. Re-evaluate on each
-    // reel so a first hit never boosts the other reels on the same board.
-    let hasSticky = Object.keys(activeExpandingWilds).length > 0;
+    // A new expanding wild changes the odds for the remaining reels on this same spin.
+    let stickyCount = Object.keys(activeExpandingWilds).length;
+    const superSpin = opts.superSession || forceExpandingWild;
+    const chances = superSpin ? profile.superWildChances : profile.fsWildChances;
+    const [first, second, superSecond] = profile.leadingReelFactors;
     const newExpandingWilds: ExpandingWildEvent[] = [];
 
     for (let c = 0; c < ZVH_COLS; c++) {
       if (activeExpandingWilds[c]) continue;
       // On forced-scatter bonus buy spins, keep reels clean so 3 scatters shine dramatically
       if (forceScatters) continue;
-      const expChance = !isFreeSpin ? profile.baseExpWildChancePerReel
-        : opts.superSession || forceExpandingWild ? profile.superWildChance
-        : hasSticky ? profile.fsExpWildChancePerReel : profile.firstWildChance;
+      let expChance = isFreeSpin ? chances[stickyCount] : profile.baseExpWildChancePerReel;
+      if (isFreeSpin && c < 3) {
+        if (stickyCount === 0 && !superSpin) expChance *= first;
+        if (stickyCount === 1) expChance *= superSpin ? superSecond : second;
+      }
       if (engineRng.next() < expChance) {
         // Avoid overwriting a Scatter on the same reel (if reel already has Scatter, don't expand over it!)
         if (scatterColsSet.has(c)) continue;
-        hasSticky = true;
+        stickyCount++;
         const row = Math.floor(engineRng.next() * ZVH_ROWS);
         rawGrid[c][row] = 'exp_wild';
         const mult = pickWeighted(engineRng, multTable);

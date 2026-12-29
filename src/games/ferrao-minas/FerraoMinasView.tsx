@@ -1,16 +1,22 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
-import { ArrowLeft, ArrowRight, Coins, Dices, History, Info, Volume2, VolumeX, X, Zap } from 'lucide-react';
+import { ArrowRight, Coins, Dices, X, Zap } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
 import { formatCoins, formatCompactCoins } from '../../core/formatMoney';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import type { SlotViewProps } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
-import gem from './assets/gem.webp';
-import mine from './assets/mine.webp';
+import { Header, Money, Stake } from '../originals/Controls';
+import { useArtwork } from '../originals/useArtwork';
+import mine from './tile-mine.webp';
+import gem from './tile-gem.webp';
+import closed from './tile-closed.webp';
+import mineScene from './bg-mine.webp';
 import { cells, multiplier, prize, randomCell, SIZE, type Round } from './engine';
 import { betLimit, place, play } from './round';
 import { sound } from './sound';
 import './minas.css';
+
+const artwork = [closed, gem, mine, mineScene];
 
 interface Props extends SlotViewProps {
   onOpenHistory: () => void;
@@ -33,17 +39,18 @@ function Board({ round, pick }: { round: Round | null; pick: (i: number) => void
       const visible = !!round && (!active || opened);
       const danger = visible && !active && round.mines.includes(i);
       const state = !visible ? 'closed' : danger ? 'mine' : 'gem';
-      const label = !visible ? 'fechada' : danger ? 'mina' : 'diamante';
-      return <button key={i} className={'fm-cell fm-' + state + (hit ? ' fm-hit' : visible && !opened ? ' fm-dim' : '')}
-        disabled={!active || opened} aria-label={`Casa ${i + 1}, ${label}`} onClick={() => pick(i)}>
-        {visible && <img alt="" draggable={false} src={danger ? mine : gem} />}
+      const automatic = visible && !opened && !hit;
+      const label = !visible ? 'fechada' : danger ? 'mina' : 'esmeralda';
+      return <button key={i} className={'fm-cell fm-' + state + (hit ? ' fm-hit' : automatic ? ' fm-dim' : '')}
+        disabled={!active || opened} aria-label={`Casa ${i + 1}, ${label}${automatic ? ', revelação automática' : hit ? ', atingida' : ''}`} onClick={() => pick(i)}>
+        <img key={state} alt="" draggable={false} src={!visible ? closed : danger ? mine : gem} />
         {opened && <Sparks />}
       </button>;
     })}
   </div>;
 }
 
-const factor = (n: number) => formatCoins(n) + '×';
+const factor = (n: number) => (n >= 10_000 ? formatCompactCoins(n) : formatCoins(n)) + '×';
 
 export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill, onOpenHistory, onBusyChange }: Props) {
   const balance = useWalletStore(s => s.balance);
@@ -54,11 +61,10 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
   const [last, setLast] = useState<Round | null>(null);
   const [result, setResult] = useState(false);
   const [turbo, setTurbo] = useState(false);
-  const [muted, setMuted] = useState(audioManager.getSettings().muted);
   const rules = useRef<HTMLDialogElement>(null);
   const lock = useRef(0);
   const playing = !!active;
-  useEffect(() => audioManager.subscribe(s => setMuted(s.muted)), []);
+  useArtwork(artwork);
   useEffect(() => { onBusyChange?.(playing); }, [playing, onBusyChange]);
   const round = active ?? last;
   const bet = active?.bet ?? Number(amount);
@@ -70,7 +76,6 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
   const current = last && !active && last.status === 'lost' ? 0 : found ? multiplier(found, count) : 1;
   const next = !last || active ? multiplier(found + 1, count) : null;
   const profit = next && (valid || playing) ? prize(bet, found + 1, count) - bet : null;
-  const disabled = playing || max < game.minBet;
 
   function configure(value: number, n = count) {
     if (playing) return;
@@ -108,57 +113,40 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
     }
   }
 
-  return <main className={'fm-game' + (turbo ? ' fm-fast' : '')} onClickCapture={() => { if (result) setResult(false); }}>
-    <header className="fm-header">
-      <button aria-label="Voltar ao átrio" onClick={onExitToLobby}><ArrowLeft /></button>
-      <div><small>Ferrão Originals</small><h1>{game.title}</h1></div>
-      <button className="fm-balance" title={formatCoins(balance)} aria-label={'Saldo de ' + formatCoins(balance) + ' moedas. Recarregar'} onClick={onOpenRefill}>
-        <Coins />{formatCompactCoins(balance)}
-      </button>
-      <button aria-label="Histórico" onClick={onOpenHistory}><History /></button>
-      <button aria-label="Regras" onClick={() => rules.current?.showModal()}><Info /></button>
-    </header>
-    <div className="fm-layout">
-      <section className="fm-stage" aria-label="Tabuleiro">
-        <div className="fm-hud">
+  return <main className={'fo-game fm-game' + (turbo ? ' fm-fast' : '')} onClickCapture={() => { if (result) setResult(false); }}>
+    <Header title={game.title} balance={balance} onBack={onExitToLobby} onRefill={onOpenRefill}
+      onHistory={onOpenHistory} onRules={() => rules.current?.showModal()} />
+    <div className="fo-layout">
+      <section className="fo-stage fm-stage" aria-label="Tabuleiro">
+        <div className="fm-hud fo-panel">
           <div aria-label={count + (count === 1 ? ' mina' : ' minas')}><img src={mine} alt="Minas" />{count}</div>
           <div className="fm-odds" aria-live="polite">
             <span aria-label="Multiplicador atual">{factor(current)}</span>
             {next && <><ArrowRight /><b aria-label="Próximo multiplicador">{factor(next)}</b></>}
           </div>
-          <div aria-label={remaining + (remaining === 1 ? ' diamante restante' : ' diamantes restantes')}>{remaining}<img src={gem} alt="Diamantes" /></div>
+          <div aria-label={remaining + (remaining === 1 ? ' esmeralda restante' : ' esmeraldas restantes')}>{remaining}<img src={gem} alt="Esmeraldas" /></div>
         </div>
-        <div className="fm-surface">
+        <div className="fm-surface fo-frame">
           <Board round={round} pick={act} />
           {result && last && <button className={'fm-result' + (current >= 10 ? ' fm-jackpot' : '')} aria-live="polite">
             {current >= 10 && <Sparks />}
             <small>{last.status === 'cleared' ? 'Tabuleiro limpo' : 'Prémio levantado'}</small>
             <strong>{factor(current)}</strong>
-            <span><Coins />{formatCompactCoins(last.payout)}</span>
+            <span><Coins /><Money value={last.payout} /></span>
           </button>}
         </div>
-        <div className="fm-profit" role="status">
-          {next ? <>Lucro no próximo diamante <b>{profit === null ? '—' : '+' + formatCompactCoins(profit)}</b></>
-            : last?.status === 'lost' ? <span>Mina atingida · −{formatCompactCoins(last.bet)}</span>
-              : <>Prémio <b>{formatCompactCoins(last?.payout ?? 0)}</b></>}
+        <div className="fm-profit fo-status" role="status">
+          {next ? <>Lucro na próxima esmeralda <b>{profit === null ? '–' : <>+<Money value={profit} /></>}</b></>
+            : last?.status === 'lost' ? <span>Mina atingida · −<Money value={last.bet} /></span>
+              : <>Prémio <b><Money value={last?.payout ?? 0} /></b></>}
         </div>
       </section>
-      <section className="fm-controls" aria-label="Aposta">
-        <div className="fm-config">
-          <label htmlFor="fm-bet">Aposta <span>Máx. {formatCompactCoins(active ? betLimit(count, level, balance + bet) : max)}</span></label>
-          <div className="fm-field">
-            <Coins />
-            <input id="fm-bet" disabled={playing} inputMode="numeric" maxLength={10} value={active ? bet : amount}
-              onChange={e => { setAmount(e.target.value.replace(/\D/g, '')); setLast(null); }}
-              onBlur={() => { if (!amount) setAmount(String(game.minBet)); }} />
-            <button disabled={disabled} onClick={() => configure(Math.min(max, bet / 2))}>½</button>
-            <button disabled={disabled} onClick={() => configure(Math.min(max, bet * 2))}>2×</button>
-            <button disabled={disabled} onClick={() => configure(max)}>Máx</button>
-          </div>
-        </div>
-        <div className="fm-config">
-          <label htmlFor="fm-count">Minas <span>{SIZE - count} {count === 24 ? 'diamante' : 'diamantes'}</span></label>
-          <div className="fm-field fm-presets">
+      <aside className="fo-controls fm-controls" aria-label="Controlos de jogo">
+        <Stake id="fm-bet" amount={amount} bet={bet} min={game.minBet} max={active ? betLimit(count, level, balance + bet) : max}
+          locked={playing} onEdit={value => { setAmount(value); setLast(null); }} onSet={configure} />
+        <div className="fo-panel fm-config">
+          <label htmlFor="fm-count">Minas <span>{SIZE - count} {count === 24 ? 'esmeralda' : 'esmeraldas'}</span></label>
+          <div className="fo-field fm-presets">
             <select id="fm-count" disabled={playing} value={count} onChange={e => configure(bet, Number(e.target.value))}>
               {cells.slice(1).map(i => <option key={i}>{i}</option>)}
             </select>
@@ -166,28 +154,29 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
           </div>
         </div>
         <div className="fm-actions">
-          {active ? <>
-            <button className="fm-primary fm-cash" disabled={!found} onClick={() => act('cashout')}>
-              {found ? <>Levantar {formatCompactCoins(prize(bet, found, count))} <small>{factor(current)}</small></> : 'Escolhe uma casa'}
+          {active ?
+            <button className="fo-primary btn-vip-gold fm-primary fm-cash" disabled={!found} onClick={() => act('cashout')}>
+              {found ? <>Levantar <Money value={prize(bet, found, count)} /></> : 'Escolhe uma casa'}
             </button>
-            <button className="fm-random" onClick={() => act(randomCell(active))}><Dices /> Casa aleatória</button>
-          </> : max < game.minBet ? <button className="fm-primary" onClick={onOpenRefill}>Recarregar saldo</button>
-            : <button className="fm-primary" disabled={!valid} onClick={() => act('start')}>
-              {valid ? 'Apostar' : bet > balance ? 'Saldo insuficiente' : 'Aposta entre 2 e ' + max}
+            : max < game.minBet ? <button className="fo-primary btn-vip-gold fm-primary" onClick={onOpenRefill}>Recarregar saldo</button>
+            : <button className="fo-primary btn-vip-gold fm-primary" disabled={!valid} onClick={() => act('start')}>
+              {valid ? 'Apostar' : bet > balance ? 'Saldo insuficiente' : <>Aposta de <Money value={game.minBet} /> a <Money value={max} /></>}
             </button>}
         </div>
-        <div className="fm-switches">
-          <button aria-pressed={turbo} onClick={() => setTurbo(!turbo)}><Zap /> Turbo</button>
-          <button aria-pressed={!muted} onClick={() => audioManager.toggleMute()}>{muted ? <VolumeX /> : <Volume2 />} Som</button>
-        </div>
-      </section>
+        <button className="fo-secondary fm-random" disabled={!active} onClick={() => active && act(randomCell(active))}>
+          <Dices /> Casa aleatória
+        </button>
+        <button className="fm-turbo fo-secondary" aria-pressed={turbo} onClick={() => setTurbo(!turbo)}>
+          <Zap /> Turbo <i aria-hidden="true" />
+        </button>
+      </aside>
     </div>
-    <dialog ref={rules} className="fm-rules">
+    <dialog ref={rules} className="fo-rules" aria-labelledby="fm-help">
       <button aria-label="Fechar" onClick={() => rules.current?.close()}><X /></button>
-      <h2>Como jogar</h2>
-      <p>Escolhe entre 1 e 24 minas e aposta em moedas inteiras. Cada diamante aumenta o valor que podes levantar. A casa aleatória escolhe uma das casas fechadas ao acaso.</p>
-      <p>Se tocares numa mina, perdes a aposta. Depois do primeiro diamante podes levantar quando quiseres. Ao encontrares o último, recebes o prémio automaticamente.</p>
-      <p>Ao recarregar, manténs a aposta e os diamantes. As minas são redistribuídas ao acaso pelas casas fechadas.</p>
+      <small>Ferrão Minas</small><h2 id="fm-help">Como jogar</h2>
+      <p>Escolhe entre 1 e 24 minas e aposta em moedas inteiras. Cada esmeralda aumenta o valor que podes levantar. A casa aleatória escolhe uma das casas fechadas ao acaso.</p>
+      <p>Se tocares numa mina, perdes a aposta. Depois da primeira esmeralda podes levantar quando quiseres. Ao encontrares a última, recebes o prémio automaticamente.</p>
+      <p>Ao recarregar, manténs a aposta e as esmeraldas. As minas são redistribuídas ao acaso pelas casas fechadas.</p>
       <p>O retorno teórico é de 98% antes do arredondamento do multiplicador por defeito às centésimas. O retorno efetivo varia entre 97,28% e 98%.</p>
     </dialog>
   </main>;

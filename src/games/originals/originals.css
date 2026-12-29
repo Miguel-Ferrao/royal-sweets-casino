@@ -1,0 +1,176 @@
+/* Shared, scoped chrome for the two Originals. Slot controls and themes stay untouched. */
+.fo-game {
+  --gold: #f3ce77;
+  --mint: #78f4c5;
+  --muted: #b6bfce;
+  --glass: rgba(17, 22, 34, .8);
+  --line: 1px solid rgb(255 255 255 / 12%);
+  --side: clamp(238px, 18.5vw, 264px);
+  --gutter: clamp(20px, 3.4vw, 64px);
+  --space: 9px;
+  --header: 52px;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  isolation: isolate;
+  background: radial-gradient(ellipse at 50% 45%, transparent 40%, #05060d66 100%),
+              var(--scene) center center / cover no-repeat #101116;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
+  user-select: none;
+  overflow: hidden;
+}
+.fo-game button, .fo-game select { cursor: pointer; touch-action: manipulation }
+.fo-game :disabled { cursor: default }
+.fo-game button { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0 }
+.fo-game .lucide { width: 17px; height: 17px; flex: none }
+.fo-game button:focus-visible, .fo-game select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px }
+.fo-money { white-space: nowrap; font-variant-numeric: tabular-nums }
+.fo-header {
+  display: flex; align-items: center; gap: 8px;
+  min-height: calc(var(--header) + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+  background: rgba(17, 22, 34, .76); border-bottom: var(--line); backdrop-filter: blur(12px);
+}
+.fo-header button { width: 34px; height: 34px; border-radius: 9px }
+.fo-back span { display: none }
+@media (min-width: 768px) and (min-height: 551px) {
+  .fo-header .fo-back { width: auto; gap: 4px; padding: 0 10px; font-size: 12px; font-weight: 600 }
+  .fo-back span { display: inline }
+  .fo-back .lucide { width: 14px }
+}
+.fo-header h1 { font-size: 15px; font-weight: 750; white-space: nowrap; margin: 0 5px }
+.fo-brand, .fo-rules small, .fo-controls label, .fh-meter small, .fm-result small, .fh-award small {
+  font-size: 10px; font-weight: 700; letter-spacing: .095em; text-transform: uppercase; color: var(--muted);
+}
+.fo-brand { border-left: var(--line); padding-left: 14px; color: var(--gold) }
+.fo-header .fo-balance {
+  margin-left: auto; width: auto; padding: 0 12px; background: #0b0e148c;
+  border: 1px solid #e5b84b4d; color: var(--gold); font-size: 13px; font-weight: 750;
+}
+.fo-header .fo-balance:hover { background: #59451d96 }
+.fo-layout {
+  flex: 1; min-height: 0;
+  display: grid; align-items: center; justify-items: center;
+  grid-template-columns: minmax(var(--side), 1fr) minmax(0, var(--stage)) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--gutter);
+  padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+.fo-stage {
+  grid-area: 1 / 2; min-width: 0; width: 100%; height: 100%; min-height: 0;
+  display: grid; justify-items: center; align-content: center; gap: var(--space);
+}
+.fo-frame {
+  position: relative; isolation: isolate; border-radius: 17px;
+  border: 1px solid #d2ab60;
+  box-shadow: 0 0 0 2px #201b14, 0 0 0 3px #caac6959, 0 14px 36px #0008, inset 0 1px 1px #ffecb64f;
+}
+.fo-panel, .fo-secondary, .fo-status {
+  background: var(--glass); border: var(--line); border-radius: 12px;
+  box-shadow: 0 6px 18px #0003, inset 0 1px #ffffff05;
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.fo-status {
+  color: #e5e9f0; text-align: center; font-size: 12px; font-weight: 600;
+  padding: 0 12px; line-height: 30px; border-radius: 9px;
+}
+.fo-controls {
+  grid-area: 1 / 1; justify-self: end; width: var(--side); min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px;
+}
+.fo-controls .fo-panel { padding: 11px }
+.fo-controls label { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 7px; color: var(--gold) }
+.fo-controls label > span { font-size: 11px; font-weight: 550; letter-spacing: normal; text-transform: none; color: var(--muted) }
+.fo-field {
+  display: flex; align-items: center; gap: 3px; border-radius: 8px;
+  padding: 3px; background: #090d16c9; border: 1px solid #ffffff15;
+}
+.fo-field:focus-within { border-color: #e5b84b94 }
+.fo-field .lucide { width: 15px; color: var(--gold); margin-inline: 3px 2px }
+.fo-field input, .fo-field select {
+  flex: 1; min-width: 0; width: 0; font-size: 14px; font-weight: 700; color: white;
+  background: transparent; outline: none; padding: 0; opacity: 1; font-variant-numeric: tabular-nums;
+}
+.fo-field input { user-select: text }
+.fo-field input:focus { font-size: 13px; letter-spacing: -.035em }
+.fo-field button {
+  height: 30px; min-width: 30px; padding: 0 6px; color: #ecf0f6; background: #ffffff12;
+  font-size: 12px; border-radius: 6px; font-weight: 650; transition: background-color .16s;
+}
+.fo-field button:disabled { opacity: .62 }
+.fo-primary, .fo-secondary {
+  width: 100%; min-height: 42px; border-radius: 10px;
+  font-weight: 750; font-size: 14px; line-height: 1.15; padding: 5px;
+}
+.fo-secondary {
+  color: #f0f3f9; font-size: 12px; font-weight: 650; min-height: 36px;
+  transition: background-color .16s, border-color .16s;
+}
+.fo-primary:disabled, .fo-secondary:disabled { filter: saturate(.44); box-shadow: none }
+.fo-primary:disabled { background: #c4ac78; border-color: #e8d19f; opacity: .95 }
+.fo-secondary:disabled { color: #a7b0bf }
+.fo-field button:enabled:hover { background-color: #ffffff26 }
+.fo-secondary:enabled:hover { background: #1b2436f2; border-color: #e5b84b88 }
+.fo-rules {
+  margin: auto; max-height: 86dvh; width: min(470px, 92vw); padding: 24px;
+  color: #f4f7fc; background: #111622fa; border: var(--line); border-radius: 18px; box-shadow: 0 24px 80px #0009;
+}
+.fo-rules::backdrop { background: #05070d9c; backdrop-filter: blur(6px) }
+.fo-rules h2 { font-size: 22px; font-weight: 750 }
+.fo-rules p { font-size: 14px; line-height: 1.55; color: #d0d6e1; margin-top: 12px }
+.fo-rules b, .fo-rules small { color: var(--gold) }
+.fo-rules button { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; border-radius: 8px; background: #ffffff0d }
+
+@media (max-width: 1100px) {
+  .fo-game { --gutter: 18px; --side: 236px }
+  .fo-layout { grid-template-columns: var(--side) minmax(0, 1fr); padding: 12px }
+}
+@media (max-width: 880px) and (min-height: 551px), (max-width: 519px) {
+  .fo-game { --space: 6px; --header: 48px }
+  .fo-layout {
+    grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+    gap: 10px; padding: 10px 10px max(10px, env(safe-area-inset-bottom));
+  }
+  .fo-stage { grid-area: 1 / 1; max-width: 570px }
+  .fo-controls { grid-area: 2 / 1; width: min(100%, 540px); justify-self: center; gap: 6px }
+  .fo-controls .fo-panel { padding: 8px 10px }
+  .fo-controls label { margin-bottom: 4px }
+  .fo-field input, .fo-field input:focus { font-size: 16px }
+  .fo-field button { min-width: 40px }
+  .fo-status { font-size: 11px; line-height: 26px; padding: 0 8px }
+}
+@media (max-width: 620px), (max-height: 550px) {
+  .fo-header { gap: 5px; padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right)) }
+  .fo-header button { width: 31px; height: 31px; border-radius: 8px }
+  .fo-header h1 { font-size: 13px; margin: 0 }
+  .fo-brand { display: none }
+  .fo-header .fo-balance { font-size: 12px; padding: 0 7px }
+}
+@media (max-width: 370px) {
+  .fo-header { gap: 3px; padding-inline: 5px }
+  .fo-header h1 { font-size: 12px }
+  .fo-header button { width: 28px }
+  .fo-header .fo-balance { gap: 3px; font-size: 11px; padding: 0 4px }
+  .fo-header .fo-balance .lucide { width: 13px }
+  .fo-field button { min-width: 33px }
+}
+@media (max-height: 710px) and (max-width: 880px), (max-height: 550px) {
+  .fo-game { --space: 4px; --header: 40px; --side: 230px; --gutter: 12px }
+  .fo-layout { padding-block: 6px max(6px, env(safe-area-inset-bottom)); row-gap: 6px }
+  .fo-controls { gap: 5px }
+  .fo-controls .fo-panel { padding: 5px 7px }
+  .fo-controls label { margin-bottom: 2px; line-height: 14px }
+  .fo-field { padding: 2px }
+  .fo-field button { height: 26px }
+  .fo-primary { min-height: 36px; font-size: 13px }
+  .fo-secondary { min-height: 32px }
+  .fo-status { font-size: 10px; line-height: 22px; padding-inline: 6px }
+}
+@media (max-height: 550px) and (min-width: 520px) {
+  .fo-layout { grid-template-columns: var(--side) minmax(0, 1fr); padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right)) }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fo-game *, .fo-game *::before, .fo-game *::after { transition: none !important; animation: none !important }
+}

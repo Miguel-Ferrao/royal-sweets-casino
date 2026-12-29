@@ -1,11 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowDown, ArrowUp, Check, Coins, Equal, History, Info, Layers3, SkipForward, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Check, Coins, Equal, Layers3, SkipForward, X } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
-import { formatCoins, formatCompactCoins } from '../../core/formatMoney';
+import { formatCoins } from '../../core/formatMoney';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import type { SlotViewProps } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import { getWinCelebrationTierMeta, resolveWinCelebrationTier } from '../../core/winCelebration/winCelebrationConfig';
+import { Header, Money, Stake } from '../originals/Controls';
+import { useArtwork } from '../originals/useArtwork';
+import { artwork } from './deck';
 import { Card } from './Card';
 import { MAX_SKIPS, RANKS, cardName, drawCard, option, prize, rank, type Action, type Direction, type Round } from './engine';
 import { betLimit, pending, place, play, resume } from './round';
@@ -21,12 +24,6 @@ interface Props extends SlotViewProps {
 const factor = (n: number) => formatCoins(n) + '×';
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function Money({ value }: { value: number }) {
-  return <span className="min-w-0 overflow-hidden whitespace-nowrap tabular-nums" title={formatCoins(value)}>
-    {formatCompactCoins(value)}
-  </span>;
-}
-
 function Trail({ round, card }: { round: Round | null; card: number }) {
   const list = useRef<HTMLOListElement>(null);
   const length = round?.steps.length ?? 0;
@@ -34,7 +31,7 @@ function Trail({ round, card }: { round: Round | null; card: number }) {
     const el = list.current;
     if (el) el.scrollTo({ left: el.scrollWidth, behavior: reduced() ? 'instant' : 'smooth' });
   }, [length]);
-  return <div className="fh-trail">
+  return <div className="fh-trail fo-panel">
     <div className="fh-track-label"><Layers3 /> Ronda</div>
     <ol aria-label="Histórico da ronda" ref={list}>
       <li><Card card={round?.initial ?? card} mini /><span>Início</span></li>
@@ -72,11 +69,9 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
   const level = useProgressionStore(s => s.level);
   const [base, setBase] = useState(drawCard);
   const [amount, setAmount] = useState(String(active?.bet ?? game.minBet));
-  const [editing, setEditing] = useState(false);
   const [last, setLast] = useState<Round | null>(null);
   const [previous, setPrevious] = useState<number | null>(null);
   const [celebrate, setCelebrate] = useState(false);
-  const [muted, setMuted] = useState(audioManager.getSettings().muted);
   const rules = useRef<HTMLDialogElement>(null);
   const timer = useRef<number | undefined>(undefined);
   const round = active ?? last;
@@ -97,7 +92,7 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
   const meta = getWinCelebrationTierMeta(tier);
   const unavailable = !!tx && !active;
 
-  useEffect(() => audioManager.subscribe(s => setMuted(s.muted)), []);
+  useArtwork(artwork);
   useEffect(() => { onBusyChange?.(!!active); }, [active, onBusyChange]);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useEffect(() => {
@@ -175,27 +170,16 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
   }
 
   const locked = !!tx || dealing || celebrate;
-  const disabled = locked || max < game.minBet;
-  return <main className="fh-game">
-    <header className="fh-header">
-      <button aria-label="Voltar a Originals" onClick={onExitToLobby}><ArrowLeft /></button>
-      <div><small>Ferrão Originals</small><h1>{game.title}</h1></div>
-      <button className="fh-balance" aria-label={'Saldo: ' + formatCoins(balance) + ' moedas. Recarregar'} onClick={onOpenRefill}>
-        <Coins /><Money value={balance} />
-      </button>
-      <button aria-label={muted ? 'Ativar som' : 'Silenciar'} aria-pressed={!muted} onClick={() => audioManager.toggleMute()}>
-        {muted ? <VolumeX /> : <Volume2 />}
-      </button>
-      <button aria-label="Histórico da carteira" onClick={onOpenHistory}><History /></button>
-      <button aria-label="Regras" onClick={() => rules.current?.showModal()}><Info /></button>
-    </header>
-    <div className="fh-layout">
-      <section className={'fh-table fh-' + state} aria-label="Mesa de jogo" aria-busy={dealing}>
-        <div className="fh-meter" aria-live="polite">
+  return <main className="fo-game fh-game">
+    <Header title={game.title} balance={balance} onBack={onExitToLobby} onRefill={onOpenRefill}
+      onHistory={onOpenHistory} onRules={() => rules.current?.showModal()} />
+    <div className="fo-layout">
+      <section className={'fo-stage fh-table fh-' + state} aria-label="Mesa de jogo" aria-busy={dealing}>
+        <div className="fh-meter fo-panel" aria-live="polite">
           <div><small>Multiplicador</small><strong key={hits}>{factor(round?.multiplier ?? 1)}</strong></div>
           <div><small>Lucro</small><strong>{profit > 0 ? '+' : ''}<Money value={profit} /></strong></div>
         </div>
-        <div className="fh-felt">
+        <div className="fh-felt fo-frame">
           <div className="fh-orbit" aria-hidden="true" />
           <div className="fh-deck" aria-hidden="true" />
           <div className="fh-hand">
@@ -214,7 +198,7 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
         <div className="fh-ruler" aria-label={'Carta atual: ' + cardName(card)}>
           {RANKS.map((r, i) => <span key={r} aria-current={rank(card) === i + 1}>{r}</span>)}
         </div>
-        <div className="fh-status" role="status">
+        <div className="fh-status fo-status" role="status">
           {unavailable ? 'Não foi possível recuperar a ronda. Aposta bloqueada.' :
             lost ? <>Palpite errado · −<Money value={round.bet} /></> :
             paid ? <>{round.status === 'capped' ? 'Limite atingido' : 'Levantaste'} <Money value={total} /></> :
@@ -224,34 +208,17 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
         </div>
         <Trail round={round} card={card} />
       </section>
-      <section className="fh-controls" aria-label="Controlos de jogo">
-        <div className="fh-stake">
-          <label htmlFor="fh-bet">Aposta <span>Máx. <Money value={max} /></span></label>
-          <div className="fh-field">
-            <Coins />
-            <input id="fh-bet" disabled={locked} inputMode="numeric" maxLength={10} autoComplete="off"
-              title={formatCoins(bet)} value={editing ? amount : formatCompactCoins(bet)}
-              onFocus={e => {
-                const input = e.currentTarget;
-                setEditing(true);
-                // Select after React has swapped the compact label for the full integer.
-                requestAnimationFrame(() => { if (document.activeElement === input) input.select(); });
-              }}
-              onChange={e => { setAmount(e.target.value.replace(/\D/g, '')); setLast(null); }}
-              onBlur={() => { setEditing(false); if (!amount) setAmount(String(game.minBet)); }} />
-            <button disabled={disabled} onClick={() => configure(bet / 2)}>½</button>
-            <button disabled={disabled} onClick={() => configure(bet * 2)}>2×</button>
-            <button disabled={disabled} onClick={() => configure(max)}>Máx</button>
-          </div>
-        </div>
-        <div className="fh-choices">
+      <aside className="fo-controls fh-controls" aria-label="Controlos de jogo">
+        <Stake id="fh-bet" amount={amount} bet={bet} min={game.minBet} max={max} locked={locked}
+          onEdit={value => { setAmount(value); setLast(null); }} onSet={configure} />
+        <div className="fh-choices fo-panel">
           <Choice card={card} direction="up" disabled={!active || dealing} choose={act} />
           <Choice card={card} direction="down" disabled={!active || dealing} choose={act} />
         </div>
-        <button className="fh-skip" disabled={!skips || dealing || unavailable || celebrate} onClick={() => act('skip')}>
+        <button className="fh-skip fo-secondary" disabled={!skips || dealing || unavailable || celebrate} onClick={() => act('skip')}>
           <SkipForward /> Saltar carta {active && <small>{skips}/{MAX_SKIPS}</small>}
         </button>
-        <button className="fh-primary" onClick={() => act('primary')}
+        <button className="fh-primary fo-primary btn-vip-gold" onClick={() => act('primary')}
           disabled={dealing || unavailable || celebrate || (active ? !hits : !valid && max >= game.minBet)}>
           {active ? hits ? <>Levantar <Money value={total} /></> : 'Faz o primeiro palpite' :
             max < game.minBet ? 'Recarregar saldo' : valid ? 'Apostar' :
@@ -259,9 +226,9 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
         </button>
         <div className="fh-keys"><span><kbd>↑</kbd><kbd>↓</kbd> Palpite</span><span><kbd>S</kbd> Saltar</span>
           <span><kbd>Espaço</kbd> {active ? 'Levantar' : 'Apostar'}</span></div>
-      </section>
+      </aside>
     </div>
-    <dialog className="fh-rules" ref={rules} aria-labelledby="fh-help">
+    <dialog className="fo-rules" ref={rules} aria-labelledby="fh-help">
       <button aria-label="Fechar" onClick={() => rules.current?.close()}><X /></button>
       <small>Ferrão Hi-Lo</small><h2 id="fh-help">Como jogar</h2>
       <p>Escolhe a carta inicial, aposta em moedas inteiras e prevê a próxima carta. Cada extração é independente, com reposição. O naipe não conta.</p>

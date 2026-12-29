@@ -1,5 +1,5 @@
-import { useId } from 'react';
 import { cardName, rank, RANKS, suit } from './engine';
+import { aces, base, court } from './deck';
 
 // Paths in a 100 × 100 box, with the same optical centre across all four suits.
 const shapes = [
@@ -13,80 +13,39 @@ function Pip({ s, x, y, size, invert = false }: { s: number; x: number; y: numbe
   return <path d={shapes[s]} transform={`translate(${x} ${y}) scale(${(invert ? -size : size) / 100}) translate(-50 -50)`} />;
 }
 
-// Authored half-length portraits: feathered jack, pearl tiara and king's crown.
-function Court({ r, s }: { r: number; s: number }) {
-  const queen = r === 12;
-  const jack = r === 11;
-  return <g transform="translate(100 140)">
-    <path d="M0-102 58-49V49L0 102 -58 49V-49Z" fill="none" stroke="#c49b50" strokeWidth="1.2" />
-    <path d="M0-93 51-45V45L0 93 -51 45V-45Z" fill="none" stroke="#c49b50" strokeWidth=".7" />
-    <circle r="53" fill="#ead7ad" opacity=".55" />
-    <path d="M-49 33Q-41 7 -23 5Q-44-48 0-48Q42-45 26 9L49 33 0 80Z" fill="#1d2631" />
-    <path d="M-22-31H21V-14L28-3 20 0 18 12 4 15 6 28 -18 14 -16-8Z" fill="#fff6e1" />
-    <path d="M3-19 19-17 5-14 12-11M12 5 20 4" fill="none" stroke="#26222b" strokeWidth="2" />
-    <path d="M-24-30Q-7-24 -11-8L-21-12Q-13 2 -21 13M-30-13Q-22 1 -30 13" fill="none" stroke="#d8b360" strokeWidth="3" />
-    {!queen && !jack && <path d="M-15-9-1 7 10 3 20 6 20 18 5 36 -13 17Z" fill="#674725" />}
-    {queen && <><circle cx="-16" cy="0" r="5" fill="#e4ba66" /><path d="M-17 5 -21 12 -16 17 -11 12Z" fill="#ffefd9" /></>}
-    <path d="M-50 34 -30 13 0 44 29 12 50 34 0 81Z" stroke="#d3a454" strokeWidth="3" />
-    <path d="M-43 32 -2 72 43 32M-39 26 0 61 37 26M-29 14 0 44 28 13" fill="none" stroke="#ffe4a3" strokeWidth="2.5" />
-    <path d="M0 27 15 43 0 59 -15 43Z" fill="#fff7e6" stroke="#c5953b" strokeWidth="2" />
-    <Pip s={s} x={0} y={43} size={16} />
-    {jack ? <>
-      <path d="M-33-29Q-49-50 -13-55Q19-57 29-31Z" stroke="#b88b41" strokeWidth="2" />
-      <path d="M-23-33Q-34-72 12-78Q13-54 -23-33Z" fill="#c89d4e" />
-      <path d="M-23-33 -3-64" stroke="#fce2a1" strokeWidth="2" />
-    </> : <path d={queen
-      ? 'M-29-29 -36-55 -18-43 0-73 18-43 36-55 29-29Z'
-      : 'M-30-29 -37-63 -17-48 -12-64 0-52 13-64 17-48 37-63 30-29Z'}
-      fill="#dab164" stroke="#956e31" strokeWidth="2" />}
-    <path d="M-33-30H33" stroke="#89632e" strokeWidth="7" />
-    <path d="M-33-32H33" stroke="#ffe4a0" strokeWidth="3" />
-    {!jack && <path d="M0-55 7-46 0-37 -7-46Z" stroke="#fff3cc" strokeWidth="1.5" />}
-  </g>;
-}
-
-function Centre({ r, s }: { r: number; s: number }) {
-  if (r >= 11) return <Court r={r} s={s} />;
-  if (r === 1) return <>
-    <g fill="none" stroke="#bf9447" transform="translate(100 140)">
-      <path d="M0-92 62 0 0 92 -62 0ZM0-82 56 0 0 82 -56 0Z" />
-      <circle r="63" strokeDasharray="1 4" strokeWidth="2" />
-      <path d="M0-99 5-90 0-81 -5-90ZM0 99 5 90 0 81 -5 90Z" fill="#c7a058" />
-    </g>
-    <Pip s={s} x={100} y={140} size={106} />
-    <g fill="none" stroke="#e6bd70" strokeWidth="3"><Pip s={s} x={100} y={140} size={85} /></g>
-  </>;
-  const side = r < 4 ? [] : r < 6 ? [62, 218] : r < 9 ? [62, 140, 218] : [54, 111, 169, 226];
-  const middle = r === 2 ? [62, 218] : r === 3 ? [62, 140, 218]
-    : [5, 9].includes(r) ? [140] : r === 7 ? [101] : r === 8 ? [101, 179] : r === 10 ? [82, 198] : [];
-  const size = r <= 3 ? 47 : r <= 6 ? 40 : 34;
-  return <>{[62, 100, 138].map(x => (x === 100 ? middle : side).map(y =>
-    <Pip key={x + ':' + y} s={s} x={x} y={y} size={size} invert={y > 140} />))}</>;
+function Pips({ r, s }: { r: number; s: number }) {
+  const sides = r < 4 ? [] : r <= 5 ? [276, 972] : r <= 8 ? [276, 624, 972] : [252, 500, 748, 996];
+  const centre = r === 2 ? [280, 968] : r === 3 ? [264, 624, 984]
+    : r === 5 || r === 9 ? [624] : r === 7 ? [450] : r === 8 ? [450, 798] : r === 10 ? [376, 872] : [];
+  const size = r <= 3 ? 176 : r <= 6 ? 126 : r <= 8 ? 116 : 106;
+  return <>{[324, 416, 508].map(x => (x === 416 ? centre : sides).map(y =>
+    <Pip key={x + ':' + y} s={s} x={x} y={y} size={size} invert={y > 624} />))}</>;
 }
 
 export function Card({ card, mini = false }: { card: number; mini?: boolean }) {
-  const id = useId();
   const r = rank(card), s = suit(card);
-  const ink = s === 1 || s === 2 ? '#b21e3c' : '#1b212b';
-  return <svg className="fh-face" viewBox="0 0 200 280" role="img" aria-label={cardName(card)}
-    fill={ink} fontFamily="Inter, system-ui, sans-serif" fontWeight="800" textAnchor="middle">
-    <defs>
-      <linearGradient id={id} x1="0" x2=".65" y2="1">
-        <stop stopColor="#fff"/><stop offset=".53" stopColor="#fcf8ee"/><stop offset="1" stopColor="#e9e2d1"/>
-      </linearGradient>
-    </defs>
-    <rect x="1" y="1" width="198" height="278" rx="15" fill={`url(#${id})`} stroke="#fff8df" strokeWidth="2" />
-    {mini ? <>
-      <text x="100" y="125" fontSize="110">{RANKS[r - 1]}</text>
-      <Pip s={s} x={100} y={202} size={98} />
-    </> : <>
-      <rect x="7" y="7" width="186" height="266" rx="10" stroke="#bd9c60" fill="none" strokeWidth="1.2" />
-      {[0, 180].map(angle => <g key={angle} transform={`rotate(${angle} 100 140)`}>
-        <text x="27" y="40" fontSize={r === 10 ? 25 : 32} letterSpacing="-1.7">{RANKS[r - 1]}</text>
-        <Pip s={s} x={27} y={56} size={21} />
-        <path d="M76 17H94L100 13 106 17H124M100 13V21" stroke="#b78a42" fill="none" />
-      </g>)}
-      <Centre r={r} s={s} />
-    </>}
-  </svg>;
+  const red = s === 1 || s === 2;
+  const numeric = r >= 2 && r <= 10;
+  const face = mini || numeric ? base : r === 1 ? aces[s] : court[r - 11][Number(red)];
+  // Native art coordinates. J has a 130px notch, A/K/Q have 137–139px.
+  // Number cards have a continuous gilded border and filigree up to x=135.
+  const x = numeric ? 188 : r === 11 ? 65 : 69;
+  const y = numeric ? 249 : 143;
+  return <span className="fh-face" role="img" aria-label={cardName(card)}>
+    <img src={face} alt="" draggable={false} />
+    <svg aria-hidden="true" viewBox="0 0 832 1248" fill={red ? '#a20d27' : '#10141c'}
+      fontFamily="'Times New Roman', serif" fontWeight="bold" textAnchor="middle">
+      {mini ? <>
+        <text x="416" y="590" fontSize="510" textLength={r === 10 ? 505 : 364} lengthAdjust="spacingAndGlyphs">{RANKS[r - 1]}</text>
+        <Pip s={s} x={416} y={851} size={392} />
+      </> : <>
+        {[0, 180].map(angle => <g key={angle} transform={`rotate(${angle} 416 624)`}>
+          <text x={x} y={r === 12 ? y - 8 : y} fontSize={r === 10 ? 123 : 142} textLength={r === 10 ? 111 : r === 11 ? 79 : 98}
+            lengthAdjust="spacingAndGlyphs">{RANKS[r - 1]}</text>
+          <Pip s={s} x={x} y={y + 76} size={92} />
+        </g>)}
+        {numeric && <Pips r={r} s={s} />}
+      </>}
+    </svg>
+  </span>;
 }

@@ -53,8 +53,6 @@ export interface ModeMathProfile {
   /** Probability per eligible reel, indexed by the current number of sticky reels. */
   fsWildChances: readonly [number, number, number, number, number];
   superWildChances: readonly [number, number, number, number, number];
-  /** Odds adjustment on the three reels from which a minimum payline can start. */
-  leadingReelFactors: readonly [first: number, second: number, superSecond: number];
   /** Weighted battle multiplier table in Base Game */
   baseMultWeights: WeightedEntry<number>[];
   /** Weighted battle multiplier table in Free Spins */
@@ -96,9 +94,8 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
     },
     scatterChancePerEligibleReel: 0.174, // ~1 in 189.8 spins
     baseExpWildChancePerReel: 0.0268,
-    fsWildChances: [0.10, 0.012944, 0.00065, 0.0005, 0.0005],
-    leadingReelFactors: [1.45, 0.17, 0.7],
-    superWildChances: [0.01942, 0.067097, 0.0027, 0.0007, 0.0007],
+    fsWildChances: [0.117, 0.004652, 0.0025, 0.0012, 0.0008],
+    superWildChances: [0.01942, 0.040009, 0.0045, 0.002, 0.001],
     baseMultWeights: [
       { value: 2, weight: 220 },
       { value: 3, weight: 170 },
@@ -161,13 +158,12 @@ export const ZVH_MATH_PROFILES: Record<GodMode, ModeMathProfile> = {
       queen: 26,
       jack: 27,
       ten: 28,
-      wild: 9,
+      wild: 6.5,
     },
     scatterChancePerEligibleReel: 0.14, // ~1 in 364 spins
     baseExpWildChancePerReel: 0.02321,
-    fsWildChances: [0.075, 0.0232, 0.0013, 0.0005, 0.0005],
-    leadingReelFactors: [2.1, 0.235, 0.63],
-    superWildChances: [0.01858, 0.049765, 0.002, 0.0007, 0.0007],
+    fsWildChances: [0.09, 0.016424, 0.0025, 0.0012, 0.0008],
+    superWildChances: [0.01858, 0.034819, 0.0045, 0.002, 0.001],
     baseMultWeights: [
       { value: 2, weight: 190 },
       { value: 3, weight: 150 },

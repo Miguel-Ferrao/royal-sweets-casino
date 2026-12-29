@@ -26,30 +26,27 @@ export const SUGAR_RUSH_MATH_CONFIG = {
   } as Record<SugarRushRegularSymbolId, number>,
 
   freeSpinSymbolWeights: {
-    gummy_orange: 119,
-    gummy_purple: 123,
-    gummy_red: 126,
-    star_green: 138,
-    jelly_pink: 149,
-    heart_orange: 164,
-    round_pink: 169,
+    gummy_orange: 160,
+    gummy_purple: 155,
+    gummy_red: 150,
+    star_green: 140,
+    jelly_pink: 132,
+    heart_orange: 121,
+    round_pink: 112,
   } as Record<SugarRushRegularSymbolId, number>,
 
-  // Separate base cluster frequency from the two persistent spot profiles.
-  baseClumpChance: 0.012,
-  freeSpinClumpChance: 0.1894,
-  superFreeSpinClumpChance: 0.175,
-  // A single independent redraw softens large joins without limiting cluster size.
-  freeSpinSoftClusterSize: 7,
-  freeSpinRefillRepeatRedraw: 0.57,
-  superFreeSpinRefillClumpChance: 0.012,
+  // Each draw can copy one neighbour or sample the symbol table once.
+  baseClumpChance: 0.045,
+  freeSpinClumpChance: 0.17045,
+  superFreeSpinClumpChance: 0.16595,
+  refillClumpChance: 0.04,
 
   /**
    * Per-column Scatter probability on initial drop (max 1 scatter per column -> up to 7 scatters),
    * plus per-cell Scatter probability during tumble refills for columns without a Scatter yet.
    */
-  baseScatterPerColumnChance: 0.0705,
-  freeSpinScatterPerColumnChance: 0.0311,
+  baseScatterPerColumnChance: 0.06698,
+  freeSpinScatterPerColumnChance: 0.0345,
   baseScatterTumbleCellChance: 0.0069,
   freeSpinScatterTumbleCellChance: 0.0045,
 
@@ -57,18 +54,18 @@ export const SUGAR_RUSH_MATH_CONFIG = {
    * Weighted scatter count distribution when buying Normal or Super Bonus (3 to 7 scatters).
    */
   bonusBuyScatterWeights: [
-    { count: 3, weight: 426 },
-    { count: 4, weight: 566 },
-    { count: 5, weight: 7.5 },
-    { count: 6, weight: 0.45 },
-    { count: 7, weight: 0.05 },
+    { count: 3, weight: 740.5 },
+    { count: 4, weight: 220 },
+    { count: 5, weight: 30 },
+    { count: 6, weight: 7 },
+    { count: 7, weight: 2.5 },
   ],
   superBuyScatterWeights: [
-    { count: 3, weight: 567 },
-    { count: 4, weight: 315 },
-    { count: 5, weight: 116 },
-    { count: 6, weight: 1.75 },
-    { count: 7, weight: 0.25 },
+    { count: 3, weight: 720 },
+    { count: 4, weight: 220 },
+    { count: 5, weight: 46 },
+    { count: 6, weight: 10.5 },
+    { count: 7, weight: 3.5 },
   ],
 };
 

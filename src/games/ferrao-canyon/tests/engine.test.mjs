@@ -127,3 +127,16 @@ test('entradas naturais com quatro, cinco e seis moedas', () => {
     assert.equal(base.totalWin, Math.round((regular + pay)*100)/100);
   }
 });
+
+test('compras preservam a maioria de quatro moedas e as entradas raras de cinco e seis', () => {
+  const n = 15000;
+  const counts = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const { base } = resolveRound({ baseBet: 2, seed: 'canyon/mix/' + i, buyBonus: true });
+    assert.ok(base.scatter >= 4 && base.scatter <= 6);
+    counts[base.scatter - 4]++;
+  }
+  for (const [i, min, max] of [[0, .78, .82], [1, .17, .20], [2, .01, .02]]) {
+    assert.ok(counts[i] / n >= min && counts[i] / n <= max);
+  }
+});

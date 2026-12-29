@@ -70,7 +70,23 @@ test('Super Rush: Scatters podem cair durante tumbles (Base e Free Spins) e perm
 
 test('Normal and Super buys use separate scatter weights for the same draw', () => {
   const engine = new SugarRushEngine();
-  const entry = { mode: 'base', baseBet: 20, seed: 'sugar/tiers/9352' };
+  const entry = { mode: 'base', baseBet: 20, seed: 'sugar/tiers/209' };
   assert.equal(engine.spin({ ...entry, forceBonusBuyScatters: true }).scatterResult.count, 6);
   assert.equal(engine.spin({ ...entry, forceBonusBuyScatters: 'super' }).scatterResult.count, 7);
+});
+
+test("Free spins preserve symbol rarity, positive refill clumping and natural entry tiers", async () => {
+  const { SUGAR_RUSH_MATH_CONFIG: config } = await import('../config/mathConfig.ts');
+  const weights = Object.keys(config.baseSymbolWeights).map((id) => config.freeSpinSymbolWeights[id]);
+  assert.ok(weights.every((w, i) => w > 0 && (!i || w < weights[i - 1])));
+  assert.ok(config.refillClumpChance >= 0.04 && config.refillClumpChance < 1);
+  const limits = [[.72, .80], [.16, .22], [.03, .05], [.007, .012], [.0025, .004]];
+  for (const tiers of [config.bonusBuyScatterWeights, config.superBuyScatterWeights]) {
+    const total = tiers.reduce((sum, tier) => sum + tier.weight, 0);
+    assert.deepEqual(tiers.map((tier) => tier.count), [3, 4, 5, 6, 7]);
+    for (const [i, { weight }] of tiers.entries()) {
+      const [min, max] = limits[i];
+      assert.ok(weight / total >= min && weight / total <= max);
+    }
+  }
 });

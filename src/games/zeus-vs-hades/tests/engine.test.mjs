@@ -74,17 +74,27 @@ test('first Wild, additional sticky reels and Super use independent probabilitie
 
     for (const superSession of [false, true]) {
       const chances = superSession ? profile.superWildChances : profile.fsWildChances;
-      const [first, second, superSecond] = profile.leadingReelFactors;
+      assert.ok(profile.fsReelWeights.wild <= (mode === 'olympus' ? 5.5 : 6.5));
+      assert.ok(chances[2] >= (superSession ? 0.0045 : 0.0025));
       for (let count = 0; count < chances.length; count++) {
-        const stickyWilds = Object.fromEntries(
-          Array.from({ length: count }, (_, col) => [col, { col, multiplier: 5, winner: mode }])
-        );
-        const leading = count === 0 && !superSession ? first : count === 1 ? (superSession ? superSecond : second) : 1;
-        const threshold = chances[count] * leading;
-        const at = (value) => new ZeusVsHadesEngine({ next: () => value })
-          .spin({ ...request, stickyWilds, superSession }).activeExpandingWilds;
-        assert.ok(at(threshold - 1e-9)[count], `${mode}: falta wild no rolo ${count}`);
-        assert.equal(at(threshold)[count], undefined, `${mode}: limite inclusivo no rolo ${count}`);
+        const threshold = chances[count];
+        for (let target = 0; target < 5; target++) {
+          const stickyWilds = Object.fromEntries(
+            [0, 1, 2, 3, 4].filter((col) => col !== target).slice(0, count)
+              .map((col) => [col, { col, multiplier: 5, winner: mode }])
+          );
+          // Skip the 25 regular cells and reject all eligible reels before the target.
+          const targetDraw = 25 + Math.max(0, target - count);
+          const at = (value) => {
+            let draw = 0;
+            const rng = { next: () => draw++ === targetDraw ? value : 0.99 };
+            return new ZeusVsHadesEngine(rng).spin({ ...request, stickyWilds, superSession });
+          };
+          const below = at(threshold - 1e-9);
+          assert.equal(below.newExpandingWilds.length, 1);
+          assert.equal(below.newExpandingWilds[0].col, target);
+          assert.deepEqual(at(threshold).activeExpandingWilds, stickyWilds);
+        }
         if (count >= 2) assert.ok(chances[count] > 0 && chances[count] <= chances[count - 1]);
       }
     }

@@ -129,9 +129,9 @@ export function settle(board: Board, draw: (i: number) => Tile, bet: number, fre
 export const triggerRate = .00252;
 const wildRate = .01842;
 // Sample each additional wild at a lower rate; every factor remains available.
-const freeWildRates = [.067, .0345, .0177, .005];
+const freeWildRates = [.067, .035, .02445, .01145];
 // Cumulative weights for heights 2..7 outside the wind. Keep the base distribution unchanged.
-const freeHeightCuts = [.61, .81, .90, .95, .98];
+const freeHeightCuts = [.604, .804, .897, .949, .98];
 
 function reelHeight(rng: SeededPRNG, free: boolean, wind: boolean) {
   if (wind) return rng.nextInt(4, 7);
@@ -148,7 +148,7 @@ function reelHeight(rng: SeededPRNG, free: boolean, wind: boolean) {
 // Draw a single count per board, then distribute the persistent coins
 // without replacement. Natural triggers and purchases share the same mix.
 function coinCount(roll: number, free: boolean, trigger: boolean) {
-  if (trigger) return roll < .48 ? 4 : roll < .99 ? 5 : 6;
+  if (trigger) return roll < .80 ? 4 : roll < .985 ? 5 : 6;
   if (free && roll < .018) return 3;
   if (roll < .5) return 0;
   if (roll < .85) return 1;

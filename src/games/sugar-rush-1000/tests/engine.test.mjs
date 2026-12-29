@@ -70,7 +70,7 @@ test('Super Rush: Scatters podem cair durante tumbles (Base e Free Spins) e perm
 
 test('Normal and Super buys use separate scatter weights for the same draw', () => {
   const engine = new SugarRushEngine();
-  const entry = { mode: 'base', baseBet: 20, seed: 'sugar/tiers/3561' };
+  const entry = { mode: 'base', baseBet: 20, seed: 'sugar/tiers/9352' };
   assert.equal(engine.spin({ ...entry, forceBonusBuyScatters: true }).scatterResult.count, 6);
   assert.equal(engine.spin({ ...entry, forceBonusBuyScatters: 'super' }).scatterResult.count, 7);
 });

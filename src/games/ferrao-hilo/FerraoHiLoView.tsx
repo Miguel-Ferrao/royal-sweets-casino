@@ -237,9 +237,10 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
       <p><b>Ás:</b> «Maior» ganha de 2 a K e «Igual» só com outro Ás. <b>Rei:</b> «Igual» ganha só com outro Rei e «Menor» de A a Q.</p>
       <p><b>De 2 a Q:</b> o empate ganha em ambas as opções. A régua vai do Ás, a carta mais baixa, ao Rei, a mais alta.</p>
       <p><b>Saltar carta:</b> sem limite antes da aposta e até {MAX_SKIPS} vezes por ronda, sem alterar o multiplicador.</p>
-      <p>Cada acerto multiplica o valor em jogo. Podes levantar após o primeiro. Se errares, perdes a aposta. Aos <b>10.000×</b> o levantamento é automático. Se saíres, retomas a ronda quando voltares.</p>
+      <p>Cada acerto multiplica o valor em jogo. Podes levantar após o primeiro. Se errares, perdes a aposta. Se saíres, retomas a ronda quando voltares.</p>
       <p><b>RTP teórico: 98,00% por ronda.</b> A margem da casa de 2% aplica-se apenas ao primeiro palpite. Nos seguintes, o multiplicador é 1 a dividir pela probabilidade de acerto. Saltar cartas ou retomar a ronda não altera esta regra.</p>
-      <p>O número de palpites não acumula margem. O retorno teórico é calculado antes do limite de 10.000× e do arredondamento final aos cêntimos.</p>
+      <p>O RTP teórico é calculado antes de aplicar o teto e o arredondamento.</p>
+      <p><b>Teto de 10.000×:</b> se o multiplicador atingir ou ultrapassar este limite, o levantamento é automático e o excedente não é pago. O prémio só é arredondado aos cêntimos na liquidação final.</p>
       <p>Teclado: ↑ e ↓ para escolher, S para saltar, Espaço ou Enter para apostar ou levantar.</p>
     </dialog>
   </main>;

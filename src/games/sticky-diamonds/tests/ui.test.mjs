@@ -4,9 +4,8 @@ import { after, test } from 'node:test';
 import { createServer } from 'vite';
 import { playRound, seeded, SERIES_LENGTH, LINES } from '../engine.ts';
 import { schedule } from '../motion.ts';
-import { STEPS, startRisk, split, climb } from '../risk.ts';
 import { gates, GATE_LABEL, isConfirmKey } from '../bonusFlow.ts';
-import { steps, ladderRows, lineMarkers, linePath, pushCard, blurStrip, HISTORY_SIZE } from '../presentation.ts';
+import { steps, freeSpinLabels, linePath, blurStrip } from '../presentation.ts';
 
 // Cabeçalho RIFF/WEBP em Node puro: dimensões e canal alpha de VP8, VP8L e VP8X.
 function webp(data) {
@@ -79,7 +78,7 @@ test('bónus manual: entrada, cada rodada, Mystery Retrigger e Recolher esperam 
   assert.equal(list.at(-1).spins, total);
   const spins = list.filter(g => g.kind === 'spin');
   assert.equal(spins.length, total, 'uma autorização por rodada grátis');
-  assert.deepEqual(spins.map(g => g.current), Array.from({ length: total }, (_, i) => i + 1));
+  assert.deepEqual(spins.map(g => g.index), Array.from({ length: total }, (_, i) => i % SERIES_LENGTH + 1));
   assert.equal(list.filter(g => g.kind === 'retrigger').length, round.series.length - 1);
   for (const [i, g] of list.entries()) if (g.kind === 'retrigger') {
     assert.equal(list[i - 1].kind, 'spin');
@@ -91,35 +90,28 @@ test('bónus manual: entrada, cada rodada, Mystery Retrigger e Recolher esperam 
   assert.ok(!isConfirmKey('KeyA'));
 });
 
-test('indicadores e traçados das 10 linhas fixas', () => {
-  for (const side of ['left', 'right']) {
-    const markers = lineMarkers(side);
-    assert.deepEqual(markers.map(m => m.line).sort((a, b) => a - b), Array.from({ length: 10 }, (_, i) => i + 1));
-    for (const m of markers) {
-      assert.equal(m.row, LINES[m.line - 1][side === 'left' ? 0 : 4]);
-      assert.ok(m.top > m.row / 3 && m.top < (m.row + 1) / 3);
-    }
-    const gaps = markers.slice(1).map((m, i) => +(m.top - markers[i].top).toFixed(6));
-    assert.ok(gaps.every(g => g === gaps[0]), 'espaçamento vertical uniforme');
+test('Mystery Retrigger: barra e botão começam em 1/11, nunca 1/22; nova série só após 11/11', () => {
+  const round = playRound(seeded(bonus));
+  const list = gates(round);
+  const first = list.slice(1, 12);
+  assert.deepEqual(first, gates({ ...round, series: round.series.slice(0, 1) }).slice(1, 12));
+  for (const [i, gate] of first.entries()) {
+    assert.equal(gate.kind, 'spin');
+    assert.deepEqual(freeSpinLabels(gate), {
+      status: 'Rodadas Grátis · ' + (i + 1) + '/11',
+      button: 'RG ' + (i + 1) + '/11',
+    });
   }
+  assert.equal(list[12].kind, 'retrigger');
+  assert.equal(list[13].kind, 'spin');
+  assert.deepEqual(freeSpinLabels(list[13]), { status: 'Série 2 · 1/11', button: 'RG 1/11' });
+});
+
+test('traçados das 10 linhas fixas e fitas de movimento', () => {
+  assert.equal(new Set(LINES.map((_, i) => linePath(i + 1))).size, 10);
   assert.equal(linePath(4), '50,50 150,150 250,250 350,150 450,50');
   assert.equal(blurStrip(0, true, 3).length, 8);
   assert.ok(!blurStrip(1, false, 0, 128).includes('wild'), 'o rolo 2 nunca mostra diamantes');
-});
-
-test('escada visual escalada pela aposta e histórico das últimas 6 cartas', () => {
-  const pot = startRisk(2.5);
-  const rows = ladderRows(pot);
-  assert.deepEqual(rows.map(r => r.value), [...STEPS].reverse().map(f => 250 * f));
-  assert.deepEqual(rows.filter(r => r.state !== 'idle').map(r => [r.index, r.state]), [[2, 'high'], [1, 'current'], [0, 'low']]);
-  const half = split(pot);
-  assert.equal(ladderRows(half).find(r => r.state === 'current').value, half.stake);
-  const up = climb(pot, () => 0);
-  assert.equal(ladderRows(up).find(r => r.state === 'current').value, 500);
-  let history = [];
-  for (let i = 0; i < 9; i++) history = pushCard(history, { colour: 'red', suit: '♥', rank: String(i) });
-  assert.equal(history.length, HISTORY_SIZE);
-  assert.equal(history[0].rank, '8');
 });
 
 // Mesmo carregador TS/assets do Vite que as outras slots. Sem DOM nem servidor.
@@ -149,45 +141,28 @@ const slot = 'sticky-diamonds';
 initProgressionEventBus();
 const coins = n => Math.round(n * 100) / 100;
 
-test('jogo base sem Gamble credita de imediato; com Autoplay o Gamble fica desativado', () => {
+test('jogo base credita imediatamente uma única vez e a jogada seguinte só debita a aposta se perder', () => {
   store.setState(store.getInitialState(), true);
   wallet.setState({ balance: 1000 });
-  const s = prepareRound(createRound(slot), 2, true, seeded(baseWin));
-  assert.equal(s.gamble, false);
+  const route = createRound(slot);
+  const s = prepareRound(route, 2, seeded(baseWin));
   assert.ok(s.base > 0);
   assert.equal(wallet.getState().balance, coins(1000 - 2 + s.total));
-  s.settle(999999);
-  assert.equal(wallet.getState().balance, coins(1000 - 2 + s.total), 'settle não paga duas vezes');
   assert.ok(store.getState().totalXp > 0);
 
-  const lost = prepareRound(createRound(slot), 2, false, seeded(loss));
-  assert.equal(lost.gamble, false);
+  const lost = prepareRound(route, 2, seeded(loss));
+  assert.equal(lost.total, 0);
   assert.equal(wallet.getState().balance, coins(1000 - 4 + s.total));
 });
 
-test('ganho elegível fica retido até Recolher ou terminar o Gamble, e liquida uma única vez', () => {
-  wallet.setState({ balance: 100 });
-  const s = prepareRound(createRound(slot), 2, false, seeded(baseWin));
-  assert.equal(s.gamble, true);
-  assert.equal(wallet.getState().balance, 98, 'o prémio base ainda não foi creditado');
-  s.settle(Math.round(s.base * 100) * 2);
-  assert.equal(wallet.getState().balance, coins(98 + 2 * s.base));
-  s.settle(1);
-  assert.equal(wallet.getState().balance, coins(98 + 2 * s.base));
-  const lost = prepareRound(createRound(slot), 2, false, seeded(baseWin));
-  lost.settle(0);
-  assert.equal(wallet.getState().balance, coins(96 + 2 * s.base), 'perder o Gamble não credita nada');
-});
-
-test('Rodadas Grátis creditam logo e nunca abrem o Gamble; saldo insuficiente não debita', () => {
+test('Rodadas Grátis creditam logo; saldo insuficiente não debita', () => {
   wallet.setState({ balance: 50 });
-  const s = prepareRound(createRound(slot), 2, false, seeded(bonus));
-  assert.equal(s.gamble, false);
+  const s = prepareRound(createRound(slot), 2, seeded(bonus));
   assert.ok(s.result.series.length >= 2);
   assert.equal(s.total, coins(s.base + s.bonus));
   assert.equal(wallet.getState().balance, coins(48 + s.total));
   wallet.setState({ balance: 1 });
-  assert.equal(prepareRound(createRound(slot), 2, false, seeded(bonus)), null);
+  assert.equal(prepareRound(createRound(slot), 2, seeded(bonus)), null);
   assert.equal(wallet.getState().balance, 1);
 });
 
@@ -220,37 +195,29 @@ test('catálogo, rota, música, tema de celebração e os 15 WebP locais', async
   assert.deepEqual([FRAME.left, FRAME.top, FRAME.innerWidth, FRAME.innerHeight].map(n => +n.toFixed(2)), [7.14, 13.1, 85.71, 73.81]);
 });
 
-test('tabuleiro: 15 células, 20 indicadores, diamantes presos visíveis durante o giro e linha traçada', async () => {
+test('tabuleiro: 15 células sem números laterais, diamantes presos visíveis durante o giro e linha traçada', async () => {
   const { createElement } = await import('react');
   const { renderToStaticMarkup } = await import('react-dom/server');
   const { Board } = await load('games/sticky-diamonds/Board.tsx');
   const spin = playRound(seeded(1)).base;
   const props = {
     grid: spin.grid, stops: spin.stops, reels: ['spin', 'land', 'still', 'spin', 'still'], free: true,
-    held: [0, 7], fresh: [7], hits: [], activeLine: 3, winLines: [3], tension: [3], turbo: false,
+    held: [0, 7], fresh: [7], hits: [], activeLine: 3, tension: [3], turbo: false,
   };
   const html = renderToStaticMarkup(createElement(Board, props));
   assert.equal((html.match(/data-cell=/g) ?? []).length, 15);
-  assert.equal((html.match(/<span [^>]*>\d+<\/span>/g) ?? []).length, 20);
+  assert.doesNotMatch(html, /<span[^>]*>\d+<\/span>/);
   assert.match(html, /class="sd-cell sd-sticky"[^>]*data-cell="0"[^>]*data-symbol="wild"/);
   assert.match(html, /sd-reel sd-reel-spin sd-tension/);
   assert.match(html, /<polyline points="50,250 /);
   assert.equal((html.match(/class="sd-strip"/g) ?? []).length, 2);
   assert.match(html, /<div class="sd-frame"><div class="sd-window"[\s\S]*<img class="sd-frame-art"/, 'a moldura cobre a janela dos rolos');
-  const tops = [...html.matchAll(/style="top:([\d.]+)%"/g)].map(m => +m[1]);
-  assert.ok(tops.every(t => t > 13.09 && t < 86.91), 'medalhões alinhados com a abertura');
 });
 
-test('Gamble: escolha inicial com Escada, Cartas e Recolher; sem Compra de Bónus na interface', async () => {
-  const { createElement } = await import('react');
-  const { renderToStaticMarkup } = await import('react-dom/server');
-  const { Gamble } = await load('games/sticky-diamonds/Gamble.tsx');
-  const html = renderToStaticMarkup(createElement(Gamble, { amount: 5, turbo: false, onDone() {} }));
-  for (const label of ['Escada de Risco', 'Cartas', 'Recolher']) assert.ok(html.includes('>' + label + '<'), label);
+test('interface: esperas manuais, celebrações e Turbo; sem Compra de Bónus', () => {
   const view = readFileSync(new URL('../StickyDiamondsView.tsx', import.meta.url), 'utf8');
-  const gamble = readFileSync(new URL('../Gamble.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(view, /Comprar|buyBonus|isBonusBuy: true/);
-  assert.match(view, /prepareRound\(round, bet, auto > 0\)/);
+  assert.match(view, /prepareRound\(round, bet\)/);
   for (const kind of ['start', 'retrigger', 'spin']) assert.match(view, new RegExp("g\\.kind === '" + kind + "'[\\s\\S]*?await waitGate\\(g\\)"), kind);
   assert.match(view, /} else \{\s*setWon\(s\.total\);\s*stickySound\.collect\(\);[\s\S]{0,120}await celebrate\(s\.bonus, g\.spins\)/, 'Recolher');
   assert.match(view, /ctaLabel: spins \? 'Recolher'/, 'resumo final com Recolher');
@@ -261,10 +228,8 @@ test('Gamble: escolha inicial com Escada, Cartas e Recolher; sem Compra de Bónu
   assert.match(view, /gate\?\.kind === 'spin' \? confirmGate\(\) : void play\(\)/, 'o botão Rodar lança cada rodada grátis');
   assert.match(view, /gate && isConfirmKey\(e\.code\)/, 'Espaço e Enter confirmam');
   assert.doesNotMatch(view, /setBanner|announce\(/, 'sem anúncios que fecham sozinhos');
-  assert.match(view, /session\.current\?\.settle\(riskValue\.current\)/, 'sair a meio recolhe o prémio');
   assert.equal(view.match(/speed\.current = /g).length, 2, 'só o botão Turbo e a regra de bónus em Autoplay mudam a velocidade');
   assert.match(view, /useState\(false\);\s*const \[muted/, 'Turbo desligado por defeito');
-  for (const label of ['Arriscar', 'Dividir ½', 'Vermelho', 'Preto']) assert.ok(gamble.includes('>' + label + '<'), label);
 });
 
 test('ecrãs do bónus: botão claro em cada espera, sem fecho automático', async () => {

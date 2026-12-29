@@ -97,20 +97,6 @@ export const stickySound = {
   tick() {
     tone('square', 1760, 0.035, 0.03);
   },
-  /** Bips alternados da Escada de Risco. */
-  ladder(high: boolean) {
-    tone('square', high ? 988 : 659, 0.09, 0.1);
-  },
-  ladderWin() {
-    [784, 988, 1319].forEach((f, i) => tone('square', f, 0.1, 0.12, i * 0.07));
-  },
-  ladderLose() {
-    tone('square', 330, 0.1, 0.32, 0, 165);
-  },
-  card() {
-    hiss(0.22, 0.09, 'highpass', 2400);
-    tone('triangle', 520, 0.05, 0.06, 0.04);
-  },
   collect() {
     [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, 0.11, 0.2, i * 0.06));
   },

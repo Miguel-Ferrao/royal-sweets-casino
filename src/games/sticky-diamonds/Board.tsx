@@ -1,9 +1,9 @@
 import type { CSSProperties } from 'react';
 import { formatCompactCoins } from '../../core/formatMoney';
 import { LINES, MYSTERY_PERCENT, PAY, SERIES_LENGTH } from './engine';
-import { blurStrip, lineMarkers, linePath } from './presentation';
+import { blurStrip, linePath } from './presentation';
 import type { SymbolId } from './strips';
-import { FRAME, NAMES, sprite } from './symbols';
+import { NAMES, sprite } from './symbols';
 import frame from './assets/frame.webp';
 
 export type ReelState = 'spin' | 'land' | 'still';
@@ -19,25 +19,12 @@ export interface BoardProps {
   fresh: number[];
   hits: number[];
   activeLine: number | null;
-  winLines: number[];
   tension: number[];
   turbo: boolean;
 }
 
-function Markers({ side, active, wins }: { side: 'left' | 'right'; active: number | null; wins: number[] }) {
-  return <div className={'sd-markers sd-markers-' + side} aria-hidden>
-    {lineMarkers(side).map(m => (
-      <span key={m.line} style={{ top: FRAME.top + m.top * FRAME.innerHeight + '%' }}
-        className={(m.line === active ? 'sd-on ' : '') + (wins.includes(m.line) ? 'sd-won' : '')}>
-        {m.line}
-      </span>
-    ))}
-  </div>;
-}
-
-export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine, winLines, tension, turbo }: BoardProps) {
+export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine, tension, turbo }: BoardProps) {
   return <div className={'sd-cabinet' + (free ? ' sd-cabinet-free' : '')}>
-    <Markers side="left" active={activeLine} wins={winLines} />
     <div className="sd-frame">
     <div className="sd-window" style={{ '--blur': (turbo ? 90 : 150) + 'ms' } as CSSProperties}>
       {reels.map((state, col) => (
@@ -45,9 +32,11 @@ export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine,
           data-reel={col} aria-label={'Rolo ' + (col + 1)}>
           {state === 'spin' && (
             <div className="sd-strip" aria-hidden>
-              {[...blurStrip(col, free, stops[col] ?? 0), ...blurStrip(col, free, stops[col] ?? 0)].map((s, i) => (
-                <img key={i} src={sprite(s)} alt="" draggable={false} />
-              ))}
+              <div className="sd-strip-track">
+                {[...blurStrip(col, free, stops[col] ?? 0), ...blurStrip(col, free, stops[col] ?? 0)].map((s, i) => (
+                  <img key={i} src={sprite(s)} alt="" draggable={false} />
+                ))}
+              </div>
             </div>
           )}
           {[0, 1, 2].map(row => {
@@ -74,7 +63,6 @@ export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine,
     </div>
     <img className="sd-frame-art" src={frame} alt="" aria-hidden draggable={false} />
     </div>
-    <Markers side="right" active={activeLine} wins={winLines} />
   </div>;
 }
 
@@ -111,15 +99,6 @@ export function Rules({ bet }: { bet: number }) {
     <p>No fim da 11.ª rodada, um Mystery Retrigger independente ({MYSTERY_PERCENT}% de probabilidade) pode
       dar mais {SERIES_LENGTH} rodadas. Os Diamantes presos são retirados antes da nova série.
       Por segurança, a sessão termina ao fim de 20 séries.</p>
-    <h3>Gamble: Escada de Risco e Cartas</h3>
-    <p>Depois de um prémio do jogo base, fora das Rodadas Grátis e do modo automático, podes arriscar:</p>
-    <ul>
-      <li>Escada de Risco: os degraus 0, 1, 2, 3, 5, 8, 12, 18, 25, 35 e 50 multiplicam o prémio inicial.
-        Ao arriscar, sobes um degrau ou desces um degrau. A probabilidade de subir é a que mantém o valor esperado do prémio atual.</li>
-      <li>Cartas: escolhe Vermelho ou Preto num baralho completo de 52 cartas. Se acertares, o prémio duplica; se falhares, perdes a parte arriscada.</li>
-      <li>Dividir recolhe metade e continua a arriscar a outra metade. Recolher termina e paga tudo.</li>
-    </ul>
-    <p>Ambos os jogos de risco têm um retorno exato de 100%. São permitidas até 10 jogadas de risco por prémio.</p>
     <h3>Informação</h3>
     <p>RTP teórico 96,16%. Volatilidade média. Sem Compra de Bónus. Os resultados vêm de fitas de rolos fixas,
       uma paragem uniforme por rolo, sem qualquer ajuste ao resultado. Uma falha anula todos os pagamentos e jogadas.

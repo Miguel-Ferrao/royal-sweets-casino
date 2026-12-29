@@ -280,7 +280,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
   {
     id: 'sticky-diamonds',
     title: 'Sticky Diamonds',
-    subtitle: '10 linhas • Diamantes Sticky nas Rodadas Grátis • Gamble duplo',
+    subtitle: '10 linhas • Diamantes Sticky nas Rodadas Grátis • Mystery Retrigger',
     provider: 'Ferrão Play',
     thumbnail: stickyThumb,
     rtp: 96.16,
@@ -290,7 +290,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxBet: 2_500_000_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
-    tags: ['10 linhas', 'Diamantes Sticky', 'Escada de Risco'],
+    tags: ['10 linhas', 'Diamantes Sticky', 'Mystery Retrigger'],
     accentColor: '#d9b261',
     gridLabel: '5×3 · 10 linhas',
   },

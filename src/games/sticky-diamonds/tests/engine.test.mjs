@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { LINES, PAY, evaluate, spin, playRound, seeded, MAX_SERIES, SERIES_LENGTH, MYSTERY_PERCENT, uniform } from '../engine.ts'
 import { BASE, FREE, SYMBOLS } from '../strips.ts'
-import { STEPS, odds, startRisk, climb, canPlay, turnCard, split, payout, eligible } from '../risk.ts'
 import { schedule } from '../motion.ts'
 
 const items = Object.keys(PAY).filter(s => s !== 'scatter')
@@ -80,6 +79,14 @@ test('11 rodadas, diamante preso, decisão apenas no fim, limpeza e nova série'
   assert.equal(forced(()=>12).r.series.length,1)
   assert.equal(forced(()=>0).r.series.length,MAX_SERIES)
 })
+test('Mystery Retrigger: exatamente 12 das 100 decisões possíveis e sem estado entre bónus',()=>{
+  for(let n=0;n<100;n++){
+    const {r,decisions}=forced(i=>i===1?n:99)
+    assert.equal(r.series.length,n<12?2:1)
+    assert.equal(decisions,r.series.length)
+    assert.deepEqual(r.series[0][0].held,[])
+  }
+})
 test('determinismo e amostragem inteira sem enviesamento',()=>{
   const a=seeded(123), b=seeded(123)
   for(let i=0;i<500;i++)assert.deepEqual(playRound(a),playRound(b))
@@ -88,35 +95,6 @@ test('determinismo e amostragem inteira sem enviesamento',()=>{
   assert.equal(draw(100),0)
   assert.equal(draw(100),99)
   assert.throws(()=>draw(0))
-})
-test('valor esperado exato em cada degrau e em todas as 52 cartas',()=>{
-  for(let step=1;step<STEPS.length-1;step++){
-    const p={...startRisk(3),step,stake:300*STEPS[step]}
-    const {denominator}=odds(step)
-    let total=0
-    for(let n=0;n<denominator;n++)total+=payout(climb(p,()=>n))
-    assert.equal(total,payout(p)*denominator)
-  }
-  for(const colour of ['red','black']){
-    const p=split(startRisk(2.5))
-    const cards=Array.from({length:52},(_,i)=>turnCard(p,colour,()=>i))
-    assert.equal(new Set(cards.map(({card})=>card.rank+card.suit)).size,52)
-    assert.equal(cards.filter(r=>r.pot.stake>0).length,26)
-    assert.equal(cards.reduce((a,{pot})=>a+payout(pot),0),payout(p)*52)
-  }
-})
-test('recolha parcial conserva cêntimos ímpares, limites impedem nova jogada sem cortar o prémio',()=>{
-  const p=split(split(startRisk(2.5)))
-  assert.equal(payout(p),250)
-  assert.equal(p.bank,187)
-  assert.equal(p.stake,63)
-  assert.equal(payout(climb(p,()=>1)),187)
-  assert.equal(canPlay({...p,tries:10},'cards'),false)
-  assert.equal(canPlay({...p,step:STEPS.length-1},'ladder'),false)
-  assert.throws(()=>climb({...p,stake:0}))
-  const win={series:[],base:{multiplier:2}}
-  assert.equal(eligible(win,5,false),true)
-  for(const [r,b,a] of [[win,5,true],[win,10001,false],[{...win,base:{multiplier:0}},2,false],[forced(()=>12).r,2,false]])assert.equal(eligible(r,b,a),false)
 })
 test('cadência, antecipação apenas após ver o segundo raio e bloqueio único',()=>{
   const s={...spin(seeded(7)),scatters:[]}

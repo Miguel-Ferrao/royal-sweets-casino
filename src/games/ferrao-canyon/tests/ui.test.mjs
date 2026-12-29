@@ -5,7 +5,7 @@ import { createServer } from 'vite';
 import { resolveRound } from '../engine.ts';
 import { displacement, dropPlan, holdFrame, roundSequence } from '../motion.ts';
 
-for (const [seed,expected] of [[2,12],[3,17],[661,22],[73,17],[115866,2]]) {
+for (const [seed,expected] of [[2,12],[3,17],[131,22],[4,17],[115866,2]]) {
   test('anima até à última jogada · ui'+seed, () => {
     const result = resolveRound({seed:'ui'+seed,baseBet:2,buyBonus:true});
     const frames = [...roundSequence(result,()=>false)];
@@ -15,7 +15,7 @@ for (const [seed,expected] of [[2,12],[3,17],[661,22],[73,17],[115866,2]]) {
     assert.equal(free.at(-1).frame.amount,result.totalWin);
     assert.equal(free.at(-1).frame.phase,'rest');
     assert.ok(free.at(-1).frame.duration>=900);
-    if (seed===73) {
+    if (seed===4) {
       assert.equal(result.base.awarded,12);
       assert.ok(free.some(e=>e.frame.award===5));
     }
@@ -75,7 +75,7 @@ const slot = 'ferrao-canyon';
 initProgressionEventBus();
 
 test('o reforço de 50% termina a ronda na primeira jogada que atinge o teto', t => {
-  const seed = 'ui415174';
+  const seed = 'ui41058';
   const normal = resolveRound({ seed, baseBet: 2, buyBonus: true });
   assert.equal(normal.freeSpins.spinsPlayed, 12);
   assert.equal(normal.maxWinReached, false);

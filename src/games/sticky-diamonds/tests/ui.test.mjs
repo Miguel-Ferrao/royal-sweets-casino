@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { after, test } from 'node:test';
+import { createServer } from 'vite';
+import sharp from 'sharp';
+import { playRound, seeded, SERIES_LENGTH, LINES } from '../engine.ts';
+import { schedule } from '../motion.ts';
+import { STEPS, startRisk, split, climb } from '../risk.ts';
+import { steps, ladderRows, lineMarkers, linePath, pushCard, blurStrip, HISTORY_SIZE } from '../presentation.ts';
+
+// Primeira seed cujo resultado cumpre `want`.
+function find(want) {
+  for (let s = 1; s < 200000; s++) if (want(playRound(seeded(s)))) return s;
+  throw new Error('sem seed');
+}
+const baseWin = find(r => !r.series.length && r.base.multiplier > 0);
+const loss = find(r => r.multiplier === 0);
+const bonus = find(r => r.series.length >= 2);
+
+test('sequência de apresentação: base e 11 rodadas por série, com diamantes novos só uma vez', () => {
+  const round = playRound(seeded(bonus));
+  const list = steps(round);
+  assert.equal(list.length, 1 + SERIES_LENGTH * round.series.length);
+  assert.equal(list[0].free, false);
+  for (const [i, step] of list.slice(1).entries()) {
+    assert.equal(step.series, Math.floor(i / SERIES_LENGTH));
+    assert.equal(step.index, i % SERIES_LENGTH + 1);
+    for (const cell of step.fresh) {
+      assert.ok([0, 2, 4].includes(Math.floor(cell / 3)), 'diamantes só nos rolos 1, 3 e 5');
+      assert.ok(!step.spin.held.includes(cell));
+    }
+    if (step.index === 1) assert.deepEqual(step.spin.held, [], 'cada série começa sem diamantes presos');
+  }
+});
+
+test('cadência clássica: 1,35–1,55 s até ao último rolo, turbo mais rápido e antecipação com 2 Raios', () => {
+  for (let s = 1; s < 400; s++) {
+    const spin = playRound(seeded(s)).base;
+    const plan = schedule(spin, false);
+    if (plan.some(p => p.anticipation)) continue;
+    const end = plan.at(-1).time;
+    assert.ok(end >= 1350 && end <= 1550, 'duração ' + end);
+    assert.ok(schedule(spin, true).at(-1).time < 600);
+    for (let c = 1; c < 5; c++) assert.ok(plan[c].time > plan[c - 1].time, 'paragem sequencial');
+  }
+  const spin = { ...playRound(seeded(1)).base, scatters: [1, 4], locked: [], held: [] };
+  const plan = schedule(spin, false);
+  assert.deepEqual(plan.map(p => p.anticipation), [false, false, true, true, true]);
+  assert.ok(plan.at(-1).time - plan[1].time >= 3 * 790, 'abrandamento dramático');
+});
+
+test('indicadores e traçados das 10 linhas fixas', () => {
+  for (const side of ['left', 'right']) {
+    const markers = lineMarkers(side);
+    assert.deepEqual(markers.map(m => m.line).sort((a, b) => a - b), Array.from({ length: 10 }, (_, i) => i + 1));
+    for (const m of markers) {
+      assert.equal(m.row, LINES[m.line - 1][side === 'left' ? 0 : 4]);
+      assert.ok(m.top > m.row / 3 && m.top < (m.row + 1) / 3);
+    }
+  }
+  assert.equal(linePath(4), '50,50 150,150 250,250 350,150 450,50');
+  assert.equal(blurStrip(0, true, 3).length, 8);
+  assert.ok(!blurStrip(1, false, 0, 128).includes('wild'), 'o rolo 2 nunca mostra diamantes');
+});
+
+test('escada visual escalada pela aposta e histórico das últimas 6 cartas', () => {
+  const pot = startRisk(2.5);
+  const rows = ladderRows(pot);
+  assert.deepEqual(rows.map(r => r.value), [...STEPS].reverse().map(f => 250 * f));
+  assert.deepEqual(rows.filter(r => r.state !== 'idle').map(r => [r.index, r.state]), [[2, 'high'], [1, 'current'], [0, 'low']]);
+  const half = split(pot);
+  assert.equal(ladderRows(half).find(r => r.state === 'current').value, half.stake);
+  const up = climb(pot, () => 0);
+  assert.equal(ladderRows(up).find(r => r.state === 'current').value, 500);
+  let history = [];
+  for (let i = 0; i < 9; i++) history = pushCard(history, { colour: 'red', suit: '♥', rank: String(i) });
+  assert.equal(history.length, HISTORY_SIZE);
+  assert.equal(history[0].rank, '8');
+});
+
+// Mesmo carregador TS/assets do Vite que as outras slots. Sem DOM nem servidor.
+const vite = await createServer({
+  configFile: false,
+  optimizeDeps: { noDiscovery: true },
+  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+});
+after(() => vite.close());
+const load = path => vite.ssrLoadModule('/src/' + path);
+const memory = new Map();
+globalThis.window = new EventTarget();
+Object.defineProperty(globalThis, 'localStorage', {
+  value: {
+    getItem: key => memory.get(key) ?? null,
+    setItem: (key, value) => memory.set(key, value),
+    removeItem: key => memory.delete(key),
+  },
+});
+window.localStorage = localStorage;
+const { useWalletStore: wallet } = await load('core/wallet/walletStore.ts');
+const { useProgressionStore: store, initProgressionEventBus } = await load('core/progression/progressionStore.ts');
+const { createRound } = await load('core/challenges/useSlotRound.ts');
+const { CASINO_GAMES } = await load('core/types/game.ts');
+const { prepareRound } = await load('games/sticky-diamonds/round.ts');
+const slot = 'sticky-diamonds';
+initProgressionEventBus();
+const coins = n => Math.round(n * 100) / 100;
+
+test('jogo base sem Gamble credita de imediato; com Autoplay o Gamble fica desativado', () => {
+  store.setState(store.getInitialState(), true);
+  wallet.setState({ balance: 1000 });
+  const s = prepareRound(createRound(slot), 2, true, seeded(baseWin));
+  assert.equal(s.gamble, false);
+  assert.ok(s.base > 0);
+  assert.equal(wallet.getState().balance, coins(1000 - 2 + s.total));
+  s.settle(999999);
+  assert.equal(wallet.getState().balance, coins(1000 - 2 + s.total), 'settle não paga duas vezes');
+  assert.ok(store.getState().totalXp > 0);
+
+  const lost = prepareRound(createRound(slot), 2, false, seeded(loss));
+  assert.equal(lost.gamble, false);
+  assert.equal(wallet.getState().balance, coins(1000 - 4 + s.total));
+});
+
+test('ganho elegível fica retido até Recolher ou terminar o Gamble, e liquida uma única vez', () => {
+  wallet.setState({ balance: 100 });
+  const s = prepareRound(createRound(slot), 2, false, seeded(baseWin));
+  assert.equal(s.gamble, true);
+  assert.equal(wallet.getState().balance, 98, 'o prémio base ainda não foi creditado');
+  s.settle(Math.round(s.base * 100) * 2);
+  assert.equal(wallet.getState().balance, coins(98 + 2 * s.base));
+  s.settle(1);
+  assert.equal(wallet.getState().balance, coins(98 + 2 * s.base));
+  const lost = prepareRound(createRound(slot), 2, false, seeded(baseWin));
+  lost.settle(0);
+  assert.equal(wallet.getState().balance, coins(96 + 2 * s.base), 'perder o Gamble não credita nada');
+});
+
+test('Rodadas Grátis creditam logo e nunca abrem o Gamble; saldo insuficiente não debita', () => {
+  wallet.setState({ balance: 50 });
+  const s = prepareRound(createRound(slot), 2, false, seeded(bonus));
+  assert.equal(s.gamble, false);
+  assert.ok(s.result.series.length >= 2);
+  assert.equal(s.total, coins(s.base + s.bonus));
+  assert.equal(wallet.getState().balance, coins(48 + s.total));
+  wallet.setState({ balance: 1 });
+  assert.equal(prepareRound(createRound(slot), 2, false, seeded(bonus)), null);
+  assert.equal(wallet.getState().balance, 1);
+});
+
+test('catálogo, rota, música, tema de celebração e os 14 WebP locais', async () => {
+  const game = CASINO_GAMES.find(g => g.id === slot);
+  assert.equal(game.status, 'playable');
+  assert.equal(game.title, 'Sticky Diamonds');
+  assert.equal(game.volatility, 'medium');
+  assert.ok(!game.tags.some(t => /compra/i.test(t)));
+  assert.match(readFileSync(new URL('../../../App.tsx', import.meta.url), 'utf8'), /'sticky-diamonds': StickyDiamondsView/);
+  const { bgmTrackForGame } = await load('core/audio/slotBgm.ts');
+  assert.equal(bgmTrackForGame(slot), 'merlin');
+  const { getWinCelebrationTheme } = await load('core/winCelebration/winCelebrationConfig.ts');
+  assert.equal(getWinCelebrationTheme(slot).cssClass, 'wcm-theme-sticky');
+  const symbols = ['wild', 'scatter', 'seven', 'bell', 'watermelon', 'grapes', 'plum', 'orange', 'lemon', 'cherries'];
+  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', ...symbols.map(s => 'sym-' + s)]) {
+    const url = new URL('../assets/' + name + '.webp', import.meta.url);
+    const data = readFileSync(url);
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP', name);
+    const meta = await sharp(data).metadata();
+    assert.equal(meta.hasAlpha, name === 'logo' || name.startsWith('sym-'), name + ' transparência');
+    assert.ok(data.length < 160 * 1024, name + ' leve');
+  }
+  assert.equal(existsSync(new URL('../../../../public/assets/sticky-diamonds', import.meta.url)), false, 'sem cópias redundantes em public/');
+});
+
+test('tabuleiro: 15 células, 20 indicadores, diamantes presos visíveis durante o giro e linha traçada', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { Board } = await load('games/sticky-diamonds/Board.tsx');
+  const spin = playRound(seeded(1)).base;
+  const props = {
+    grid: spin.grid, stops: spin.stops, reels: ['spin', 'land', 'still', 'spin', 'still'], free: true,
+    held: [0, 7], fresh: [7], hits: [], activeLine: 3, winLines: [3], tension: [3], turbo: false,
+  };
+  const html = renderToStaticMarkup(createElement(Board, props));
+  assert.equal((html.match(/data-cell=/g) ?? []).length, 15);
+  assert.equal((html.match(/<span [^>]*>\d+<\/span>/g) ?? []).length, 20);
+  assert.match(html, /class="sd-cell sd-sticky"[^>]*data-cell="0"[^>]*data-symbol="wild"/);
+  assert.match(html, /sd-reel sd-reel-spin sd-tension/);
+  assert.match(html, /<polyline points="50,250 /);
+  assert.equal((html.match(/class="sd-strip"/g) ?? []).length, 2);
+});
+
+test('Gamble: escolha inicial com Escada, Cartas e Recolher; sem Compra de Bónus na interface', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { Gamble } = await load('games/sticky-diamonds/Gamble.tsx');
+  const html = renderToStaticMarkup(createElement(Gamble, { amount: 5, turbo: false, onDone() {} }));
+  for (const label of ['Escada de Risco', 'Cartas', 'Recolher']) assert.ok(html.includes('>' + label + '<'), label);
+  const view = readFileSync(new URL('../StickyDiamondsView.tsx', import.meta.url), 'utf8');
+  const gamble = readFileSync(new URL('../Gamble.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(view, /Comprar|buyBonus|isBonusBuy: true/);
+  assert.match(view, /prepareRound\(round, bet, auto > 0\)/);
+  assert.match(view, /session\.current\?\.settle\(riskValue\.current\)/, 'sair a meio recolhe o prémio');
+  assert.equal(view.match(/speed\.current = /g).length, 1, 'só o botão Turbo muda a velocidade');
+  assert.match(view, /useState\(false\);\s*const \[muted/, 'Turbo desligado por defeito');
+  for (const label of ['Arriscar', 'Dividir ½', 'Vermelho', 'Preto']) assert.ok(gamble.includes('>' + label + '<'), label);
+});
+
+test('áudio sintetizado é silencioso e seguro sem Web Audio ou com o som desligado', async () => {
+  const { stickySound } = await load('games/sticky-diamonds/sound.ts');
+  const { audioManager } = await load('core/audio/audioManager.ts');
+  for (const fn of Object.values(stickySound)) assert.doesNotThrow(() => fn(1));
+  let created = 0;
+  globalThis.AudioContext = class { constructor() { created++; } };
+  if (!audioManager.getSettings().muted) audioManager.toggleMute();
+  for (const fn of Object.values(stickySound)) fn(true);
+  assert.equal(created, 0, 'com o som desligado não se cria contexto');
+  delete globalThis.AudioContext;
+});

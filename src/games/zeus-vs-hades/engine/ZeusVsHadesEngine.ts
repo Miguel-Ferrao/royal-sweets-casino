@@ -202,18 +202,13 @@ export class ZeusVsHadesEngine {
     let stickyCount = Object.keys(activeExpandingWilds).length;
     const superSpin = opts.superSession || forceExpandingWild;
     const chances = superSpin ? profile.superWildChances : profile.fsWildChances;
-    const [first, second, superSecond] = profile.leadingReelFactors;
     const newExpandingWilds: ExpandingWildEvent[] = [];
 
     for (let c = 0; c < ZVH_COLS; c++) {
       if (activeExpandingWilds[c]) continue;
       // On forced-scatter bonus buy spins, keep reels clean so 3 scatters shine dramatically
       if (forceScatters) continue;
-      let expChance = isFreeSpin ? chances[stickyCount] : profile.baseExpWildChancePerReel;
-      if (isFreeSpin && c < 3) {
-        if (stickyCount === 0 && !superSpin) expChance *= first;
-        if (stickyCount === 1) expChance *= superSpin ? superSecond : second;
-      }
+      const expChance = isFreeSpin ? chances[stickyCount] : profile.baseExpWildChancePerReel;
       if (engineRng.next() < expChance) {
         // Avoid overwriting a Scatter on the same reel (if reel already has Scatter, don't expand over it!)
         if (scatterColsSet.has(c)) continue;

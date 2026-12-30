@@ -318,3 +318,39 @@ test('à mesma progressão uma gravação de outro dispositivo prevalece com bac
   assert.equal(wallet.getState().balance, 123);
   assert.equal(JSON.parse(memory.get('royal-sweets-local-backup-v1')).snapshot.coins, 450);
 });
+
+test('sync de saldos e acumulados gigantes: 100T, 8Qa, 50Qa e 5Qi', async t => {
+  const { cloudSync, wallet, server, load } = await setup(t);
+  const { describeSyncError, isSyncableCoins } = await load('api/syncErrors');
+  const { normalizeStoredCoins, roundCoinAmount } = await load('roundCoins');
+  cloudSync.init();
+  await tick();
+  for (const value of [100e12, 8e15, 50e15, 5e18]) {
+    wallet.setState({ balance: value, totalWagered: value * 2, totalWon: value * 3, biggestWin: value });
+    await cloudSync.syncNow();
+    const saved = JSON.parse(JSON.stringify(server.posts.at(-1).body));
+    assert.equal(saved.coins, value);
+    assert.equal(saved.state.wallet.totalWagered, value * 2);
+    assert.equal(saved.state.wallet.totalWon, value * 3);
+    assert.equal(saved.state.wallet.biggestWin, value);
+    assert.ok(isSyncableCoins(saved.coins));
+    assert.equal(normalizeStoredCoins(value), value);
+    assert.equal(roundCoinAmount(value + 0.4), value);
+  }
+  for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, '5']) assert.equal(isSyncableCoins(bad), false);
+  assert.match(describeSyncError('out_of_range', 'Valor fora dos limites: coins.', 'coins'), /limite de moedas antigo/);
+  assert.match(describeSyncError('db_schema_outdated', ''), /ALTER TABLE/);
+  assert.match(describeSyncError('server_error', 'Erro'), /Falha na sincronização: Erro/);
+});
+test('servidor: sem teto de moedas baixo, valores monetários exatos e colunas DECIMAL(38,2)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const php = readFileSync('server/api/_bootstrap.php', 'utf8');
+  const sql = readFileSync('server/schema.sql', 'utf8');
+  assert.match(php, /const COIN_CEILING = 1\.0e30;/);
+  assert.match(php, /\$loaded\['MAX_COINS'\] = COIN_CEILING;/);
+  assert.doesNotMatch(php, /min\(9\.0e15/);
+  assert.match(php, /money_sql\(\(float\) \$p\['coins'\]\)/);
+  assert.match(php, /money_sql\(\$w\['bet'\]\), money_sql\(\$w\['win'\]\)/);
+  assert.doesNotMatch(sql.split('-- Migração')[0], /DECIMAL\(18,2\)/);
+  assert.match(sql, /ALTER TABLE `player_state` MODIFY `coins` DECIMAL\(38,2\)/);
+});

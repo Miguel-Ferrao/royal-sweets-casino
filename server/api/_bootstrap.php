@@ -23,6 +23,13 @@ const VIP_TIERS = [
 const MAX_STATE_BYTES = 262144; // 256 KB
 const MAX_WINS_PER_REQUEST = 200;
 const HISTORY_RETURN_LIMIT = 120;
+/**
+ * Teto técnico de moedas aceite no sync (saldo, apostas e prémios): 1e30 cobre T, Qa, Qi e Sx
+ * com margem e cabe em DECIMAL(38,2) (36 dígitos inteiros). Só NaN/Infinity/negativos são rejeitados.
+ */
+const COIN_CEILING = 1.0e30;
+/** Acima deste valor as colunas antigas DECIMAL(18,2) rebentam (out of range). */
+const LEGACY_DECIMAL_MAX = 9.99e15;
 
 // ---------------------------------------------------------------------------
 // Configuração
@@ -39,14 +46,13 @@ function cfg(): array
         if (!is_array($loaded)) {
             fail(500, 'server_not_configured', 'config.php inválido.');
         }
-        // Upgrade the original sample ceiling. Keep bespoke deployment limits.
-        if (isset($loaded['MAX_COINS']) && (float) $loaded['MAX_COINS'] === 1000000000000.0) {
-            unset($loaded['MAX_COINS']);
-        }
+        // Antigos config.php fixavam MAX_COINS (1e12, 1e14 = 100T, 9e15...) e bloqueavam o sync
+        // de saldos legítimos ("Valor fora dos limites: coins"). O valor configurado é
+        // ignorado: o teto é sempre o técnico (COIN_CEILING), que cabe nas colunas DECIMAL(38,2).
+        $loaded['MAX_COINS'] = COIN_CEILING;
         $config = $loaded + [
             'ALLOWED_ORIGINS' => [],
             'SESSION_TTL_DAYS' => 30,
-            'MAX_COINS' => 9000000000000000.0,
             'MAX_DIAMONDS' => 100000000,
             'MAX_LEVEL' => 1000,
             'DEBUG' => false,
@@ -457,8 +463,11 @@ function validate_state_payload(array $in): array
         if ($txId === '' || $gameId === '' || !preg_match('/^[A-Za-z0-9_\-.]+$/', $txId)) {
             continue;
         }
-        $bet = isset($w['bet']) && is_numeric($w['bet']) ? max(0.0, min(9.0e15, (float) $w['bet'])) : 0.0;
-        $win = isset($w['win']) && is_numeric($w['win']) ? max(0.0, min(9.0e15, (float) $w['win'])) : 0.0;
+        $bet = isset($w['bet']) && is_numeric($w['bet']) ? max(0.0, min(COIN_CEILING, (float) $w['bet'])) : 0.0;
+        $win = isset($w['win']) && is_numeric($w['win']) ? max(0.0, min(COIN_CEILING, (float) $w['win'])) : 0.0;
+        if (!is_finite($bet) || !is_finite($win)) {
+            continue;
+        }
         $mult = isset($w['multiplier']) && is_numeric($w['multiplier']) ? max(0.0, min(1.0e9, (float) $w['multiplier'])) : 0.0;
         $ts = isset($w['ts']) && is_numeric($w['ts']) ? (int) $w['ts'] : now_ms();
         $ts = max(0, min($ts, now_ms() + 60000));
@@ -472,6 +481,14 @@ function validate_state_payload(array $in): array
         ];
     }
 
+    $largest = $coins;
+    foreach ($wins as $w) {
+        $largest = max($largest, $w['bet'], $w['win']);
+    }
+    if ($largest > LEGACY_DECIMAL_MAX) {
+        ensure_money_columns();
+    }
+
     return [
         'coins' => $coins,
         'diamonds' => $diamonds,
@@ -483,6 +500,48 @@ function validate_state_payload(array $in): array
     ];
 }
 
+/**
+ * Valor monetário como string decimal exata para o MySQL. Um float passado diretamente ao PDO é
+ * convertido com `precision` (14 dígitos) e perdia dígitos em saldos de triliões ou mais.
+ */
+function money_sql(float $v): string
+{
+    return number_format($v, 2, '.', '');
+}
+
+/**
+ * Migração automática das colunas monetárias de DECIMAL(18,2) para DECIMAL(38,2), feita uma vez
+ * quando chega o primeiro valor que não cabe no esquema antigo. Corre fora de transações
+ * (ALTER TABLE faz commit implícito). Os dados existentes são preservados.
+ */
+function ensure_money_columns(): void
+{
+    static $checked = false;
+    if ($checked) {
+        return;
+    }
+    $pdo = db();
+    if ($pdo->inTransaction()) {
+        return;
+    }
+    $checked = true;
+    $stmt = $pdo->prepare(
+        "SELECT NUMERIC_PRECISION FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'player_state' AND COLUMN_NAME = 'coins'"
+    );
+    $stmt->execute();
+    if ((int) $stmt->fetchColumn() >= 38) {
+        return;
+    }
+    try {
+        $pdo->exec("ALTER TABLE `player_state` MODIFY `coins` DECIMAL(38,2) NOT NULL DEFAULT 10000.00");
+        $pdo->exec("ALTER TABLE `win_history` MODIFY `bet` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `win` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `multiplier` DECIMAL(20,2) NOT NULL DEFAULT 0.00");
+    } catch (PDOException $e) {
+        error_log('[royal-sweets-api] money column migration failed: ' . $e->getMessage());
+        fail(500, 'db_schema_outdated', 'A base de dados ainda usa DECIMAL(18,2) e não suporta saldos acima de ~10Qa. Executa o ALTER TABLE de server/schema.sql.');
+    }
+}
+
 function insert_wins(int $userId, array $wins): void
 {
     if (!$wins) {
@@ -492,7 +551,7 @@ function insert_wins(int $userId, array $wins): void
         'INSERT IGNORE INTO win_history (user_id, tx_id, game_id, bet, win, multiplier, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
     foreach ($wins as $w) {
-        $stmt->execute([$userId, $w['tx_id'], $w['game_id'], $w['bet'], $w['win'], $w['multiplier'], ms_to_sql($w['ts'])]);
+        $stmt->execute([$userId, $w['tx_id'], $w['game_id'], money_sql($w['bet']), money_sql($w['win']), money_sql($w['multiplier']), ms_to_sql($w['ts'])]);
     }
 }
 
@@ -505,7 +564,7 @@ function write_state(int $userId, array $p, int $previousMs): int
             SET coins = ?, diamonds = ?, level = ?, xp = ?, vip_tier = ?, state_json = ?, updated_at = ?
           WHERE user_id = ?'
     );
-    $stmt->execute([$p['coins'], $p['diamonds'], $p['level'], $p['xp'], $p['vip_tier'], $p['state_json'], ms_to_sql($newMs), $userId]);
+    $stmt->execute([money_sql((float) $p['coins']), $p['diamonds'], $p['level'], $p['xp'], $p['vip_tier'], $p['state_json'], ms_to_sql($newMs), $userId]);
     insert_wins($userId, $p['wins']);
     return $newMs;
 }

@@ -28,6 +28,7 @@ import {
 } from '../wallet/walletStore';
 import { useCloudStore, type CloudUser } from './cloudStore';
 import { normalizeStoredCoins, roundCoinAmount } from '../roundCoins.ts';
+import { describeSyncError } from './syncErrors.ts';
 
 // ---------------------------------------------------------------------------
 // Configuração
@@ -777,7 +778,8 @@ async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
     } else if (e.status === 401) {
       handleUnauthorized();
     } else {
-      cloud()._set({ status: 'offline', notice: e.isNetwork ? null : e.message });
+      const field = typeof e.data?.field === 'string' ? e.data.field : undefined;
+      cloud()._set({ status: 'offline', notice: e.isNetwork ? null : describeSyncError(e.code, e.message, field) });
       scheduleRetry(() => void saveNow());
     }
   } finally {

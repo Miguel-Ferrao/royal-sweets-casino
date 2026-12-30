@@ -166,7 +166,7 @@ test('Rodadas Grátis creditam logo; saldo insuficiente não debita', () => {
   assert.equal(wallet.getState().balance, 1);
 });
 
-test('catálogo, rota, música, tema de celebração e os 15 WebP locais', async () => {
+test('catálogo, rota, música, tema de celebração e imagens WebP locais', async () => {
   const game = CASINO_GAMES.find(g => g.id === slot);
   assert.equal(game.status, 'playable');
   assert.equal(game.title, 'Sticky Diamonds');
@@ -178,21 +178,32 @@ test('catálogo, rota, música, tema de celebração e os 15 WebP locais', async
   const { getWinCelebrationTheme } = await load('core/winCelebration/winCelebrationConfig.ts');
   assert.equal(getWinCelebrationTheme(slot).cssClass, 'wcm-theme-sticky');
   const symbols = ['wild', 'scatter', 'seven', 'bell', 'watermelon', 'grapes', 'plum', 'orange', 'lemon', 'cherries'];
-  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', 'frame', ...symbols.map(s => 'sym-' + s), 'win-big', 'win-mega', 'win-super', 'win-epic']) {
+  for (const name of ['bg-base', 'bg-freespins', 'lobby-cover', 'logo', 'frame', 'frame-mobile', ...symbols.map(s => 'sym-' + s), 'win-big', 'win-mega', 'win-super', 'win-epic']) {
     const url = new URL('../assets/' + name + '.webp', import.meta.url);
     const data = readFileSync(url);
     const meta = webp(data);
     if (name.startsWith('sym-')) assert.deepEqual([meta.width, meta.height], [416, 416], name);
     if (name === 'lobby-cover') assert.deepEqual([meta.width, meta.height], [960, 600]);
-    if (name === 'frame') assert.deepEqual([meta.width, meta.height], [1344, 756]);
-    assert.equal(meta.alpha, name === 'logo' || name === 'frame' || name.startsWith('sym-') || name.startsWith('win-'), name + ' transparência');
+    assert.equal(meta.alpha, name === 'logo' || name.startsWith('frame') || name.startsWith('sym-') || name.startsWith('win-'), name + ' transparência');
     assert.ok(data.length < (name.startsWith('win-') ? 260 : 160) * 1024, name + ' leve');
   }
   assert.equal(existsSync(new URL('../../../../public/assets/sticky-diamonds', import.meta.url)), false, 'sem cópias redundantes em public/');
   for (const t of ['big', 'mega', 'super', 'epic']) assert.equal(existsSync(new URL('../assets/win-' + t + '.png', import.meta.url)), false, 'PNG win-' + t + ' removido');
   assert.equal(existsSync(new URL('../assets/frame.png', import.meta.url)), false, 'o PNG original foi substituído');
+});
+
+test('molduras fina e vertical: dimensões e abertura dos rolos em píxeis', async () => {
   const { FRAME } = await load('games/sticky-diamonds/symbols.ts');
-  assert.deepEqual([FRAME.left, FRAME.top, FRAME.innerWidth, FRAME.innerHeight].map(n => +n.toFixed(2)), [7.14, 13.1, 85.71, 73.81]);
+  for (const [name, w, h, opening] of [
+    ['frame', FRAME.width, FRAME.height, [1260, 676]],
+    ['frame-mobile', FRAME.mobileWidth, FRAME.mobileHeight, [876, 720]],
+  ]) {
+    const meta = webp(readFileSync(new URL('../assets/' + name + '.webp', import.meta.url)));
+    assert.deepEqual([meta.width, meta.height], [w, h]);
+    assert.deepEqual([w - 2 * FRAME.insetX, h - 2 * FRAME.insetY], opening);
+  }
+  assert.equal(FRAME.width / FRAME.height, 16 / 9);
+  assert.equal(FRAME.mobileWidth / FRAME.mobileHeight, 1.2);
 });
 
 test('tabuleiro: 15 células sem números laterais, diamantes presos visíveis durante o giro e linha traçada', async () => {
@@ -211,7 +222,8 @@ test('tabuleiro: 15 células sem números laterais, diamantes presos visíveis d
   assert.match(html, /sd-reel sd-reel-spin sd-tension/);
   assert.match(html, /<polyline points="50,250 /);
   assert.equal((html.match(/class="sd-strip"/g) ?? []).length, 2);
-  assert.match(html, /<div class="sd-frame"><div class="sd-window"[\s\S]*<img class="sd-frame-art"/, 'a moldura cobre a janela dos rolos');
+  assert.match(html, /<div class="sd-frame"><div class="sd-window"[\s\S]*<div class="sd-frame-art"/, 'a moldura cobre a janela dos rolos');
+  assert.equal((html.match(/background-position:/g) ?? []).length, 5, 'duas barras extensíveis entre três secções rígidas');
 });
 
 test('interface: esperas manuais, celebrações e Turbo; sem Compra de Bónus', () => {

@@ -3,8 +3,13 @@ import { formatCompactCoins } from '../../core/formatMoney';
 import { LINES, MYSTERY_PERCENT, PAY, SERIES_LENGTH } from './engine';
 import { blurStrip, linePath } from './presentation';
 import type { SymbolId } from './strips';
-import { NAMES, sprite } from './symbols';
-import frame from './assets/frame.webp';
+import { FRAME, NAMES, sprite } from './symbols';
+
+const frameMetrics = {
+  '--frame-w': FRAME.width, '--frame-h': FRAME.height,
+  '--mobile-w': FRAME.mobileWidth, '--mobile-h': FRAME.mobileHeight,
+  '--inset-x': FRAME.insetX, '--inset-y': FRAME.insetY,
+} as CSSProperties;
 
 export type ReelState = 'spin' | 'land' | 'still';
 
@@ -24,7 +29,7 @@ export interface BoardProps {
 }
 
 export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine, tension, turbo }: BoardProps) {
-  return <div className={'sd-cabinet' + (free ? ' sd-cabinet-free' : '')}>
+  return <div className={'sd-cabinet' + (free ? ' sd-cabinet-free' : '')} style={frameMetrics}>
     <div className="sd-frame">
     <div className="sd-window" style={{ '--blur': (turbo ? 90 : 150) + 'ms' } as CSSProperties}>
       {reels.map((state, col) => (
@@ -61,7 +66,11 @@ export function Board({ grid, stops, reels, free, held, fresh, hits, activeLine,
         {activeLine !== null && <polyline key={activeLine} points={linePath(activeLine)} />}
       </svg>
     </div>
-    <img className="sd-frame-art" src={frame} alt="" aria-hidden draggable={false} />
+    <div className="sd-frame-art" aria-hidden>
+      {[0, 25, 50, 75, 100].map(pos => (
+        <span key={pos} style={{ backgroundPosition: `${pos}% ${pos}%` }} />
+      ))}
+    </div>
     </div>
   </div>;
 }

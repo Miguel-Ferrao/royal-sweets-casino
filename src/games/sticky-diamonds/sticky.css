@@ -42,10 +42,9 @@
   container-type: size;
   --gap: clamp(6px, 1.5dvh, 18px);
   gap: var(--gap);
-  padding-block: 1dvh;
 }
 .sd-logo, .sd-stage {
-  --logo-h: min(22cqh, 32cqw, 184px);
+  --logo-h: min(17cqh, 30cqw, 156px);
   flex: none;
 }
 .sd-logo {
@@ -58,17 +57,29 @@
 .sd-stage {
   position: relative;
   /* Usar o palco real, já descontados o cabeçalho, os controlos e o logótipo. */
-  width: min(97cqw, 1120px, calc((100cqh - var(--logo-h) - var(--gap)) * 16 / 9));
+  width: min(98cqw, 1440px, calc((98cqh - var(--logo-h) - var(--gap)) * 16 / 9));
+  aspect-ratio: 16 / 9;
 }
-@media (orientation: portrait) {
-  .sd-main { --gap: clamp(12px, 4dvh, 40px); }
-  .sd-logo, .sd-stage { --logo-h: min(30cqh, 42cqw, 210px); }
+@media (max-width: 768px) and (orientation: portrait) {
+  .sd-main { --gap: clamp(14px, 3.5dvh, 36px); }
+  .sd-logo { --logo-h: min(21cqh, 35cqw, 174px); }
+  .sd-stage { width: calc(100cqw - 4px); height: 59cqh; }
 }
 
-/* Moldura barroca: frame.webp (1344×756) com abertura X 96–1247, Y 99–656.
-   A janela dos rolos ocupa exatamente essa abertura, com 0,4% por baixo do aro. */
-.sd-frame { position: relative; aspect-ratio: 1344 / 756; }
+.sd-cabinet, .sd-frame { height: 100%; }
+.sd-frame { position: relative; container: sd-frame / size; }
+.sd-window, .sd-frame-art {
+  --art-w: var(--frame-w);
+  --art-h: var(--frame-h);
+  --unit: min(calc(100cqw / var(--art-w)), calc(100cqh / var(--art-h)));
+}
+/* Cinco fatias: as duas extremidades e o rubi central têm escala uniforme.
+   Só as faixas 2 e 4 (barras retas) absorvem a diferença de proporções. */
 .sd-frame-art {
+  --slice: calc(var(--art-w) * var(--unit) / 5);
+  --bands: var(--slice) 1fr var(--slice) 1fr var(--slice);
+  display: grid;
+  grid-template-columns: var(--bands);
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -78,19 +89,35 @@
   filter: drop-shadow(0 14px 28px rgb(0 0 0 / .6));
   transition: filter 1.8s ease-in-out;
 }
+.sd-frame-art > span {
+  background: url('./assets/frame.webp') no-repeat;
+  background-size: 500% 100%;
+}
+@media (max-width: 768px) and (orientation: portrait) {
+  .sd-window, .sd-frame-art { --art-w: var(--mobile-w); --art-h: var(--mobile-h); }
+  .sd-frame-art > span { background-image: url('./assets/frame-mobile.webp'); }
+  @container sd-frame (aspect-ratio < 6 / 5) {
+    .sd-frame-art {
+      --slice: calc(var(--art-h) * var(--unit) / 5);
+      grid-template-columns: 1fr;
+      grid-template-rows: var(--bands);
+    }
+    .sd-frame-art > span { background-size: 100% 500%; }
+  }
+}
 .sd-cabinet-free .sd-frame-art { filter: drop-shadow(0 14px 28px rgb(0 0 0 / .6)) drop-shadow(0 0 26px rgb(255 60 85 / .55)); }
 
 .sd-window {
   position: absolute;
-  left: calc(96 / 1344 * 100% - .4%);
-  top: calc(99 / 756 * 100% - .7%);
-  width: calc(1152 / 1344 * 100% + .8%);
-  height: calc(558 / 756 * 100% + 1.4%);
+  /* Um píxel sob o bisel evita frestas por arredondamento subpíxel. */
+  inset: calc(var(--inset-y) * var(--unit) - 1px) calc(var(--inset-x) * var(--unit) - 1px);
+  --pad-y: clamp(2px, .65cqh, 6px);
+  --pad-x: clamp(3px, .65cqw, 9px);
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   grid-template-rows: minmax(0, 1fr);
   gap: clamp(2px, .5%, 6px);
-  padding: clamp(3px, .6vw, 7px) clamp(4px, .8vw, 9px);
+  padding: var(--pad-y) var(--pad-x);
   background:
     repeating-linear-gradient(90deg, rgb(255 255 255 / .018) 0 2px, transparent 2px 5px),
     radial-gradient(130% 100% at 50% 20%, #5a0b1a 0%, var(--velvet) 70%, #160307 100%);
@@ -125,8 +152,8 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 }
 .sd-cell img {
-  width: 92%;
-  height: 92%;
+  width: 82%;
+  height: 82%;
   transition: filter .25s;
   object-fit: contain;
   filter: drop-shadow(0 4px 6px rgb(0 0 0 / .55));
@@ -195,7 +222,7 @@
 }
 .sd-dim img { filter: brightness(.69) saturate(.8); }
 @keyframes sd-pulse { to { transform: scale(1.055); } }
-.sd-lines { position: absolute; top: clamp(3px, .6vw, 7px); left: clamp(4px, .8vw, 9px); width: calc(100% - 2 * clamp(4px, .8vw, 9px)); height: calc(100% - 2 * clamp(3px, .6vw, 7px)); z-index: 3; pointer-events: none; }
+.sd-lines { position: absolute; inset: var(--pad-y) var(--pad-x); width: calc(100% - 2 * var(--pad-x)); height: calc(100% - 2 * var(--pad-y)); z-index: 3; pointer-events: none; }
 .sd-lines polyline {
   fill: none;
   stroke: #ffe39a;
@@ -269,7 +296,7 @@
 
 .sd-bar {
   position: absolute;
-  bottom: 4%;
+  bottom: 2%;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -314,18 +341,25 @@
 @media (min-width: 768px) {
   .sd-bar { display: none; }
 }
-@media (max-height: 520px) and (orientation: landscape) {
-  .sd-main { padding: 0; }
+@media (max-height: 540px) and (orientation: landscape) {
   .sd-logo { display: none; }
-  .sd-stage { width: min(100cqw, calc(100cqh * 16 / 9)); }
+  .sd-stage { height: 97cqh; width: min(99cqw, 230cqh); }
+  @container sd-frame (aspect-ratio < 16 / 9) {
+    .sd-frame-art {
+      --slice: calc(var(--art-h) * var(--unit) / 5);
+      grid-template-columns: 1fr;
+      grid-template-rows: var(--bands);
+    }
+    .sd-frame-art > span { background-size: 100% 500%; }
+  }
   .sd-gate { inset: 3% 6%; gap: 4px; line-height: 1.2; }
   .sd-gate strong { font-size: min(4vw, 8dvh); }
   .sd-gate em { display: none; }
   .sd-gate span { font-size: 12px; }
-  .sd-slot > header { height: 40px; }
-  .sd-slot > footer { padding-block: 4px; }
+  .sd-slot > header { height: 38px; }
+  .sd-slot > footer { padding-block: 2px; }
 }
-@media (max-width: 767px) and (orientation: landscape) and (max-height: 520px) {
+@media (max-width: 767px) and (orientation: landscape) and (max-height: 540px) {
   .sd-free > header h1, .sd-bar { display: none; }
   .sd-free .sd-status { display: flex; }
   .sd-spin { padding-inline: 8px; gap: 4px; font-size: 12px; }

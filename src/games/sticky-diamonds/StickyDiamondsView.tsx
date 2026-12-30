@@ -46,7 +46,9 @@ const WIN_BANNERS: Partial<Record<ReturnType<typeof ferraoTier>, { src: string; 
 
 export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHistory, onBusyChange, overlayOpen }: Props) {
   const { round, tournament, balance } = useSlotRound(game.id);
-  const { isCompactFooter, isMobileLandscape } = useViewportMode();
+  const viewport = useViewportMode();
+  const isMobileLandscape = viewport.width > viewport.height && viewport.height <= 540;
+  const isCompactFooter = viewport.isCompactFooter && !isMobileLandscape;
   const level = useProgressionStore(s => s.level);
   const steps_ = game.betSteps.filter(n => n <= maxBetForLevel(level) && n >= game.minBet && n <= game.maxBet);
   const [index, setIndex] = useState(0);

@@ -73,9 +73,28 @@ function bonusAccumulator() {
     activations: new Stat(),
     respins: new Stat(),
     spinCascades: new Stat(),
+    modifiers: new Map(),
+    blockHits: new Stat(),
+    respinHits: new Stat(),
     endReasons: new Map(),
     capped: 0,
   };
+}
+
+function countModifier(acc, kind, value) {
+  if (value == null) return;
+  if (!acc.modifiers.has(kind)) acc.modifiers.set(kind, new Map());
+  const counts = acc.modifiers.get(kind);
+  counts.set(value, (counts.get(value) ?? 0) + 1);
+}
+
+function modifierReport(acc) {
+  return [...acc.modifiers].sort(([a], [b]) => a.localeCompare(b)).map(([kind, counts]) => {
+    const total = [...counts.values()].reduce((a, b) => a + b, 0);
+    const values = [...counts].sort(([a], [b]) => a - b)
+      .map(([value, n]) => `${value}: ${pct(n / total)}`).join(', ');
+    return `  ${kind} (${total}, ${NUM3.format(total / acc.session.n)}/sessão): ${values}`;
+  }).join('\n');
 }
 
 function addSession(acc, bonus) {
@@ -85,9 +104,24 @@ function addSession(acc, bonus) {
   if (bonus.kind === 'underworld_session') {
     acc.freeSpins.add(bonus.freeSpinsPlayed);
     acc.activations.add(bonus.columnsActivated);
-    for (const spin of bonus.spins) acc.spinCascades.add(spin.cascades.length);
+    for (const spin of bonus.spins) {
+      acc.spinCascades.add(spin.cascades.length);
+      // Inclui os especiais aplicados na avaliação final sem cluster.
+      for (const step of spin.cascades) {
+        for (const s of step.underworld.specialsApplied) countModifier(acc, s.symbol, s.modifierValue);
+      }
+      for (const s of spin.trailingSpecials) countModifier(acc, s.symbol, s.modifierValue);
+    }
   } else {
     acc.respins.add(bonus.respins.length);
+    for (const step of bonus.respins) {
+      acc.respinHits.add(Number(step.hadSpecial));
+      for (const drop of step.drops) {
+        if (!drop) continue; // Coluna cheia: não houve sorteio.
+        acc.blockHits.add(Number(drop.kind !== 'blank'));
+        countModifier(acc, drop.kind, drop.value);
+      }
+    }
   }
 }
 
@@ -134,11 +168,13 @@ async function main() {
     const { resolveRound, MATH_CONFIG } = await vite.ssrLoadModule('/src/games/hand-of-anubis/engine/spinResolver.ts');
     const { HIGH_SYMBOLS } = await vite.ssrLoadModule('/src/games/hand-of-anubis/config/symbols.ts');
     function clusterMetrics() {
-      let spins = 0, clusters = 0, premium = 0, hits = 0;
+      let spins = 0, clusters = 0, premium = 0, hits = 0, connected = 0, chains = 0;
       const counts = new Map(HIGH_SYMBOLS.map(id => [id, 0]));
       return {
         add(spin) {
           spins++;
+          if (spin.cascades.length) connected++;
+          if (spin.cascades.length >= 2) chains++;
           const before = premium;
           for (const step of spin.cascades) {
             for (const { symbol } of step.clusters) {
@@ -152,6 +188,7 @@ async function main() {
         },
         report() {
           return [
+            `  Spins com cluster:       ${connected}/${spins} (${pct(connected / (spins || 1))}); 2+ cascatas: ${pct(chains / (spins || 1))}`,
             `  Clusters premium:        ${premium}/${clusters} (${pct(premium / (clusters || 1), 3)})`,
             `  Premium por 100 spins:   ${NUM3.format(100 * premium / (spins || 1))} (${hits} spins com premium em ${spins})`,
             '  Por símbolo:             ' + [...counts].map(([id, n]) => `${id}=${n}`).join(', '),
@@ -228,8 +265,8 @@ async function main() {
     }
     const tEnd = performance.now();
 
-    const LO = 0.955;
-    const HI = 0.968;
+    const LO = 0.958;
+    const HI = 0.965;
     const lines = [];
     const out = (s = '') => lines.push(s);
     out('Hand of Anubis: simulação de RTP');
@@ -301,8 +338,10 @@ async function main() {
         out(`  Ativações por Sessão:    ${NUM3.format(b.acc.activations.mean)}`);
         out(`  Cascatas por Free Spin:  ${NUM3.format(b.acc.spinCascades.mean)} (máx. ${NUM0.format(b.acc.spinCascades.max)})`);
       } else {
+        out(`  Blocos não vazios:       ${pct(b.acc.blockHits.mean)} dos sorteios; ${pct(b.acc.respinHits.mean)} dos respins com acerto`);
         out(`  Respins por Sessão:      ${NUM3.format(b.acc.respins.mean)} (máx. ${NUM0.format(b.acc.respins.max)})`);
       }
+      out(modifierReport(b.acc));
       out(`  endReason:               ${formatEndReasons(b.acc.endReasons, b.acc.session.n)}`);
       out(`  Max Win (10.000×):       Rondas ${oneIn(b.capped, b.rtp.n)}; Sessões ${oneIn(b.acc.capped, b.acc.session.n)}`);
       out(`  Ganho máximo:            ${NUM2.format(b.win.max)}× aposta (${NUM2.format(b.win.max / b.cost)}× o custo)`);
@@ -319,6 +358,7 @@ async function main() {
     out();
     out(`Tempo total: ${secs(tEnd - t0)}`);
     console.log(lines.join('\n'));
+    if (safetyErrors.length || jdSafety) process.exitCode = 1;
   } finally {
     await vite.close();
   }

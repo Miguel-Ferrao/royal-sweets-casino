@@ -1960,10 +1960,15 @@ test('Underworld: dois épicos na mesma cascata mantêm a ordem e só as colunas
 test('Distribuição: os cinco premium formam clusters na Base e em jogadas grátis', () => {
   for (const resolve of [resolveBaseSpin, resolveUnderworldSpin]) {
     let total = 0;
+    let connected = 0, tumbles = 0;
     const premium = new Map(HIGH_SYMBOLS.map(id => [id, 0]));
-    const spins = 5000;
+    const free = resolve === resolveUnderworldSpin;
+    // O foco premium é menor no Underworld. A amostra maior mantém a cobertura por símbolo.
+    const spins = free ? 15_000 : 5000;
     for (let i = 0; i < spins; i++) {
       const spin = resolve({ baseBet: BET, seed: 'premium-coverage-' + i });
+      if (spin.cascades.length) connected++;
+      tumbles += spin.cascades.length;
       for (const step of spin.cascades) {
         for (const { symbol } of step.clusters) {
           total++;
@@ -1972,8 +1977,15 @@ test('Distribuição: os cinco premium formam clusters na Base e em jogadas grá
       }
     }
     const hits = [...premium.values()].reduce((sum, n) => sum + n, 0);
-    assert.ok(hits / total >= 0.2 && hits / total <= 0.35, `${hits}/${total}`);
-    assert.ok(hits >= spins / 18);
+    if (free) {
+      assert.ok(hits / total >= 0.04 && hits / total <= 0.09, `${hits}/${total}`);
+      assert.ok(hits >= spins / 45);
+      assert.ok(connected / spins >= 0.35, `${connected}/${spins} spins com cluster`);
+      assert.ok(tumbles / spins >= 0.45, `${tumbles}/${spins} cascatas por spin`);
+    } else {
+      assert.ok(hits / total >= 0.2 && hits / total <= 0.35, `${hits}/${total}`);
+      assert.ok(hits >= spins / 18);
+    }
     for (const [symbol, n] of premium) assert.ok(n > 30, `${symbol}: ${n}`);
   }
 });
@@ -2042,4 +2054,3 @@ test('Underworld: 20.000 sessões completas têm no máximo 1 green_orb por colu
     }
   }
 });
-

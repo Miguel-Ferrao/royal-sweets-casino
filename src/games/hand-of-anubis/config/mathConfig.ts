@@ -74,11 +74,11 @@ export const PREMIUM_FOCUS: ReadonlyArray<WeightedItem<HighSymbolId>> = [
   { value: 'cobra', weight: 18 },
   { value: 'pharaoh', weight: 16 },
 ];
-export const PREMIUM_EXTRA_WEIGHT = { base: 26.8, underworld: 44.2 };
+export const PREMIUM_EXTRA_WEIGHT = { base: 26.8, underworld: 28 };
 
 /** Base game cell weights: paying symbols + Soul Orbs (Scatters are drawn separately). */
 export const BASE_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
-  { value: 'ten', weight: 43 },
+  { value: 'ten', weight: 43.4 },
   { value: 'jack', weight: 33 },
   { value: 'queen', weight: 23 },
   { value: 'king', weight: 15 },
@@ -98,33 +98,33 @@ export const BASE_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
  * no Scatters (design S11); column multipliers are the only Underworld multiplier (S12).
  */
 export const UNDERWORLD_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
-  { value: 'ten', weight: 50 },
-  { value: 'jack', weight: 40 },
+  { value: 'ten', weight: 63 },
+  { value: 'jack', weight: 49 },
   { value: 'queen', weight: 32 },
-  { value: 'king', weight: 24 },
-  { value: 'ace', weight: 18 },
+  { value: 'king', weight: 21 },
+  { value: 'ace', weight: 16 },
   { value: 'scarab', weight: 3 },
   { value: 'eye_of_ra', weight: 3 },
   { value: 'ankh', weight: 3 },
   { value: 'cobra', weight: 3 },
   { value: 'pharaoh', weight: 3 },
-  { value: 'green_orb', weight: 2.35 },
-  { value: 'anubis_mult', weight: 0.381 },
-  { value: 'epic_anubis_mult', weight: 0.021 },
+  { value: 'green_orb', weight: 1.664 },
+  { value: 'anubis_mult', weight: 0.47 },
+  { value: 'epic_anubis_mult', weight: 0.027 },
 ];
 
-/** Anubis multiplier values in the Underworld (multiplies its column). */
+/** Underworld: Anubis affects its column, Epic Anubis affects all five. */
 export const UNDERWORLD_MODIFIER_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 2, weight: 65 },
-  { value: 3, weight: 24 },
-  { value: 4, weight: 7 },
-  { value: 5, weight: 3 },
-  { value: 10, weight: 1 },
+  { value: 2, weight: 46 },
+  { value: 3, weight: 30 },
+  { value: 4, weight: 14 },
+  { value: 5, weight: 7 },
+  { value: 10, weight: 3 },
 ];
 
 /** Block kind dropped into each non-full Judgment column per respin. */
 export const JUDGMENT_BLOCK_WEIGHTS: ReadonlyArray<WeightedItem<JudgmentBlockKind>> = [
-  { value: 'blank', weight: 78.44 },
+  { value: 'blank', weight: 87.83 },
   { value: 'skull', weight: 5.5 },
   { value: 'epic_skull', weight: 0.8 },
   { value: 'anubis_skull', weight: 1.245 },
@@ -135,47 +135,31 @@ export const JUDGMENT_BLOCK_WEIGHTS: ReadonlyArray<WeightedItem<JudgmentBlockKin
 
 /** Skull values (+N to its column top). */
 export const SKULL_VALUE_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 1, weight: 20 },
-  { value: 2, weight: 28 },
-  { value: 3, weight: 24 },
-  { value: 4, weight: 14 },
-  { value: 5, weight: 10 },
-  { value: 10, weight: 3 },
-  { value: 25, weight: 0.8 },
-  { value: 50, weight: 0.15 },
-  { value: 100, weight: 0.05 },
+  { value: 1, weight: 13 },
+  { value: 2, weight: 21 },
+  { value: 3, weight: 25 },
+  { value: 4, weight: 19 },
+  { value: 5, weight: 15 },
+  { value: 10, weight: 5 },
+  { value: 25, weight: 1.5 },
+  { value: 50, weight: 0.4 },
+  { value: 100, weight: 0.1 },
 ];
 
 /** Epic Skull values (+N to all 5 tops). */
-export const EPIC_SKULL_VALUE_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 1, weight: 20 },
-  { value: 2, weight: 28 },
-  { value: 3, weight: 24 },
-  { value: 4, weight: 14 },
-  { value: 5, weight: 10 },
-  { value: 10, weight: 3 },
-  { value: 25, weight: 0.8 },
-  { value: 50, weight: 0.15 },
-  { value: 100, weight: 0.05 },
-];
+export const EPIC_SKULL_VALUE_WEIGHTS = SKULL_VALUE_WEIGHTS;
 
 /** Anubis Skull values (xN on its column top). */
 export const ANUBIS_SKULL_VALUE_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 2, weight: 73 },
-  { value: 3, weight: 19 },
-  { value: 4, weight: 5 },
-  { value: 5, weight: 2 },
-  { value: 10, weight: 1 },
+  { value: 2, weight: 53 },
+  { value: 3, weight: 28 },
+  { value: 4, weight: 11 },
+  { value: 5, weight: 6 },
+  { value: 10, weight: 2 },
 ];
 
 /** Epic Anubis Skull values (xN on all 5 tops). */
-export const EPIC_ANUBIS_SKULL_VALUE_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 2, weight: 73 },
-  { value: 3, weight: 19 },
-  { value: 4, weight: 5 },
-  { value: 5, weight: 2 },
-  { value: 10, weight: 1 },
-];
+export const EPIC_ANUBIS_SKULL_VALUE_WEIGHTS = ANUBIS_SKULL_VALUE_WEIGHTS;
 
 /** Fixed starting value of the 5 Judgment column top multipliers (always 1x each). */
 export const JUDGMENT_INITIAL_TOPS: readonly number[] = [1, 1, 1, 1, 1];

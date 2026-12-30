@@ -74,6 +74,10 @@ test('validação e recuperação só com informação pública', () => {
     assert.throws(() => multiplier(1, n));
   }
   assert.throws(() => start(maxStake(12) + 1, 12));
+  for (let m = 1; m <= 24; m++) {
+    const top = prize(maxStake(m), 25 - m, m);
+    assert.ok(Number.isSafeInteger(top) && top <= 9e15, `minas ${m}`);
+  }
   assert.throws(() => uniform(0));
   const r = move(start(2, 24, () => 0), 25);
   assert.equal(r.status, 'active');

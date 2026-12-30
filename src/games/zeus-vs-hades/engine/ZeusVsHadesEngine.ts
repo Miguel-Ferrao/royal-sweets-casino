@@ -15,6 +15,7 @@ import {
   type PayingSymbolId,
   type ZvhSymbolId,
 } from '../config/symbols';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 const defaultRng = new SeededPRNG();
 
@@ -257,9 +258,9 @@ export class ZeusVsHadesEngine {
       }
     }
 
-    const maxCap = Math.round(baseBet * ZVH_MAX_WIN_MULT * 100) / 100;
+    const maxCap = roundCoinAmount(baseBet * ZVH_MAX_WIN_MULT);
     const cappedAtMaxWin = rawTotalWin >= maxCap;
-    const totalWin = Math.round(Math.min(rawTotalWin, maxCap) * 100) / 100;
+    const totalWin = roundCoinAmount(Math.min(rawTotalWin, maxCap));
     const winMultiplier = baseBet > 0 ? totalWin / baseBet : 0;
     const triggeredFreeSpins = !isFreeSpin && scatterPositions.length >= 3;
 
@@ -346,8 +347,8 @@ export class ZeusVsHadesEngine {
     }
 
     const appliedMultiplier = expMultSum > 0 ? expMultSum : 1;
-    const baseWin = Math.round(baseBet * bestBaseMult * 100) / 100;
-    const finalWin = Math.round(baseWin * appliedMultiplier * 100) / 100;
+    const baseWin = roundCoinAmount(baseBet * bestBaseMult);
+    const finalWin = roundCoinAmount(baseWin * appliedMultiplier);
 
     return {
       lineIndex,

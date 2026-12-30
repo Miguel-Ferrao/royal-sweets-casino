@@ -1,4 +1,5 @@
 import type { Board, CanyonRound, Step, Tile } from './engine';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 const speeds = {
   normal: { drop: 740, stagger: 90, ridge: 64, tease: 980, suspenseGap: 180,
@@ -61,7 +62,7 @@ export function* roundSequence(result: CanyonRound, turbo: () => boolean, reduce
   const spins = [result.base, ...result.freeSpins?.spins ?? []];
   for (const [index, spin] of spins.entries()) {
     const spinPreviousWin = amount;
-    const end = Math.round((amount + spin.totalWin) * 100) / 100;
+    const end = roundCoinAmount((amount + spin.totalWin));
     const event = (phase: Frame['phase'], duration: number, extra: Partial<Frame> = {}) => ({
       spinPreviousWin, inFreeSpins: index > 0, fsCurrent: index,
       fsTotal, fsRemaining: fsTotal - index,

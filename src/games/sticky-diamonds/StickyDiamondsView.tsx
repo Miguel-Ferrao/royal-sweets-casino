@@ -1,4 +1,4 @@
-﻿import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ArrowLeft, History, Info, Minus, Plus, Repeat, RotateCw, Square, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
 import { AUTO_SPIN_OPTIONS, consumeAutoSpin, formatAutoSpinBadge, isAutoSpinInfinite } from '../../core/autoSpin';
@@ -26,6 +26,7 @@ import { freeSpinLabels, steps, type Step } from './presentation';
 import { prepareRound } from './round';
 import { stickySound } from './sound';
 import './sticky.css';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface Props extends SlotViewProps {
   onOpenRefill: () => void;
@@ -200,11 +201,11 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
       if (w.line) stickySound.line(i); else stickySound.scatter(w.cells.length);
       const ticks = turboNow ? 3 : 8;
       for (let k = 1; k <= ticks; k++) {
-        setWon(Math.round((total + amount * k / ticks) * 100) / 100);
+        setWon(roundCoinAmount((total + amount * k / ticks)));
         stickySound.tick();
         await sleep(pause.line / ticks);
       }
-      total = Math.round((total + amount) * 100) / 100;
+      total = roundCoinAmount((total + amount));
     }
     setHits(all);
     setActiveLine(null);
@@ -230,7 +231,7 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
     setBusy(true);
     setWon(0);
     const boost = s.result.base.multiplier ? s.base / (s.result.base.multiplier * bet) : 1;
-    const paid = (m: number) => Math.round(m * bet * boost * 100) / 100;
+    const paid = (m: number) => roundCoinAmount(m * bet * boost);
     const list = steps(s.result);
     let shown = await present(list[0], 0, paid);
     if (!mounted.current) return;

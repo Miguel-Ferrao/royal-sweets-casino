@@ -57,6 +57,7 @@ import { PAYTABLE_ORDER, SYMBOLS } from './config/symbols';
 import { sweetBonanzaEngine, type SpinMode } from './engine/SweetBonanzaEngine';
 import { remainingSessionCap, resolveSpin, type SpinTimeline } from './engine/spinResolver';
 import { PixiStage } from './renderer/PixiStage';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface SweetBonanzaViewProps extends SlotViewProps {
   onOpenRefill: () => void;
@@ -181,7 +182,7 @@ export function SweetBonanzaView({
 
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = anteBet
-    ? Math.round(baseBet * MATH_CONFIG.anteBetMultiplier * 100) / 100
+    ? roundCoinAmount(baseBet * MATH_CONFIG.anteBetMultiplier)
     : baseBet;
   const buyStandardCost = baseBet * MATH_CONFIG.buyFreeSpinsCostMultiplier;
   const buySuperCost = baseBet * MATH_CONFIG.buySuperFreeSpinsCostMultiplier;
@@ -515,7 +516,7 @@ export function SweetBonanzaView({
         }
 
         if (timeline.totalWin > 0) {
-          accumulatedWin = Math.round((accumulatedWin + timeline.totalWin) * 100) / 100;
+          accumulatedWin = roundCoinAmount((accumulatedWin + timeline.totalWin));
           setFreeSpinsTotalWin(accumulatedWin);
           animateWinCounter(timeline.totalWin);
 

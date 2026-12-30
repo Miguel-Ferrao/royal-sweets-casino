@@ -31,10 +31,10 @@ beforeEach(() => {
 });
 
 test('limites pelo saldo e teto técnico, moedas inteiras, saldo e XP', () => {
-  // Sem teto por nível: só o saldo e o teto técnico (~9,007B × 10.000× ≈ 90,07T, exato ao cêntimo).
+  // Sem teto por nível: só o saldo e o teto técnico (900B × 10.000× = 9Qa).
   assert.equal(betLimit(1, 10000), 10000);
   assert.equal(betLimit(200, 1e9), 1_000_000_000);
-  assert.equal(betLimit(250, 1e16), 9_007_199_254);
+  assert.equal(betLimit(250, 1e16), 900_000_000_000);
   assert.equal(betLimit(200, 10.9), 10);
   for (const n of [1, 2.5, NaN, 1e15]) assert.equal(place(n, 0), false);
   wallet.setState({ balance: 5 });

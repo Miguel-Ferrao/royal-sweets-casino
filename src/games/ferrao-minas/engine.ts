@@ -33,14 +33,16 @@ export function multiplier(k: number, m: number) {
 }
 
 export function maxStake(m: number) {
-  // Integer coin stakes keep every prize exact to the cent, even on a full clear.
-  // No artificial ceiling: bet × full-clear hundredths stays <= MAX_SAFE_INTEGER, so the biggest
-  // prize (<= ~90.07T) stays exact to the cent and is always accepted by the server.
-  return Math.floor(Number.MAX_SAFE_INTEGER / hundredths(SIZE - m, m));
+  // Full-clear prize stays within the 9Qa global cap (9e15 coins).
+  return Math.floor(900_000_000_000_000_000 / hundredths(SIZE - m, m));
 }
 
 export function prize(bet: number, k: number, m: number) {
-  return bet * hundredths(k, m) / 100;
+  const h = hundredths(k, m);
+  if (bet * h <= Number.MAX_SAFE_INTEGER) return bet * h / 100;
+  // Huge integer stakes: split so the product stays exact, then settle to whole coins.
+  const q = Math.floor(bet / 100);
+  return q * h + Math.round((bet - q * 100) * h / 100);
 }
 
 export function uniform(n: number) {

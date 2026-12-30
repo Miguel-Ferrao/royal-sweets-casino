@@ -7,6 +7,7 @@ import type {
   SpecialApplication,
   UnderworldSpinTimeline,
 } from '../engine/types';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 /**
  * Declarative visual animation steps compiled from pure engine timelines.
@@ -254,7 +255,7 @@ export function buildBaseSpinSteps(timeline: BaseSpinTimeline): VisualStep[] {
 
   let running = 0;
   for (const cascade of timeline.cascades) {
-    running = Math.round((running + cascade.stepWin) * 100) / 100;
+    running = roundCoinAmount((running + cascade.stepWin));
     steps.push({
       kind: 'cascade_win',
       mode: 'base',
@@ -311,7 +312,7 @@ export function buildUnderworldSpinSteps(
     // increments once, then refill the entire cascade from the engine snapshot.
     for (const [index, cluster] of cascade.clusters.entries()) {
       const ids = new Set(cluster.positions.map(p => cascade.gridBefore[p.col][p.row].uid));
-      running = Math.round((running + cluster.win) * 100) / 100;
+      running = roundCoinAmount((running + cluster.win));
       steps.push({
         kind: 'cascade_win',
         mode: 'underworld',

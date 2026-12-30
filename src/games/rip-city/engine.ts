@@ -12,6 +12,7 @@ import {
   type Bonus,
   type Mode,
 } from './math.ts';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 export interface RoundState {
   bonus: Bonus | null;
@@ -85,7 +86,7 @@ export function advance(
   win: number,
   bet: number
 ) {
-  const paid = Math.min(CAP * bet, Math.round((state.paid + win) * 100) / 100);
+  const paid = Math.min(CAP * bet, roundCoinAmount((state.paid + win)));
   let { bonus, remaining } = state;
   let active = 0;
   if (bonus) {
@@ -178,7 +179,7 @@ export function resolveGrid(
     gross += hit.amount;
   }
   const next = advance(state, scatters, cats, gross * boost, bet);
-  const totalWin = Math.round((next.paid - state.paid) * 100) / 100;
+  const totalWin = roundCoinAmount((next.paid - state.paid));
   return { grid, lines, newExpandingWilds, scatters, totalWin, next };
 }
 

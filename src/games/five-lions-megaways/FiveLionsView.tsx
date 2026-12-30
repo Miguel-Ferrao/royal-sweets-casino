@@ -70,6 +70,7 @@ import {
 } from './engine/spinResolver';
 import { FreeSpinsPicker } from './FreeSpinsPicker';
 import { PixiStage } from './renderer/PixiStage';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface FiveLionsViewProps extends SlotViewProps {
   onOpenRefill: () => void;
@@ -198,7 +199,7 @@ export function FiveLionsView({
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = anteBet
-    ? Math.round(baseBet * FIVE_LIONS_MATH_CONFIG.anteBetMultiplier * 100) / 100
+    ? roundCoinAmount(baseBet * FIVE_LIONS_MATH_CONFIG.anteBetMultiplier)
     : baseBet;
   const buyBonusCost = baseBet * FIVE_LIONS_MATH_CONFIG.buyBonusCostMultiplier;
   const inFreeSpins = Boolean(activeFsChoice);
@@ -568,7 +569,7 @@ export function FiveLionsView({
         }
 
         if (timeline.totalWin > 0) {
-          accumulatedWin = Math.round((accumulatedWin + timeline.totalWin) * 100) / 100;
+          accumulatedWin = roundCoinAmount((accumulatedWin + timeline.totalWin));
           setFreeSpinsTotalWin(accumulatedWin);
           animateWinCounter(timeline.totalWin);
           stageRef.current?.setMachineWin(

@@ -13,6 +13,7 @@ import type {
   LeBanditSpinResult,
 } from '../engine/LeBanditEngine';
 import type { EffectsLayer } from './EffectsLayer';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export interface LeBanditBoardRect {
   x: number;
@@ -48,7 +49,7 @@ interface RevealBadgeTile {
 }
 
 function formatMultBadge(v: number): string {
-  const clean = Math.round(v * 100) / 100;
+  const clean = roundCoinAmount(v);
   if (Number.isInteger(clean)) return `×${clean}`;
   return `×${clean.toFixed(1)}`;
 }
@@ -881,7 +882,7 @@ export class GridRenderer {
 
           // Use the engine ledger rather than potentially stale animated tile state.
           const incomingTotal = potAct.sources.reduce((sum, src) => sum + src.value, 0);
-          let runningTotal = Math.round((potAct.totalAfter - incomingTotal) * 100) / 100;
+          let runningTotal = roundCoinAmount((potAct.totalAfter - incomingTotal));
 
           await this.effects.flyCoinsIntoPot(flySources, potPos.x, potPos.y, turbo, {
             onCoinLaunch: (idx) => {
@@ -910,7 +911,7 @@ export class GridRenderer {
             onCoinArrive: (idx) => {
               const src = potAct.sources[idx];
               if (!src || !potTile) return;
-              runningTotal = Math.round((runningTotal + src.value) * 100) / 100;
+              runningTotal = roundCoinAmount((runningTotal + src.value));
               potTile.value = runningTotal;
               potTile.label.text = formatMultBadge(runningTotal);
               audioManager.play('coin_tick', {

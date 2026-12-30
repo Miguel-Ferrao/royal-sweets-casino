@@ -1,4 +1,5 @@
 import { DAILY_STREAK_REWARDS, type BoosterType } from './missionsConfig';
+import { roundCoinAmount } from '../roundCoins.ts';
 
 export type VipTierId =
   | 'bronze'
@@ -411,5 +412,5 @@ export function refillReward(status: { baseAmount: number; isEmergency: boolean 
   level: number, vipMultiplier: number, coinBoost: number) {
   // Emergency grants have no cooldown, so only the timed grant scales.
   const floor = level >= 50 && !status.isEmergency ? maxBetForLevel(level) / 2 : 0;
-  return Math.round(Math.max(status.baseAmount, floor) * vipMultiplier * coinBoost * 100) / 100;
+  return roundCoinAmount(Math.max(status.baseAmount, floor) * vipMultiplier * coinBoost);
 }

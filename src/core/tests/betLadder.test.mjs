@@ -10,6 +10,7 @@ import {
   safeMaxBet,
   validateBet,
 } from '../betLadder.ts';
+import { roundCoinAmount } from '../roundCoins.ts';
 import { formatCompactCoins } from '../formatMoney.ts';
 // Copy of GLOBAL_BET_STEPS (game.ts imports image assets, so it cannot load under plain node).
 const GLOBAL_BET_STEPS = [
@@ -20,15 +21,37 @@ const GLOBAL_BET_STEPS = [
 ];
 
 test('teto técnico: prémio máximo exato ao cêntimo, abaixo de MAX_SAFE_INTEGER', () => {
-  assert.equal(SAFE_COIN_LIMIT, Math.floor(Number.MAX_SAFE_INTEGER / 100));
-  assert.ok(Number.isSafeInteger(SAFE_COIN_LIMIT * 100));
+  // Global 9Qa cap: below MAX_SAFE_INTEGER (~9.007Qa) and inside DECIMAL(18,2) (~9.999Qa).
+  assert.equal(SAFE_COIN_LIMIT, 9_000_000_000_000_000);
+  assert.ok(SAFE_COIN_LIMIT < Number.MAX_SAFE_INTEGER);
+  assert.ok(SAFE_COIN_LIMIT < 1e16);
   for (const maxWin of [2000, 5000, 10_000, 12_500, 15_000, 25_000, 40_000, 5_096_294]) {
     const cap = safeMaxBet(maxWin);
-    assert.ok(Number.isSafeInteger(cap * maxWin * 100), `${maxWin}`);
+    assert.ok(Number.isSafeInteger(cap * maxWin), `${maxWin}`);
+    assert.ok(cap * maxWin <= SAFE_COIN_LIMIT, `${maxWin}`);
     assert.ok((cap + 1) * maxWin > SAFE_COIN_LIMIT, `${maxWin}`);
-    assert.ok(Number.isFinite(cap * maxWin));
   }
-  assert.equal(safeMaxBet(10_000), 9_007_199_254);
+  assert.equal(safeMaxBet(40_000), 225_000_000_000);
+  assert.equal(safeMaxBet(25_000), 360_000_000_000);
+  assert.equal(safeMaxBet(10_000), 900_000_000_000);
+  assert.equal(safeMaxBet(2_000), 4_500_000_000_000);
+  const top = (m) => fullBetLadder(GLOBAL_BET_STEPS, m, 2).at(-1);
+  assert.equal(top(40_000), 200e9);
+  assert.equal(top(25_000), 200e9);
+  assert.equal(top(10_000), 500e9);
+  assert.equal(top(2_000), 2e12);
+  assert.equal(validateBet(225e9, { balance: 18.93e12, maxWinMultiplier: 40_000 }).ok, true);
+  assert.equal(validateBet(360e9, { balance: 18.93e12, maxWinMultiplier: 25_000 }).ok, true);
+  assert.equal(validateBet(360e9 + 1, { balance: 18.93e12, maxWinMultiplier: 25_000 }).ok, false);
+});
+
+test('arredondamento: cêntimos abaixo de 1M, moeda inteira a partir de 1M', () => {
+  assert.equal(roundCoinAmount(12.345), 12.35);
+  assert.equal(roundCoinAmount(999_999.994), 999_999.99);
+  assert.equal(roundCoinAmount(1_000_000.4), 1_000_000);
+  assert.equal(roundCoinAmount(1_234_567_890_123.6), 1_234_567_890_124);
+  assert.ok(Number.isSafeInteger(roundCoinAmount(8.5e15 + 0.6)));
+  assert.equal(roundCoinAmount(-2_500_000.6), -2_500_001);
   assert.equal(safeMaxBet(0), SAFE_COIN_LIMIT);
   assert.equal(safeMaxBet(Number.NaN), SAFE_COIN_LIMIT);
 });
@@ -45,8 +68,8 @@ test('degraus dinâmicos no padrão 1-2-5 × 10^n', () => {
 test('escada: degraus clássicos intactos + dinâmicos até ao saldo e ao teto', () => {
   const ladder = buildBetLadder({ baseSteps: GLOBAL_BET_STEPS, balance: 18.93e12, maxWinMultiplier: 2000, minBet: 2 });
   assert.deepEqual(ladder.slice(0, GLOBAL_BET_STEPS.length), GLOBAL_BET_STEPS);
-  // Sticky Diamonds (2000×): teto 45,03B -> último degrau limpo 20B.
-  assert.deepEqual(ladder.slice(GLOBAL_BET_STEPS.length), [5e9, 1e10, 2e10]);
+  // Sticky Diamonds (2000×): teto 4,5T -> último degrau limpo 2T.
+  assert.deepEqual(ladder.slice(GLOBAL_BET_STEPS.length), [5e9, 1e10, 2e10, 5e10, 1e11, 2e11, 5e11, 1e12, 2e12]);
   // Saldo baixo: sem degraus dinâmicos, clássicos mantidos.
   const small = buildBetLadder({ baseSteps: GLOBAL_BET_STEPS, balance: 1000, maxWinMultiplier: 10_000, minBet: 2 });
   assert.deepEqual(small, GLOBAL_BET_STEPS);
@@ -57,14 +80,14 @@ test('escada: degraus clássicos intactos + dinâmicos até ao saldo e ao teto',
   const custom = buildBetLadder({ baseSteps: [2, 5, 10], balance: 100, maxWinMultiplier: 10, customBet: 7.5 });
   assert.deepEqual(custom.slice(0, 4), [2, 5, 7.5, 10]);
   // Manual acima do teto é ignorada.
-  assert.ok(!fullBetLadder([2], 10_000, 2, 1e12).includes(1e12));
+  assert.ok(!fullBetLadder([2], 10_000, 2, 1e13).includes(1e13));
   // Índices estáveis: a escada completa não depende do saldo.
-  assert.deepEqual(fullBetLadder(GLOBAL_BET_STEPS, 10_000, 2).at(-1), 5e9);
+  assert.deepEqual(fullBetLadder(GLOBAL_BET_STEPS, 10_000, 2).at(-1), 5e11);
 });
 
 test('MAX e clamping ao saldo', () => {
   const ladder = fullBetLadder(GLOBAL_BET_STEPS, 2000, 2);
-  assert.equal(ladder[highestAffordableIndex(ladder, 18.93e12)], 2e10);
+  assert.equal(ladder[highestAffordableIndex(ladder, 18.93e12)], 2e12);
   assert.equal(ladder[highestAffordableIndex(ladder, 7e9)], 5e9);
   assert.equal(ladder[highestAffordableIndex(ladder, 1_999)], 1_000);
   assert.equal(highestAffordableIndex(ladder, 1), 0);
@@ -92,7 +115,8 @@ test('parser de sufixos k/m/b/t/qa', () => {
 test('validação: > 0, <= saldo, <= teto técnico', () => {
   const limits = { balance: 18.93e12, maxWinMultiplier: 2000, minBet: 2 };
   assert.deepEqual(validateBet(10e9, limits), { ok: true, value: 10e9 });
-  assert.deepEqual(validateBet(500e9, limits), { ok: false, error: 'above_cap' });
+  assert.deepEqual(validateBet(500e9, limits), { ok: true, value: 500e9 });
+  assert.deepEqual(validateBet(5e12, limits), { ok: false, error: 'above_cap' });
   assert.deepEqual(validateBet(1e12, { ...limits, maxWinMultiplier: 10_000 }), { ok: false, error: 'above_cap' });
   assert.deepEqual(validateBet(1, limits), { ok: false, error: 'below_min' });
   assert.deepEqual(validateBet(null, limits), { ok: false, error: 'invalid' });

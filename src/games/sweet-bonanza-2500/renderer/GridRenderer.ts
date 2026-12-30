@@ -7,6 +7,7 @@ import { SYMBOLS, type SymbolId } from '../config/symbols';
 import type { GridCell } from '../engine/SweetBonanzaEngine';
 import type { SpinTimeline } from '../engine/spinResolver';
 import type { EffectsLayer } from './EffectsLayer';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export interface BoardMetrics {
   x: number;
@@ -548,7 +549,7 @@ export class GridRenderer {
     for (const step of timeline.cascades) {
       if (this.destroyed) return;
 
-      cumulativeTumbleWin = Math.round((cumulativeTumbleWin + step.stepWin) * 100) / 100;
+      cumulativeTumbleWin = roundCoinAmount((cumulativeTumbleWin + step.stepWin));
       audioManager.playCascade(step.cascadeIndex);
       callbacks?.onCascadeWin?.(step.cascadeIndex, step.stepWin, cumulativeTumbleWin);
 

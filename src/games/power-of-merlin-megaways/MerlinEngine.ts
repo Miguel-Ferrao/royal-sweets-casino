@@ -27,6 +27,7 @@ import {
   type MerlinSymbolId,
   type RegularMerlinSymbolId,
 } from './symbols';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 export type MerlinSpinMode = 'base' | 'free_spin';
 
@@ -400,8 +401,8 @@ function evaluateWays(
       const payKey = reelCount as 2 | 3 | 4 | 5 | 6;
       const basePayMult = def.payouts[payKey] ?? 0;
       if (basePayMult > 0) {
-        const rawWin = Math.round(baseBet * basePayMult * ways * 100) / 100;
-        const payout = Math.round(rawWin * appliedMultiplier * 100) / 100;
+        const rawWin = roundCoinAmount(baseBet * basePayMult * ways);
+        const payout = roundCoinAmount(rawWin * appliedMultiplier);
         wins.push({
           symbol: sym,
           reelCount,
@@ -423,7 +424,7 @@ function evaluateWays(
   }
 
   const stepWin =
-    Math.round(wins.reduce((sum, w) => sum + w.payout, 0) * 100) / 100;
+    roundCoinAmount(wins.reduce((sum, w) => sum + w.payout, 0));
 
   return {
     wins,
@@ -570,11 +571,11 @@ export function resolveMerlinSpin(params: ResolveMerlinSpinParams): MerlinSpinTi
     if (alreadyWon + cumulativeWin + stepWin >= sessionCap) {
       stepWin = Math.max(
         0,
-        Math.round((sessionCap - alreadyWon - cumulativeWin) * 100) / 100
+        roundCoinAmount((sessionCap - alreadyWon - cumulativeWin))
       );
       maxWinCapped = true;
     }
-    cumulativeWin = Math.round((cumulativeWin + stepWin) * 100) / 100;
+    cumulativeWin = roundCoinAmount((cumulativeWin + stepWin));
 
     const appliedMult = activeMult;
     const nextMult = mode === 'free_spin' ? activeMult + 1 : 1;

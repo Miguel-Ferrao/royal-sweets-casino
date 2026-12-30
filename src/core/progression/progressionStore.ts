@@ -42,6 +42,7 @@ import {
   type CasinoThemeId,
   type VipShopBoosterId,
 } from './vipEconomyConfig';
+import { roundCoinAmount } from '../roundCoins.ts';
 
 export interface HallOfFameEntry {
   id: string;
@@ -887,7 +888,7 @@ export const useProgressionStore = create<ProgressionState>()(
             claimed: false,
           };
           const rawVal = Math.max(prev.progress || 0, progressFor(def.id));
-          const cappedProgress = Math.min(def.target, Math.round(rawVal * 100) / 100);
+          const cappedProgress = Math.min(def.target, roundCoinAmount(rawVal));
           const nowUnlocked = prev.unlockedAt !== null || rawVal >= def.target;
           const unlockedAt = prev.unlockedAt ?? (nowUnlocked ? now : null);
 
@@ -1135,7 +1136,7 @@ export function initProgressionEventBus(): void {
       if (m.completed || m.claimed) return m;
       const delta = updater(m);
       if (delta <= 0) return m;
-      const nextProgress = Math.min(m.target, Math.round((m.progress + delta) * 100) / 100);
+      const nextProgress = Math.min(m.target, roundCoinAmount((m.progress + delta)));
       const completed = nextProgress >= m.target;
       if (completed && !m.completed) {
         newlyCompleted = {
@@ -1204,15 +1205,15 @@ export function initProgressionEventBus(): void {
     const st = useProgressionStore.getState();
     const prevRec = st.records ?? createEmptyRecords();
     const prevSlot = prevRec.perSlot[gameId] ?? { bestMultiplier: 0, biggestWin: 0, spins: 0 };
-    const roundedMult = Math.round(multiplier * 100) / 100;
-    const roundedWin = Math.round(win * 100) / 100;
+    const roundedMult = roundCoinAmount(multiplier);
+    const roundedWin = roundCoinAmount(win);
 
     const entry: HallOfFameEntry = {
       id: `hof_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       gameId,
       multiplier: roundedMult,
       win: roundedWin,
-      bet: Math.round(bet * 100) / 100,
+      bet: roundCoinAmount(bet),
       mode: mode ?? 'base',
       timestamp: Date.now(),
     };
@@ -1263,15 +1264,15 @@ export function initProgressionEventBus(): void {
     const st = useProgressionStore.getState();
     const prevRec = st.records ?? createEmptyRecords();
     const prevSlot = prevRec.perSlot[gameId] ?? { bestMultiplier: 0, biggestWin: 0, spins: 0 };
-    const roundedMult = Math.round(multiplier * 100) / 100;
-    const roundedWin = Math.round(totalWin * 100) / 100;
+    const roundedMult = roundCoinAmount(multiplier);
+    const roundedWin = roundCoinAmount(totalWin);
 
     const entry: HallOfFameEntry = {
       id: `hofb_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
       gameId,
       multiplier: roundedMult,
       win: roundedWin,
-      bet: Math.round(bet * 100) / 100,
+      bet: roundCoinAmount(bet),
       mode: isSuper ? 'super_bonus' : 'free_spins',
       timestamp: Date.now(),
     };

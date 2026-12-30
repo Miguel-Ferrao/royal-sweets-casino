@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { create } from 'zustand';
 import { fullBetLadder, highestAffordableIndex, safeMaxBet, validateBet, type BetInputError } from './betLadder';
 import { useWalletStore } from './wallet/walletStore';
+import { roundCoinAmount } from './roundCoins.ts';
 
 /** Manual bet typed per game (session only). */
 const useCustomBetStore = create<{ bets: Record<string, number>; set: (id: string, v: number) => void }>()(
@@ -50,7 +51,7 @@ export function useBetLadder(
   useEffect(() => {
     if (!idle) return;
     const current = steps[Math.min(betIndex, steps.length - 1)] ?? 0;
-    if (betIndex > maxIndex && Math.round(current * mult * 100) / 100 > balance) setBetIndex(maxIndex);
+    if (betIndex > maxIndex && roundCoinAmount(current * mult) > balance) setBetIndex(maxIndex);
   }, [idle, betIndex, maxIndex, steps, mult, balance, setBetIndex]);
 
   /** Validates a typed bet and selects it. Returns the error, or null on success. */

@@ -12,6 +12,7 @@ import {
   REFILL_COOLDOWN_MS,
   useWalletStore,
 } from './walletStore';
+import { roundCoinAmount } from '../roundCoins.ts';
 
 export interface DebitBetRequest {
   hilo?: WalletTransaction['hilo'];
@@ -101,7 +102,7 @@ export interface IWalletService {
 }
 
 function roundCoins(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 function makeTxId(): string {

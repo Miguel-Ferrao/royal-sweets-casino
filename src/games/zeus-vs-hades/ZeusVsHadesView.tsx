@@ -66,6 +66,7 @@ import {
   type StickyExpandingWild,
 } from './engine/ZeusVsHadesEngine';
 import { PixiStage } from './renderer/PixiStage';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface ZeusVsHadesViewProps extends SlotViewProps {
   onOpenRefill: () => void;
@@ -194,8 +195,8 @@ export function ZeusVsHadesView({
   const maxAllowedBetIndex = ladder.maxIndex;
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
-  const fsBuyCost = Math.round(baseBet * modeCfg.freeSpinsBuyMultiplier * 100) / 100;
-  const superBuyCost = Math.round(baseBet * modeCfg.superFreeSpinsBuyMultiplier * 100) / 100;
+  const fsBuyCost = roundCoinAmount(baseBet * modeCfg.freeSpinsBuyMultiplier);
+  const superBuyCost = roundCoinAmount(baseBet * modeCfg.superFreeSpinsBuyMultiplier);
 
   useEffect(() => {
     onBusyChange?.(
@@ -414,7 +415,7 @@ export function ZeusVsHadesView({
       let spinsPlayed = 0;
       let accumulatedWin = 0;
       let stickyWilds: Partial<Record<number, StickyExpandingWild>> = {};
-      const maxCap = Math.round(sessionBet * ZVH_MAX_WIN_MULT * 100) / 100;
+      const maxCap = roundCoinAmount(sessionBet * ZVH_MAX_WIN_MULT);
 
       round.emit('BONUS_TRIGGERED', {
         gameId: game.id,
@@ -487,12 +488,12 @@ export function ZeusVsHadesView({
 
         const coinBoost = tournament ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
         const boostedSpinWin =
-          result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
+          result.totalWin > 0 ? roundCoinAmount(result.totalWin * coinBoost) : 0;
 
         if (boostedSpinWin > 0) {
           const allowedCredit = Math.min(boostedSpinWin, Math.max(0, maxCap - accumulatedWin));
           if (allowedCredit > 0) {
-            accumulatedWin = Math.round((accumulatedWin + allowedCredit) * 100) / 100;
+            accumulatedWin = roundCoinAmount((accumulatedWin + allowedCredit));
             round.creditWin({
               amount: allowedCredit,
               betAmount: sessionBet,
@@ -666,7 +667,7 @@ export function ZeusVsHadesView({
 
         const coinBoost = tournament ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
         const finalWin =
-          result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
+          result.totalWin > 0 ? roundCoinAmount(result.totalWin * coinBoost) : 0;
 
         if (finalWin > 0) {
           round.creditWin({

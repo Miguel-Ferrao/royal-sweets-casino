@@ -2,6 +2,7 @@ import type { createRound } from '../../core/challenges/useSlotRound';
 import type { Outcome } from '../../core/challenges/model';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { playRound, random, SERIES_LENGTH, type Draw, type Round } from './engine';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 export const meta = { gameId: 'sticky-diamonds', gameTitle: 'Sticky Diamonds' };
 const cents = (n: number) => Math.round(n * 100);
@@ -28,7 +29,7 @@ export function prepareRound(
   const paid = (multiplier: number) => Math.round(cents(multiplier * bet) * boost) / 100;
   const base = paid(result.base.multiplier);
   const bonus = paid(result.bonus);
-  const total = Math.round((base + bonus) * 100) / 100;
+  const total = roundCoinAmount((base + bonus));
 
   function credit(win: number, mode: 'base' | 'free_spins', label: string) {
     if (!win) return;

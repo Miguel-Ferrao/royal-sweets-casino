@@ -1,4 +1,4 @@
-﻿import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { CoinAmount, Missions, SpinControls, TopBar, WinAmount } from './Controls';
@@ -24,6 +24,7 @@ import type { RipSpin } from './engine';
 import { CAP, CAT, COST, FS, type Mode } from './math';
 import { names, placeBet, resolveRound } from './round';
 import './rip-city.css';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface Props extends SlotViewProps {
   onOpenRefill: () => void;
@@ -284,7 +285,7 @@ export function RipCityView({
       if (final?.next.bonus) {
         audioManager.switchBgmTrack('le-bandit');
         if (!maxWin && !round.battleOption) {
-          const amount = Math.round((final.next.paid - entry) * 100) / 100;
+          const amount = roundCoinAmount((final.next.paid - entry));
           await showPrize({
             title: 'GANHO TOTAL',
             label: names[final.next.bonus] + ' · ' + final.next.played + ' Free Spins',

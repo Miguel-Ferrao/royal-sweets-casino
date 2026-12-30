@@ -69,6 +69,7 @@ import {
   type SugarRushTimeline,
 } from './engine/spinResolver';
 import { PixiStage } from './renderer/PixiStage';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface SugarRushViewProps extends SlotViewProps {
   onOpenRefill: () => void;
@@ -475,7 +476,7 @@ export function SugarRushView({
         }
 
         if (timeline.totalWin > 0) {
-          accumulatedWin = Math.round((accumulatedWin + timeline.totalWin) * 100) / 100;
+          accumulatedWin = roundCoinAmount((accumulatedWin + timeline.totalWin));
           setFreeSpinsTotalWin(accumulatedWin);
           animateWinCounter(timeline.totalWin);
           stageRef.current?.setMachineWin(timeline.totalWin, highestOnBoard, false);

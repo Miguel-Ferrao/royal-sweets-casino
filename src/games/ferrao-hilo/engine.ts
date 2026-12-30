@@ -2,8 +2,7 @@ export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q
 export const SUITS = ['espadas', 'copas', 'ouros', 'paus'] as const;
 export const MAX_SKIPS = 20;
 export const CAP = 10_000;
-/** Technical cap: MAX_BET × CAP (10,000×) stays exact to the cent (payout × 100 <= MAX_SAFE_INTEGER). */
-export const MAX_BET = Math.floor(Number.MAX_SAFE_INTEGER / 100 / 10_000);
+export const MAX_BET = 9_000_000_000_000_000 / 10_000; // 9Qa global prize cap / CAP
 export type Direction = 'up' | 'down';
 export type Action = Direction | 'skip';
 export type Draw = () => number;
@@ -68,8 +67,10 @@ export function start(bet: number, initial: number): Round {
 export function prize(round: Round) {
   if (round.status === 'lost') return 0;
   const { numerator, denominator, bet } = round;
-  // Half up once, at settlement. At the cap even a 2.5B bet fits in safe integer cents.
+  // Half up once, at settlement. BigInt keeps the cap exact even at MAX_BET.
   const cents = (BigInt(bet) * 100n * numerator + denominator / 2n) / denominator;
+  // From 1M coins up, settle to whole coins so huge prizes stay exact integers.
+  if (cents >= 100_000_000n) return Number((cents + 50n) / 100n);
   return Number(cents) / 100;
 }
 

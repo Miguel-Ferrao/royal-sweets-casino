@@ -146,7 +146,7 @@ test('teto seguro em caminhos curtos e longos, sem pagamento adicional', () => {
     assert.equal(round.denominator, 1n);
     assert.equal(round.multiplier, CAP);
     assert.equal(round.payout, MAX_BET * CAP);
-    assert.ok(Number.isSafeInteger(round.payout * 100));
+    assert.ok(Number.isSafeInteger(round.payout) && round.payout <= 9e15);
     assert.equal(move(round, 'cashout'), round);
     assert.equal(restoreRound(MAX_BET, saveProgress(round)), null);
   }

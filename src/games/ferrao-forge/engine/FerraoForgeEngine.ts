@@ -19,6 +19,7 @@ import {
   type RegularSymbolId,
   type SymbolId,
 } from '../config/symbols';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export interface CellPos {
   readonly col: number;
@@ -137,7 +138,7 @@ export interface ResolveRoundOptions {
 const EPSILON = 1e-9;
 
 export function roundMoney(value: number): number {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
+  return roundCoinAmount((value + Number.EPSILON));
 }
 
 export function roundMult(value: number): number {

@@ -6,6 +6,7 @@ import { walletService, type CreditWinRequest, type DebitBetRequest } from '../w
 import { useWalletStore } from '../wallet/walletStore';
 import { completeRound } from './actions';
 import { formats, observe, type Mechanics, type Outcome, type Pending } from './model';
+import { roundCoinAmount } from '../roundCoins.ts';
 
 export type BattleRoute = Match & { progress: (amount: number) => void; finish: () => void };
 export const BattleContext = createContext<BattleRoute | undefined>(undefined);
@@ -66,7 +67,7 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
       };
     },
     creditWin(req: CreditWinRequest) {
-      win = Math.round((win + req.amount) * 100) / 100;
+      win = roundCoinAmount((win + req.amount));
       // Anubis and RIP City resolve ahead of animation. Their stages report visible gains.
       if (battle) {
         if (slotId !== 'hand-of-anubis' && slotId !== 'rip-city' && slotId !== 'ferrao-forge') battle.progress(win);

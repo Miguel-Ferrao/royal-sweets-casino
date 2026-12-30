@@ -1,4 +1,4 @@
-﻿import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
+import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import {
   ArrowLeft,
   Gem,
@@ -58,6 +58,7 @@ import {
   type PlayOption,
 } from './round';
 import { Rules } from './Rules';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface Props extends SlotViewProps {
   onOpenRefill: () => void;
@@ -317,7 +318,7 @@ export function HandOfAnubisView({
         await stage.playStep(step, ctx.profile, {
           formatAmount: (v) => compact(v * coinBoost),
           onCascadeWin: (_stepWin, cumWin) => {
-            const boosted = Math.round(cumWin * coinBoost * 100) / 100;
+            const boosted = roundCoinAmount(cumWin * coinBoost);
             round.report(boosted);
             setWon(boosted);
             setShownBalance(afterBet + boosted);
@@ -378,7 +379,7 @@ export function HandOfAnubisView({
               await stage.playStep(step, ctx.profile, {
                 formatAmount: (v) => compact(v * coinBoost),
                 onCascadeWin: (_sw, cum) => {
-                  const boosted = Math.round(cum * coinBoost * 100) / 100;
+                  const boosted = roundCoinAmount(cum * coinBoost);
                   setBonusTotal(boosted);
                   round.report(baseWin + boosted);
                   setWon(baseWin + boosted);
@@ -391,13 +392,13 @@ export function HandOfAnubisView({
               });
             }, async () => {
               if (!mountedRef.current) return;
-              runningBonus = Math.round((runningBonus + uwSpin.totalWin) * 100) / 100;
-              const boostedRun = Math.round(runningBonus * coinBoost * 100) / 100;
+              runningBonus = roundCoinAmount((runningBonus + uwSpin.totalWin));
+              const boostedRun = roundCoinAmount(runningBonus * coinBoost);
               setBonusTotal(boostedRun);
               round.report(baseWin + boostedRun);
               setWon(baseWin + boostedRun);
               setShownBalance(afterBet + baseWin + boostedRun);
-              await announce('underworld', Math.round(uwSpin.totalWin * coinBoost * 100) / 100);
+              await announce('underworld', roundCoinAmount(uwSpin.totalWin * coinBoost));
             });
             if (!ok || !mountedRef.current) return;
           }
@@ -422,7 +423,7 @@ export function HandOfAnubisView({
                   setStatusMessage(
                     `Judgment · Respin ${respin.respinIndex + 1} · Tabuleiro ${mult}×`,
                   );
-                  const currentWin = Math.round(mult * full.baseBet * coinBoost * 100) / 100;
+                  const currentWin = roundCoinAmount(mult * full.baseBet * coinBoost);
                   setBonusTotal(currentWin);
                   round.report(baseWin + currentWin);
                   setWon(baseWin + currentWin);

@@ -19,6 +19,7 @@ import {
   type SpinOptions,
   type WinningCluster,
 } from './SweetBonanzaEngine';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export interface RemovedCellInfo {
   uid: number;
@@ -104,7 +105,7 @@ export interface ResolveSpinOptions extends SpinOptions {
 }
 
 function roundCoins(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 /**

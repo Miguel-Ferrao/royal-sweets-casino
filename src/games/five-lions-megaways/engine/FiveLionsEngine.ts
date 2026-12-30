@@ -22,6 +22,7 @@ import {
   type FiveLionsSymbolId,
   type FreeSpinVolatilityId,
 } from '../config/symbols';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export type FiveLionsSpinMode = 'base' | 'free_spin';
 
@@ -361,7 +362,7 @@ export class FiveLionsEngine {
       if (reelCount >= 3) {
         const rc = reelCount as 3 | 4 | 5 | 6;
         const unitPay = FIVE_LIONS_SYMBOLS[sym].payouts[rc];
-        const basePayout = Math.round(unitPay * ways * baseBet * 100) / 100;
+        const basePayout = roundCoinAmount(unitPay * ways * baseBet);
         if (basePayout > 0) {
           rawWins.push({
             symbol: sym,
@@ -409,7 +410,7 @@ export class FiveLionsEngine {
 
     const wins: FiveLionsWayWin[] = rawWins.map((rw) => {
       const mult = rw.usedWild && wildMultiplier > 0 ? wildMultiplier : 1;
-      const multipliedPayout = Math.round(rw.basePayout * mult * 100) / 100;
+      const multipliedPayout = roundCoinAmount(rw.basePayout * mult);
       stepBaseWin += rw.basePayout;
       stepTotalWin += multipliedPayout;
       return {
@@ -418,8 +419,8 @@ export class FiveLionsEngine {
       };
     });
 
-    stepBaseWin = Math.round(stepBaseWin * 100) / 100;
-    stepTotalWin = Math.round(stepTotalWin * 100) / 100;
+    stepBaseWin = roundCoinAmount(stepBaseWin);
+    stepTotalWin = roundCoinAmount(stepTotalWin);
 
     return {
       wins,
@@ -550,10 +551,10 @@ export class FiveLionsEngine {
 
       let stepWin = evalRes.stepTotalWin;
       if (tumbleWin + stepWin >= winCap) {
-        stepWin = Math.max(0, Math.round((winCap - tumbleWin) * 100) / 100);
+        stepWin = Math.max(0, roundCoinAmount((winCap - tumbleWin)));
         maxWinCapped = true;
       }
-      tumbleWin = Math.round((tumbleWin + stepWin) * 100) / 100;
+      tumbleWin = roundCoinAmount((tumbleWin + stepWin));
 
       const { nextGrid, drops, spawns } = this.applyTumble(
         grid,
@@ -600,7 +601,7 @@ export class FiveLionsEngine {
         FIVE_LIONS_SYMBOLS.scatter.payouts[scKey] * baseBet * 100
       ) / 100;
       if (tumbleWin + scatterWin >= winCap) {
-        scatterWin = Math.max(0, Math.round((winCap - tumbleWin) * 100) / 100);
+        scatterWin = Math.max(0, roundCoinAmount((winCap - tumbleWin)));
         maxWinCapped = true;
       }
       if (isFreeSpin) {
@@ -610,9 +611,9 @@ export class FiveLionsEngine {
       }
     }
 
-    const totalWin = Math.round((tumbleWin + scatterWin) * 100) / 100;
+    const totalWin = roundCoinAmount((tumbleWin + scatterWin));
     const totalMultiplier =
-      baseBet > 0 ? Math.round((totalWin / baseBet) * 100) / 100 : 0;
+      baseBet > 0 ? roundCoinAmount((totalWin / baseBet)) : 0;
 
     return {
       mode,

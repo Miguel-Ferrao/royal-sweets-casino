@@ -1,21 +1,21 @@
+import { roundCoinAmount } from './roundCoins.ts';
 /**
  * Dynamic bet ladder shared by every game.
  *
  * Precision audit (client, engines, server, DB):
- * - Coins are JS floats rounded to cents with `Math.round(n * 100) / 100` (wallet store/service,
+ * - Coins are JS floats rounded to cents with `roundCoinAmount(n)` (wallet store/service,
  *   engines' `roundCoins`); they are never stored as integer cents.
  * - MySQL keeps `coins`, `bet` and `win` as DECIMAL(18,2) (16 integer digits) and the PHP API
  *   rejects/clamps anything above `MAX_COINS` / `9.0e15`.
  * - Doubles stay exact for integers up to Number.MAX_SAFE_INTEGER (9,007,199,254,740,991).
  *
- * Cent rounding is only exact while `amount × 100 <= MAX_SAFE_INTEGER`, so the binding ceiling
- * for any single amount is SAFE_COIN_LIMIT = floor(MAX_SAFE_INTEGER / 100) = 90,071,992,547,409
- * coins (~90.07T), well inside the server/DB limits (9e15 / DECIMAL(18,2)). A bet is technically
- * safe when `bet × maxWinMultiplier <= SAFE_COIN_LIMIT`: the biggest possible win stays exact to
- * the cent, never becomes NaN/Infinity and is always accepted by the server.
+ * Amounts from 1M up are rounded to whole coins (see roundCoins.ts), so nothing is ever multiplied
+ * by 100 near the cap. The global prize ceiling is SAFE_COIN_LIMIT = 9,000,000,000,000,000 (9Qa):
+ * below MAX_SAFE_INTEGER (~9.007Qa) and inside DECIMAL(18,2) (9.999Qa) and the server's 9e15 clamp.
+ * A bet is technically safe when `bet × maxWinMultiplier <= SAFE_COIN_LIMIT`.
  */
 
-export const SAFE_COIN_LIMIT = Math.floor(Number.MAX_SAFE_INTEGER / 100);
+export const SAFE_COIN_LIMIT = 9_000_000_000_000_000;
 
 /** Highest bet whose biggest possible win stays within SAFE_COIN_LIMIT (whole coins). */
 export function safeMaxBet(maxWinMultiplier: number): number {
@@ -75,7 +75,7 @@ export function buildBetLadder(options: BetLadderOptions): number[] {
 export function highestAffordableIndex(ladder: readonly number[], balance: number, stakeMultiplier = 1): number {
   const mult = stakeMultiplier > 0 ? stakeMultiplier : 1;
   for (let i = ladder.length - 1; i >= 0; i--) {
-    if (Math.round(ladder[i] * mult * 100) / 100 <= balance) return i;
+    if (roundCoinAmount(ladder[i] * mult) <= balance) return i;
   }
   return 0;
 }
@@ -121,7 +121,7 @@ export function parseBetInput(raw: string): number | null {
   if (!/^\d*\.?\d+$|^\d+\.$/.test(digits)) return null;
   const value = Number(digits) * SUFFIXES[suffix];
   if (!Number.isFinite(value) || value <= 0) return null;
-  return Math.round(value * 100) / 100;
+  return roundCoinAmount(value);
 }
 
 export type BetInputError = 'invalid' | 'below_min' | 'above_balance' | 'above_cap';
@@ -134,7 +134,7 @@ export function validateBet(
   if (limits.minBet !== undefined && value < limits.minBet) return { ok: false, error: 'below_min' };
   if (value > safeMaxBet(limits.maxWinMultiplier)) return { ok: false, error: 'above_cap' };
   const mult = limits.stakeMultiplier && limits.stakeMultiplier > 0 ? limits.stakeMultiplier : 1;
-  if (Math.round(value * mult * 100) / 100 > limits.balance) return { ok: false, error: 'above_balance' };
+  if (roundCoinAmount(value * mult) > limits.balance) return { ok: false, error: 'above_balance' };
   return { ok: true, value };
 }
 

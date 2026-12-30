@@ -16,6 +16,7 @@ import {
   type SugarRushRegularSymbolId,
   type SugarRushSymbolId,
 } from '../config/symbols';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export type SugarRushSpinMode = 'base' | 'free_spin' | 'super_free_spin';
 
@@ -117,7 +118,7 @@ function cloneGrid(grid: SugarRushSymbolId[][]): SugarRushSymbolId[][] {
 }
 
 function roundCoins(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 const baseEntries = REGULAR_SYMBOLS.map((value) => ({

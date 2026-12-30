@@ -4,6 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { WalletTransaction } from '../types/game';
 import { trimHistory } from './history';
+import { normalizeStoredCoins } from '../roundCoins.ts';
 
 export const INITIAL_BALANCE = 10_000;
 export const INITIAL_DIAMONDS = 25;
@@ -41,7 +42,7 @@ export interface WalletState {
 
 function safeNonNeg(v: unknown, fallback = 0): number {
   const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : fallback;
+  return Number.isFinite(n) && n >= 0 ? normalizeStoredCoins(n) : fallback;
 }
 
 export const useWalletStore = create<WalletState>()(

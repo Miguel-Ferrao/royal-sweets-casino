@@ -27,6 +27,7 @@ import {
   useWalletStore,
 } from '../wallet/walletStore';
 import { useCloudStore, type CloudUser } from './cloudStore';
+import { normalizeStoredCoins, roundCoinAmount } from '../roundCoins.ts';
 
 // ---------------------------------------------------------------------------
 // Configuração
@@ -331,7 +332,7 @@ function collectWins(sinceTs: number): WinDto[] {
     wins.push({
       tx_id: tx.id,
       game_id: tx.gameId,
-      bet: mult > 0 ? Math.round((tx.amount / mult) * 100) / 100 : 0,
+      bet: mult > 0 ? roundCoinAmount((tx.amount / mult)) : 0,
       win: tx.amount,
       multiplier: mult,
       ts: tx.timestamp,
@@ -390,7 +391,7 @@ function winsToTransactions(wins: WinDto[]): WalletTransaction[] {
 
 function safeNonNegCoins(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : 0;
+  return Number.isFinite(n) && n >= 0 ? normalizeStoredCoins(n) : 0;
 }
 
 function applyPlayerToStores(data: StateResponse): void {

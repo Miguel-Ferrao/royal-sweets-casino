@@ -66,6 +66,7 @@ import {
   type LeBanditSpinResult,
 } from './engine/LeBanditEngine';
 import { PixiStage } from './renderer/PixiStage';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface LeBanditViewProps extends SlotViewProps {
   onOpenRefill: () => void;
@@ -187,7 +188,7 @@ export function LeBanditView({
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = bonusHunt
-    ? Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100
+    ? roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier)
     : baseBet;
   const inFreeSpins = activeBonusMode !== null;
 
@@ -392,7 +393,7 @@ export function LeBanditView({
       let accumulatedWin = 0;
       let rainbowSeen = false;
       let persistentGolden = createEmptyGoldenMatrix();
-      const maxCap = Math.round(sessionBet * LE_BANDIT_MAX_WIN_MULT * 100) / 100;
+      const maxCap = roundCoinAmount(sessionBet * LE_BANDIT_MAX_WIN_MULT);
 
       round.emit('BONUS_TRIGGERED', {
         gameId: game.id,
@@ -461,12 +462,12 @@ export function LeBanditView({
 
         const coinBoost = tournament ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
         const boostedSpinWin =
-          result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
+          result.totalWin > 0 ? roundCoinAmount(result.totalWin * coinBoost) : 0;
 
         if (boostedSpinWin > 0) {
           const allowedCredit = Math.min(boostedSpinWin, Math.max(0, maxCap - accumulatedWin));
           if (allowedCredit > 0) {
-            accumulatedWin = Math.round((accumulatedWin + allowedCredit) * 100) / 100;
+            accumulatedWin = roundCoinAmount((accumulatedWin + allowedCredit));
             round.creditWin({
               amount: allowedCredit,
               betAmount: sessionBet,
@@ -663,7 +664,7 @@ export function LeBanditView({
 
         const coinBoost = tournament ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();
         const finalWin =
-          result.totalWin > 0 ? Math.round(result.totalWin * coinBoost * 100) / 100 : 0;
+          result.totalWin > 0 ? roundCoinAmount(result.totalWin * coinBoost) : 0;
 
         if (finalWin > 0) {
           round.creditWin({
@@ -821,11 +822,11 @@ export function LeBanditView({
   const hudWinCompact = formatHudAmount(displayWin, { compact: true });
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
-  const costBonusHunt = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100;
-  const costRainbow = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier * 100) / 100;
-  const costLuck = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier * 100) / 100;
-  const costGlitters = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier * 100) / 100;
-  const costTreasure = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier * 100) / 100;
+  const costBonusHunt = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier);
+  const costRainbow = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier);
+  const costLuck = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier);
+  const costGlitters = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier);
+  const costTreasure = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier);
 
   const maxAffordable = resolveMaxBetIndex(
     betSteps, maxAllowedBetIndex, balance, bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1

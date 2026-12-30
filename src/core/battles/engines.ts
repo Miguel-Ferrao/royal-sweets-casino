@@ -22,6 +22,7 @@ import { resolveMerlinSpin } from '../../games/power-of-merlin-megaways/MerlinEn
 import { MERLIN_BONUS_BUY_MULT } from '../../games/power-of-merlin-megaways/mathConfig';
 import { spin, initialState } from '../../games/rip-city/engine';
 import { COST } from '../../games/rip-city/math';
+import { roundCoinAmount } from '../roundCoins.ts';
 
 export interface Purchase { id: string; name: string; price: number }
 const standard = (normal: number, special: number) => [
@@ -56,7 +57,7 @@ export const purchases: Record<string, Purchase[]> = {
 export const games = Object.keys(purchases).map(id => CASINO_GAMES.find(g => g.id === id)!);
 export type Settings = { slot: string; option: string; bet: number; size: 2 | 4 };
 export type Playback = { base: Outcome; free: Outcome[]; choice?: Pending['choice'] };
-export const coins = (n: number) => Math.round(n * 100) / 100;
+export const coins = (n: number) => roundCoinAmount(n);
 
 // A single driver for all seats. Only the human's boards survive until playback.
 // No wallet, vouchers, boosts or UI state participate in resolving a purchase.

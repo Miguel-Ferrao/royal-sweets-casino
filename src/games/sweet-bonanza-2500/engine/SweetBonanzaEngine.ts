@@ -14,6 +14,7 @@ import {
   type RegularSymbolId,
   type SymbolId,
 } from '../config/symbols';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export type SpinMode = 'base' | 'free_spin' | 'super_free_spin';
 
@@ -48,7 +49,7 @@ export interface SpinOptions {
 }
 
 function roundCoins(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 /**

@@ -54,6 +54,7 @@ import {
 import { resolveMerlinSpin, type MerlinSpinTimeline } from './MerlinEngine';
 import { MerlinStage } from './MerlinStage';
 import { MERLIN_SYMBOLS, REGULAR_MERLIN_SYMBOLS } from './symbols';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface PowerOfMerlinViewProps {
   game: SlotGameMeta;
@@ -166,7 +167,7 @@ export function PowerOfMerlinView({
   const availableBetSteps = ladder.steps;
 
   const baseBet = round.fixedBet ?? availableBetSteps[Math.min(betIndex, availableBetSteps.length - 1)] ?? 20;
-  const buyBonusCost = Math.round(baseBet * MERLIN_BONUS_BUY_MULT * 100) / 100;
+  const buyBonusCost = roundCoinAmount(baseBet * MERLIN_BONUS_BUY_MULT);
 
   const showTempToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -372,7 +373,7 @@ export function PowerOfMerlinView({
         }
 
         if (timeline.totalWin > 0) {
-          accumulatedWin = Math.round((accumulatedWin + timeline.totalWin) * 100) / 100;
+          accumulatedWin = roundCoinAmount((accumulatedWin + timeline.totalWin));
           setFsTotalWin(accumulatedWin);
           setDisplayWin(accumulatedWin);
 

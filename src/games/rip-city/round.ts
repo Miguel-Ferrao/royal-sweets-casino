@@ -3,6 +3,7 @@ import { useProgressionStore } from '../../core/progression/progressionStore';
 import { SeededPRNG } from '../../core/rng/prng';
 import { initialState, spin, type RipSpin, type RoundState } from './engine';
 import { COST, type Mode } from './math';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 export const names = {
   base: 'Rodada',
@@ -65,7 +66,7 @@ export function* resolveRound(round: Round, mode: Mode, bet: number, rng = new S
     state = result.next;
     yield result;
   }
-  const totalWin = Math.round((state.paid - entry.totalWin) * 100) / 100;
+  const totalWin = roundCoinAmount((state.paid - entry.totalWin));
   round.emit('BONUS_SESSION_COMPLETED', {
     gameId: game.gameId,
     bet,

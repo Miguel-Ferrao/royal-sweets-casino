@@ -24,6 +24,7 @@ import {
 import { formatCoins, formatWholeCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 export type VipVaultModalTab = 'vault' | 'rakeback';
 
@@ -35,7 +36,7 @@ interface VipVaultModalProps {
 }
 
 function roundTwo(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 export function VipVaultModal({

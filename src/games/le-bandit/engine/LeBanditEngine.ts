@@ -19,6 +19,7 @@ import {
   type LeBanditRevealId,
   type LeBanditSymbolId,
 } from '../config/symbols';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export interface CellPos {
   col: number;
@@ -131,7 +132,7 @@ export interface LeBanditSpinResult {
 }
 
 function roundCoins(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 export function createEmptyGoldenMatrix(): boolean[][] {

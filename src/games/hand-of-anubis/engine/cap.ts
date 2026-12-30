@@ -1,8 +1,9 @@
 import { MATH_CONFIG } from '../config/mathConfig';
+import { roundCoinAmount } from '../../../core/roundCoins.ts';
 
 /** Rounds to cents (same as Sweet Bonanza 2500). */
 export function roundCoins(n: number): number {
-  return Math.round(n * 100) / 100;
+  return roundCoinAmount(n);
 }
 
 /** Round win cap in coins: maxWinMultiplier x baseBet, rounded to cents. */

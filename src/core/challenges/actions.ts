@@ -19,6 +19,7 @@ import {
   type Period,
   type Session,
 } from './model';
+import { roundCoinAmount } from '../roundCoins.ts';
 
 export function start(mode: Mode) {
   const state = store.getState().tournamentState;
@@ -55,7 +56,7 @@ export function refreshHunts() {
   }
 }
 
-const cents = (n: number) => Math.round(n * 100) / 100;
+const cents = (n: number) => roundCoinAmount(n);
 
 // One commit for the entire round, including any bonus. No slot wallet or
 // ordinary progression events are dispatched for a tournament.

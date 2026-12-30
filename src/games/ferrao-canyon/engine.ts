@@ -1,8 +1,9 @@
 import { SeededPRNG } from '../../core/rng/prng.ts';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
 
 export const BONUS_BUY_COST_MULT = 100;
 export const MAX_WIN_MULTIPLIER = 5000;
-export const roundMoney = (n: number) => Math.round(n * 100) / 100;
+export const roundMoney = (n: number) => roundCoinAmount(n);
 export const pays = {
   buffalo: [0, 0, .8, 1.8, 4.5, 11, 24],
   eagle:   [0, 0, 0, .65, 1.4, 3, 7],

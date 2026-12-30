@@ -7,11 +7,12 @@ import {
   MATH_CONFIG,
   PREMIUM_EXTRA_WEIGHT,
   PREMIUM_FOCUS,
+  UNDERWORLD_CLUMPING,
   UNDERWORLD_MODIFIER_WEIGHTS,
   UNDERWORLD_SYMBOL_WEIGHTS,
   classifyWinTier,
 } from '../config/mathConfig';
-import { clusterPay, isPaying, isSoulOrb } from '../config/symbols';
+import { HIGH_SYMBOLS, clusterPay, isPaying, isSoulOrb } from '../config/symbols';
 import type { SoulOrbId, SymbolId, UnderworldSpecialId } from '../config/symbols';
 import { applyWinCap, effectiveWinCap, remainingSessionCap, roundCoins } from './cap';
 import {
@@ -54,6 +55,8 @@ import type {
 
 // Precompute all legal tables. The same seed selects the same premium for the
 // initial drop and every cascade, without consuming scatter or cell RNG draws.
+const HIGH_SET: ReadonlySet<SymbolId> = new Set<SymbolId>(HIGH_SYMBOLS);
+
 const SPIN_TABLES = PREMIUM_FOCUS.map(({ value, weight }) => {
   const boost = (table: readonly WeightedItem<SymbolId>[], extra: number) =>
     table.map(item => item.value === value ? { value, weight: item.weight + extra } : item);
@@ -267,8 +270,15 @@ export function applyCascadeStep(
   let specialsApplied: SpecialApplication[] = [];
   let freeSpinsAwarded = 0;
 
+  const clusters = findClusters(state.grid);
+
   if (underworld) {
-    const pending = findPendingSpecials(state.grid, state.appliedSpecialUids);
+    // Resolution order: when this step has winning clusters, Anubis multipliers wait on the
+    // grid until the next evaluation, so this step's +1x increments are added to the column
+    // before the xN multiplies it. Green Orbs always apply now (activation before the pay).
+    const allPending = findPendingSpecials(state.grid, state.appliedSpecialUids);
+    const pending =
+      clusters.length > 0 ? allPending.filter((s) => s.symbol === 'green_orb') : allPending;
     const applied = applyUnderworldModifiers(columns, pending, activationsUsed);
     columns = applied.columns;
     activationsUsed = applied.activationsUsed;
@@ -277,7 +287,6 @@ export function applyCascadeStep(
     for (const special of pending) appliedSpecialUids.push(special.uid);
   }
 
-  const clusters = findClusters(state.grid);
   if (clusters.length === 0) {
     const finalState: CascadeState = underworld
       ? { grid: state.grid, nextUid: state.nextUid, columns, activationsUsed, appliedSpecialUids }
@@ -465,6 +474,15 @@ export function createPrngFill(
   if (mode === 'underworld') {
     if (allowScatters) throw new RangeError('Hand of Anubis: the Underworld has no Scatters');
     return (request) => {
+      // Clumping (virtual reel strips): copy a paying neighbour, vertical first.
+      for (const [neighbour, axis] of [
+        [request.verticalNeighbour, 'vertical'],
+        [request.horizontalNeighbour, 'horizontal'],
+      ] as const) {
+        if (neighbour === undefined || !isPaying(neighbour)) continue;
+        const chances = HIGH_SET.has(neighbour) ? UNDERWORLD_CLUMPING.premium : UNDERWORLD_CLUMPING.low;
+        if (rng.nextBool(chances[axis])) return { symbol: neighbour };
+      }
       const table = request.columnActive
         ? tables.active
         : tables.underworld;
@@ -569,6 +587,8 @@ function generateUnderworldInitialGrid(
         redOrbOnGrid: false,
         blueOrbOnGrid: false,
         columnActive: columnActiveOrHasGreenOrb,
+        verticalNeighbour: column[row - 1]?.symbol,
+        horizontalNeighbour: grid[col - 1]?.[row]?.symbol,
       });
       if (spawned.symbol === 'green_orb') {
         columnActiveOrHasGreenOrb = true;

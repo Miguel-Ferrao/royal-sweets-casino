@@ -189,6 +189,10 @@ export function applyGravity(
         redOrbOnGrid: redOrbs >= MATH_CONFIG.maxRedOrbsOnGrid,
         blueOrbOnGrid: blueOrbs >= MATH_CONFIG.maxBlueOrbsOnGrid,
         columnActive,
+        ...(mode === 'underworld' && {
+          verticalNeighbour: nextColumn[toRow + 1]?.symbol,
+          horizontalNeighbour: nextGrid[col - 1]?.[toRow]?.symbol,
+        }),
       });
       if (spawned.symbol === 'red_orb') redOrbs += 1;
       else if (spawned.symbol === 'blue_orb') blueOrbs += 1;

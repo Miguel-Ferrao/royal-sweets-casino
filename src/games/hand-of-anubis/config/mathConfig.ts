@@ -74,12 +74,12 @@ export const PREMIUM_FOCUS: ReadonlyArray<WeightedItem<HighSymbolId>> = [
   { value: 'cobra', weight: 18 },
   { value: 'pharaoh', weight: 16 },
 ];
-export const PREMIUM_EXTRA_WEIGHT = { base: 26.8, underworld: 28 };
+export const PREMIUM_EXTRA_WEIGHT = { base: 39, underworld: 23 };
 
 /** Base game cell weights: paying symbols + Soul Orbs (Scatters are drawn separately). */
 export const BASE_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
-  { value: 'ten', weight: 43.4 },
-  { value: 'jack', weight: 33 },
+  { value: 'ten', weight: 59 },
+  { value: 'jack', weight: 43.1 },
   { value: 'queen', weight: 23 },
   { value: 'king', weight: 15 },
   { value: 'ace', weight: 10 },
@@ -98,28 +98,39 @@ export const BASE_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
  * no Scatters (design S11); column multipliers are the only Underworld multiplier (S12).
  */
 export const UNDERWORLD_SYMBOL_WEIGHTS: ReadonlyArray<WeightedItem<SymbolId>> = [
-  { value: 'ten', weight: 63 },
-  { value: 'jack', weight: 49 },
-  { value: 'queen', weight: 32 },
+  { value: 'ten', weight: 53 },
+  { value: 'jack', weight: 41 },
+  { value: 'queen', weight: 30 },
   { value: 'king', weight: 21 },
-  { value: 'ace', weight: 16 },
-  { value: 'scarab', weight: 3 },
-  { value: 'eye_of_ra', weight: 3 },
-  { value: 'ankh', weight: 3 },
-  { value: 'cobra', weight: 3 },
-  { value: 'pharaoh', weight: 3 },
-  { value: 'green_orb', weight: 1.664 },
-  { value: 'anubis_mult', weight: 0.47 },
-  { value: 'epic_anubis_mult', weight: 0.027 },
+  { value: 'ace', weight: 15 },
+  { value: 'scarab', weight: 6 },
+  { value: 'eye_of_ra', weight: 6 },
+  { value: 'ankh', weight: 6 },
+  { value: 'cobra', weight: 6 },
+  { value: 'pharaoh', weight: 6 },
+  { value: 'green_orb', weight: 1.42 },
+  { value: 'anubis_mult', weight: 1.18 },
+  { value: 'epic_anubis_mult', weight: 0.035 },
 ];
+
+/**
+ * Underworld clumping (virtual reel strips): before the weighted draw, a new cell copies the
+ * paying symbol already placed next to it in its column (vertical) or, failing that, in the
+ * previous column on the same row (horizontal). Premiums clump harder so all five connect.
+ * Specials are never copied, so the Green Orb limit (1 per column) is unaffected.
+ */
+export const UNDERWORLD_CLUMPING = {
+  low: { vertical: 0.085, horizontal: 0 },
+  premium: { vertical: 0.15, horizontal: 0.08 },
+} as const;
 
 /** Underworld: Anubis affects its column, Epic Anubis affects all five. */
 export const UNDERWORLD_MODIFIER_WEIGHTS: ReadonlyArray<WeightedItem<number>> = [
-  { value: 2, weight: 46 },
-  { value: 3, weight: 30 },
-  { value: 4, weight: 14 },
-  { value: 5, weight: 7 },
-  { value: 10, weight: 3 },
+  { value: 2, weight: 47 },
+  { value: 3, weight: 33 },
+  { value: 4, weight: 13 },
+  { value: 5, weight: 5 },
+  { value: 10, weight: 2 },
 ];
 
 /** Block kind dropped into each non-full Judgment column per respin. */

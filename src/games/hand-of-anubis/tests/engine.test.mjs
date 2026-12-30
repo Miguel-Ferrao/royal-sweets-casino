@@ -674,27 +674,36 @@ test('Underworld: especiais → pagamento com a soma só dos ativos → incremen
   const uw = r.step.underworld;
   assert.deepStrictEqual(
     uw.specialsApplied.map((a) => [a.symbol, a.columnBefore, a.columnAfter]),
-    [
-      ['anubis_mult', col(2, true), col(6, true)],
-      ['green_orb', col(4, false), col(4, true)],
-    ],
+    // Passo com clusters: só a Green Orb se aplica já; o Anubis espera pelo incremento.
+    [['green_orb', col(4, false), col(4, true)]],
   );
-  // Fator = 6 + 4 (a coluna 2 a 9× está inativa e não conta).
-  assert.equal(uw.columnFactor, 10);
-  assert.deepStrictEqual(uw.columnsBeforePay, [col(6, true), col(4, true), col(9, false), col(0, false), col(0, false)]);
-  assert.equal(r.step.clusters[0].columnFactor, 10);
+  // Fator = 2 + 4 (a coluna 2 a 9× está inativa e não conta).
+  assert.equal(uw.columnFactor, 6);
+  assert.deepStrictEqual(uw.columnsBeforePay, [col(2, true), col(4, true), col(9, false), col(0, false), col(0, false)]);
+  assert.equal(r.step.clusters[0].columnFactor, 6);
   assert.equal(r.step.clusters[0].orbProduct, 1);
   assert.deepStrictEqual(r.step.clusters[0].orbs, []);
-  assert.equal(r.step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 10));
+  assert.equal(r.step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 6));
   assert.deepStrictEqual(r.step.orbGrowth, []);
-  assert.deepStrictEqual(uw.columnsAfter, [col(7, true), col(5, true), col(10, false), col(1, false), col(1, false)]);
+  assert.deepStrictEqual(uw.columnsAfter, [col(3, true), col(5, true), col(10, false), col(1, false), col(1, false)]);
   assert.equal(r.freeSpinsAwarded, 3);
   assert.equal(r.state.activationsUsed, 1);
+  // Ordem fiel: o Anubis (uid 1) fica na Grelha por aplicar e só multiplica a coluna depois
+  // do +1× deste passo (3× × 3 = 9×, nunca 3× sobre o valor antigo).
+  const anubisRow = r.state.grid[0].findIndex((c) => c.uid === 1);
+  assert.equal(r.state.grid[0][anubisRow]?.symbol, 'anubis_mult');
+  assert.ok(!r.state.appliedSpecialUids.includes(1));
+  const later = applyUnderworldModifiers(
+    r.state.columns,
+    [{ uid: 1, col: 0, row: anubisRow, symbol: 'anubis_mult', modifierValue: 3 }],
+    r.state.activationsUsed,
+  );
+  assert.deepStrictEqual(later.applications[0].columnBefore, col(3, true));
+  assert.deepStrictEqual(later.applications[0].columnAfter, col(9, true));
   // Os especiais já aplicados saem com a remoção do passo.
   assert.deepStrictEqual(
     r.step.removed.map((x) => [x.uid, x.symbol]),
     [
-      [1, 'anubis_mult'],
       [6, 'ten'],
       [7, 'green_orb'],
       [12, 'ten'],
@@ -854,28 +863,17 @@ test('Underworld: anubis_mult em coluna inativa multiplica valor mas nunca ativa
   const uw1 = step1.step.underworld;
   assert.equal(step1.freeSpinsAwarded, 0);
   assert.equal(step1.state.activationsUsed, 0);
-  assert.deepStrictEqual(
-    uw1.specialsApplied.map((a) => [a.col, a.symbol, a.columnBefore, a.columnAfter, a.activated, a.freeSpinsAwarded]),
-    [
-      [1, 'anubis_mult', col(4, false), col(12, false), false, 0],
-      [2, 'anubis_mult', col(0, false), col(0, false), false, 0],
-    ],
-  );
-  // Nenhuma coluna ficou ativa, logo columnFactor = 1 e o cluster paga apenas tablePay (sem 12×).
+  // Passo com cluster: os Anubis ficam pendentes até depois do incremento deste passo.
+  assert.deepStrictEqual(uw1.specialsApplied, []);
+  // Nenhuma coluna está ativa, logo columnFactor = 1 e o cluster paga apenas tablePay.
   assert.equal(uw1.columnFactor, 1);
   assert.equal(step1.step.clusters[0].columnFactor, 1);
   assert.equal(step1.step.clusters[0].win, clusterPay('ten', 5));
-  assert.deepStrictEqual(uw1.columnsBeforePay, [
-    col(0, false),
-    col(12, false),
-    col(0, false),
-    col(0, false),
-    col(0, false),
-  ]);
-  // Após o incremento (+1× por símbolo removido), a coluna 1 passa a 13× mas continua inativa.
+  assert.deepStrictEqual(uw1.columnsBeforePay, colsBefore);
+  // Após o incremento (+1× por símbolo removido), a coluna 1 passa a 5× mas continua inativa.
   assert.deepStrictEqual(uw1.columnsAfter, [
     col(1, false),
-    col(13, false),
+    col(5, false),
     col(1, false),
     col(1, false),
     col(1, false),
@@ -884,7 +882,27 @@ test('Underworld: anubis_mult em coluna inativa multiplica valor mas nunca ativa
   // Como a coluna 1 continua inativa, o pedido ao fill mantém columnActive: false (pode receber green_orb).
   assert.ok(fill1.requests.every((req) => req.columnActive === false));
 
-  // 2) Só quando cai uma green_orb na coluna 1 é que esta ativa (+3 FS) e os 13× passam a multiplicar os ganhos.
+  // Na avaliação seguinte os Anubis multiplicam as colunas já incrementadas (5× -> 15×, 1× -> 5×),
+  // sem ativar colunas nem atribuir FS.
+  const pendingMults = [];
+  step1.state.grid.forEach((column, c) =>
+    column.forEach((cell, row) => {
+      if (cell.symbol === 'anubis_mult') {
+        pendingMults.push({ uid: cell.uid, col: c, row, symbol: cell.symbol, modifierValue: cell.modifierValue });
+      }
+    }),
+  );
+  const mults = applyUnderworldModifiers(step1.state.columns, pendingMults, 0);
+  assert.deepStrictEqual(
+    mults.applications.map((a) => [a.col, a.symbol, a.columnBefore, a.columnAfter, a.activated, a.freeSpinsAwarded]),
+    [
+      [1, 'anubis_mult', col(5, false), col(15, false), false, 0],
+      [2, 'anubis_mult', col(1, false), col(5, false), false, 0],
+    ],
+  );
+  assert.equal(mults.freeSpinsAwarded, 0);
+
+  // 2) Só quando cai uma green_orb na coluna 1 é que esta ativa (+3 FS) e os 15× passam a multiplicar os ganhos.
   const gridWithGreen = gridFrom([
     '. G . . .',
     '. . . . .',
@@ -895,16 +913,15 @@ test('Underworld: anubis_mult em coluna inativa multiplica valor mas nunca ativa
   ]);
   const fill2 = queueFill(['P', 'C', 'N', 'P', 'C', 'N']);
   const step2 = applyCascadeStep(
-    stateFrom(gridWithGreen, { columns: step1.state.columns, activationsUsed: step1.state.activationsUsed }),
+    stateFrom(gridWithGreen, { columns: mults.columns, activationsUsed: 0 }),
     { mode: 'underworld', baseBet: 1, fill: fill2 },
   );
   const uw2 = step2.step.underworld;
   assert.equal(step2.freeSpinsAwarded, MATH_CONFIG.greenOrbFreeSpins);
   assert.equal(step2.state.activationsUsed, 1);
-  assert.deepStrictEqual(uw2.columnsBeforePay[1], col(13, true));
-  assert.equal(uw2.columnFactor, 13);
-  assert.equal(step2.step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 13));
-
+  assert.deepStrictEqual(uw2.columnsBeforePay[1], col(15, true));
+  assert.equal(uw2.columnFactor, 15);
+  assert.equal(step2.step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 15));
   // 3) Invariante em 200 sessões completas: anubis_mult nunca ativa uma coluna inativa nem atribui FS.
   let seenMultOnInactive = 0;
   for (let i = 0; i < 200; i++) {
@@ -1945,22 +1962,32 @@ test('Underworld: dois épicos na mesma cascata mantêm a ordem e só as colunas
     'T T T T T',
   ]);
   const columns = [col(0, false), col(4, false), col(0, false), col(3, true), col(2, true)];
-  const { step, freeSpinsAwarded } = applyCascadeStep(stateFrom(grid, { columns, activationsUsed: 2 }),
+  const result = applyCascadeStep(stateFrom(grid, { columns, activationsUsed: 2 }),
     { mode: 'underworld', baseBet: 1, fill: queueFill(['P', 'C', 'N', 'P', 'C', 'N', 'P']) });
+  const { state } = result;
+  const { step, freeSpinsAwarded } = result;
   assert.equal(freeSpinsAwarded, 0);
-  assert.deepEqual(step.underworld.specialsApplied.map((a) => a.allMultipliersAfter), [
-    [0, 8, 0, 6, 4], [0, 24, 0, 18, 12],
+  // Com clusters no passo os épicos esperam: paga 3 + 2 e soma +1× a cada coluna primeiro.
+  assert.deepEqual(step.underworld.specialsApplied, []);
+  assert.equal(step.underworld.columnFactor, 5);
+  assert.equal(step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 5));
+  assert.deepEqual(step.underworld.columnsAfter.map((c) => c.multiplier), [1, 5, 1, 4, 3]);
+  assert.equal(step.removed.filter((c) => c.symbol === 'epic_anubis_mult').length, 0);
+  // Avaliação seguinte: os dois épicos aplicam-se por ordem (col 0 -> 2) sobre os valores já incrementados.
+  const pending = [];
+  state.grid.forEach((column, c) => column.forEach((cell, row) => {
+    if (cell.symbol === 'epic_anubis_mult') pending.push({ uid: cell.uid, col: c, row, symbol: cell.symbol, modifierValue: cell.modifierValue });
+  }));
+  const applied = applyUnderworldModifiers(state.columns, pending, 2);
+  assert.deepEqual(applied.applications.map((a) => a.allMultipliersAfter), [
+    [2, 10, 2, 8, 6], [6, 30, 6, 24, 18],
   ]);
-  assert.equal(step.underworld.columnFactor, 30);
-  assert.equal(step.clusters[0].win, roundCoins(clusterPay('ten', 5) * 30));
-  assert.deepEqual(step.underworld.columnsAfter[1], col(25, false));
-  assert.equal(step.removed.filter((c) => c.symbol === 'epic_anubis_mult').length, 2);
-});
+  assert.deepEqual(applied.columns[1], col(30, false));});
 
 test('Distribuição: os cinco premium formam clusters na Base e em jogadas grátis', () => {
   for (const resolve of [resolveBaseSpin, resolveUnderworldSpin]) {
     let total = 0;
-    let connected = 0, tumbles = 0;
+    let connected = 0, tumbles = 0, multi = 0, big = 0;
     const premium = new Map(HIGH_SYMBOLS.map(id => [id, 0]));
     const free = resolve === resolveUnderworldSpin;
     // O foco premium é menor no Underworld. A amostra maior mantém a cobertura por símbolo.
@@ -1969,18 +1996,22 @@ test('Distribuição: os cinco premium formam clusters na Base e em jogadas grá
       const spin = resolve({ baseBet: BET, seed: 'premium-coverage-' + i });
       if (spin.cascades.length) connected++;
       tumbles += spin.cascades.length;
+      if (spin.cascades.length >= 2) multi++;
       for (const step of spin.cascades) {
-        for (const { symbol } of step.clusters) {
+        for (const { symbol, size } of step.clusters) {
           total++;
+          if (size >= 7) big++;
           if (premium.has(symbol)) premium.set(symbol, premium.get(symbol) + 1);
         }
       }
     }
     const hits = [...premium.values()].reduce((sum, n) => sum + n, 0);
     if (free) {
-      assert.ok(hits / total >= 0.04 && hits / total <= 0.09, `${hits}/${total}`);
-      assert.ok(hits >= spins / 45);
-      assert.ok(connected / spins >= 0.35, `${connected}/${spins} spins com cluster`);
+      // Agrupamento (fitas virtuais): os premium são 18%–32% dos clusters vencedores.
+      assert.ok(hits / total >= 0.18 && hits / total <= 0.32, `${hits}/${total}`);
+      assert.ok(connected / spins >= 0.36 && connected / spins <= 0.44, `${connected}/${spins} spins com cluster`);
+      assert.ok(multi / spins >= 0.095, `${multi}/${spins} spins com 2+ cascatas`);
+      assert.ok(big / total >= 0.15, `${big}/${total} clusters de 7+`);
       assert.ok(tumbles / spins >= 0.45, `${tumbles}/${spins} cascatas por spin`);
     } else {
       assert.ok(hits / total >= 0.2 && hits / total <= 0.35, `${hits}/${total}`);

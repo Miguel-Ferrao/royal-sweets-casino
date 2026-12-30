@@ -51,6 +51,13 @@ export interface SpawnRequest {
    * from the symbol weight table for that column.
    */
   columnActive?: boolean;
+  /**
+   * Underworld clumping: symbol already placed next to this cell in the same column
+   * (below for refills, above for the initial grid) and in the previous column (same row).
+   * Optional; fills that ignore them stay valid.
+   */
+  verticalNeighbour?: SymbolId;
+  horizontalNeighbour?: SymbolId;
 }
 
 export interface SpawnedSymbol {

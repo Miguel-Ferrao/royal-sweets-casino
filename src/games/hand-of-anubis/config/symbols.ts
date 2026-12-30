@@ -52,20 +52,21 @@ export const SYMBOL_LABELS: Readonly<Record<SymbolId, string>> = {
 export type ClusterPayRow = readonly [number, number, number, number, number, number, number];
 
 /**
- * Calibrated paytable (task 8; the initial design.md table paid about half on the lows).
- * Kept within 0.1–15x (lows) and 0.3–60x (highs), strictly increasing with cluster size.
+ * Calibrated paytable (Hacksaw-like scale: roughly half of the previous table, so the Underworld
+ * with clumped premiums and correctly ordered multipliers closes near 96.29% at 129x).
+ * Kept within 0.1-15x (lows) and 0.3-60x (highs), strictly increasing with cluster size.
  */
 export const PAYTABLE: Readonly<Record<PayingSymbolId, ClusterPayRow>> = {
-  ten: [0.2, 0.3, 0.4, 0.6, 1, 2, 5],
-  jack: [0.25, 0.35, 0.5, 0.75, 1.25, 2.5, 6],
-  queen: [0.3, 0.4, 0.6, 1, 1.5, 3, 8],
-  king: [0.4, 0.5, 0.75, 1.25, 2, 4, 10],
-  ace: [0.5, 0.75, 1, 1.5, 2.5, 5, 15],
-  scarab: [0.6, 1, 1.5, 2, 3, 6, 20],
-  eye_of_ra: [0.8, 1.25, 2, 3, 4, 8, 25],
-  ankh: [1, 1.5, 2.5, 4, 5, 10, 30],
-  cobra: [1.5, 2, 3, 5, 7.5, 15, 40],
-  pharaoh: [2, 3, 5, 7.5, 10, 25, 60],
+  ten: [0.1, 0.15, 0.2, 0.3, 0.5, 1, 2.5],
+  jack: [0.12, 0.18, 0.25, 0.38, 0.62, 1.25, 3],
+  queen: [0.15, 0.2, 0.3, 0.5, 0.75, 1.5, 4],
+  king: [0.2, 0.25, 0.38, 0.62, 1, 2, 5],
+  ace: [0.25, 0.38, 0.5, 0.75, 1.25, 2.5, 7.5],
+  scarab: [0.3, 0.5, 0.75, 1, 1.5, 3, 10],
+  eye_of_ra: [0.4, 0.62, 1, 1.5, 2, 4, 12.5],
+  ankh: [0.5, 0.75, 1.25, 2, 2.5, 5, 15],
+  cobra: [0.75, 1, 1.5, 2.5, 3.75, 7.5, 20],
+  pharaoh: [1, 1.5, 2.5, 3.75, 5, 12.5, 30],
 };
 
 // Paytable column bounds; PAYTABLE_MIN_SIZE must match MIN_CLUSTER_SIZE in mathConfig.ts.

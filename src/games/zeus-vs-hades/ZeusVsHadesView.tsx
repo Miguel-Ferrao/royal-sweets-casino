@@ -37,12 +37,13 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
 import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins,
@@ -114,7 +115,6 @@ export function ZeusVsHadesView({
   const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
-  const playerLevel = useProgressionStore((s) => s.level);
   const missions = useProgressionStore((s) => s.missions);
   const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
   const missionToast = useProgressionStore((s) => s.missionToast);
@@ -184,13 +184,16 @@ export function ZeusVsHadesView({
   modeRef.current = godMode;
 
   const modeCfg = GOD_MODE_CONFIG[godMode];
-  const unlockedMaxBet = maxBetForLevel(playerLevel);
-  let maxAllowedBetIndex = 0;
-  for (let i = 0; i < game.betSteps.length; i++) {
-    if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
-  }
-  const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
+  const ladder = useBetLadder(game, {
+    betIndex,
+    setBetIndex,
+    idle: !isSpinning && autoSpinsLeft <= 0 && !inFreeSpins,
+    stakeMultiplier: 1,
+  });
+  const betSteps = ladder.steps;
+  const maxAllowedBetIndex = ladder.maxIndex;
+  const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
+  const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const fsBuyCost = Math.round(baseBet * modeCfg.freeSpinsBuyMultiplier * 100) / 100;
   const superBuyCost = Math.round(baseBet * modeCfg.superFreeSpinsBuyMultiplier * 100) / 100;
 
@@ -811,13 +814,8 @@ export function ZeusVsHadesView({
     if (isSpinning || inFreeSpins) return;
     audioManager.play('click');
     const nextIdx = safeBetIndex + delta;
-    if (nextIdx > maxAllowedBetIndex && nextIdx < game.betSteps.length) {
-      const nextTier = nextBetTierInfo(playerLevel);
-      showTempToast(
-        nextTier
-          ? `Aposta máxima atual: ${formatCompactCoins(unlockedMaxBet)}. Desbloqueia ${formatCompactCoins(nextTier.maxBet)} no Nível ${nextTier.unlockLevel}!`
-          : `Aposta máxima atual: ${formatCompactCoins(unlockedMaxBet)}.`
-      );
+    if (nextIdx > maxAllowedBetIndex && nextIdx < betSteps.length) {
+      showTempToast(`Saldo insuficiente para apostar ${formatCompactCoins(betSteps[Math.min(betSteps.length - 1, safeBetIndex + delta)] ?? 0)}.`);
       return;
     }
     setBetIndex(Math.max(0, Math.min(maxAllowedBetIndex, nextIdx)));
@@ -849,7 +847,7 @@ export function ZeusVsHadesView({
   const isOlympus = godMode === 'olympus';
 
   const maxAffordable = resolveMaxBetIndex(
-    game.betSteps, maxAllowedBetIndex, balance, 1
+    betSteps, maxAllowedBetIndex, balance, 1
   );
   const maxBetControl = (
     <MaxBetButton
@@ -1487,16 +1485,16 @@ export function ZeusVsHadesView({
                       <Minus className="h-3 w-3" />
                     </button>
                     <div className="tabular min-w-[54px] text-center text-xs font-bold text-white">
-                      <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                      <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                     </div>
                     <button
                       type="button"
-                      disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= game.betSteps.length - 1}
+                      disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
                       onClick={() => handleBetStep(1)}
                       className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-md disabled:opacity-35"
                     >
                       {safeBetIndex >= maxAllowedBetIndex &&
-                      safeBetIndex < game.betSteps.length - 1 ? (
+                      safeBetIndex < betSteps.length - 1 ? (
                         <Lock className="h-3 w-3 text-[#E5B84B]" />
                       ) : (
                         <Plus className="h-3 w-3" />
@@ -1610,17 +1608,17 @@ export function ZeusVsHadesView({
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <span className="tabular min-w-[74px] text-center text-sm font-bold text-white">
-                        <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                       </span>
                       <button
                         type="button"
-                        disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= game.betSteps.length - 1
+                        disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex
                         }
                         onClick={() => handleBetStep(1)}
                         className="btn-ghost-dark flex h-7 w-7 items-center justify-center rounded-lg disabled:opacity-35"
                       >
                         {safeBetIndex >= maxAllowedBetIndex &&
-                        safeBetIndex < game.betSteps.length - 1 ? (
+                        safeBetIndex < betSteps.length - 1 ? (
                           <Lock className="h-3.5 w-3.5 text-[#E5B84B]" />
                         ) : (
                           <Plus className="h-3.5 w-3.5" />
@@ -1806,11 +1804,11 @@ export function ZeusVsHadesView({
                 <Minus className="h-3 w-3" />
               </button>
               <span className="tabular text-[11px] font-bold text-white">
-                <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
               </span>
               <button
                 type="button"
-                disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= game.betSteps.length - 1}
+                disabled={tournament || isSpinning || inFreeSpins || safeBetIndex >= maxAllowedBetIndex}
                 onClick={() => handleBetStep(1)}
                 className="btn-ghost-dark flex h-6 w-6 items-center justify-center rounded-md disabled:opacity-35"
               >

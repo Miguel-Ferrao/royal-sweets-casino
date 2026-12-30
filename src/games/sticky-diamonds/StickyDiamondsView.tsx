@@ -2,13 +2,12 @@
 import { ArrowLeft, History, Info, Minus, Plus, Repeat, RotateCw, Square, Volume2, VolumeX, X, Zap } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
 import { AUTO_SPIN_OPTIONS, consumeAutoSpin, formatAutoSpinBadge, isAutoSpinInfinite } from '../../core/autoSpin';
-import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { useSlotRound } from '../../core/challenges/useSlotRound';
 import { formatCoins, formatCompactCoins, formatHudAmount } from '../../core/formatMoney';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { MaxBetButton } from '../../core/MaxBetButton';
-import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal, type WinCelebrationModalProps } from '../../core/winCelebration/WinCelebrationModal';
 import { ferraoTier } from '../../core/winCelebration/useFerraoPrize';
@@ -49,12 +48,14 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   const viewport = useViewportMode();
   const isMobileLandscape = viewport.width > viewport.height && viewport.height <= 540;
   const isCompactFooter = viewport.isCompactFooter && !isMobileLandscape;
-  const level = useProgressionStore(s => s.level);
-  const steps_ = game.betSteps.filter(n => n <= maxBetForLevel(level) && n >= game.minBet && n <= game.maxBet);
   const [index, setIndex] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(0);
+  const ladder = useBetLadder(game, { betIndex: index, setBetIndex: setIndex, idle: !busy && !auto });
+  const steps_ = ladder.steps;
   const pos = Math.min(index, steps_.length - 1);
   const bet = steps_[pos];
-  const max = resolveMaxBetIndex(steps_, steps_.length - 1, balance, 1);
+  const max = ladder.maxIndex;
 
   const [grid, setGrid] = useState(preview.grid);
   const [stops, setStops] = useState(preview.stops);
@@ -71,8 +72,6 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   const [lineText, setLineText] = useState('');
   const [won, setWon] = useState(0);
   const [stakeBalance, setStakeBalance] = useState(balance);
-  const [busy, setBusy] = useState(false);
-  const [auto, setAuto] = useState(0);
   const [autoMenu, setAutoMenu] = useState(false);
   const [turbo, setTurbo] = useState(false);
   const [muted, setMuted] = useState(audioManager.getSettings().muted);
@@ -344,17 +343,11 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
         className={`btn-ghost-dark flex items-center justify-center rounded-md disabled:opacity-35 ${compact ? 'h-6 w-6' : 'h-7 w-7'}`}>
         <Minus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
       </button>
-      <label className="sd-bet-select relative flex items-center justify-center">
-        <span className={`tabular whitespace-nowrap text-center font-bold text-white ${compact ? 'min-w-[48px] text-xs' : 'min-w-[60px] text-sm'}`} title={formatCoins(bet)}>
-          {formatCompactCoins(bet)}
-        </span>
-        <select aria-label="Aposta" value={bet} disabled={blocked}
-          onChange={e => { audioManager.play('click'); setIndex(e.currentTarget.selectedIndex); }}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed">
-          {steps_.map(n => <option value={n} key={n}>{formatCompactCoins(n)}</option>)}
-        </select>
-      </label>
-      <button type="button" aria-label="Aumentar aposta" disabled={blocked || pos === steps_.length - 1}
+      <BetValueInput disabled={blocked} title={formatCoins(bet)} onCommit={ladder.applyCustomBet}
+        className={`sd-bet-select tabular flex items-center justify-center whitespace-nowrap text-center font-bold text-white ${compact ? 'min-w-[48px] text-xs' : 'min-w-[60px] text-sm'}`}>
+        {formatCompactCoins(bet)}
+      </BetValueInput>
+      <button type="button" aria-label="Aumentar aposta" disabled={blocked || pos >= max}
         onClick={() => { audioManager.play('click'); setIndex(pos + 1); }}
         className={`btn-ghost-dark flex items-center justify-center rounded-md disabled:opacity-35 ${compact ? 'h-6 w-6' : 'h-7 w-7'}`}>
         <Plus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />

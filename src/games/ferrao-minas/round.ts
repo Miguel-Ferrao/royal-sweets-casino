@@ -1,14 +1,14 @@
 import { casinoEvents } from '../../core/progression/casinoEvents';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel } from '../../core/progression/vipConfig';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import { maxStake, move, multiplier, start, type Round } from './engine';
 
 const game = { gameId: 'ferrao-minas', gameTitle: 'Ferrão Minas' };
 
-export function betLimit(count: number, level: number, balance: number) {
-  return Math.min(Math.floor(balance), maxBetForLevel(level), maxStake(count));
+/** Balance and the exact-prize technical cap of `maxStake` only (no level gate). */
+export function betLimit(count: number, _level: number, balance: number) {
+  return Math.min(Math.floor(balance), maxStake(count));
 }
 
 export function place(bet: number, count: number) {

@@ -12,7 +12,8 @@ const compactNumberFormatter = new Intl.NumberFormat('pt-PT', {
   useGrouping: false,
 });
 
-const COMPACT_UNITS = ['', 'K', 'M', 'B', 'T', 'Q'] as const;
+/** Short scale: K (10^3) ... T (10^12), Qa (10^15), Qi (10^18), Sx, Sp, Oc, No, Dc (10^33). */
+const COMPACT_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'] as const;
 
 /** Threshold above which popup hero numbers switch to compact display + full exact secondary line. */
 export const POPUP_COMPACT_THRESHOLD = 1_000_000_000;

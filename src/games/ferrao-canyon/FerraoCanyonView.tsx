@@ -23,13 +23,12 @@ import {
   formatAutoSpinBadge,
   isAutoSpinInfinite,
 } from '../../core/autoSpin';
-import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { formatCoins, formatCompactCoins, formatHudAmount } from '../../core/formatMoney';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { MaxBetButton } from '../../core/MaxBetButton';
-import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { SlotViewProps } from '../../core/types/game';
 import { WinCelebrationModal } from '../../core/winCelebration/WinCelebrationModal';
 import { useFerraoPrize } from '../../core/winCelebration/useFerraoPrize';
@@ -64,21 +63,21 @@ const preview = resolveRound({ baseBet: 2, seed: 'ferrao-canyon-preview' }).base
 export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHistory, onBusyChange, overlayOpen }: Props) {
   const { round, tournament, balance } = useSlotRound(game.id);
   const { isCompactFooter, isMobileLandscape } = useViewportMode();
-  const level = useProgressionStore(s => s.level);
-  const steps = game.betSteps.filter(n => n <= maxBetForLevel(level) && n >= game.minBet && n <= game.maxBet);
   const [index, setIndex] = useState(0);
-  const pos = Math.min(index, steps.length - 1);
-  const bet = round.fixedBet ?? steps[pos];
+  const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(0);
   const [ante, setAnte] = useState(false);
   const stakeMultiplier = ante ? 1.25 : 1;
-  const max = resolveMaxBetIndex(steps, steps.length - 1, balance, stakeMultiplier);
+  const ladder = useBetLadder(game, { betIndex: index, setBetIndex: setIndex, idle: !busy && !auto, stakeMultiplier });
+  const steps = ladder.steps;
+  const pos = Math.min(index, steps.length - 1);
+  const bet = round.fixedBet ?? steps[pos];
+  const max = ladder.maxIndex;
   const price = bet * BONUS_BUY_COST_MULT;
   const [frame, setFrame] = useState<Frame>({ board: preview.final, duration: 0, multiplier: 1, phase: 'rest', amount: 0 });
   const [won, setWon] = useState(0);
   const [spinTumbleTotal, setSpinTumbleTotal] = useState(0);
   const [stakeBalance, setStakeBalance] = useState(balance);
-  const [busy, setBusy] = useState(false);
-  const [auto, setAuto] = useState(0);
   const [autoMenu, setAutoMenu] = useState(false);
   const [fsHud, setFsHud] = useState<FreeSpinsHud | null>(null);
   const [turbo, setTurbo] = useState(false);
@@ -251,29 +250,20 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
       >
         <Minus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
       </button>
-      <label className="fc-bet-select relative flex items-center justify-center">
-        <span
-          className={`tabular whitespace-nowrap text-center font-bold text-white ${
-            compact ? 'min-w-[48px] text-xs' : 'min-w-[60px] text-sm'
-          }`}
-          title={formatCoins(bet)}
-        >
-          {formatCompactCoins(bet)}
-        </span>
-        <select
-          aria-label="Aposta"
-          value={bet}
-          disabled={blocked}
-          onChange={e => { audioManager.play('click'); setIndex(e.currentTarget.selectedIndex); }}
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-        >
-          {steps.map(n => <option value={n} key={n}>{formatCompactCoins(n)}</option>)}
-        </select>
-      </label>
+      <BetValueInput
+        disabled={blocked}
+        title={formatCoins(bet)}
+        onCommit={ladder.applyCustomBet}
+        className={`fc-bet-select tabular flex items-center justify-center whitespace-nowrap text-center font-bold text-white ${
+          compact ? 'min-w-[48px] text-xs' : 'min-w-[60px] text-sm'
+        }`}
+      >
+        {formatCompactCoins(bet)}
+      </BetValueInput>
       <button
         type="button"
         aria-label="Aumentar aposta"
-        disabled={blocked || pos === steps.length - 1}
+        disabled={blocked || pos >= max}
         onClick={() => { audioManager.play('click'); setIndex(pos + 1); }}
         className={`btn-ghost-dark flex items-center justify-center rounded-md disabled:opacity-35 ${
           compact ? 'h-6 w-6' : 'h-7 w-7'

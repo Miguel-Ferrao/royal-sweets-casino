@@ -1,5 +1,5 @@
-import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
-import { Lock, Minus, Plus, X } from 'lucide-react';
+﻿import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
+import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
 import { CoinAmount, Missions, SpinControls, TopBar, WinAmount } from './Controls';
 import { flushSync } from 'react-dom';
@@ -7,10 +7,11 @@ import { showMaxWin, showPrize } from '../../core/PrizeDialog';
 import { pace, reelStops, visibleCats, winTitle } from './motion';
 import { audioManager } from '../../core/audio/audioManager';
 import { consumeAutoSpin } from '../../core/autoSpin';
-import { resolveMaxBetIndex } from '../../core/betUtils';
+import { highestAffordableIndex } from '../../core/betLadder';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins as compact,
@@ -46,16 +47,16 @@ export function RipCityView({
   onBusyChange,
 }: Props) {
   const { round, balance, tournament } = useSlotRound(game.id);
-  const level = useProgressionStore((s) => s.level);
   const vouchers = useProgressionStore((s) => s.bonusVouchers);
   const supers = useProgressionStore((s) => s.superVouchers);
   const [index, setIndex] = useState(3);
-  const steps = game.betSteps.filter((n) => n <= maxBetForLevel(level));
+  const [auto, setAuto] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const ladder = useBetLadder(game, { betIndex: index, setBetIndex: setIndex, idle: !busy && auto <= 0 && !round.recovery });
+  const steps = ladder.steps;
   const current = Math.min(steps.length - 1, index);
   const bet = round.fixedBet ?? steps[current];
-  const tier = nextBetTierInfo(level);
   const [turbo, setTurbo] = useState(false);
-  const [auto, setAuto] = useState(0);
   const [autoMenu, setAutoMenu] = useState(false);
   const [timing, setTiming] = useState(() => pace(false));
   const [stops, setStops] = useState<ReturnType<typeof reelStops>>([]);
@@ -65,7 +66,6 @@ export function RipCityView({
   const [modal, setModal] = useState<'shop' | 'info' | 'bet' | 'missions' | null>(null);
   const [selection, setSelection] = useState<Mode>('hunt');
   const [feature, setFeature] = useState<Mode>('base');
-  const [busy, setBusy] = useState(false);
   const [cats, setCats] = useState<RipSpin['newExpandingWilds']>([]);
   const [entryWin, setEntryWin] = useState<number>();
   const nextAuto = useRef(0);
@@ -325,13 +325,13 @@ export function RipCityView({
   }, [auto, busy, modal, ready]);
 
   const adjust = (delta: number) => {
-    setIndex(Math.min(steps.length - 1, Math.max(0, current + delta)));
+    setIndex(Math.min(Math.max(highestAffordableIndex(steps, balance, stakeMult), delta < 0 ? current : 0), Math.max(0, current + delta)));
     setMessage('');
   };
 
   const featured = feature !== 'base';
   const stakeMult = modal === 'shop' ? 1 : COST[feature];
-  const maxAffordableIndex = resolveMaxBetIndex(steps, steps.length - 1, balance, stakeMult);
+  const maxAffordableIndex = highestAffordableIndex(steps, balance, stakeMult);
   const buttons = (
     <div className="rc-bet">
       <button
@@ -354,10 +354,10 @@ export function RipCityView({
       <button
         className="btn-ghost-dark"
         aria-label="Aumentar aposta"
-        disabled={locked || tournament || current === steps.length - 1}
+        disabled={locked || tournament || current >= maxAffordableIndex}
         onClick={() => adjust(1)}
       >
-        {tier && current === steps.length - 1 ? <Lock className="text-[#E5B84B]" /> : <Plus />}
+        <Plus />
       </button>
       <button
         type="button"
@@ -554,8 +554,22 @@ export function RipCityView({
             {modal === 'info' && <Rules />}
             {modal === 'bet' && (
               <>
+                <div className="mb-3 mt-6 flex justify-center text-sm">
+                  <BetValueInput
+                    autoEdit
+                    title={formatCoins(bet)}
+                    className="rc-value tabular"
+                    onCommit={(value) => {
+                      const error = ladder.applyCustomBet(value);
+                      if (!error) setModal(null);
+                      return error;
+                    }}
+                  >
+                    {compact(bet)}
+                  </BetValueInput>
+                </div>
                 <div className="rc-steps">
-                  {steps.map((n, i) => (
+                  {steps.slice(0, ladder.maxIndex + 1).map((n, i) => (
                     <button
                       key={n}
                       aria-pressed={bet === n}
@@ -568,11 +582,7 @@ export function RipCityView({
                     </button>
                   ))}
                 </div>
-                {tier && (
-                  <p>
-                    Nível {tier.unlockLevel} · Apostas até {compact(tier.maxBet)}
-                  </p>
-                )}
+                <p>Escreve a aposta (ex.: 50B, 2.5T) · limite técnico {compact(ladder.cap)}</p>
               </>
             )}
             {modal === 'shop' && (

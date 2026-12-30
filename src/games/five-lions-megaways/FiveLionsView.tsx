@@ -35,12 +35,13 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
 import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins,
@@ -115,7 +116,6 @@ export function FiveLionsView({
   const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
-  const playerLevel = useProgressionStore((s) => s.level);
   const missions = useProgressionStore((s) => s.missions);
   const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
   const missionToast = useProgressionStore((s) => s.missionToast);
@@ -187,13 +187,16 @@ export function FiveLionsView({
 
   turboRef.current = turbo;
 
-  const unlockedMaxBet = maxBetForLevel(playerLevel);
-  let maxAllowedBetIndex = 0;
-  for (let i = 0; i < game.betSteps.length; i++) {
-    if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
-  }
-  const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
+  const ladder = useBetLadder(game, {
+    betIndex,
+    setBetIndex,
+    idle: !isSpinning && autoSpinsLeft <= 0 && !activeFsChoice,
+    stakeMultiplier: anteBet ? FIVE_LIONS_MATH_CONFIG.anteBetMultiplier : 1,
+  });
+  const betSteps = ladder.steps;
+  const maxAllowedBetIndex = ladder.maxIndex;
+  const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
+  const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = anteBet
     ? Math.round(baseBet * FIVE_LIONS_MATH_CONFIG.anteBetMultiplier * 100) / 100
     : baseBet;
@@ -909,13 +912,8 @@ export function FiveLionsView({
   const adjustBet = (delta: number) => {
     if (isSpinning || inFreeSpins) return;
     const next = safeBetIndex + delta;
-    if (next > maxAllowedBetIndex && maxAllowedBetIndex < game.betSteps.length - 1) {
-      const nextTier = nextBetTierInfo(playerLevel);
-      showTempToast(
-        nextTier
-          ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatCompactCoins(nextTier.maxBet)}!`
-          : `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
-      );
+    if (next > maxAllowedBetIndex && maxAllowedBetIndex < betSteps.length - 1) {
+      showTempToast(`Saldo insuficiente para apostar ${formatCompactCoins(betSteps[Math.min(betSteps.length - 1, safeBetIndex + delta)] ?? 0)}.`);
       return;
     }
     audioManager.play('click');
@@ -952,7 +950,7 @@ export function FiveLionsView({
         : 'BIG WIN!';
 
   const maxAffordable = resolveMaxBetIndex(
-    game.betSteps, maxAllowedBetIndex, balance, anteBet ? FIVE_LIONS_MATH_CONFIG.anteBetMultiplier : 1
+    betSteps, maxAllowedBetIndex, balance, anteBet ? FIVE_LIONS_MATH_CONFIG.anteBetMultiplier : 1
   );
   const maxBetControl = (
     <MaxBetButton
@@ -1634,25 +1632,25 @@ export function FiveLionsView({
                         <Minus className="h-3 w-3" />
                       </button>
                       <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
-                        <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                       </span>
                       <button
                         type="button"
                         disabled={tournament || isSpinning ||
                           inFreeSpins ||
-                          safeBetIndex >= game.betSteps.length - 1
+                          safeBetIndex >= maxAllowedBetIndex
                         }
                         onClick={() => adjustBet(1)}
                         className={`flex h-6 w-6 items-center justify-center rounded-md border disabled:opacity-35 ${
                           safeBetIndex >= maxAllowedBetIndex &&
-                          maxAllowedBetIndex < game.betSteps.length - 1
+                          maxAllowedBetIndex < betSteps.length - 1
                             ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
                             : 'btn-ghost-dark'
                         }`}
                         aria-label="Aumentar aposta"
                       >
                         {safeBetIndex >= maxAllowedBetIndex &&
-                        maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                        maxAllowedBetIndex < betSteps.length - 1 ? (
                           <Lock className="h-2.5 w-2.5" />
                         ) : (
                           <Plus className="h-3 w-3" />
@@ -1785,26 +1783,26 @@ export function FiveLionsView({
                         id="fl-hud-bet"
                         className="tabular min-w-[64px] text-center text-sm font-bold text-white"
                       >
-                        <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                       </span>
                       <button
                         id="fl-bet-plus-btn"
                         type="button"
                         disabled={tournament || isSpinning ||
                           inFreeSpins ||
-                          safeBetIndex >= game.betSteps.length - 1
+                          safeBetIndex >= maxAllowedBetIndex
                         }
                         onClick={() => adjustBet(1)}
                         className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-35 ${
                           safeBetIndex >= maxAllowedBetIndex &&
-                          maxAllowedBetIndex < game.betSteps.length - 1
+                          maxAllowedBetIndex < betSteps.length - 1
                             ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
                             : 'btn-ghost-dark'
                         }`}
                         aria-label="Aumentar aposta"
                       >
                         {safeBetIndex >= maxAllowedBetIndex &&
-                        maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                        maxAllowedBetIndex < betSteps.length - 1 ? (
                           <Lock className="h-3 w-3" />
                         ) : (
                           <Plus className="h-3.5 w-3.5" />
@@ -2036,26 +2034,26 @@ export function FiveLionsView({
                   Aposta {anteBet ? 'Ante' : ''}
                 </div>
                 <div className="tabular truncate text-[11px] font-bold text-white">
-                  <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={tournament || isSpinning ||
                   inFreeSpins ||
-                  safeBetIndex >= game.betSteps.length - 1
+                  safeBetIndex >= maxAllowedBetIndex
                 }
                 onClick={() => adjustBet(1)}
                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border disabled:opacity-35 ${
                   safeBetIndex >= maxAllowedBetIndex &&
-                  maxAllowedBetIndex < game.betSteps.length - 1
+                  maxAllowedBetIndex < betSteps.length - 1
                     ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
                     : 'btn-ghost-dark'
                 }`}
                 aria-label="Aumentar aposta"
               >
                 {safeBetIndex >= maxAllowedBetIndex &&
-                maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                maxAllowedBetIndex < betSteps.length - 1 ? (
                   <Lock className="h-2.5 w-2.5" />
                 ) : (
                   <Plus className="h-3 w-3" />

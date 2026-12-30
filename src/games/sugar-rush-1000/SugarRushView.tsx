@@ -36,12 +36,13 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
 import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins,
@@ -109,7 +110,6 @@ export function SugarRushView({
   const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
-  const playerLevel = useProgressionStore((s) => s.level);
   const missions = useProgressionStore((s) => s.missions);
   const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
   const missionToast = useProgressionStore((s) => s.missionToast);
@@ -174,13 +174,16 @@ export function SugarRushView({
 
   turboRef.current = turbo;
 
-  const unlockedMaxBet = maxBetForLevel(playerLevel);
-  let maxAllowedBetIndex = 0;
-  for (let i = 0; i < game.betSteps.length; i++) {
-    if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
-  }
-  const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
+  const ladder = useBetLadder(game, {
+    betIndex,
+    setBetIndex,
+    idle: !isSpinning && autoSpinsLeft <= 0 && !freeSpinMode,
+    stakeMultiplier: 1,
+  });
+  const betSteps = ladder.steps;
+  const maxAllowedBetIndex = ladder.maxIndex;
+  const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
+  const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const buyNormalCost = baseBet * SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier;
   const buySuperCost = baseBet * SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier;
 
@@ -799,13 +802,8 @@ export function SugarRushView({
   const adjustBet = (delta: number) => {
     if (isSpinning || freeSpinMode) return;
     const next = safeBetIndex + delta;
-    if (next > maxAllowedBetIndex && maxAllowedBetIndex < game.betSteps.length - 1) {
-      const nextTier = nextBetTierInfo(playerLevel);
-      showTempToast(
-        nextTier
-          ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Chega ao Nível ${nextTier.unlockLevel} para desbloquear até ${formatCompactCoins(nextTier.maxBet)}!`
-          : `Limite atual: ${formatCompactCoins(unlockedMaxBet)}. Sobe de nível para desbloquear apostas maiores!`
-      );
+    if (next > maxAllowedBetIndex && maxAllowedBetIndex < betSteps.length - 1) {
+      showTempToast(`Saldo insuficiente para apostar ${formatCompactCoins(betSteps[Math.min(betSteps.length - 1, safeBetIndex + delta)] ?? 0)}.`);
       return;
     }
     audioManager.play('click');
@@ -840,7 +838,7 @@ export function SugarRushView({
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
   const maxAffordable = resolveMaxBetIndex(
-    game.betSteps, maxAllowedBetIndex, balance, 1
+    betSteps, maxAllowedBetIndex, balance, 1
   );
   const maxBetControl = (
     <MaxBetButton
@@ -1527,25 +1525,25 @@ export function SugarRushView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
-                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </span>
                 <button
                   type="button"
                   disabled={tournament || isSpinning ||
                     Boolean(freeSpinMode) ||
-                    safeBetIndex >= game.betSteps.length - 1
+                    safeBetIndex >= maxAllowedBetIndex
                   }
                   onClick={() => adjustBet(1)}
                   className={`flex h-6 w-6 items-center justify-center rounded-md border disabled:opacity-35 ${
                     safeBetIndex >= maxAllowedBetIndex &&
-                    maxAllowedBetIndex < game.betSteps.length - 1
+                    maxAllowedBetIndex < betSteps.length - 1
                       ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
                       : 'btn-ghost-dark'
                   }`}
                   aria-label="Aumentar aposta"
                 >
                   {safeBetIndex >= maxAllowedBetIndex &&
-                  maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                  maxAllowedBetIndex < betSteps.length - 1 ? (
                     <Lock className="h-2.5 w-2.5" />
                   ) : (
                     <Plus className="h-3 w-3" />
@@ -1680,32 +1678,32 @@ export function SugarRushView({
                   id="sr-hud-bet"
                   className="tabular min-w-[60px] text-center text-sm font-bold text-white"
                 >
-                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </span>
                 <button
                   id="sr-bet-plus-btn"
                   type="button"
                   disabled={tournament || isSpinning ||
                     Boolean(freeSpinMode) ||
-                    safeBetIndex >= game.betSteps.length - 1
+                    safeBetIndex >= maxAllowedBetIndex
                   }
                   onClick={() => adjustBet(1)}
                   className={`flex h-7 w-7 items-center justify-center rounded-md border transition disabled:opacity-35 ${
                     safeBetIndex >= maxAllowedBetIndex &&
-                    maxAllowedBetIndex < game.betSteps.length - 1
+                    maxAllowedBetIndex < betSteps.length - 1
                       ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
                       : 'btn-ghost-dark'
                   }`}
                   title={
                     safeBetIndex >= maxAllowedBetIndex &&
-                    maxAllowedBetIndex < game.betSteps.length - 1
-                      ? `Limite atual: ${formatCompactCoins(unlockedMaxBet)} — Sobe de nível para desbloquear`
+                    maxAllowedBetIndex < betSteps.length - 1
+                      ? 'Saldo insuficiente para subir a aposta'
                       : 'Aumentar aposta'
                   }
                   aria-label="Aumentar aposta"
                 >
                   {safeBetIndex >= maxAllowedBetIndex &&
-                  maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                  maxAllowedBetIndex < betSteps.length - 1 ? (
                     <Lock className="h-3 w-3" />
                   ) : (
                     <Plus className="h-3.5 w-3.5" />
@@ -1930,26 +1928,26 @@ export function SugarRushView({
                   Aposta
                 </div>
                 <div className="tabular truncate text-[11px] font-bold text-white">
-                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </div>
               </div>
               <button
                 type="button"
                 disabled={tournament || isSpinning ||
                   Boolean(freeSpinMode) ||
-                  safeBetIndex >= game.betSteps.length - 1
+                  safeBetIndex >= maxAllowedBetIndex
                 }
                 onClick={() => adjustBet(1)}
                 className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border disabled:opacity-35 ${
                   safeBetIndex >= maxAllowedBetIndex &&
-                  maxAllowedBetIndex < game.betSteps.length - 1
+                  maxAllowedBetIndex < betSteps.length - 1
                     ? 'border-[#E5B84B]/35 bg-[#E5B84B]/12 text-[#E5B84B]'
                     : 'btn-ghost-dark'
                 }`}
                 aria-label="Aumentar aposta"
               >
                 {safeBetIndex >= maxAllowedBetIndex &&
-                maxAllowedBetIndex < game.betSteps.length - 1 ? (
+                maxAllowedBetIndex < betSteps.length - 1 ? (
                   <Lock className="h-2.5 w-2.5" />
                 ) : (
                   <Plus className="h-3 w-3" />

@@ -17,7 +17,6 @@ import {
   Gift,
   History,
   Info,
-  Lock,
   Minus,
   Play,
   Plus,
@@ -34,12 +33,13 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
 import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel, nextBetTierInfo } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins,
@@ -113,7 +113,6 @@ export function LeBanditView({
   const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
-  const playerLevel = useProgressionStore((s) => s.level);
   const missions = useProgressionStore((s) => s.missions);
   const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
   const missionToast = useProgressionStore((s) => s.missionToast);
@@ -177,13 +176,16 @@ export function LeBanditView({
 
   turboRef.current = turbo;
 
-  const unlockedMaxBet = maxBetForLevel(playerLevel);
-  let maxAllowedBetIndex = 0;
-  for (let i = 0; i < game.betSteps.length; i++) {
-    if (game.betSteps[i] <= unlockedMaxBet) maxAllowedBetIndex = i;
-  }
-  const safeBetIndex = Math.min(betIndex, maxAllowedBetIndex);
-  const baseBet = round.fixedBet ?? game.betSteps[safeBetIndex] ?? 20;
+  const ladder = useBetLadder(game, {
+    betIndex,
+    setBetIndex,
+    idle: !isSpinning && autoSpinsLeft <= 0 && activeBonusMode === null,
+    stakeMultiplier: bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1,
+  });
+  const betSteps = ladder.steps;
+  const maxAllowedBetIndex = ladder.maxIndex;
+  const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
+  const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = bonusHunt
     ? Math.round(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier * 100) / 100
     : baseBet;
@@ -813,7 +815,6 @@ export function LeBanditView({
     activeBoosters.coins_50 && activeBoosters.coins_50 > nowTick
       ? activeBoosters.coins_50 - nowTick
       : 0;
-  const nextBetUnlock = nextBetTierInfo(playerLevel);
 
   const hudBalanceCompact = formatHudAmount(balance, { compact: true });
   const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
@@ -827,7 +828,7 @@ export function LeBanditView({
   const costTreasure = Math.round(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier * 100) / 100;
 
   const maxAffordable = resolveMaxBetIndex(
-    game.betSteps, maxAllowedBetIndex, balance, bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
+    betSteps, maxAllowedBetIndex, balance, bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
   );
   const maxBetControl = (
     <MaxBetButton
@@ -1298,11 +1299,6 @@ export function LeBanditView({
                   <div className="flex shrink-0 flex-col items-end">
                     <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                       <span>Aposta {bonusHunt ? `(${LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier}×)` : ''}</span>
-                      {nextBetUnlock && safeBetIndex === maxAllowedBetIndex && (
-                        <span className="inline-flex items-center gap-0.5 text-[#E5B84B]">
-                          <Lock className="h-2.5 w-2.5" /> Nv.{nextBetUnlock.unlockLevel}
-                        </span>
-                      )}
                     </div>
                     <div className="mt-0.5 flex items-center gap-1">
                       <button
@@ -1318,7 +1314,7 @@ export function LeBanditView({
                         <Minus className="h-3 w-3" />
                       </button>
                       <span className="tabular min-w-[48px] text-center text-xs font-extrabold text-white">
-                        <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                       </span>
                       <button
                         type="button"
@@ -1435,11 +1431,6 @@ export function LeBanditView({
                 <div className="shrink-0">
                   <div className="flex items-center gap-1 text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
                     <span>Aposta {bonusHunt ? `(${LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier}×)` : ''}</span>
-                    {nextBetUnlock && safeBetIndex === maxAllowedBetIndex && (
-                      <span className="inline-flex items-center gap-0.5 text-[#E5B84B]">
-                        <Lock className="h-2.5 w-2.5" /> Nv.{nextBetUnlock.unlockLevel}
-                      </span>
-                    )}
                   </div>
                   <div className="mt-0.5 flex items-center gap-1.5">
                     <button
@@ -1455,7 +1446,7 @@ export function LeBanditView({
                       <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span className="tabular min-w-[66px] text-center text-sm font-extrabold text-white">
-                      <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                      <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                     </span>
                     <button
                       type="button"
@@ -1648,7 +1639,7 @@ export function LeBanditView({
               <div className="text-center">
                 <div className="text-[8px] uppercase text-[#8B95A5]">Aposta</div>
                 <div className="tabular text-[11px] font-bold text-white">
-                  <span className="whitespace-nowrap" title={formatCoins(effectiveStake)}>{formatCompactCoins(effectiveStake)}</span>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </div>
               </div>
               <button

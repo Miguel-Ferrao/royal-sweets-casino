@@ -1,14 +1,19 @@
 import { grantXp, useProgressionStore } from '../progression/progressionStore';
-import { maxBetForLevel, spinXpFactor, xpFromSpinBet, xpRequiredForLevel } from '../progression/vipConfig';
+import { spinXpFactor, xpFromSpinBet, xpRequiredForLevel } from '../progression/vipConfig';
+import { fullBetLadder } from '../betLadder';
 import { walletService } from '../wallet/walletService';
 import { useWalletStore } from '../wallet/walletStore';
 import { coins, games, purchases, runPurchase, type Playback, type Settings } from './engines';
 import type { Battle, Score } from './model';
 
 export type Match = { battle: Battle; playback: Playback };
-export function bets(slot: string, level: number) {
+/**
+ * Battle stakes: the dynamic ladder without a level gate. Up to 4 seats can each hit the max win,
+ * so the technical cap uses 4 × maxWinMultiplier to keep the summed payout exact to the cent.
+ */
+export function bets(slot: string, _level: number) {
   const g = games.find(g => g.id === slot);
-  return g?.betSteps.filter(n => n >= g.minBet && n <= Math.min(g.maxBet, maxBetForLevel(level))) ?? [];
+  return g ? fullBetLadder(g.betSteps, g.maxWinMultiplier * 4, g.minBet) : [];
 }
 const nonce = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 

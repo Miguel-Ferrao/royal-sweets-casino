@@ -2,7 +2,8 @@ export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q
 export const SUITS = ['espadas', 'copas', 'ouros', 'paus'] as const;
 export const MAX_SKIPS = 20;
 export const CAP = 10_000;
-export const MAX_BET = 2_500_000_000;
+/** Technical cap: MAX_BET × CAP (10,000×) stays exact to the cent (payout × 100 <= MAX_SAFE_INTEGER). */
+export const MAX_BET = Math.floor(Number.MAX_SAFE_INTEGER / 100 / 10_000);
 export type Direction = 'up' | 'down';
 export type Action = Direction | 'skip';
 export type Draw = () => number;

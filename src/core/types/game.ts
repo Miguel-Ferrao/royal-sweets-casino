@@ -72,7 +72,8 @@ export interface SlotViewProps {
 
 /**
  * Global SpinArena-style bet ladder shared across all current & future slots.
- * Unlocked progressively by player level via `maxBetForLevel(level)` up to 2,500,000,000.
+ * Classic fixed steps; above 2,500,000,000 `core/betLadder.ts` extends them with `1-2-5 × 10^n`
+ * steps up to the balance and the per-game technical cap (no level gate).
  */
 export const GLOBAL_BET_STEPS: number[] = [
   2,

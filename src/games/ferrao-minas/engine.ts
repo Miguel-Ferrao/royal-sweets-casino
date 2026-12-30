@@ -34,7 +34,9 @@ export function multiplier(k: number, m: number) {
 
 export function maxStake(m: number) {
   // Integer coin stakes keep every prize exact to the cent, even on a full clear.
-  return Math.min(2_500_000_000, Math.floor(Number.MAX_SAFE_INTEGER / hundredths(SIZE - m, m)));
+  // No artificial ceiling: bet × full-clear hundredths stays <= MAX_SAFE_INTEGER, so the biggest
+  // prize (<= ~90.07T) stays exact to the cent and is always accepted by the server.
+  return Math.floor(Number.MAX_SAFE_INTEGER / hundredths(SIZE - m, m));
 }
 
 export function prize(bet: number, k: number, m: number) {

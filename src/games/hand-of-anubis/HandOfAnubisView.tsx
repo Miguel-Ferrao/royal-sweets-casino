@@ -1,11 +1,10 @@
-import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
+﻿import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import {
   ArrowLeft,
   Gem,
   Gift,
   History,
   Info,
-  Lock,
   Minus,
   Plus,
   Repeat,
@@ -25,12 +24,13 @@ import {
   formatAutoSpinBadge,
   isAutoSpinInfinite,
 } from '../../core/autoSpin';
-import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { formatHudAmount, formatPopupAmount } from '../../core/formatMoney';
 import { showMaxWin } from '../../core/PrizeDialog';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel, missionReward, nextBetTierInfo } from '../../core/progression/vipConfig';
+import { missionReward } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins as compact,
@@ -104,7 +104,6 @@ export function HandOfAnubisView({
   onBusyChange,
 }: Props) {
   const { round, balance, tournament } = useSlotRound(game.id);
-  const level = useProgressionStore((s) => s.level);
   const vouchers = useProgressionStore((s) => s.bonusVouchers);
   const superVouchers = useProgressionStore((s) => s.superVouchers);
   const missions = useProgressionStore((s) => s.missions);
@@ -113,19 +112,19 @@ export function HandOfAnubisView({
   const claimDailyChest = useProgressionStore((s) => s.claimDailyChest);
   const diamonds = useWalletStore((s) => s.diamonds);
 
-  const steps = game.betSteps.filter((n) => n <= maxBetForLevel(level));
   const [betIndex, setBetIndex] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [auto, setAuto] = useState(0);
+  const ladder = useBetLadder(game, { betIndex, setBetIndex, idle: !busy && auto <= 0 && !round.recovery });
+  const steps = ladder.steps;
   const currentIndex = Math.min(Math.max(0, steps.length - 1), betIndex);
   const bet = round.fixedBet ?? steps[currentIndex] ?? 20;
-  const nextTier = nextBetTierInfo(level);
 
   const [turbo, setTurbo] = useState(false);
-  const [auto, setAuto] = useState(0);
   const [autoMenu, setAutoMenu] = useState(false);
   const [muted, setMuted] = useState(audioManager.getSettings().muted);
   const [modal, setModal] = useState<'shop' | 'info' | 'bet' | 'missions' | null>(null);
   const [buySelection, setBuySelection] = useState<BonusKind>('underworld');
-  const [busy, setBusy] = useState(false);
   const [stageReady, setStageReady] = useState(false);
   const [stageError, setStageError] = useState(false);
 
@@ -534,7 +533,7 @@ export function HandOfAnubisView({
   }, [auto, busy, modal, stageReady]);
 
   const adjustBet = (delta: number) => {
-    setBetIndex(Math.min(steps.length - 1, Math.max(0, currentIndex + delta)));
+    setBetIndex(Math.min(Math.max(ladder.maxIndex, delta < 0 ? currentIndex : 0), Math.max(0, currentIndex + delta)));
   };
 
   const toggleTurbo = () => {
@@ -547,7 +546,7 @@ export function HandOfAnubisView({
   const displayBalance = busy && !round.battleOption ? shownBalance : balance;
   const activeInventory = buySelection === 'judgment' ? superVouchers : vouchers;
 
-  const maxAffordableIndex = resolveMaxBetIndex(steps, steps.length - 1, balance, 1);
+  const maxAffordableIndex = ladder.maxIndex;
   const selectMaxBet = () => {
     if (locked || tournament) return;
     audioManager.play('click');
@@ -579,10 +578,10 @@ export function HandOfAnubisView({
         type="button"
         className="btn-ghost-dark"
         aria-label="Aumentar aposta"
-        disabled={locked || tournament || currentIndex === steps.length - 1}
+        disabled={locked || tournament || currentIndex >= ladder.maxIndex}
         onClick={() => adjustBet(1)}
       >
-        {nextTier && currentIndex === steps.length - 1 ? <Lock className="text-[#E5B84B]" /> : <Plus />}
+        <Plus />
       </button>
       <button
         type="button"
@@ -992,8 +991,22 @@ export function HandOfAnubisView({
 
             {modal === 'bet' && (
               <>
+                <div className="mb-3 mt-6 flex justify-center text-sm">
+                  <BetValueInput
+                    autoEdit
+                    title={formatCoins(bet)}
+                    className="hoa-value tabular"
+                    onCommit={(value) => {
+                      const error = ladder.applyCustomBet(value);
+                      if (!error) setModal(null);
+                      return error;
+                    }}
+                  >
+                    {compact(bet)}
+                  </BetValueInput>
+                </div>
                 <div className="hoa-steps">
-                  {steps.map((n, i) => (
+                  {steps.slice(0, ladder.maxIndex + 1).map((n, i) => (
                     <button
                       key={n}
                       type="button"
@@ -1007,11 +1020,9 @@ export function HandOfAnubisView({
                     </button>
                   ))}
                 </div>
-                {nextTier && (
-                  <p className="mt-3 text-center text-xs text-slate-400">
-                    Nível {nextTier.unlockLevel} · Apostas até {compact(nextTier.maxBet)}
-                  </p>
-                )}
+                <p className="mt-3 text-center text-xs text-slate-400">
+                  Escreve a aposta (ex.: 50B, 2.5T) · limite técnico {compact(ladder.cap)}
+                </p>
               </>
             )}
 

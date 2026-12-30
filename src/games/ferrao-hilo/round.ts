@@ -1,6 +1,5 @@
 import { casinoEvents } from '../../core/progression/casinoEvents';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel } from '../../core/progression/vipConfig';
 import type { WalletTransaction } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore, type WalletState } from '../../core/wallet/walletStore';
@@ -8,8 +7,9 @@ import { MAX_BET, move, restoreRound, saveProgress, start, type Action, type Dra
 
 const game = { gameId: 'ferrao-hilo', gameTitle: 'Ferrão Hi-Lo' };
 
-export function betLimit(level: number, balance: number) {
-  return Math.min(MAX_BET, maxBetForLevel(level), Math.floor(balance));
+/** Balance and the technical cap only (no level gate). */
+export function betLimit(_level: number, balance: number) {
+  return Math.min(MAX_BET, Math.floor(balance));
 }
 
 // The debit and its public transcript travel together in the existing wallet

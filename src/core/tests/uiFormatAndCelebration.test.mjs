@@ -15,13 +15,13 @@ import {
   resolveWinCelebrationTier,
 } from '../winCelebration/winCelebrationConfig.ts';
 
-test('formatCompactCoins handles K, M, B, T, and Q up to 15+ digits', () => {
+test('formatCompactCoins handles K, M, B, T, and Qa up to 15+ digits', () => {
   assert.equal(formatCompactCoins(950), '950');
   assert.equal(formatCompactCoins(12_500), '12,5K');
   assert.equal(formatCompactCoins(12_500_000), '12,5M');
   assert.equal(formatCompactCoins(4_982_141_042), '4,98B');
   assert.equal(formatCompactCoins(4_982_141_042_898), '4,98T');
-  assert.equal(formatCompactCoins(999_999_999_999_999), '1Q');
+  assert.equal(formatCompactCoins(999_999_999_999_999), '1Qa');
 });
 
 test('formatPopupAmount keeps full display below 1B and switches to compact + secondary line at >= 1B', () => {

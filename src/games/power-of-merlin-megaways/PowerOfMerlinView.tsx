@@ -18,7 +18,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
 import {
   AUTO_SPIN_OPTIONS,
@@ -27,12 +27,13 @@ import {
   isAutoSpinInfinite,
 } from '../../core/autoSpin';
 import { resolveMaxBetIndex } from '../../core/betUtils';
+import { BetValueInput } from '../../core/BetValueInput';
+import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
 import { MaxBetButton } from '../../core/MaxBetButton';
 import { useViewportMode } from '../../core/hooks/useViewportMode';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
 import { useProgressionStore } from '../../core/progression/progressionStore';
-import { maxBetForLevel } from '../../core/progression/vipConfig';
 import {
   formatCoins,
   formatCompactCoins,
@@ -92,7 +93,6 @@ export function PowerOfMerlinView({
   const { round, tournament, balance } = useSlotRound(game.id);
   const diamonds = useWalletStore((s) => s.diamonds);
 
-  const playerLevel = useProgressionStore((s) => s.level);
   const missions = useProgressionStore((s) => s.missions);
   const dailyChestClaimed = useProgressionStore((s) => s.dailyChestClaimed);
   const claimMission = useProgressionStore((s) => s.claimMission);
@@ -157,18 +157,13 @@ export function PowerOfMerlinView({
 
   useEffect(() => audioManager.subscribe(setAudioSettings), []);
 
-  // High Roller level-based bet ladder
-  const levelMaxBet = maxBetForLevel(playerLevel);
-  const availableBetSteps = useMemo(() => {
-    const filtered = game.betSteps.filter((b) => b <= levelMaxBet);
-    return filtered.length > 0 ? filtered : [game.betSteps[0] ?? 2];
-  }, [game.betSteps, levelMaxBet]);
-
-  useEffect(() => {
-    if (betIndex >= availableBetSteps.length) {
-      setBetIndex(availableBetSteps.length - 1);
-    }
-  }, [availableBetSteps.length, betIndex]);
+  // Dynamic bet ladder: classic steps + 1-2-5 steps up to the balance and the technical cap.
+  const ladder = useBetLadder(game, {
+    betIndex,
+    setBetIndex,
+    idle: !isSpinning && autoSpinsLeft <= 0 && !inFreeSpins,
+  });
+  const availableBetSteps = ladder.steps;
 
   const baseBet = round.fixedBet ?? availableBetSteps[Math.min(betIndex, availableBetSteps.length - 1)] ?? 20;
   const buyBonusCost = Math.round(baseBet * MERLIN_BONUS_BUY_MULT * 100) / 100;
@@ -1008,13 +1003,13 @@ export function PowerOfMerlinView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular text-[10px] font-bold text-white">
-                  <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || controlsDisabled} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </span>
                 <button
                   type="button"
-                  disabled={tournament || controlsDisabled || betIndex >= availableBetSteps.length - 1}
+                  disabled={tournament || controlsDisabled || betIndex >= ladder.maxIndex}
                   onClick={() =>
-                    setBetIndex((i) => Math.min(availableBetSteps.length - 1, i + 1))
+                    setBetIndex((i) => Math.min(ladder.maxIndex, i + 1))
                   }
                   className="p-1 text-white disabled:opacity-30"
                 >
@@ -1193,16 +1188,16 @@ export function PowerOfMerlinView({
                     id="merlin-bet-value"
                     className="tabular text-xs font-extrabold text-white sm:text-sm"
                   >
-                    <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                    <BetValueInput className="whitespace-nowrap" disabled={tournament || controlsDisabled} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                   </div>
                 </div>
                 <button
                   id="merlin-bet-plus-btn"
                   type="button"
-                  disabled={tournament || controlsDisabled || betIndex >= availableBetSteps.length - 1}
+                  disabled={tournament || controlsDisabled || betIndex >= ladder.maxIndex}
                   onClick={() => {
                     audioManager.play('click');
-                    setBetIndex((i) => Math.min(availableBetSteps.length - 1, i + 1));
+                    setBetIndex((i) => Math.min(ladder.maxIndex, i + 1));
                   }}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-white transition hover:bg-white/[0.12] disabled:opacity-30"
                   aria-label="Aumentar Aposta"

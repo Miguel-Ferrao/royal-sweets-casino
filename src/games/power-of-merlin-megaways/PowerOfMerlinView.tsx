@@ -489,8 +489,14 @@ export function PowerOfMerlinView({
 
         if (!debit.ok) {
           setAutoSpinsLeft(0);
-          showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
-          onOpenRefill();
+          setShowBuyConfirm(false);
+          const currentBalance = 'balanceAfter' in debit ? debit.balanceAfter : balance;
+          if (buyBonus && currentBalance >= baseBet) {
+            showTempToast('Saldo insuficiente para comprar este bónus.');
+          } else {
+            showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
+            onOpenRefill();
+          }
           return;
         }
       }
@@ -637,6 +643,7 @@ export function PowerOfMerlinView({
     [
       round,
       tournament,
+      balance,
       baseBet,
       buyBonusCost,
       game.id,
@@ -1304,6 +1311,11 @@ export function PowerOfMerlinView({
             <div className="tabular mt-4 rounded-xl border border-reward/30 bg-night/88 py-3 text-2xl font-extrabold text-reward">
               <span title={formatCoins(buyBonusCost)}>{formatCompactCoins(buyBonusCost)}</span>
             </div>
+            {balance < buyBonusCost && (
+              <p role="status" className="mt-2.5 text-xs font-semibold text-rose-400">
+                Saldo insuficiente para esta compra.
+              </p>
+            )}
             <div className="mt-5 flex gap-2.5">
               <button
                 type="button"
@@ -1315,8 +1327,9 @@ export function PowerOfMerlinView({
               <button
                 id="merlin-confirm-buy-btn"
                 type="button"
+                disabled={controlsDisabled || balance < buyBonusCost}
                 onClick={() => executeSpin(true, false)}
-                className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold"
+                className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Confirmar Compra
               </button>

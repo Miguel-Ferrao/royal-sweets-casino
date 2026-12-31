@@ -524,18 +524,30 @@ function ensure_money_columns(): void
     if ($pdo->inTransaction()) {
         return;
     }
-    $checked = true;
-    $stmt = $pdo->prepare(
-        "SELECT NUMERIC_PRECISION FROM information_schema.COLUMNS
-          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'player_state' AND COLUMN_NAME = 'coins'"
-    );
-    $stmt->execute();
-    if ((int) $stmt->fetchColumn() >= 38) {
-        return;
-    }
     try {
-        $pdo->exec("ALTER TABLE `player_state` MODIFY `coins` DECIMAL(38,2) NOT NULL DEFAULT 10000.00");
-        $pdo->exec("ALTER TABLE `win_history` MODIFY `bet` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `win` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `multiplier` DECIMAL(20,2) NOT NULL DEFAULT 0.00");
+        $stmt = $pdo->prepare(
+            "SELECT TABLE_NAME, COLUMN_NAME, NUMERIC_PRECISION
+               FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE()
+                AND (
+                    (TABLE_NAME = 'player_state' AND COLUMN_NAME = 'coins')
+                    OR (TABLE_NAME = 'win_history' AND COLUMN_NAME IN ('bet', 'win'))
+                )"
+        );
+        $stmt->execute();
+        $precisions = [];
+        foreach ($stmt->fetchAll() as $col) {
+            $precisions[$col['TABLE_NAME'] . '.' . $col['COLUMN_NAME']] = (int) $col['NUMERIC_PRECISION'];
+        }
+        $needsPlayer = ($precisions['player_state.coins'] ?? 0) < 38;
+        $needsHistory = ($precisions['win_history.bet'] ?? 0) < 38 || ($precisions['win_history.win'] ?? 0) < 38;
+        if ($needsPlayer) {
+            $pdo->exec("ALTER TABLE `player_state` MODIFY `coins` DECIMAL(38,2) NOT NULL DEFAULT 10000.00");
+        }
+        if ($needsHistory) {
+            $pdo->exec("ALTER TABLE `win_history` MODIFY `bet` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `win` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `multiplier` DECIMAL(20,2) NOT NULL DEFAULT 0.00");
+        }
+        $checked = true;
     } catch (PDOException $e) {
         error_log('[royal-sweets-api] money column migration failed: ' . $e->getMessage());
         fail(500, 'db_schema_outdated', 'A base de dados ainda usa DECIMAL(18,2) e não suporta saldos acima de ~10Qa. Executa o ALTER TABLE de server/schema.sql.');

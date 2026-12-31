@@ -185,8 +185,8 @@ export function SugarRushView({
   const maxAllowedBetIndex = ladder.maxIndex;
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
-  const buyNormalCost = baseBet * SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier;
-  const buySuperCost = baseBet * SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier;
+  const buyNormalCost = roundCoinAmount(baseBet * SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier);
+  const buySuperCost = roundCoinAmount(baseBet * SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier);
 
   useEffect(() => {
     onBusyChange?.(
@@ -610,8 +610,14 @@ export function SugarRushView({
 
         if (!debit.ok) {
           setAutoSpinsLeft(0);
-          showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
-          onOpenRefill();
+          setShowBuyConfirm(null);
+          const currentBalance = 'balanceAfter' in debit ? debit.balanceAfter : balance;
+          if (buyMode && currentBalance >= baseBet) {
+            showTempToast('Saldo insuficiente para comprar este bónus.');
+          } else {
+            showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
+            onOpenRefill();
+          }
           return;
         }
       }
@@ -740,6 +746,7 @@ export function SugarRushView({
     [
       round,
       tournament,
+      balance,
       animateWinCounter,
       baseBet,
       buyNormalCost,
@@ -2054,33 +2061,45 @@ export function SugarRushView({
                 ? 'Garante 3 a 7 Foguetes Scatter imediatos e inicia as Rodadas Grátis com todas as 49 células pré-marcadas a 2× (fixas e a duplicar até 1024×).'
                 : 'Garante 3 a 7 Foguetes Scatter imediatos (10 a 30 Rodadas Grátis) com todas as células multiplicadoras fixas até 1024×.'}
             </p>
-            <div className="mt-5 rounded-xl border border-white/[0.08] bg-night py-3">
-              <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
-                Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
-              </div>
-              <div className="tabular mt-1 text-2xl font-bold text-reward">
-                {formatCompactCoins(
-                  showBuyConfirm === 'super' ? buySuperCost : buyNormalCost
-                )}
-              </div>
-            </div>
-            <div className="mt-5 flex gap-2.5">
-              <button
-                type="button"
-                onClick={() => setShowBuyConfirm(null)}
-                className="btn-ghost-dark flex-1 rounded-xl py-2.5 text-xs font-semibold"
-              >
-                Cancelar
-              </button>
-              <button
-                id="sr-confirm-buy-btn"
-                type="button"
-                onClick={() => executeSpin(showBuyConfirm)}
-                className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold"
-              >
-                Confirmar Compra
-              </button>
-            </div>
+            {(() => {
+              const activeBuyCost = showBuyConfirm === 'super' ? buySuperCost : buyNormalCost;
+              const canAffordBuy = balance >= activeBuyCost;
+              return (
+                <>
+                  <div className="mt-5 rounded-xl border border-white/[0.08] bg-night py-3">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
+                      Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
+                    </div>
+                    <div className="tabular mt-1 text-2xl font-bold text-reward">
+                      {formatCompactCoins(activeBuyCost)}
+                    </div>
+                  </div>
+                  {!canAffordBuy && (
+                    <p role="status" className="mt-2.5 text-xs font-semibold text-rose-400">
+                      Saldo insuficiente para esta compra.
+                    </p>
+                  )}
+                  <div className="mt-5 flex gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowBuyConfirm(null)}
+                      className="btn-ghost-dark flex-1 rounded-xl py-2.5 text-xs font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                    <button
+                      id="sr-confirm-buy-btn"
+                      type="button"
+                      disabled={isSpinning || Boolean(freeSpinMode) || !canAffordBuy}
+                      onClick={() => executeSpin(showBuyConfirm)}
+                      className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Confirmar Compra
+                    </button>
+                  </div>
+                </>
+              );
+            })()}
             {bonusVouchers > 0 && (
               <button
                 id="sr-use-voucher-btn"

@@ -15,6 +15,7 @@ $row = fetch_state_row($userId);
 
 ok([
     'user' => public_user($auth['user']),
+    'isAdmin' => is_admin_user($auth['user']),
     'is_fresh' => state_row_is_fresh($row),
     'player' => format_state_row($row),
     'history' => fetch_recent_history($userId),

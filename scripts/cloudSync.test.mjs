@@ -45,8 +45,19 @@ async function setup(t, dirty = false) {
   globalThis.document = Object.assign(new EventTarget(), { visibilityState: 'visible',
     documentElement: { setAttribute() {}, style: { setProperty() {} }, dataset: {} } });
   t.after(() => { delete globalThis.document; });
-  const server = { data: player(1), posts: [], conflicts: 0 };
+  const server = { data: player(1), posts: [], conflicts: 0, isAdmin: false, adminPosts: [] };
   t.mock.method(globalThis, 'fetch', async (url, opts) => {
+    if (url.endsWith('admin/set-balance.php')) {
+      const body = JSON.parse(opts.body);
+      server.adminPosts.push(body);
+      if (!server.isAdmin) {
+        return Response.json({ ok: false, error: 'forbidden', message: 'Acesso reservado a administradores.' }, { status: 403 });
+      }
+      const nextCoins = body.mode === 'add' ? server.data.coins + body.amount : body.amount;
+      server.data.coins = nextCoins;
+      server.data.updated_at += 10;
+      return Response.json({ ok: true, coins: nextCoins, updated_at: server.data.updated_at });
+    }
     if (url.endsWith('save.php')) {
       const body = JSON.parse(opts.body);
       server.posts.push({ body, keepalive: opts.keepalive });
@@ -57,7 +68,7 @@ async function setup(t, dirty = false) {
     }
     if (server.gate) await server.gate;
     if (server.offline) throw new Error('offline');
-    return Response.json({ ok: true, user, is_fresh: false, player: server.data, updated_at: server.data.updated_at, history: [] });
+    return Response.json({ ok: true, user: { ...user, isAdmin: server.isAdmin }, isAdmin: server.isAdmin, is_fresh: false, player: server.data, updated_at: server.data.updated_at, history: [] });
   });
   const flush = async (ms = 0) => {
     await tick();
@@ -353,4 +364,35 @@ test('servidor: sem teto de moedas baixo, valores monetários exatos e colunas D
   assert.match(php, /money_sql\(\$w\['bet'\]\), money_sql\(\$w\['win'\]\)/);
   assert.doesNotMatch(sql.split('-- Migração')[0], /DECIMAL\(18,2\)/);
   assert.match(sql, /ALTER TABLE `player_state` MODIFY `coins` DECIMAL\(38,2\)/);
+});
+
+test('adminSetBalance: propaga isAdmin, atualiza carteira/revisão sem conflito no autosave e respeita 403', async t => {
+  const { cloudSync, wallet, cloud, server, meta, flush } = await setup(t);
+  server.isAdmin = true;
+  cloudSync.init();
+  await tick();
+  assert.equal(cloud.getState().isAdmin, true);
+
+  const setRes = await cloudSync.adminSetBalance('set', 1e15);
+  assert.equal(setRes.ok, true);
+  assert.equal(wallet.getState().balance, 1e15);
+  assert.equal(meta().baseUpdatedAt, 11);
+  assert.equal(meta().dirty, false);
+
+  const addRes = await cloudSync.adminSetBalance('add', 100e12);
+  assert.equal(addRes.ok, true);
+  assert.equal(wallet.getState().balance, 1.1e15);
+  assert.equal(meta().baseUpdatedAt, 21);
+
+  // Próximo autosave usa a nova revisão e não reverte o saldo admin.
+  wallet.setState({ balance: 1.09e15, totalSpins: 1 });
+  await flush(2000);
+  assert.equal(server.posts.at(-1).body.base_updated_at, 21);
+  assert.equal(server.posts.at(-1).body.coins, 1.09e15);
+
+  // Se o servidor revogar admin (403), desliga isAdmin no cliente.
+  server.isAdmin = false;
+  const denied = await cloudSync.adminSetBalance('set', 500);
+  assert.equal(denied.ok, false);
+  assert.equal(cloud.getState().isAdmin, false);
 });

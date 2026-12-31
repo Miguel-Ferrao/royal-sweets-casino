@@ -55,6 +55,8 @@ function cfg(): array
             'SESSION_TTL_DAYS' => 30,
             'MAX_DIAMONDS' => 100000000,
             'MAX_LEVEL' => 1000,
+            'ADMIN_EMAILS' => ['djmigasf@gmail.com'],
+            'ADMIN_USER_IDS' => [],
             'DEBUG' => false,
         ];
     }
@@ -268,12 +270,50 @@ function require_auth(): array
     return ['user' => $user, 'token_hash' => $hash];
 }
 
+function is_admin_user(array $user, ?array $config = null): bool
+{
+    $c = $config ?? cfg();
+    $userId = isset($user['id']) && is_numeric($user['id']) ? (int) $user['id'] : 0;
+    $email = strtolower(trim((string) ($user['email'] ?? '')));
+
+    $adminIds = is_array($c['ADMIN_USER_IDS'] ?? null) ? $c['ADMIN_USER_IDS'] : [];
+    foreach ($adminIds as $aid) {
+        if (is_int($aid) || (is_string($aid) && ctype_digit(trim($aid)))) {
+            if ($userId > 0 && $userId === (int) $aid) {
+                return true;
+            }
+        }
+    }
+
+    $adminEmails = is_array($c['ADMIN_EMAILS'] ?? null) ? $c['ADMIN_EMAILS'] : [];
+    if ($email !== '') {
+        foreach ($adminEmails as $ae) {
+            if (is_string($ae) && $email === strtolower(trim($ae))) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+/** Exige sessão autenticada com privilégios de administrador (403 caso contrário). */
+function require_admin(): array
+{
+    $auth = require_auth();
+    if (!is_admin_user($auth['user'])) {
+        fail(403, 'forbidden', 'Acesso reservado a administradores.');
+    }
+    return $auth;
+}
+
 function public_user(array $user): array
 {
     return [
         'id' => (int) $user['id'],
         'email' => (string) $user['email'],
         'username' => (string) $user['username'],
+        'isAdmin' => is_admin_user($user),
     ];
 }
 

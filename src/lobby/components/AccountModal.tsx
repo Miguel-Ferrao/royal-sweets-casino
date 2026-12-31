@@ -1,6 +1,7 @@
 import {
   Cloud,
   CloudOff,
+  Coins,
   LogOut,
   Mail,
   RefreshCw,
@@ -14,6 +15,10 @@ import { useState, type FormEvent } from 'react';
 import { cloudSync } from '../../core/api/cloudSyncService';
 import { useCloudStore } from '../../core/api/cloudStore';
 import { audioManager } from '../../core/audio/audioManager';
+import { parseBetInput } from '../../core/betLadder';
+import { roundCoinAmount } from '../../core/roundCoins.ts';
+import { formatCompactCoins } from '../../core/types/game';
+import { useWalletStore } from '../../core/wallet/walletStore';
 
 interface AccountModalProps {
   open: boolean;
@@ -21,6 +26,21 @@ interface AccountModalProps {
 }
 
 type Mode = 'login' | 'register';
+
+const ADMIN_QUICK_ACTIONS: ReadonlyArray<{ label: string; mode: 'set' | 'add'; amount: number }> = [
+  { label: '+100T', mode: 'add', amount: 100e12 },
+  { label: '100T', mode: 'set', amount: 100e12 },
+  { label: '1Qa', mode: 'set', amount: 1e15 },
+  { label: '5Qa', mode: 'set', amount: 5e15 },
+];
+
+function parseAdminAmount(raw: string, mode: 'set' | 'add'): number | null {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  if (mode === 'set' && /^0(?:[.,]0+)?$/.test(trimmed)) return 0;
+  const parsed = parseBetInput(trimmed);
+  return parsed === null ? null : roundCoinAmount(parsed);
+}
 
 function formatTime(ts: number | null): string {
   if (!ts) return '—';
@@ -32,9 +52,11 @@ const inputClass =
 
 export function AccountModal({ open, onClose }: AccountModalProps) {
   const user = useCloudStore((s) => s.user);
+  const isAdmin = useCloudStore((s) => s.isAdmin);
   const status = useCloudStore((s) => s.status);
   const notice = useCloudStore((s) => s.notice);
   const lastSyncAt = useCloudStore((s) => s.lastSyncAt);
+  const balance = useWalletStore((s) => s.balance);
 
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
@@ -43,10 +65,38 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorField, setErrorField] = useState<string | undefined>();
+  const [adminInput, setAdminInput] = useState('');
+  const [adminBusy, setAdminBusy] = useState(false);
+  const [adminFeedback, setAdminFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   if (!open) return null;
 
   const loggedIn = user !== null && status !== 'anonymous';
+  const adminDisabled = adminBusy || status === 'connecting' || status === 'awaiting_import';
+
+  const applyAdminBalance = async (actionMode: 'set' | 'add', amount: number) => {
+    if (adminDisabled) return;
+    setAdminBusy(true);
+    setAdminFeedback(null);
+    audioManager.play('click');
+    const res = await cloudSync.adminSetBalance(actionMode, amount);
+    setAdminBusy(false);
+    if (res.ok && typeof res.coins === 'number') {
+      setAdminInput('');
+      setAdminFeedback({ ok: true, text: `Saldo atualizado: ${formatCompactCoins(res.coins)}` });
+    } else {
+      setAdminFeedback({ ok: false, text: res.message ?? 'Não foi possível atualizar o saldo.' });
+    }
+  };
+
+  const applyAdminInput = (actionMode: 'set' | 'add') => {
+    const value = parseAdminAmount(adminInput, actionMode);
+    if (value === null) {
+      setAdminFeedback({ ok: false, text: 'Valor inválido (ex.: 250T, 1.5Qa, 500B).' });
+      return;
+    }
+    void applyAdminBalance(actionMode, value);
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -90,7 +140,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
       onClick={onClose}
     >
       <div
-        className="glass-panel relative w-full max-w-md overflow-hidden rounded-2xl"
+        className="glass-panel relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-2xl"
         onClick={(ev) => ev.stopPropagation()}
         role="dialog"
         aria-modal="true"
@@ -150,6 +200,91 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
             {notice && (
               <div className="rounded-xl border border-coral/25 bg-coral/[0.07] px-3 py-2 text-xs text-ink">
                 {notice}
+              </div>
+            )}
+
+            {isAdmin && (
+              <div
+                id="account-admin-balance"
+                className="space-y-2.5 rounded-xl border border-reward/25 bg-night/85 p-3"
+              >
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-reward">
+                    <Coins className="h-3.5 w-3.5" />
+                    Saldo (Admin)
+                  </span>
+                  <span className="tabular font-semibold text-white">
+                    {formatCompactCoins(balance)}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-4 gap-1.5">
+                  {ADMIN_QUICK_ACTIONS.map((a) => (
+                    <button
+                      key={a.label}
+                      type="button"
+                      disabled={adminDisabled}
+                      onClick={() => void applyAdminBalance(a.mode, a.amount)}
+                      className="btn-ghost-dark tabular rounded-lg py-1.5 text-[11px] font-bold text-white transition hover:border-reward/45 hover:text-reward disabled:opacity-40"
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    id="account-admin-balance-input"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={14}
+                    value={adminInput}
+                    onChange={(ev) => {
+                      setAdminInput(ev.target.value);
+                      if (adminFeedback) setAdminFeedback(null);
+                    }}
+                    onKeyDown={(ev) => {
+                      if (ev.key === 'Enter') {
+                        ev.preventDefault();
+                        applyAdminInput('set');
+                      }
+                    }}
+                    placeholder="ex. 250T, 1.5Qa"
+                    aria-label="Valor de saldo admin"
+                    className="min-w-0 flex-1 rounded-lg border border-white/[0.1] bg-black/40 px-2.5 py-1.5 text-xs text-white placeholder:text-muted/70 outline-none focus:border-reward/55"
+                  />
+                  <button
+                    id="account-admin-set-btn"
+                    type="button"
+                    disabled={adminDisabled}
+                    onClick={() => applyAdminInput('set')}
+                    className="btn-action shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold disabled:opacity-40"
+                  >
+                    Definir
+                  </button>
+                  <button
+                    id="account-admin-add-btn"
+                    type="button"
+                    disabled={adminDisabled}
+                    onClick={() => applyAdminInput('add')}
+                    className="btn-ghost-dark shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold disabled:opacity-40"
+                  >
+                    +Somar
+                  </button>
+                </div>
+
+                {adminFeedback && (
+                  <p
+                    role="status"
+                    className={`text-[11px] font-semibold ${
+                      adminFeedback.ok ? 'text-emerald-400' : 'text-rose-400'
+                    }`}
+                  >
+                    {adminFeedback.text}
+                  </p>
+                )}
               </div>
             )}
 

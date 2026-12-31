@@ -27,4 +27,14 @@ foreach ([
 if (state_row_is_fresh(['level' => 201, 'xp' => 0, 'state_json' => '{}'])) {
     throw new RuntimeException('Nível administrativo confundido com uma conta nova');
 }
+$adminCfg = ['ADMIN_EMAILS' => ['djmigasf@gmail.com'], 'ADMIN_USER_IDS' => [42]];
+if (!is_admin_user(['id' => 1, 'email' => 'DJMIGASF@GMAIL.COM'], $adminCfg)) {
+    throw new RuntimeException('Email admin deve ser reconhecido sem distinção de maiúsculas');
+}
+if (!is_admin_user(['id' => 42, 'email' => 'outro@example.com'], $adminCfg)) {
+    throw new RuntimeException('ID admin deve ser reconhecido');
+}
+if (is_admin_user(['id' => 7, 'email' => 'jogador@example.com'], $adminCfg)) {
+    throw new RuntimeException('Utilizador normal não pode ser admin');
+}
 echo "Proteção de progresso PHP OK\n";

@@ -47,6 +47,7 @@ $row = fetch_state_row($userId);
 ok([
     'token' => $token,
     'user' => public_user($user),
+    'isAdmin' => is_admin_user($user),
     'is_fresh' => state_row_is_fresh($row),
     'player' => format_state_row($row),
     'history' => fetch_recent_history($userId),

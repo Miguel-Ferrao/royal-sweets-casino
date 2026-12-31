@@ -15,6 +15,7 @@ $row = fetch_state_row((int) $user['id']);
 
 ok([
     'user' => public_user($user),
+    'isAdmin' => is_admin_user($user),
     'is_fresh' => state_row_is_fresh($row),
     'updated_at' => sql_to_ms((string) $row['updated_at']),
 ]);

@@ -17,6 +17,7 @@ export interface CloudUser {
   id: number;
   email: string;
   username: string;
+  isAdmin?: boolean;
 }
 
 export interface PendingImportInfo {
@@ -28,6 +29,7 @@ export interface PendingImportInfo {
 export interface CloudState {
   status: CloudStatus;
   user: CloudUser | null;
+  isAdmin: boolean;
   lastSyncAt: number | null;
   /** Mensagem informativa curta (conflitos, erros, cópia de segurança…) */
   notice: string | null;
@@ -39,6 +41,7 @@ export interface CloudState {
 export const useCloudStore = create<CloudState>()((set) => ({
   status: 'anonymous',
   user: null,
+  isAdmin: false,
   lastSyncAt: null,
   notice: null,
   pendingImport: null,

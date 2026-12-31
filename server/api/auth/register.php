@@ -53,9 +53,12 @@ try {
 
 $row = fetch_state_row($userId);
 
+$newUser = ['id' => $userId, 'email' => $email, 'username' => $username];
+
 ok([
     'token' => $token,
-    'user' => ['id' => $userId, 'email' => $email, 'username' => $username],
+    'user' => public_user($newUser),
+    'isAdmin' => is_admin_user($newUser),
     'is_fresh' => state_row_is_fresh($row),
     'player' => format_state_row($row),
     'history' => [],

@@ -77,6 +77,7 @@ interface StateResponse {
   ok: true;
   token?: string;
   user?: CloudUser;
+  isAdmin?: boolean;
   is_fresh: boolean;
   player: PlayerDto;
   history: WinDto[];
@@ -797,6 +798,10 @@ async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
   }
 }
 
+function resolveIsAdmin(res: { isAdmin?: boolean; user?: CloudUser }): boolean {
+  return res.isAdmin === true || res.user?.isAdmin === true;
+}
+
 function handleUnauthorized(): void {
   stopSync();
   lsDel(TOKEN_KEY);
@@ -805,6 +810,7 @@ function handleUnauthorized(): void {
   cloud()._set({
     status: 'anonymous',
     user: null,
+    isAdmin: false,
     pendingImport: null,
     notice: 'A sessão expirou. Inicia sessão novamente — o teu progresso local foi mantido.',
   });
@@ -858,7 +864,7 @@ async function restoreSession(): Promise<void> {
     const switched = res.user && meta.user && meta.user.id !== res.user.id;
     if (res.user) meta.user = res.user;
     if (before !== fingerprint(buildSnapshot())) meta.dirty = true;
-    cloud()._set({ user: meta.user });
+    cloud()._set({ user: meta.user, isAdmin: resolveIsAdmin(res) });
     saveMeta();
     if (res.is_fresh || switched) {
       reconcile(res);
@@ -894,8 +900,11 @@ async function pollRemote(): Promise<void> {
   const base = meta.baseUpdatedAt;
   const stale = () => token !== sessionToken || token !== getToken() || saving || base !== meta.baseUpdatedAt;
   try {
-    const me = await request<{ updated_at: number }>('GET', '/auth/me.php', { token });
+    const me = await request<{ updated_at: number; isAdmin?: boolean; user?: CloudUser }>('GET', '/auth/me.php', { token });
     if (stale()) return;
+    if (typeof me.isAdmin === 'boolean' || typeof me.user?.isAdmin === 'boolean') {
+      cloud()._set({ isAdmin: resolveIsAdmin(me) });
+    }
     if (me.updated_at !== base) {
       const res = await request<StateResponse>('GET', '/state/get.php', { token });
       if (!stale()) resolveRemote(res, 'poll');
@@ -955,7 +964,7 @@ async function authenticate(
     meta = sameAccount ? { ...meta, user: res.user } :
       { user: res.user, baseUpdatedAt: res.player.updated_at, dirty: false, lastWinTs: 0 };
     saveMeta();
-    cloud()._set({ user: res.user, notice: null });
+    cloud()._set({ user: res.user, isAdmin: resolveIsAdmin(res), notice: null });
     if (sameAccount && !res.is_fresh) {
       startSync();
       resolveRemote(res, 'login');
@@ -1074,10 +1083,79 @@ async function logout(): Promise<void> {
   cloud()._set({
     status: 'anonymous',
     user: null,
+    isAdmin: false,
     pendingImport: null,
     lastSyncAt: null,
     notice: null,
   });
+}
+
+async function adminSetBalance(
+  mode: 'set' | 'add',
+  amount: number
+): Promise<CloudResult & { coins?: number }> {
+  const token = getToken();
+  if (!token) return { ok: false, message: 'Sessão em falta.' };
+  const safeAmount = roundCoinAmount(amount);
+  if (!Number.isFinite(safeAmount) || safeAmount < 0) {
+    return { ok: false, message: 'Valor inválido.' };
+  }
+  if (syncEnabled && meta.dirty) {
+    await saveNow();
+  }
+  const hadDirty = meta.dirty;
+  try {
+    const res = await request<{ coins: number; updated_at: number }>(
+      'POST',
+      '/admin/set-balance.php',
+      { token, body: { mode, amount: safeAmount } }
+    );
+    if (token !== getToken()) return { ok: false, message: 'A sessão mudou.' };
+    const nextCoins = normalizeStoredCoins(res.coins);
+    clearTimers();
+    applyingRemote = true;
+    try {
+      useWalletStore.setState({ balance: nextCoins });
+    } finally {
+      applyingRemote = false;
+    }
+    meta.baseUpdatedAt = res.updated_at;
+    meta.pendingReceipt = undefined;
+    conflictRetries = 0;
+    retryAfter = 0;
+    if (hadDirty) {
+      meta.dirty = true;
+      lastSavedFp = '';
+      saveMeta();
+      if (syncEnabled) scheduleSave(0);
+      cloud()._set({ status: 'pending', lastSyncAt: Date.now(), notice: null });
+    } else {
+      meta.dirty = false;
+      firstDirtyAt = 0;
+      lastSavedFp = fingerprint(buildSnapshot());
+      saveMeta();
+      cloud()._set({ status: 'synced', lastSyncAt: Date.now(), notice: null });
+    }
+    return { ok: true, coins: nextCoins };
+  } catch (err) {
+    if (token !== getToken()) return { ok: false, message: 'A sessão mudou.' };
+    const e = err as ApiError;
+    if (e.status === 401) {
+      handleUnauthorized();
+      return { ok: false, message: 'A sessão expirou. Inicia sessão novamente.' };
+    }
+    if (e.status === 403) {
+      cloud()._set({ isAdmin: false });
+      return { ok: false, message: e.message || 'Sem permissão de administrador.' };
+    }
+    const field = typeof e.data?.field === 'string' ? e.data.field : undefined;
+    return {
+      ok: false,
+      message: e.isNetwork
+        ? 'Sem ligação ao servidor. Tenta novamente.'
+        : describeSyncError(e.code, e.message, field),
+    };
+  }
 }
 
 /** Indica se uma slot está a meio de uma rodada (evita trocar o estado a meio da animação). */
@@ -1117,6 +1195,7 @@ export const cloudSync = {
   logout,
   confirmImport,
   declineImport,
+  adminSetBalance,
   setBusy,
   clearNotice,
   syncNow: () => {

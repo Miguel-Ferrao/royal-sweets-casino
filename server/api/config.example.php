@@ -35,6 +35,11 @@ return [
     'MAX_DIAMONDS' => 100000000,
     'MAX_LEVEL'    => 1000,
 
+    // --- Administradores (atalho de gestão de saldo) ---
+    // Apenas utilizadores com email em ADMIN_EMAILS ou ID em ADMIN_USER_IDS têm acesso admin.
+    'ADMIN_EMAILS'   => ['djmigasf@gmail.com'],
+    'ADMIN_USER_IDS' => [],
+
     // Define true apenas para depurar (mostra mensagens de erro SQL na resposta).
     'DEBUG' => false,
 ];

@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
@@ -34,7 +35,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
-import { resolveMaxBetIndex } from '../../core/betUtils';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
@@ -188,7 +188,7 @@ export function FiveLionsView({
 
   turboRef.current = turbo;
 
-  const ladder = useBetLadder(game, {
+  const ladder = useBetLadder(game, { round,
     betIndex,
     setBetIndex,
     idle: !isSpinning && autoSpinsLeft <= 0 && !activeFsChoice,
@@ -682,6 +682,7 @@ export function FiveLionsView({
         }
       } else {
         const debit = round.debitBet({
+          factor: buyBonus ? FIVE_LIONS_MATH_CONFIG.buyBonusCostMultiplier : anteBet ? FIVE_LIONS_MATH_CONFIG.anteBetMultiplier : 1,
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -950,17 +951,14 @@ export function FiveLionsView({
         ? 'MEGA WIN!'
         : 'BIG WIN!';
 
-  const maxAffordable = resolveMaxBetIndex(
-    betSteps, maxAllowedBetIndex, balance, anteBet ? FIVE_LIONS_MATH_CONFIG.anteBetMultiplier : 1
-  );
   const maxBetControl = (
     <MaxBetButton
       compact={isCompactFooter || isMobileLandscape}
       disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-      isAtMax={safeBetIndex === maxAffordable}
+      isAtMax={ladder.atMax()}
       onClick={() => {
         audioManager.play('click');
-        setBetIndex(maxAffordable);
+        ladder.selectMax();
       }}
     />
   );
@@ -1586,8 +1584,8 @@ export function FiveLionsView({
 
             <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] lg:px-6 lg:py-2.5">
               {(() => {
-                const hudBalCompact = formatHudAmount(balance, { compact: true });
-                const hudBalDesktop = formatHudAmount(balance, { compact: false });
+                const hudBalCompact = formatHudAmount(tournament ? balance : ladder.balance, { compact: true });
+                const hudBalDesktop = formatHudAmount(tournament ? balance : ladder.balance, { compact: false });
                 const hudWinCompact = formatHudAmount(displayWin, { compact: true });
                 const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
                 return isCompactFooter ? (
@@ -1633,7 +1631,7 @@ export function FiveLionsView({
                         <Minus className="h-3 w-3" />
                       </button>
                       <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
-                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                       </span>
                       <button
                         type="button"
@@ -1784,7 +1782,7 @@ export function FiveLionsView({
                         id="fl-hud-bet"
                         className="tabular min-w-[64px] text-center text-sm font-bold text-white"
                       >
-                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                       </span>
                       <button
                         id="fl-bet-plus-btn"
@@ -2035,7 +2033,7 @@ export function FiveLionsView({
                   Aposta {anteBet ? 'Ante' : ''}
                 </div>
                 <div className="tabular truncate text-[11px] font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </div>
               </div>
               <button
@@ -2172,7 +2170,8 @@ export function FiveLionsView({
               Rodadas ou Wilds até 40×).
             </p>
             <div className="tabular mt-4 rounded-xl border border-reward/30 bg-night/85 py-3 text-2xl font-extrabold text-reward">
-              <span title={formatCoins(buyBonusCost)}>{formatCompactCoins(buyBonusCost)}</span>
+              <div><BuyMax ladder={ladder} factor={FIVE_LIONS_MATH_CONFIG.buyBonusCostMultiplier} /></div>
+              <span title={formatCoins(ladder.cost(FIVE_LIONS_MATH_CONFIG.buyBonusCostMultiplier))}>{formatCompactCoins(buyBonusCost)}</span>
             </div>
             <div className="mt-5 flex gap-2.5">
               <button
@@ -2184,6 +2183,7 @@ export function FiveLionsView({
               </button>
               <button
                 id="fl-confirm-buy-bonus-btn"
+                disabled={!ladder.covers(FIVE_LIONS_MATH_CONFIG.buyBonusCostMultiplier)}
                 type="button"
                 onClick={() => executeSpin(true)}
                 className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold"
@@ -2321,7 +2321,7 @@ export function FiveLionsView({
 
               <div>
                 <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#E5B84B]">
-                  Tabela de Pagamentos (por via vencedora • Aposta <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>)
+                  Tabela de Pagamentos (por via vencedora • Aposta <span className="whitespace-nowrap" title={formatCoins(round.fixedBet ?? ladder.selected)}>{formatCompactCoins(baseBet)}</span>)
                 </h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {PAYTABLE_ORDER.map((id) => {

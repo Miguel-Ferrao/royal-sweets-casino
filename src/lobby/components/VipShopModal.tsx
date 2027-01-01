@@ -428,7 +428,7 @@ export function VipShopModal({
                         Recarga Imediata
                       </span>
                       <span className="tabular text-[11px] font-semibold text-muted">
-                        10× Stake Máxima (Nv.{level})
+                        10× Base VIP (Nv.{level})
                       </span>
                     </div>
                     <h3 className="text-sm font-bold text-white">Recarga High Roller</h3>
@@ -437,7 +437,7 @@ export function VipShopModal({
                       <strong className="tabular text-reward">
                         +{formatWholeCoins(refillAmount)} moedas
                       </strong>{' '}
-                      no teu saldo ativo (10× a tua stake máxima desbloqueada de{' '}
+                      no teu saldo ativo (10× a tua base VIP de{' '}
                       <span className="tabular">{formatWholeCoins(maxStake)}</span>).
                     </p>
                   </div>

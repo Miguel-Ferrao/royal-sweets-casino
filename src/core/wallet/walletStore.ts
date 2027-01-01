@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { WalletTransaction } from '../types/game';
 import { trimHistory } from './history';
-import { normalizeStoredCoins } from '../roundCoins.ts';
+import { stored, type Money } from '../money';
 
 export const INITIAL_BALANCE = 10_000;
 export const INITIAL_DIAMONDS = 25;
@@ -19,18 +19,18 @@ export const MAX_HISTORY_ITEMS = 120;
 export interface WalletState {
   minas: Round | null;
   battles: Ledger;
-  balance: number;
+  balance: Money;
   diamonds: number;
   /** Protected VIP Vault balance — NEVER debited by spins, Ante Bets, or Bonus Buys */
-  vaultBalance: number;
+  vaultBalance: Money;
   /** Continuous VIP Rakeback accumulated from all valid wagers */
-  rakebackBalance: number;
+  rakebackBalance: Money;
   /** Lifetime Rakeback coins claimed */
-  totalRakebackClaimed: number;
+  totalRakebackClaimed: Money;
   totalSpins: number;
-  totalWagered: number;
-  totalWon: number;
-  biggestWin: number;
+  totalWagered: Money;
+  totalWon: Money;
+  biggestWin: Money;
   biggestMultiplier: number;
   lastRefillAt: number | null;
   history: WalletTransaction[];
@@ -38,11 +38,6 @@ export interface WalletState {
   /** Low-level mutator invoked exclusively via walletService */
   _applyState: (updater: (state: WalletState) => Partial<WalletState>) => void;
   clearHistory: () => void;
-}
-
-function safeNonNeg(v: unknown, fallback = 0): number {
-  const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) && n >= 0 ? normalizeStoredCoins(n) : fallback;
 }
 
 export const useWalletStore = create<WalletState>()(
@@ -73,13 +68,16 @@ export const useWalletStore = create<WalletState>()(
         return {
           ...currentState,
           ...persisted,
+          biggestWin: stored(persisted.biggestWin),
+          totalWon: stored(persisted.totalWon),
+          totalWagered: stored(persisted.totalWagered),
           minas: restoreRound(persisted.minas),
           battles: restoreLedger(persisted.battles),
-          balance: safeNonNeg(persisted.balance, currentState.balance),
-          diamonds: Math.max(0, Math.floor(safeNonNeg(persisted.diamonds, currentState.diamonds))),
-          vaultBalance: safeNonNeg(persisted.vaultBalance, 0),
-          rakebackBalance: safeNonNeg(persisted.rakebackBalance, 0),
-          totalRakebackClaimed: safeNonNeg(persisted.totalRakebackClaimed, 0),
+          balance: stored(persisted.balance, currentState.balance),
+          diamonds: Math.max(0, Math.floor(Number(stored(persisted.diamonds, currentState.diamonds)))),
+          vaultBalance: stored(persisted.vaultBalance, 0),
+          rakebackBalance: stored(persisted.rakebackBalance, 0),
+          totalRakebackClaimed: stored(persisted.totalRakebackClaimed, 0),
         };
       },
       partialize: (state) => ({

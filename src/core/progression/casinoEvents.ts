@@ -1,3 +1,4 @@
+import type { Money } from '../money';
 /**
  * Global decoupled Casino Event Bus.
  * Every slot emits standardized gameplay events; progression systems (XP, VIP,
@@ -7,6 +8,7 @@ export type WinRecordMode = 'base' | 'free_spins' | 'super_bonus';
 
 export interface CasinoEventMap {
   SPIN_PLACED: {
+    wager?: Money;
     bet: number;
     gameId: string;
     isFreeSpin?: boolean;

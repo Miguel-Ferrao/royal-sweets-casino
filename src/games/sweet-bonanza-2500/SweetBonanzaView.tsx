@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
@@ -35,7 +36,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
-import { resolveMaxBetIndex } from '../../core/betUtils';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
@@ -170,7 +170,7 @@ export function SweetBonanzaView({
 
   turboRef.current = turbo;
 
-  const ladder = useBetLadder(game, {
+  const ladder = useBetLadder(game, { round,
     betIndex,
     setBetIndex,
     idle: !isSpinning && autoSpinsLeft <= 0 && !freeSpinMode,
@@ -618,6 +618,7 @@ export function SweetBonanzaView({
         }
       } else {
         const debit = round.debitBet({
+          factor: buyMode === 'super' ? MATH_CONFIG.buySuperFreeSpinsCostMultiplier : buyMode ? MATH_CONFIG.buyFreeSpinsCostMultiplier : anteBet ? MATH_CONFIG.anteBetMultiplier : 1,
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -636,7 +637,7 @@ export function SweetBonanzaView({
           setAutoSpinsLeft(0);
           setShowBuyConfirm(null);
           const currentBalance = 'balanceAfter' in debit ? debit.balanceAfter : balance;
-          if (buyMode && currentBalance >= effectiveStake) {
+          if (buyMode && Number(currentBalance) >= effectiveStake) {
             showTempToast('Saldo insuficiente para comprar este bónus.');
           } else {
             showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
@@ -864,17 +865,14 @@ export function SweetBonanzaView({
         ? 'MEGA WIN!'
         : 'BIG WIN!';
 
-  const maxAffordable = resolveMaxBetIndex(
-    betSteps, maxAllowedBetIndex, balance, anteBet ? MATH_CONFIG.anteBetMultiplier : 1
-  );
   const maxBetControl = (
     <MaxBetButton
       compact={isCompactFooter || isMobileLandscape}
       disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
-      isAtMax={safeBetIndex === maxAffordable}
+      isAtMax={ladder.atMax()}
       onClick={() => {
         audioManager.play('click');
-        setBetIndex(maxAffordable);
+        ladder.selectMax();
       }}
     />
   );
@@ -1584,8 +1582,8 @@ export function SweetBonanzaView({
       {!isMobileLandscape && (
       <footer className="vip-hud-bar z-30 shrink-0 px-2.5 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] lg:px-5 lg:py-2.5">
         {(() => {
-          const hudBalCompact = formatHudAmount(balance, { compact: true });
-          const hudBalDesktop = formatHudAmount(balance, { compact: false });
+          const hudBalCompact = formatHudAmount(tournament ? balance : ladder.balance, { compact: true });
+          const hudBalDesktop = formatHudAmount(tournament ? balance : ladder.balance, { compact: false });
           const hudWinCompact = formatHudAmount(displayWin, { compact: true });
           const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
           return isCompactFooter ? (
@@ -1634,7 +1632,7 @@ export function SweetBonanzaView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </span>
                 <button
                   type="button"
@@ -1789,7 +1787,7 @@ export function SweetBonanzaView({
                   id="slot-hud-bet"
                   className="tabular min-w-[64px] text-center text-sm font-bold text-white"
                 >
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </span>
                 <button
                   id="slot-bet-plus-btn"
@@ -2082,7 +2080,7 @@ export function SweetBonanzaView({
                   Aposta {anteBet ? 'Ante' : ''}
                 </div>
                 <div className="tabular truncate text-[11px] font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </div>
               </div>
               <button
@@ -2209,15 +2207,18 @@ export function SweetBonanzaView({
             </p>
             {(() => {
               const activeBuyCost = showBuyConfirm === 'super' ? buySuperCost : buyStandardCost;
-              const canAffordBuy = balance >= activeBuyCost;
+              const buyFactor = showBuyConfirm === 'super' ? MATH_CONFIG.buySuperFreeSpinsCostMultiplier : MATH_CONFIG.buyFreeSpinsCostMultiplier;
+              const canAffordBuy = ladder.covers(buyFactor);
               return (
                 <>
                   <div className="mt-5 rounded-xl border border-white/[0.08] bg-night py-3">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
                       Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
                     </div>
-                    <div className="tabular mt-1 text-2xl font-bold text-reward">
+                    <div className="tabular mt-1 text-2xl font-bold text-reward" title={formatCoins(ladder.cost(buyFactor))}>
                       {formatCompactCoins(activeBuyCost)}
+                    </div>
+                    <div><BuyMax ladder={ladder} factor={buyFactor} />
                     </div>
                   </div>
                   {!canAffordBuy && (
@@ -2361,7 +2362,7 @@ export function SweetBonanzaView({
                 </h2>
                 <p className="tabular text-xs text-[#8B95A5]">
                   Valores exibidos para aposta base atual de{' '}
-                  <strong className="text-white"><span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span></strong> • RTP{' '}
+                  <strong className="text-white"><span className="whitespace-nowrap" title={formatCoins(round.fixedBet ?? ladder.selected)}>{formatCompactCoins(baseBet)}</span></strong> • RTP{' '}
                   {MATH_CONFIG.targetRtp}%
                 </p>
               </div>

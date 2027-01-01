@@ -1,3 +1,4 @@
+import { affordable, enginePrize, multiply, type Money } from '../money';
 import type { Match } from '../battles/actions';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { casinoEvents, type CasinoEventMap } from '../progression/casinoEvents';
@@ -16,6 +17,9 @@ export const TournamentId = createContext<string | undefined>(undefined);
 // animation callback from an unmounted tournament must never reach the wallet.
 export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
   if (battle && (battle.battle.slot !== slotId || id)) throw new Error('Batalha incompatível');
+  let selected: Money | undefined;
+  let paidStake: Money | undefined;
+  let debit: Money | undefined;
   let index = 0;
   let finished = false;
   const session = () => {
@@ -45,6 +49,7 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
   }
 
   return {
+    selectStake(value: Money) { selected = value; },
     fixedBet: battle?.battle.bet ?? (initial ? formats[initial.mode].bet : undefined),
     battleOption: battle?.battle.option,
     report: (amount: number) => battle?.progress(amount),
@@ -53,9 +58,18 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
     get recovery() {
       return recovering ? pending : undefined;
     },
-    debitBet(req: DebitBetRequest) {
+    debitBet(req: DebitBetRequest & { amount: number; factor?: number }) {
       if (battle) return { ok: recovering && !finished && !req.isBonusBuy && req.amount === battle.battle.bet };
-      if (!id) return walletService.debitBet(req);
+      if (!id) {
+        debit = undefined;
+        paidStake = selected;
+        if (paidStake === undefined) return walletService.debitBet(req);
+        const factor = req.factor ?? 1;
+        const balance = useWalletStore.getState().balance;
+        if (!affordable(balance, paidStake, factor)) return { ok: false, balanceAfter: balance, reason: 'INSUFFICIENT_FUNDS' };
+        debit = multiply(paidStake, factor);
+        return walletService.debitBet({ ...req, amount: debit });
+      }
       const s = session();
       return {
         ok:
@@ -66,16 +80,24 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
           s.bank >= req.amount,
       };
     },
-    creditWin(req: CreditWinRequest) {
+    creditWin(req: CreditWinRequest & { amount: number; betAmount: number }) {
       win = roundCoinAmount((win + req.amount));
       // Anubis and RIP City resolve ahead of animation. Their stages report visible gains.
       if (battle) {
         if (slotId !== 'hand-of-anubis' && slotId !== 'rip-city' && slotId !== 'ferrao-forge') battle.progress(win);
-      } else if (!id) walletService.creditWin(req);
+      } else if (!id) {
+        const betAmount = paidStake ?? selected ?? req.betAmount;
+        walletService.creditWin({ ...req, betAmount, amount: enginePrize(betAmount, req.amount) });
+      }
     },
     emit<K extends keyof CasinoEventMap>(event: K, payload: CasinoEventMap[K]) {
       if (event === 'BONUS_TRIGGERED') triggeredBonus = true;
-      if (!id && !battle) casinoEvents.emit(event, payload);
+      if (!id && !battle) {
+        if (event === 'SPIN_PLACED' && debit !== undefined) {
+          casinoEvents.emit(event, { ...payload, wager: debit });
+          debit = undefined;
+        } else casinoEvents.emit(event, payload);
+      }
     },
     base<T extends Outcome>(resolve: () => T): T {
       if (battle && !recovering) throw new Error('A batalha já começou');
@@ -136,6 +158,7 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
         }
         return;
       }
+      paidStake = undefined;
       completeRound(
         { slotId, bet, win, multiplier: win / bet, triggeredBonus, isTournament: !!id, events },
         id
@@ -151,7 +174,7 @@ export function useSlotRound(slotId: string) {
   const [round] = useState(() => createRound(slotId, id, battle));
   const wallet = useWalletStore((s) => s.balance);
   const bank = store((s) => s.tournamentState.tournamentSession?.bank);
-  return { round, balance: id ? (bank ?? 0) : wallet, tournament: !!id || !!battle };
+  return { round, balance: id ? (bank ?? 0) : Number(wallet), tournament: !!id || !!battle };
 }
 
 // Let the stage finish mounting before replaying the persisted spin.

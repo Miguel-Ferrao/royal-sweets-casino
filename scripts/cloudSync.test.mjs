@@ -1,3 +1,4 @@
+import { add } from '../src/core/money.ts';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createServer } from 'vite';
@@ -53,7 +54,7 @@ async function setup(t, dirty = false) {
       if (!server.isAdmin) {
         return Response.json({ ok: false, error: 'forbidden', message: 'Acesso reservado a administradores.' }, { status: 403 });
       }
-      const nextCoins = body.mode === 'add' ? server.data.coins + body.amount : body.amount;
+      const nextCoins = body.mode === 'add' ? add(server.data.coins, body.amount) : body.amount;
       server.data.coins = nextCoins;
       server.data.updated_at += 10;
       return Response.json({ ok: true, coins: nextCoins, updated_at: server.data.updated_at });
@@ -333,19 +334,18 @@ test('à mesma progressão uma gravação de outro dispositivo prevalece com bac
 test('sync de saldos e acumulados gigantes: 100T, 8Qa, 50Qa e 5Qi', async t => {
   const { cloudSync, wallet, server, load } = await setup(t);
   const { describeSyncError, isSyncableCoins } = await load('api/syncErrors');
-  const { normalizeStoredCoins, roundCoinAmount } = await load('roundCoins');
+  const { roundCoinAmount } = await load('roundCoins');
   cloudSync.init();
   await tick();
   for (const value of [100e12, 8e15, 50e15, 5e18]) {
     wallet.setState({ balance: value, totalWagered: value * 2, totalWon: value * 3, biggestWin: value });
     await cloudSync.syncNow();
     const saved = JSON.parse(JSON.stringify(server.posts.at(-1).body));
-    assert.equal(saved.coins, value);
+    assert.equal(saved.coins, String(value) + '.00');
     assert.equal(saved.state.wallet.totalWagered, value * 2);
     assert.equal(saved.state.wallet.totalWon, value * 3);
     assert.equal(saved.state.wallet.biggestWin, value);
     assert.ok(isSyncableCoins(saved.coins));
-    assert.equal(normalizeStoredCoins(value), value);
     assert.equal(roundCoinAmount(value + 0.4), value);
   }
   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, '5']) assert.equal(isSyncableCoins(bad), false);
@@ -353,17 +353,13 @@ test('sync de saldos e acumulados gigantes: 100T, 8Qa, 50Qa e 5Qi', async t => {
   assert.match(describeSyncError('db_schema_outdated', ''), /ALTER TABLE/);
   assert.match(describeSyncError('server_error', 'Erro'), /Falha na sincronização: Erro/);
 });
-test('servidor: sem teto de moedas baixo, valores monetários exatos e colunas DECIMAL(38,2)', async () => {
+test('servidor: campos monetários decimais sem redução a float', async () => {
   const { readFileSync } = await import('node:fs');
   const php = readFileSync('server/api/_bootstrap.php', 'utf8');
   const sql = readFileSync('server/schema.sql', 'utf8');
-  assert.match(php, /const COIN_CEILING = 1\.0e30;/);
-  assert.match(php, /\$loaded\['MAX_COINS'\] = COIN_CEILING;/);
-  assert.doesNotMatch(php, /min\(9\.0e15/);
-  assert.match(php, /money_sql\(\(float\) \$p\['coins'\]\)/);
-  assert.match(php, /money_sql\(\$w\['bet'\]\), money_sql\(\$w\['win'\]\)/);
-  assert.doesNotMatch(sql.split('-- Migração')[0], /DECIMAL\(18,2\)/);
-  assert.match(sql, /ALTER TABLE `player_state` MODIFY `coins` DECIMAL\(38,2\)/);
+  assert.match(php, /const MAX_STAKE = '10{33}\.00'/);
+  assert.doesNotMatch(php, /\(float\) \$\w+\['(?:coins|bet|win)'\]/);
+  assert.equal(sql.match(/DECIMAL\(50,2\)/g).length, 3);
 });
 
 test('adminSetBalance: propaga isAdmin, atualiza carteira/revisão sem conflito no autosave e respeita 403', async t => {
@@ -375,24 +371,45 @@ test('adminSetBalance: propaga isAdmin, atualiza carteira/revisão sem conflito 
 
   const setRes = await cloudSync.adminSetBalance('set', 1e15);
   assert.equal(setRes.ok, true);
-  assert.equal(wallet.getState().balance, 1e15);
+  assert.equal(wallet.getState().balance, '1000000000000000.00');
   assert.equal(meta().baseUpdatedAt, 11);
   assert.equal(meta().dirty, false);
 
   const addRes = await cloudSync.adminSetBalance('add', 100e12);
   assert.equal(addRes.ok, true);
-  assert.equal(wallet.getState().balance, 1.1e15);
+  assert.equal(wallet.getState().balance, '1100000000000000.00');
   assert.equal(meta().baseUpdatedAt, 21);
 
   // Próximo autosave usa a nova revisão e não reverte o saldo admin.
   wallet.setState({ balance: 1.09e15, totalSpins: 1 });
   await flush(2000);
   assert.equal(server.posts.at(-1).body.base_updated_at, 21);
-  assert.equal(server.posts.at(-1).body.coins, 1.09e15);
+  assert.equal(server.posts.at(-1).body.coins, '1090000000000000.00');
 
   // Se o servidor revogar admin (403), desliga isAdmin no cliente.
   server.isAdmin = false;
   const denied = await cloudSync.adminSetBalance('set', 500);
   assert.equal(denied.ok, false);
   assert.equal(cloud.getState().isAdmin, false);
+});
+test('saldo, aposta original e prémio atravessam o JSON sem perda de cêntimos', async t => {
+  const { cloudSync, wallet, server, load } = await setup(t);
+  const { walletService } = await load('wallet/walletService');
+  const balance = '1000000000000000000000000.03';
+  const amount = '123456789012345678901234.56';
+  const betAmount = '99887766554433221100.99';
+  server.data = player(2, 2, 1);
+  server.data.coins = balance;
+  server.data.state.wallet.vaultBalance = amount;
+  cloudSync.init();
+  await tick();
+  assert.equal(wallet.getState().balance, balance);
+  assert.equal(wallet.getState().vaultBalance, amount);
+  walletService.creditWin({ amount, betAmount, gameId: 'sticky-diamonds', gameTitle: 'Sticky Diamonds' });
+  await cloudSync.syncNow();
+  const { body } = server.posts.at(-1);
+  assert.equal(body.coins, '1123456789012345678901234.59');
+  assert.equal(body.wins[0].bet, betAmount);
+  assert.equal(body.wins[0].win, amount);
+  assert.equal(body.state.wallet.history[0].balanceAfter, body.coins);
 });

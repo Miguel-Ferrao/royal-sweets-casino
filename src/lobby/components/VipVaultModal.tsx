@@ -1,3 +1,4 @@
+import { formatHudAmount } from '../../core/formatMoney';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -24,7 +25,7 @@ import {
 import { formatCoins, formatWholeCoins } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
-import { roundCoinAmount } from '../../core/roundCoins.ts';
+import { compare, multiply, stored } from '../../core/money';
 
 export type VipVaultModalTab = 'vault' | 'rakeback';
 
@@ -35,9 +36,6 @@ interface VipVaultModalProps {
   onOpenVipPage?: () => void;
 }
 
-function roundTwo(n: number): number {
-  return roundCoinAmount(n);
-}
 
 export function VipVaultModal({
   open,
@@ -85,24 +83,24 @@ export function VipVaultModal({
     : 100;
 
   const sourceMax = vaultMode === 'deposit' ? balance : vaultBalance;
-  const parsedAmount = Number(amountInput.replace(',', '.'));
-  const validAmount = Number.isFinite(parsedAmount) && parsedAmount > 0 && parsedAmount <= sourceMax;
+  const parsedAmount = stored(amountInput.replace(',', '.'));
+  const validAmount = !!parsedAmount && compare(parsedAmount, sourceMax) <= 0;
 
   const handleQuickPct = (pct: number) => {
     audioManager.play('click');
     setFeedback(null);
-    if (sourceMax <= 0) {
+    if (Number(sourceMax) <= 0) {
       setAmountInput('');
       return;
     }
-    const raw = pct >= 1 ? sourceMax : Math.floor(sourceMax * pct * 100) / 100;
-    setAmountInput(raw > 0 ? String(roundTwo(raw)) : '');
+    const raw = pct >= 1 ? sourceMax : multiply(sourceMax, pct);
+    setAmountInput(raw ? String(raw) : '');
   };
 
   const handleVaultSubmit = () => {
     setFeedback(null);
-    const val = roundTwo(Number(amountInput.replace(',', '.')));
-    if (!Number.isFinite(val) || val <= 0) {
+    const val = parsedAmount;
+    if (!validAmount) {
       setFeedback({ kind: 'err', text: 'Indica um valor válido superior a 0.' });
       return;
     }
@@ -234,7 +232,7 @@ export function VipVaultModal({
           >
             <Percent className="h-3.5 w-3.5" />
             <span>Rakeback & VIP</span>
-            {rakebackBalance >= 0.01 && (
+            {Number(rakebackBalance) >= 0.01 && (
               <span className="h-2 w-2 rounded-full bg-reward shadow-[0_0_8px_rgba(242,166,84,0.8)]" />
             )}
           </button>
@@ -269,7 +267,7 @@ export function VipVaultModal({
                     id="vault-active-balance"
                     className="tabular mt-1.5 truncate text-base font-extrabold text-white sm:text-lg"
                   >
-                    {formatCoins(balance)}
+                    <span title={formatCoins(balance)}>{formatHudAmount(balance, { threshold: 1e9 }).display}</span>
                   </div>
                 </div>
 
@@ -282,7 +280,7 @@ export function VipVaultModal({
                     id="vault-protected-balance"
                     className="tabular mt-1.5 truncate text-base font-extrabold text-reward sm:text-lg"
                   >
-                    {formatCoins(vaultBalance)}
+                    <span title={formatCoins(vaultBalance)}>{formatHudAmount(vaultBalance, { threshold: 1e9 }).display}</span>
                   </div>
                 </div>
               </div>
@@ -343,16 +341,15 @@ export function VipVaultModal({
                   </span>
                   <span className="tabular">
                     Disponível:{' '}
-                    <strong className="text-white">{formatCoins(sourceMax)}</strong>
+                    <strong className="text-white"><span title={formatCoins(sourceMax)}>{formatHudAmount(sourceMax, { threshold: 1e9 }).display}</span></strong>
                   </span>
                 </div>
 
                 <div className="relative">
                   <input
                     id="vault-amount-input"
-                    type="number"
-                    min="0"
-                    step="any"
+                    type="text"
+                    maxLength={51}
                     inputMode="decimal"
                     placeholder="0.00"
                     value={amountInput}
@@ -381,7 +378,7 @@ export function VipVaultModal({
                     <button
                       key={q.label}
                       type="button"
-                      disabled={sourceMax <= 0}
+                      disabled={Number(sourceMax) <= 0}
                       onClick={() => handleQuickPct(q.pct)}
                       className="rounded-lg border border-white/[0.09] bg-white/[0.04] py-1.5 text-xs font-bold text-[#CBD5E1] transition hover:border-coral/40 hover:bg-coral/10 hover:text-white disabled:opacity-40"
                     >
@@ -420,7 +417,7 @@ export function VipVaultModal({
                       id="rakeback-balance-value"
                       className="tabular mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl"
                     >
-                      {formatCoins(rakebackBalance)}
+                      <span title={formatCoins(rakebackBalance)}>{formatHudAmount(rakebackBalance, { threshold: 1e9 }).display}</span>
                     </div>
                     <div className="tabular mt-1 text-[11px] text-muted">
                       Taxa ativa:{' '}
@@ -429,7 +426,7 @@ export function VipVaultModal({
                       </strong>{' '}
                       em cada aposta válida • Total resgatado:{' '}
                       <strong className="text-white">
-                        {formatCoins(totalRakebackClaimed)}
+                        <span title={formatCoins(totalRakebackClaimed)}>{formatHudAmount(totalRakebackClaimed, { threshold: 1e9 }).display}</span>
                       </strong>
                     </div>
                   </div>
@@ -439,7 +436,7 @@ export function VipVaultModal({
                   <button
                     id="rakeback-claim-balance-btn"
                     type="button"
-                    disabled={rakebackBalance <= 0}
+                    disabled={Number(rakebackBalance) <= 0}
                     onClick={() => handleClaimRakeback('balance')}
                     className="btn-action flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -449,7 +446,7 @@ export function VipVaultModal({
                   <button
                     id="rakeback-claim-vault-btn"
                     type="button"
-                    disabled={rakebackBalance <= 0}
+                    disabled={Number(rakebackBalance) <= 0}
                     onClick={() => handleClaimRakeback('vault')}
                     className="btn-action flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
                   >
@@ -503,12 +500,12 @@ export function VipVaultModal({
                   </div>
                 </div>
 
-                {/* Stake Limit & Next Unlock */}
+                {/* VIP reward base */}
                 <div className="flex items-center justify-between rounded-xl border border-white/[0.07] bg-night/80 px-3.5 py-2.5 text-xs">
                   <div className="flex items-center gap-2 text-muted">
                     <TrendingUp className="h-4 w-4 text-coral" />
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider">Aposta Máx. Atual</div>
+                      <div className="text-[10px] uppercase tracking-wider">Base das recompensas</div>
                       <div className="tabular font-extrabold text-white">
                         {formatWholeCoins(currentMaxBet)}
                       </div>
@@ -516,7 +513,7 @@ export function VipVaultModal({
                   </div>
                   <div className="text-right">
                     <div className="text-[10px] uppercase tracking-wider text-muted">
-                      {nextBetTier ? `Desbloqueia no Nv.${nextBetTier.unlockLevel}` : 'Teto High Roller'}
+                      {nextBetTier ? `Desbloqueia no Nv.${nextBetTier.unlockLevel}` : 'Último escalão'}
                     </div>
                     <div className="tabular font-extrabold text-reward">
                       {nextBetTier ? formatWholeCoins(nextBetTier.maxBet) : 'MÁXIMO ★'}

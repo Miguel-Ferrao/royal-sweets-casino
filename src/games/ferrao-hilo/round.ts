@@ -1,15 +1,15 @@
+import { affordable, cents, coins, maximum, stored, type Money } from '../../core/money';
 import { casinoEvents } from '../../core/progression/casinoEvents';
-import { useProgressionStore } from '../../core/progression/progressionStore';
 import type { WalletTransaction } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore, type WalletState } from '../../core/wallet/walletStore';
-import { MAX_BET, move, restoreRound, saveProgress, start, type Action, type Draw } from './engine';
+import { exactPrize, move, restoreRound, saveProgress, start, type Action, type Draw } from './engine';
 
 const game = { gameId: 'ferrao-hilo', gameTitle: 'Ferrão Hi-Lo' };
 
 /** Balance and the technical cap only (no level gate). */
-export function betLimit(_level: number, balance: number) {
-  return Math.min(MAX_BET, Math.floor(balance));
+export function betLimit(_level: number, balance: Money) {
+  return coins(cents(maximum(balance)) / 100n * 100n);
 }
 
 // The debit and its public transcript travel together in the existing wallet
@@ -19,16 +19,18 @@ export function pending(wallet: WalletState) {
 }
 
 export function resume(tx: WalletTransaction | undefined) {
-  return tx ? restoreRound(-tx.amount, tx.hilo) : null;
+  return tx ? restoreRound(-Number(tx.amount), tx.hilo) : null;
 }
 
-export function place(bet: number, card: number) {
+export function place(value: Money, card: number) {
+  const stake = stored(value);
+  const bet = Number(stake);
   const wallet = useWalletStore.getState();
-  if (pending(wallet) || !Number.isInteger(bet) || bet < 2 ||
-      bet > betLimit(useProgressionStore.getState().level, wallet.balance)) return false;
+  if (cents(stake) % 100n || !affordable(wallet.balance, stake)) return false;
+  if (pending(wallet) || !Number.isInteger(bet) || bet < 2) return false;
   const hilo = saveProgress(start(bet, card));
-  if (!walletService.debitBet({ ...game, amount: bet, hilo }).ok) return false;
-  casinoEvents.emit('SPIN_PLACED', { gameId: game.gameId, bet });
+  if (!walletService.debitBet({ ...game, amount: stake, hilo }).ok) return false;
+  casinoEvents.emit('SPIN_PLACED', { gameId: game.gameId, bet, wager: stake });
   return true;
 }
 
@@ -42,7 +44,8 @@ export function play(tx: WalletTransaction, action: Action | 'cashout', draw?: D
   if (next.payout) {
     const { payout, bet, multiplier } = next;
     const label = next.status === 'capped' ? 'Levantamento automático' : 'Levantamento';
-    if (!walletService.creditWin({ ...game, betAmount: bet, amount: payout, label, hilo: tx }).ok) return null;
+    const stake = coins(-cents(tx.amount));
+    if (!walletService.creditWin({ ...game, betAmount: stake, amount: exactPrize(next, stake), label, hilo: tx }).ok) return null;
     casinoEvents.emit('WIN_AWARDED', { gameId: game.gameId, win: payout, bet, multiplier, mode: 'base' });
   } else {
     const hilo = next.status === 'active' ? saveProgress(next) : undefined;

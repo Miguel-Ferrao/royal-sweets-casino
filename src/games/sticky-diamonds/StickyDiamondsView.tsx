@@ -52,7 +52,7 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(0);
-  const ladder = useBetLadder(game, { betIndex: index, setBetIndex: setIndex, idle: !busy && !auto });
+  const ladder = useBetLadder(game, { round, betIndex: index, setBetIndex: setIndex, idle: !busy && !auto });
   const steps_ = ladder.steps;
   const pos = Math.min(index, steps_.length - 1);
   const bet = steps_[pos];
@@ -329,7 +329,7 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
 
   // O saldo real já inclui o bónus inteiro. Só mostrar ganhos revelados durante a animação.
   const displayedBalance = busy && !tournament ? stakeBalance + won : balance;
-  const hudBalance = formatHudAmount(displayedBalance, { compact: isCompactFooter });
+  const hudBalance = formatHudAmount(busy || tournament ? displayedBalance : ladder.balance, { compact: isCompactFooter });
   const hudWin = formatHudAmount(won, { compact: isCompactFooter });
   const diamonds = held.length === 1 ? '1 Diamante preso' : `${held.length} Diamantes presos`;
   const labels = fs && freeSpinLabels(fs);
@@ -344,7 +344,7 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
         className={`btn-ghost-dark flex items-center justify-center rounded-md disabled:opacity-35 ${compact ? 'h-6 w-6' : 'h-7 w-7'}`}>
         <Minus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
       </button>
-      <BetValueInput disabled={blocked} title={formatCoins(bet)} onCommit={ladder.applyCustomBet}
+      <BetValueInput disabled={blocked} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}
         className={`sd-bet-select tabular flex items-center justify-center whitespace-nowrap text-center font-bold text-white ${compact ? 'min-w-[48px] text-xs' : 'min-w-[60px] text-sm'}`}>
         {formatCompactCoins(bet)}
       </BetValueInput>
@@ -353,8 +353,8 @@ export function StickyDiamondsView({ game, onExitToLobby, onOpenRefill, onOpenHi
         className={`btn-ghost-dark flex items-center justify-center rounded-md disabled:opacity-35 ${compact ? 'h-6 w-6' : 'h-7 w-7'}`}>
         <Plus className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
       </button>
-      <MaxBetButton compact={compact} disabled={blocked || balance < steps_[0]} isAtMax={pos === max}
-        onClick={() => { audioManager.play('click'); setIndex(max); }} />
+      <MaxBetButton compact={compact} disabled={blocked || balance < steps_[0]} isAtMax={ladder.atMax()}
+        onClick={() => { audioManager.play('click'); ladder.selectMax(); }} />
     </div>
   );
 

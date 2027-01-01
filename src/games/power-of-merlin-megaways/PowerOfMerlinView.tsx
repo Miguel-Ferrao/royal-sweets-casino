@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
@@ -26,7 +27,6 @@ import {
   formatAutoSpinBadge,
   isAutoSpinInfinite,
 } from '../../core/autoSpin';
-import { resolveMaxBetIndex } from '../../core/betUtils';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
@@ -159,7 +159,7 @@ export function PowerOfMerlinView({
   useEffect(() => audioManager.subscribe(setAudioSettings), []);
 
   // Dynamic bet ladder: classic steps + 1-2-5 steps up to the balance and the technical cap.
-  const ladder = useBetLadder(game, {
+  const ladder = useBetLadder(game, { round,
     betIndex,
     setBetIndex,
     idle: !isSpinning && autoSpinsLeft <= 0 && !inFreeSpins,
@@ -478,6 +478,7 @@ export function PowerOfMerlinView({
         }
       } else {
         const debit = round.debitBet({
+          factor: buyBonus ? MERLIN_BONUS_BUY_MULT : 1,
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -491,7 +492,7 @@ export function PowerOfMerlinView({
           setAutoSpinsLeft(0);
           setShowBuyConfirm(false);
           const currentBalance = 'balanceAfter' in debit ? debit.balanceAfter : balance;
-          if (buyBonus && currentBalance >= baseBet) {
+          if (buyBonus && Number(currentBalance) >= baseBet) {
             showTempToast('Saldo insuficiente para comprar este bónus.');
           } else {
             showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
@@ -708,22 +709,19 @@ export function PowerOfMerlinView({
     unclaimedMissions + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
 
   const controlsDisabled = isSpinning || inFreeSpins || !stageReady;
-  const hudBalanceCompact = formatHudAmount(balance, { compact: true });
-  const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
+  const hudBalanceCompact = formatHudAmount(tournament ? balance : ladder.balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(tournament ? balance : ladder.balance, { compact: false });
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
   const hudFsWinCompact = formatHudAmount(fsTotalWin, { compact: true });
 
-  const maxAffordable = resolveMaxBetIndex(
-    availableBetSteps, availableBetSteps.length - 1, balance, 1
-  );
   const maxBetControl = (
     <MaxBetButton
       compact={isCompactFooter || isMobileLandscape}
       disabled={tournament || controlsDisabled || autoSpinsLeft > 0}
-      isAtMax={betIndex === maxAffordable}
+      isAtMax={ladder.atMax()}
       onClick={() => {
         audioManager.play('click');
-        setBetIndex(maxAffordable);
+        ladder.selectMax();
       }}
     />
   );
@@ -883,7 +881,7 @@ export function PowerOfMerlinView({
                     4–9 Scatters + Roda Gamble
                   </div>
                   <div className="tabular mt-2 rounded-xl border border-[#E5B84B]/35 bg-[#060913]/85 py-1.5 text-sm font-black text-white">
-                    <span title={formatCoins(buyBonusCost)}>{formatCompactCoins(buyBonusCost)}</span>
+                    <span title={formatCoins(ladder.cost(MERLIN_BONUS_BUY_MULT))}>{formatCompactCoins(buyBonusCost)}</span>
                   </div>
                   {bonusVouchers > 0 && (
                     <div className="mt-1.5 inline-flex items-center gap-1 rounded-md border border-[#00E5FF]/40 bg-[#00E5FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#7DF9FF]">
@@ -1011,7 +1009,7 @@ export function PowerOfMerlinView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular text-[10px] font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || controlsDisabled} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || controlsDisabled} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </span>
                 <button
                   type="button"
@@ -1196,7 +1194,7 @@ export function PowerOfMerlinView({
                     id="merlin-bet-value"
                     className="tabular text-xs font-extrabold text-white sm:text-sm"
                   >
-                    <BetValueInput className="whitespace-nowrap" disabled={tournament || controlsDisabled} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                    <BetValueInput className="whitespace-nowrap" disabled={tournament || controlsDisabled} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                   </div>
                 </div>
                 <button
@@ -1309,9 +1307,10 @@ export function PowerOfMerlinView({
               progressivo (+1× por cascata) sem reset!
             </p>
             <div className="tabular mt-4 rounded-xl border border-reward/30 bg-night/88 py-3 text-2xl font-extrabold text-reward">
-              <span title={formatCoins(buyBonusCost)}>{formatCompactCoins(buyBonusCost)}</span>
+              <div><BuyMax ladder={ladder} factor={MERLIN_BONUS_BUY_MULT} /></div>
+              <span title={formatCoins(ladder.cost(MERLIN_BONUS_BUY_MULT))}>{formatCompactCoins(buyBonusCost)}</span>
             </div>
-            {balance < buyBonusCost && (
+            {!ladder.covers(MERLIN_BONUS_BUY_MULT) && (
               <p role="status" className="mt-2.5 text-xs font-semibold text-rose-400">
                 Saldo insuficiente para esta compra.
               </p>
@@ -1327,7 +1326,7 @@ export function PowerOfMerlinView({
               <button
                 id="merlin-confirm-buy-btn"
                 type="button"
-                disabled={controlsDisabled || balance < buyBonusCost}
+                disabled={controlsDisabled || !ladder.covers(MERLIN_BONUS_BUY_MULT)}
                 onClick={() => executeSpin(true, false)}
                 className="btn-action flex-1 rounded-xl py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
               >

@@ -7,7 +7,6 @@ import { showMaxWin, showPrize } from '../../core/PrizeDialog';
 import { pace, reelStops, visibleCats, winTitle } from './motion';
 import { audioManager } from '../../core/audio/audioManager';
 import { consumeAutoSpin } from '../../core/autoSpin';
-import { highestAffordableIndex } from '../../core/betLadder';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { useResumeRound, useSlotRound } from '../../core/challenges/useSlotRound';
@@ -53,7 +52,7 @@ export function RipCityView({
   const [index, setIndex] = useState(3);
   const [auto, setAuto] = useState(0);
   const [busy, setBusy] = useState(false);
-  const ladder = useBetLadder(game, { betIndex: index, setBetIndex: setIndex, idle: !busy && auto <= 0 && !round.recovery });
+  const ladder = useBetLadder(game, { round, betIndex: index, setBetIndex: setIndex, idle: !busy && auto <= 0 && !round.recovery });
   const steps = ladder.steps;
   const current = Math.min(steps.length - 1, index);
   const bet = round.fixedBet ?? steps[current];
@@ -326,13 +325,13 @@ export function RipCityView({
   }, [auto, busy, modal, ready]);
 
   const adjust = (delta: number) => {
-    setIndex(Math.min(Math.max(highestAffordableIndex(steps, balance, stakeMult), delta < 0 ? current : 0), Math.max(0, current + delta)));
+    setIndex(Math.min(Math.max(ladder.limitIndex(stakeMult), delta < 0 ? current : 0), Math.max(0, current + delta)));
     setMessage('');
   };
 
   const featured = feature !== 'base';
-  const stakeMult = modal === 'shop' ? 1 : COST[feature];
-  const maxAffordableIndex = highestAffordableIndex(steps, balance, stakeMult);
+  const stakeMult = modal === 'shop' ? COST[selection] : COST[feature];
+  const maxAffordableIndex = ladder.limitIndex(stakeMult);
   const buttons = (
     <div className="rc-bet">
       <button
@@ -346,7 +345,7 @@ export function RipCityView({
       <button
         className="rc-value tabular"
         aria-label="Selecionar aposta"
-        title={formatCoins(modal === 'shop' ? bet : stake)}
+        title={formatCoins(round.fixedBet ?? ladder.cost(modal === 'shop' ? 1 : COST[feature]))}
         disabled={locked || tournament}
         onClick={() => setModal('bet')}
       >
@@ -363,13 +362,13 @@ export function RipCityView({
       <button
         type="button"
         className="rc-max-btn"
-        data-active={current === maxAffordableIndex ? 'true' : 'false'}
+        data-active={ladder.atMax(stakeMult) ? 'true' : 'false'}
         aria-label="Aposta máxima"
         title="Selecionar a maior aposta coberta pelo saldo"
         disabled={locked || tournament}
         onClick={() => {
           audioManager.play('click');
-          setIndex(maxAffordableIndex);
+          ladder.selectMax(stakeMult);
           setMessage('');
         }}
       >
@@ -471,7 +470,7 @@ export function RipCityView({
               <small>Saldo</small>
               <button
                 className="tabular font-bold"
-                title={formatCoins(amount)}
+                title={formatCoins(busy || tournament ? amount : ladder.balance)}
                 disabled={locked || tournament}
                 onClick={onOpenRefill}
               >
@@ -558,10 +557,10 @@ export function RipCityView({
                 <div className="mb-3 mt-6 flex justify-center text-sm">
                   <BetValueInput
                     autoEdit
-                    title={formatCoins(bet)}
+                    title={formatCoins(round.fixedBet ?? ladder.selected)}
                     className="rc-value tabular"
                     onCommit={(value) => {
-                      const error = ladder.applyCustomBet(value);
+                      const error = ladder.applyCustomBet(value, COST[feature]);
                       if (!error) setModal(null);
                       return error;
                     }}
@@ -570,9 +569,9 @@ export function RipCityView({
                   </BetValueInput>
                 </div>
                 <div className="rc-steps">
-                  {steps.slice(0, ladder.maxIndex + 1).map((n, i) => (
+                  {steps.slice(0, ladder.limitIndex(COST[feature]) + 1).map((n, i) => (
                     <button
-                      key={n}
+                      key={ladder.exact[i]}
                       aria-pressed={bet === n}
                       onClick={() => {
                         setIndex(i);
@@ -606,7 +605,7 @@ export function RipCityView({
                   </button>
                 ))}
                 <button
-                  className="rc-confirm btn-primary-emerald"
+                  className="rc-confirm btn-primary-emerald" disabled={!ladder.covers(COST[selection])}
                   onClick={() => {
                     if (buy) void play(selection);
                     else {

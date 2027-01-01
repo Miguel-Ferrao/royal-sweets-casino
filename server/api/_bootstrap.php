@@ -23,13 +23,8 @@ const VIP_TIERS = [
 const MAX_STATE_BYTES = 262144; // 256 KB
 const MAX_WINS_PER_REQUEST = 200;
 const HISTORY_RETURN_LIMIT = 120;
-/**
- * Teto técnico de moedas aceite no sync (saldo, apostas e prémios): 1e30 cobre T, Qa, Qi e Sx
- * com margem e cabe em DECIMAL(38,2) (36 dígitos inteiros). Só NaN/Infinity/negativos são rejeitados.
- */
-const COIN_CEILING = 1.0e30;
-/** Acima deste valor as colunas antigas DECIMAL(18,2) rebentam (out of range). */
-const LEGACY_DECIMAL_MAX = 9.99e15;
+// 1 Dc por débito. Saldos e prémios podem usar toda a precisão de DECIMAL(50,2).
+const MAX_STAKE = '1000000000000000000000000000000000.00';
 
 // ---------------------------------------------------------------------------
 // Configuração
@@ -46,10 +41,6 @@ function cfg(): array
         if (!is_array($loaded)) {
             fail(500, 'server_not_configured', 'config.php inválido.');
         }
-        // Antigos config.php fixavam MAX_COINS (1e12, 1e14 = 100T, 9e15...) e bloqueavam o sync
-        // de saldos legítimos ("Valor fora dos limites: coins"). O valor configurado é
-        // ignorado: o teto é sempre o técnico (COIN_CEILING), que cabe nas colunas DECIMAL(38,2).
-        $loaded['MAX_COINS'] = COIN_CEILING;
         $config = $loaded + [
             'ALLOWED_ORIGINS' => [],
             'SESSION_TTL_DAYS' => 30,
@@ -144,7 +135,7 @@ function read_json_body(): array
     if (strlen($raw) > MAX_STATE_BYTES * 2) {
         fail(413, 'payload_too_large', 'Pedido demasiado grande.');
     }
-    $data = json_decode($raw, true);
+    $data = json_decode($raw, true, 512, JSON_BIGINT_AS_STRING);
     if (!is_array($data)) {
         fail(400, 'invalid_json', 'Corpo do pedido inválido (JSON esperado).');
     }
@@ -347,7 +338,7 @@ function format_state_row(array $row): array
 {
     $decoded = json_decode((string) $row['state_json'], true);
     return [
-        'coins' => (float) $row['coins'],
+        'coins' => (string) $row['coins'],
         'diamonds' => (int) $row['diamonds'],
         'level' => (int) $row['level'],
         'xp' => (int) $row['xp'],
@@ -385,8 +376,8 @@ function fetch_recent_history(int $userId, int $limit = HISTORY_RETURN_LIMIT): a
         $out[] = [
             'tx_id' => (string) $r['tx_id'],
             'game_id' => (string) $r['game_id'],
-            'bet' => (float) $r['bet'],
-            'win' => (float) $r['win'],
+            'bet' => (string) $r['bet'],
+            'win' => (string) $r['win'],
             'multiplier' => (float) $r['multiplier'],
             'created_at' => sql_to_ms((string) $r['created_at']),
         ];
@@ -457,10 +448,10 @@ function progress_regresses(array $row, array $payload): bool
         }
     }
     foreach (['totalSpins', 'totalWagered'] as $key) {
-        $before = (float) ($old['wallet'][$key] ?? 0);
-        $after = (float) ($new['wallet'][$key] ?? 0);
+        $before = money_field($old['wallet'][$key] ?? 0, $key);
+        $after = money_field($new['wallet'][$key] ?? 0, $key);
         if ($before !== $after) {
-            return $after < $before;
+            return money_compare($after, $before) < 0;
         }
     }
     return false;
@@ -470,9 +461,10 @@ function progress_regresses(array $row, array $payload): bool
 function validate_state_payload(array $in): array
 {
     $c = cfg();
-    $coins = num_field($in, 'coins', 0, (float) $c['MAX_COINS'], false);
+    $coins = money_field($in['coins'] ?? null, 'coins');
     $diamonds = num_field($in, 'diamonds', 0, (float) $c['MAX_DIAMONDS'], true);
-    $level = num_field($in, 'level', 1, (float) $c['MAX_LEVEL'], true);
+    // A single legal high stake can cross the old 1,000-level sync guard.
+    $level = num_field($in, 'level', 1, max(1000000, (float) $c['MAX_LEVEL']), true);
     $xp = num_field($in, 'xp', 0, 1.0e15, true);
 
     $vip = $in['vip_tier'] ?? null;
@@ -503,31 +495,36 @@ function validate_state_payload(array $in): array
         if ($txId === '' || $gameId === '' || !preg_match('/^[A-Za-z0-9_\-.]+$/', $txId)) {
             continue;
         }
-        $bet = isset($w['bet']) && is_numeric($w['bet']) ? max(0.0, min(COIN_CEILING, (float) $w['bet'])) : 0.0;
-        $win = isset($w['win']) && is_numeric($w['win']) ? max(0.0, min(COIN_CEILING, (float) $w['win'])) : 0.0;
-        if (!is_finite($bet) || !is_finite($win)) {
-            continue;
-        }
+        $bet = money_field($w['bet'] ?? 0, 'bet', MAX_STAKE);
+        $win = money_field($w['win'] ?? 0, 'win');
         $mult = isset($w['multiplier']) && is_numeric($w['multiplier']) ? max(0.0, min(1.0e9, (float) $w['multiplier'])) : 0.0;
         $ts = isset($w['ts']) && is_numeric($w['ts']) ? (int) $w['ts'] : now_ms();
         $ts = max(0, min($ts, now_ms() + 60000));
         $wins[] = [
             'tx_id' => $txId,
             'game_id' => $gameId,
-            'bet' => round($bet, 2),
-            'win' => round($win, 2),
+            'bet' => $bet,
+            'win' => $win,
             'multiplier' => round($mult, 2),
             'ts' => $ts,
         ];
     }
 
-    $largest = $coins;
-    foreach ($wins as $w) {
-        $largest = max($largest, $w['bet'], $w['win']);
+    // Validate actual debit amounts, including the entire cost of bonus purchases.
+    $history = $state['wallet']['history'] ?? [];
+    if (is_array($history)) {
+        foreach ($history as $tx) {
+            if (!is_array($tx) || !in_array($tx['type'] ?? '', ['bet', 'bonus_buy'], true)) continue;
+            $amount = $tx['amount'] ?? null;
+            if (is_string($amount) && str_starts_with($amount, '-')) {
+                $amount = substr($amount, 1);
+            } elseif (is_int($amount) || is_float($amount)) {
+                $amount = abs($amount);
+            }
+            money_field($amount, 'amount', MAX_STAKE);
+        }
     }
-    if ($largest > LEGACY_DECIMAL_MAX) {
-        ensure_money_columns();
-    }
+    ensure_money_columns();
 
     return [
         'coins' => $coins,
@@ -540,58 +537,43 @@ function validate_state_payload(array $in): array
     ];
 }
 
-/**
- * Valor monetário como string decimal exata para o MySQL. Um float passado diretamente ao PDO é
- * convertido com `precision` (14 dígitos) e perdia dígitos em saldos de triliões ou mais.
- */
-function money_sql(float $v): string
+// Compare canonical, non-negative decimals without PHP's numeric string coercion.
+function money_compare(string $a, string $b): int
 {
-    return number_format($v, 2, '.', '');
+    return (strlen($a) <=> strlen($b)) ?: strcmp($a, $b);
 }
 
-/**
- * Migração automática das colunas monetárias de DECIMAL(18,2) para DECIMAL(38,2), feita uma vez
- * quando chega o primeiro valor que não cabe no esquema antigo. Corre fora de transações
- * (ALTER TABLE faz commit implícito). Os dados existentes são preservados.
- */
+function money_field(mixed $value, string $key, ?string $limit = null): string
+{
+    // Legacy JSON numbers only. New large values must be sent as decimal strings.
+    if (is_float($value) && is_finite($value) && $value >= 0) {
+        $value = number_format($value, 2, '.', '');
+    }
+    if (is_int($value)) $value = (string) $value;
+    if (!is_string($value) || !preg_match('/^(\\d{1,48})(?:\\.(\\d{1,2}))?$/D', $value, $parts)) {
+        fail(422, 'invalid_field', 'Valor monetário inválido.', ['field' => $key]);
+    }
+    $result = (ltrim($parts[1], '0') ?: '0') . '.' . str_pad($parts[2] ?? '', 2, '0');
+    if ($limit !== null && money_compare($result, $limit) > 0) {
+        fail(422, 'out_of_range', 'Aposta acima do limite técnico.', ['field' => $key]);
+    }
+    return $result;
+}
+
+// Avoid implicit commits and silent truncation by INSERT IGNORE on an old installation.
 function ensure_money_columns(): void
 {
-    static $checked = false;
-    if ($checked) {
-        return;
+    static $ready = false;
+    if ($ready) return;
+    $sql = "SELECT COUNT(*) FROM information_schema.COLUMNS
+            WHERE TABLE_SCHEMA = DATABASE() AND DATA_TYPE = 'decimal'
+            AND NUMERIC_PRECISION >= 50 AND NUMERIC_SCALE = 2
+            AND ((TABLE_NAME = 'player_state' AND COLUMN_NAME = 'coins')
+              OR (TABLE_NAME = 'win_history' AND COLUMN_NAME IN ('bet', 'win')))";
+    if ((int) db()->query($sql)->fetchColumn() !== 3) {
+        fail(500, 'db_schema_outdated', 'Executa server/migrations/001_scalable_bets.sql antes de sincronizar.');
     }
-    $pdo = db();
-    if ($pdo->inTransaction()) {
-        return;
-    }
-    try {
-        $stmt = $pdo->prepare(
-            "SELECT TABLE_NAME, COLUMN_NAME, NUMERIC_PRECISION
-               FROM information_schema.COLUMNS
-              WHERE TABLE_SCHEMA = DATABASE()
-                AND (
-                    (TABLE_NAME = 'player_state' AND COLUMN_NAME = 'coins')
-                    OR (TABLE_NAME = 'win_history' AND COLUMN_NAME IN ('bet', 'win'))
-                )"
-        );
-        $stmt->execute();
-        $precisions = [];
-        foreach ($stmt->fetchAll() as $col) {
-            $precisions[$col['TABLE_NAME'] . '.' . $col['COLUMN_NAME']] = (int) $col['NUMERIC_PRECISION'];
-        }
-        $needsPlayer = ($precisions['player_state.coins'] ?? 0) < 38;
-        $needsHistory = ($precisions['win_history.bet'] ?? 0) < 38 || ($precisions['win_history.win'] ?? 0) < 38;
-        if ($needsPlayer) {
-            $pdo->exec("ALTER TABLE `player_state` MODIFY `coins` DECIMAL(38,2) NOT NULL DEFAULT 10000.00");
-        }
-        if ($needsHistory) {
-            $pdo->exec("ALTER TABLE `win_history` MODIFY `bet` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `win` DECIMAL(38,2) NOT NULL DEFAULT 0.00, MODIFY `multiplier` DECIMAL(20,2) NOT NULL DEFAULT 0.00");
-        }
-        $checked = true;
-    } catch (PDOException $e) {
-        error_log('[royal-sweets-api] money column migration failed: ' . $e->getMessage());
-        fail(500, 'db_schema_outdated', 'A base de dados ainda usa DECIMAL(18,2) e não suporta saldos acima de ~10Qa. Executa o ALTER TABLE de server/schema.sql.');
-    }
+    $ready = true;
 }
 
 function insert_wins(int $userId, array $wins): void
@@ -603,7 +585,7 @@ function insert_wins(int $userId, array $wins): void
         'INSERT IGNORE INTO win_history (user_id, tx_id, game_id, bet, win, multiplier, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
     );
     foreach ($wins as $w) {
-        $stmt->execute([$userId, $w['tx_id'], $w['game_id'], money_sql($w['bet']), money_sql($w['win']), money_sql($w['multiplier']), ms_to_sql($w['ts'])]);
+        $stmt->execute([$userId, $w['tx_id'], $w['game_id'], $w['bet'], $w['win'], number_format($w['multiplier'], 2, '.', ''), ms_to_sql($w['ts'])]);
     }
 }
 
@@ -616,7 +598,7 @@ function write_state(int $userId, array $p, int $previousMs): int
             SET coins = ?, diamonds = ?, level = ?, xp = ?, vip_tier = ?, state_json = ?, updated_at = ?
           WHERE user_id = ?'
     );
-    $stmt->execute([money_sql((float) $p['coins']), $p['diamonds'], $p['level'], $p['xp'], $p['vip_tier'], $p['state_json'], ms_to_sql($newMs), $userId]);
+    $stmt->execute([$p['coins'], $p['diamonds'], $p['level'], $p['xp'], $p['vip_tier'], $p['state_json'], ms_to_sql($newMs), $userId]);
     insert_wins($userId, $p['wins']);
     return $newMs;
 }

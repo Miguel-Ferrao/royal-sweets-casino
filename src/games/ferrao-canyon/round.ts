@@ -13,7 +13,7 @@ export function prepareRound(route: ReturnType<typeof createRound>, bet: number,
   if (route.fixedBet !== undefined) {
     if (!route.recovery || bet !== route.fixedBet || buy || ante) return null;
   } else {
-    if (!route.debitBet({ ...meta, amount: cost, isBonusBuy: buy }).ok) return null;
+    if (!route.debitBet({ ...meta, amount: cost, factor: buy ? BONUS_BUY_COST_MULT : ante ? 1.25 : 1, isBonusBuy: buy }).ok) return null;
     route.emit('SPIN_PLACED', { gameId: meta.gameId, bet: cost, isBonusBuy: buy });
   }
   const boost = route.fixedBet ? 1 : useProgressionStore.getState().getActiveCoinMultiplier();

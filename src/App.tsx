@@ -178,7 +178,7 @@ export function App() {
           finish: handleExitToLobby,
           progress: amount => {
             if (useWalletStore.getState().battles.active?.id === match.battle.id) {
-              setGenerated(Math.min(amount, match.battle.scores.find(s => s.seat === 0)!.total));
+              setGenerated(Math.min(amount, Number(match.battle.scores.find(s => s.seat === 0)!.total)));
             }
           },
         }}>

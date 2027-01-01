@@ -82,7 +82,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                 <span className="font-semibold text-reward">
                   {formatCompactCoins(totalXp)} XP
                 </span>{' '}
-                • Aposta Máx.:{' '}
+                • Base VIP{' '}
                 <span className="font-bold text-white">
                   {formatCompactCoins(maxBetForLevel(level))}
                 </span>
@@ -238,7 +238,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
           <div className="flex items-center gap-2">
             <TrendingUp className="h-4 w-4 text-coral" />
             <h3 className="text-lg font-bold tracking-tight text-white">
-              Escala High Roller — Aposta Máxima por Nível
+              High Roller · Base das recompensas por nível
             </h3>
           </div>
           <span className="tabular rounded-lg border border-coral/30 bg-coral/10 px-2.5 py-1 text-xs font-bold text-coral">
@@ -333,7 +333,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                   </span>{' '}
                   <span className="text-[10px] text-muted">
                     {tier.approxLevel < 125 ? `(≈ Nv. ${tier.approxLevel})` :
-                      `(Nv. ${tier.approxLevel} · ${formatCompactCoins(maxBetForLevel(tier.approxLevel))} máx.)`}
+                      `(Nv. ${tier.approxLevel} · ${formatCompactCoins(maxBetForLevel(tier.approxLevel))} de base)`}
                   </span>
                 </div>
 

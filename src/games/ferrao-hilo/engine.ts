@@ -1,8 +1,9 @@
+import { MAX_STAKE, cents, coins, type Money } from '../../core/money.ts';
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
 export const SUITS = ['espadas', 'copas', 'ouros', 'paus'] as const;
 export const MAX_SKIPS = 20;
 export const CAP = 10_000;
-export const MAX_BET = 9_000_000_000_000_000 / 10_000; // 9Qa global prize cap / CAP
+export const MAX_BET = MAX_STAKE;
 export type Direction = 'up' | 'down';
 export type Action = Direction | 'skip';
 export type Draw = () => number;
@@ -64,14 +65,16 @@ export function start(bet: number, initial: number): Round {
     denominator: 1n, multiplier: 1, status: 'active', payout: 0 };
 }
 
-export function prize(round: Round) {
+export function exactPrize(round: Round, stake: Money) {
   if (round.status === 'lost') return 0;
-  const { numerator, denominator, bet } = round;
-  // Half up once, at settlement. BigInt keeps the cap exact even at MAX_BET.
-  const cents = (BigInt(bet) * 100n * numerator + denominator / 2n) / denominator;
-  // From 1M coins up, settle to whole coins so huge prizes stay exact integers.
-  if (cents >= 100_000_000n) return Number((cents + 50n) / 100n);
-  return Number(cents) / 100;
+  const { numerator, denominator } = round;
+  const paid = (cents(stake) * numerator + denominator / 2n) / denominator;
+  // Keep the existing whole-coin rule for Hi-Lo payouts of at least 1M.
+  return coins(paid >= 100_000_000n ? (paid + 50n) / 100n * 100n : paid);
+}
+
+export function prize(round: Round) {
+  return Number(exactPrize(round, round.bet));
 }
 
 export function move(round: Round, action: Action | 'cashout', draw: Draw = drawCard): Round {

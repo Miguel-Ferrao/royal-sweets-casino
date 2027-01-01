@@ -1,3 +1,4 @@
+import { add, subtract, historyMultiplier, larger, stored, multiply, compare, MAX_STAKE, type Money } from '../money';
 import { refillReward } from '../progression/progressionConfig';
 import { trimHistory } from './history';
 import type { Round } from '../../games/ferrao-minas/engine';
@@ -12,12 +13,11 @@ import {
   REFILL_COOLDOWN_MS,
   useWalletStore,
 } from './walletStore';
-import { roundCoinAmount } from '../roundCoins.ts';
 
 export interface DebitBetRequest {
   hilo?: WalletTransaction['hilo'];
   minas?: Round;
-  amount: number;
+  amount: Money;
   gameId: string;
   gameTitle: string;
   label?: string;
@@ -27,8 +27,8 @@ export interface DebitBetRequest {
 export interface CreditWinRequest {
   hilo?: WalletTransaction;
   minas?: Round;
-  amount: number;
-  betAmount: number;
+  amount: Money;
+  betAmount: Money;
   gameId: string;
   gameTitle: string;
   label?: string;
@@ -36,7 +36,7 @@ export interface CreditWinRequest {
 
 export interface CreditRewardRequest {
   battleId?: string;
-  coins?: number;
+  coins?: Money;
   diamonds?: number;
   type?: TransactionType;
   gameId?: string;
@@ -59,11 +59,11 @@ export interface WalletOperationResult {
     | 'NO_RAKEBACK_AVAILABLE'
     | 'REFILL_COOLDOWN';
   txId?: string;
-  balanceAfter: number;
+  balanceAfter: Money;
   diamondsAfter: number;
-  vaultBalanceAfter?: number;
-  rakebackBalanceAfter?: number;
-  coinsAwarded?: number;
+  vaultBalanceAfter?: Money;
+  rakebackBalanceAfter?: Money;
+  coinsAwarded?: Money;
   cooldownRemainingMs?: number;
 }
 
@@ -80,17 +80,17 @@ export interface RefillAvailability {
  */
 export interface IWalletService {
   recordBattle(battle: Battle, phase: 'open' | 'close'): boolean;
-  getBalance(): number;
+  getBalance(): Money;
   getDiamonds(): number;
-  getVaultBalance(): number;
-  getRakebackBalance(): number;
+  getVaultBalance(): Money;
+  getRakebackBalance(): Money;
   debitBet(req: DebitBetRequest): WalletOperationResult;
   creditWin(req: CreditWinRequest): WalletOperationResult;
   creditReward(req: CreditRewardRequest): WalletOperationResult;
   spendDiamonds(req: SpendDiamondsRequest): WalletOperationResult;
-  depositToVault(amount: number): WalletOperationResult;
-  withdrawFromVault(amount: number): WalletOperationResult;
-  accrueRakeback(wagerAmount: number, rakebackRate: number): number;
+  depositToVault(amount: Money): WalletOperationResult;
+  withdrawFromVault(amount: Money): WalletOperationResult;
+  accrueRakeback(wagerAmount: Money, rakebackRate: number): number;
   claimRakeback(destination: 'balance' | 'vault'): WalletOperationResult;
   getRefillStatus(now?: number): RefillAvailability;
   freeRefill(opts?: {
@@ -101,16 +101,12 @@ export interface IWalletService {
   }): WalletOperationResult;
 }
 
-function roundCoins(n: number): number {
-  return roundCoinAmount(n);
-}
-
 function makeTxId(): string {
   return `tx_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
 class LocalWalletService implements IWalletService {
-  public getBalance(): number {
+  public getBalance(): Money {
     return useWalletStore.getState().balance;
   }
 
@@ -118,19 +114,19 @@ class LocalWalletService implements IWalletService {
     return useWalletStore.getState().diamonds;
   }
 
-  public getVaultBalance(): number {
+  public getVaultBalance(): Money {
     return useWalletStore.getState().vaultBalance;
   }
 
-  public getRakebackBalance(): number {
+  public getRakebackBalance(): Money {
     return useWalletStore.getState().rakebackBalance;
   }
 
   public debitBet(req: DebitBetRequest): WalletOperationResult {
-    const amount = roundCoins(req.amount);
+    const amount = stored(req.amount);
     const store = useWalletStore.getState();
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!amount || compare(amount, MAX_STAKE) > 0) {
       return {
         ok: false,
         reason: 'INVALID_AMOUNT',
@@ -141,7 +137,7 @@ class LocalWalletService implements IWalletService {
     if ((req.minas && store.minas) || (req.hilo && store.history.some(tx => tx.hilo))) {
       return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance, diamondsAfter: store.diamonds };
     }
-    if (store.balance < amount) {
+    if (compare(store.balance, amount) < 0) {
       return {
         ok: false,
         reason: 'INSUFFICIENT_FUNDS',
@@ -151,14 +147,14 @@ class LocalWalletService implements IWalletService {
     }
 
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance - amount);
+    const balanceAfter = subtract(store.balance, amount);
 
     const betTx: WalletTransaction = {
       ...(req.hilo && { hilo: req.hilo }),
       id: txId,
       timestamp: Date.now(),
       type: req.isBonusBuy ? 'bonus_buy' : 'bet',
-      amount: -amount,
+      amount: subtract(0, amount),
       balanceAfter,
       gameId: req.gameId,
       gameTitle: req.gameTitle,
@@ -169,7 +165,7 @@ class LocalWalletService implements IWalletService {
       balance: balanceAfter,
       ...(req.minas && { minas: req.minas }),
       totalSpins: s.totalSpins + 1,
-      totalWagered: roundCoins(s.totalWagered + amount),
+      totalWagered: add(s.totalWagered, amount),
       history: trimHistory([betTx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
@@ -182,14 +178,14 @@ class LocalWalletService implements IWalletService {
   }
 
   public creditWin(req: CreditWinRequest): WalletOperationResult {
-    const amount = roundCoins(req.amount);
+    const amount = stored(req.amount);
     const store = useWalletStore.getState();
 
     if ((req.minas && store.minas !== req.minas) ||
         (req.hilo && (!req.hilo.hilo || !store.history.includes(req.hilo)))) {
       return { ok: false, reason: 'INVALID_AMOUNT', balanceAfter: store.balance, diamondsAfter: store.diamonds };
     }
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!amount) {
       return {
         ok: true,
         balanceAfter: store.balance,
@@ -198,13 +194,14 @@ class LocalWalletService implements IWalletService {
     }
 
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance + amount);
-    const multiplier = req.betAmount > 0 ? roundCoins(amount / req.betAmount) : undefined;
+    const balanceAfter = add(store.balance, amount);
+    const multiplier = historyMultiplier(amount, req.betAmount);
 
     const winTx: WalletTransaction = {
       id: txId,
       timestamp: Date.now(),
       type: 'win',
+      betAmount: req.betAmount,
       amount,
       balanceAfter,
       gameId: req.gameId,
@@ -216,8 +213,8 @@ class LocalWalletService implements IWalletService {
     store._applyState((s) => ({
       balance: balanceAfter,
       ...(req.minas && { minas: null }),
-      totalWon: roundCoins(s.totalWon + amount),
-      biggestWin: Math.max(s.biggestWin, amount),
+      totalWon: add(s.totalWon, amount),
+      biggestWin: larger(s.biggestWin, amount),
       biggestMultiplier: Math.max(s.biggestMultiplier, multiplier ?? 0),
       history: trimHistory([winTx, ...s.history.map(tx => tx === req.hilo ? { ...tx, hilo: undefined } : tx)], MAX_HISTORY_ITEMS),
     }));
@@ -234,33 +231,33 @@ class LocalWalletService implements IWalletService {
     const state = useWalletStore.getState();
     const book = state.battles;
     const open = phase === 'open';
-    if (open ? book.active || battle.cost > state.balance : book.active !== battle) return false;
+    if (open ? book.active || compare(battle.cost, state.balance) > 0 || compare(battle.cost, MAX_STAKE) > 0 : book.active !== battle) return false;
     if (book.recent.some(b => b.id === battle.id)) return false;
     const { player, pot } = rank(battle.scores);
-    const amount = open ? -battle.cost : player.prize;
-    const balance = roundCoins(state.balance + amount);
+    const amount = open ? subtract(0, battle.cost) : player.prize;
+    const balance = add(state.balance, amount);
     const tx: WalletTransaction = {
       id: battle.id + '-' + phase, type: open ? 'bonus_buy' : 'reward',
       gameId: battle.slot, gameTitle: 'Batalhas vs CPU',
       label: (open ? 'Entrada' : 'Prémio') + (battle.size === 2 ? ' · Duelo' : ' · Torneio de 4'),
       amount, balanceAfter: balance, timestamp: Date.now(),
-      multiplier: open ? undefined : roundCoins(amount / battle.bet),
+      multiplier: open ? undefined : historyMultiplier(amount, battle.bet),
     };
     state._applyState(s => ({
       balance,
       history: amount ? trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS) : s.history,
       ...(open ? {
         totalSpins: s.totalSpins + 1,
-        totalWagered: roundCoins(s.totalWagered + battle.cost),
+        totalWagered: add(s.totalWagered, battle.cost),
         battles: { ...book, active: battle },
       } : {
-        totalWon: roundCoins(s.totalWon + amount),
-        biggestWin: Math.max(s.biggestWin, amount),
+        totalWon: add(s.totalWon, amount),
+        biggestWin: larger(s.biggestWin, amount),
         biggestMultiplier: Math.max(s.biggestMultiplier, tx.multiplier ?? 0),
         battles: { ...book, active: null, played: book.played + 1,
           wins: book.wins + Number(player.place === 1),
           seconds: book.seconds + Number(battle.size === 4 && player.place === 2),
-          bestPot: player.place === 1 ? Math.max(book.bestPot, pot) : book.bestPot,
+          bestPot: player.place === 1 ? larger(book.bestPot, pot) : book.bestPot,
           recent: [battle, ...book.recent].slice(0, 30) },
       }),
     }));
@@ -268,7 +265,7 @@ class LocalWalletService implements IWalletService {
   }
 
   public creditReward(req: CreditRewardRequest): WalletOperationResult {
-    const coins = roundCoins(Math.max(0, req.coins ?? 0));
+    const coins = stored(req.coins);
     const diamonds = Math.max(0, Math.round(req.diamonds ?? 0));
     const store = useWalletStore.getState();
 
@@ -281,7 +278,7 @@ class LocalWalletService implements IWalletService {
     }
 
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance + coins);
+    const balanceAfter = add(store.balance, coins);
     const diamondsAfter = store.diamonds + diamonds;
 
     const tx: WalletTransaction = {
@@ -361,11 +358,11 @@ class LocalWalletService implements IWalletService {
     };
   }
 
-  public depositToVault(rawAmount: number): WalletOperationResult {
-    const amount = roundCoins(rawAmount);
+  public depositToVault(rawAmount: Money): WalletOperationResult {
+    const amount = stored(rawAmount);
     const store = useWalletStore.getState();
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!amount) {
       return {
         ok: false,
         reason: 'INVALID_AMOUNT',
@@ -374,7 +371,7 @@ class LocalWalletService implements IWalletService {
         vaultBalanceAfter: store.vaultBalance,
       };
     }
-    if (store.balance < amount) {
+    if (compare(store.balance, amount) < 0) {
       return {
         ok: false,
         reason: 'INSUFFICIENT_FUNDS',
@@ -385,14 +382,14 @@ class LocalWalletService implements IWalletService {
     }
 
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance - amount);
-    const vaultBalanceAfter = roundCoins(store.vaultBalance + amount);
+    const balanceAfter = subtract(store.balance, amount);
+    const vaultBalanceAfter = add(store.vaultBalance, amount);
 
     const tx: WalletTransaction = {
       id: txId,
       timestamp: Date.now(),
       type: 'vault_deposit',
-      amount: -amount,
+      amount: subtract(0, amount),
       balanceAfter,
       gameId: 'casino-core',
       gameTitle: 'Cofre VIP',
@@ -407,7 +404,7 @@ class LocalWalletService implements IWalletService {
 
     casinoEvents.emit('FEATURE_MILESTONE', {
       kind: 'vault_balance',
-      vaultBalance: vaultBalanceAfter,
+      vaultBalance: Number(vaultBalanceAfter),
     });
 
     return {
@@ -420,11 +417,11 @@ class LocalWalletService implements IWalletService {
     };
   }
 
-  public withdrawFromVault(rawAmount: number): WalletOperationResult {
-    const amount = roundCoins(rawAmount);
+  public withdrawFromVault(rawAmount: Money): WalletOperationResult {
+    const amount = stored(rawAmount);
     const store = useWalletStore.getState();
 
-    if (!Number.isFinite(amount) || amount <= 0) {
+    if (!amount) {
       return {
         ok: false,
         reason: 'INVALID_AMOUNT',
@@ -433,7 +430,7 @@ class LocalWalletService implements IWalletService {
         vaultBalanceAfter: store.vaultBalance,
       };
     }
-    if (store.vaultBalance < amount) {
+    if (compare(store.vaultBalance, amount) < 0) {
       return {
         ok: false,
         reason: 'INSUFFICIENT_VAULT_FUNDS',
@@ -444,8 +441,8 @@ class LocalWalletService implements IWalletService {
     }
 
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance + amount);
-    const vaultBalanceAfter = roundCoins(store.vaultBalance - amount);
+    const balanceAfter = add(store.balance, amount);
+    const vaultBalanceAfter = subtract(store.vaultBalance, amount);
 
     const tx: WalletTransaction = {
       id: txId,
@@ -474,24 +471,24 @@ class LocalWalletService implements IWalletService {
     };
   }
 
-  public accrueRakeback(wagerAmount: number, rakebackRate: number): number {
-    if (!Number.isFinite(wagerAmount) || wagerAmount <= 0) return 0;
+  public accrueRakeback(wagerAmount: Money, rakebackRate: number): number {
+    if (!stored(wagerAmount)) return 0;
     if (!Number.isFinite(rakebackRate) || rakebackRate <= 0) return 0;
-    const delta = roundCoins(wagerAmount * rakebackRate);
-    if (delta <= 0) return 0;
+    const delta = multiply(wagerAmount, rakebackRate.toFixed(8));
+    if (!delta) return 0;
 
     const store = useWalletStore.getState();
     store._applyState((s) => ({
-      rakebackBalance: roundCoins((Number.isFinite(s.rakebackBalance) ? s.rakebackBalance : 0) + delta),
+      rakebackBalance: add(s.rakebackBalance, delta),
     }));
-    return delta;
+    return Number(delta);
   }
 
   public claimRakeback(destination: 'balance' | 'vault'): WalletOperationResult {
     const store = useWalletStore.getState();
-    const available = roundCoins(Math.max(0, store.rakebackBalance));
+    const available = store.rakebackBalance;
 
-    if (available <= 0) {
+    if (!available) {
       return {
         ok: false,
         reason: 'NO_RAKEBACK_AVAILABLE',
@@ -504,9 +501,9 @@ class LocalWalletService implements IWalletService {
 
     const txId = makeTxId();
     const toVault = destination === 'vault';
-    const balanceAfter = toVault ? store.balance : roundCoins(store.balance + available);
+    const balanceAfter = toVault ? store.balance : add(store.balance, available);
     const vaultBalanceAfter = toVault
-      ? roundCoins(store.vaultBalance + available)
+      ? add(store.vaultBalance, available)
       : store.vaultBalance;
 
     const tx: WalletTransaction = {
@@ -524,16 +521,14 @@ class LocalWalletService implements IWalletService {
       balance: balanceAfter,
       vaultBalance: vaultBalanceAfter,
       rakebackBalance: 0,
-      totalRakebackClaimed: roundCoins(
-        (Number.isFinite(s.totalRakebackClaimed) ? s.totalRakebackClaimed : 0) + available
-      ),
+      totalRakebackClaimed: add(s.totalRakebackClaimed, available),
       history: trimHistory([tx, ...s.history], MAX_HISTORY_ITEMS),
     }));
 
     if (toVault) {
       casinoEvents.emit('FEATURE_MILESTONE', {
         kind: 'vault_balance',
-        vaultBalance: vaultBalanceAfter,
+        vaultBalance: Number(vaultBalanceAfter),
       });
     }
 
@@ -550,7 +545,7 @@ class LocalWalletService implements IWalletService {
 
   public getRefillStatus(now = Date.now()): RefillAvailability {
     const { balance, vaultBalance, lastRefillAt } = useWalletStore.getState();
-    const isEmergency = balance + vaultBalance < EMERGENCY_REFILL_THRESHOLD;
+    const isEmergency = compare(add(balance, vaultBalance), EMERGENCY_REFILL_THRESHOLD) < 0;
 
     if (isEmergency) {
       return {
@@ -602,7 +597,7 @@ class LocalWalletService implements IWalletService {
     const awarded = refillReward(status, opts?.level ?? 1,
       opts?.vipMultiplier ?? 1, opts?.coinBoosterMultiplier ?? 1);
     const txId = makeTxId();
-    const balanceAfter = roundCoins(store.balance + awarded);
+    const balanceAfter = add(store.balance, awarded);
 
     const refillTx: WalletTransaction = {
       id: txId,

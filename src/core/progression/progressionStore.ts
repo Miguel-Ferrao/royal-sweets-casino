@@ -1,3 +1,4 @@
+import { stored, type Money } from '../money';
 import { restoreChallenges, type Challenges } from '../challenges/model';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -706,7 +707,7 @@ export const useProgressionStore = create<ProgressionState>()(
         });
         return {
           ok: res.ok,
-          coinsAwarded: res.coinsAwarded,
+          coinsAwarded: res.coinsAwarded === undefined ? undefined : Number(res.coinsAwarded),
           reason: res.reason,
         };
       },
@@ -844,7 +845,7 @@ export const useProgressionStore = create<ProgressionState>()(
           w.totalSpins || 0,
           Object.values(rec.perSlot).reduce((sum, s) => sum + (s.spins || 0), 0)
         );
-        const maxVault = Math.max(w.vaultBalance || 0, rec.maxVaultObserved || 0);
+        const maxVault = Math.max(Number(w.vaultBalance) || 0, rec.maxVaultObserved || 0);
         const unlockedPaidThemes = st.unlockedThemes.filter(
           (t) => t !== 'royal-midnight'
         ).length;
@@ -1020,11 +1021,11 @@ export const useProgressionStore = create<ProgressionState>()(
 // CENTRAL EVENT BUS SUBSCRIPTIONS (Zero direct coupling to any slot game!)
 // ============================================================================
 // Shared level/VIP rewards. Challenge XP carries no wager, spins or tour points.
-export function grantXp(xpGain: number, wager = 0, now = Date.now(), battleId?: string) {
+export function grantXp(xpGain: number, wager: Money = 0, now = Date.now(), battleId?: string) {
   if (battleId && useProgressionStore.getState().battleXpId === battleId) return;
   const safeXpGain = Number.isFinite(xpGain) ? Math.max(0, Math.floor(xpGain)) : 0;
-  const safeWager = Number.isFinite(wager) ? Math.max(0, wager) : 0;
-  if (safeXpGain <= 0 && safeWager <= 0) return;
+  const safeWager = stored(wager);
+  if (safeXpGain <= 0 && !safeWager) return;
 
   const st = useProgressionStore.getState();
   const prevVip = getVipTierForXp(st.totalXp, st.level);
@@ -1059,7 +1060,7 @@ export function grantXp(xpGain: number, wager = 0, now = Date.now(), battleId?: 
   const nextVip = nextLevel > st.level ? getVipTierForXp(nextTotalXp, nextLevel) : provisionalVip;
 
   // Continuous VIP Rakeback (+ optional Turbo Rakeback +2% booster from VIP Shop!)
-  if (safeWager > 0) {
+  if (safeWager) {
     const effectiveRakebackRate = nextVip.rakebackRate + st.getActiveRakebackBonus(now);
     walletService.accrueRakeback(safeWager, effectiveRakebackRate);
   }
@@ -1155,14 +1156,14 @@ export function initProgressionEventBus(): void {
   };
 
   // 1) SPIN_PLACED -> XP, Level-Up, VIP, Rakeback (+ Turbo Rakeback +2%), Records, Missions
-  casinoEvents.on('SPIN_PLACED', ({ bet, gameId, isFreeSpin, isBonusBuy }) => {
+  casinoEvents.on('SPIN_PLACED', ({ bet, wager, gameId, isFreeSpin, isBonusBuy }) => {
     const st = useProgressionStore.getState();
     const now = Date.now();
     const xpMult = st.isBoosterActive('xp_5x', now) ? 5 : st.isBoosterActive('xp_3x', now) ? 3 : st.isBoosterActive('xp_2x', now) ? 2 : 1;
     const rawXp = xpFromSpinBet(bet, { isFreeSpin, isBonusBuy });
     const xpGain = Math.round(rawXp * xpMult * spinXpFactor(st.level));
 
-    grantXp(xpGain, isFreeSpin ? 0 : bet, now);
+    grantXp(xpGain, isFreeSpin ? 0 : wager ?? bet, now);
 
     // Update per-slot spin count & max single bet for Records/Achievements
     const prevRec = st.records ?? createEmptyRecords();

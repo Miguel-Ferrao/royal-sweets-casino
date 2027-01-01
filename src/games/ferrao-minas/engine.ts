@@ -1,7 +1,9 @@
+import { MAX_STAKE, cents, coins, type Money } from '../../core/money.ts';
 export const SIZE = 25;
 export const cells = Array.from({ length: SIZE }, (_, i) => i);
 export interface Progress {
   readonly bet: number;
+  readonly stake?: Money;
   readonly count: number;
   readonly opened: readonly number[];
 }
@@ -33,16 +35,16 @@ export function multiplier(k: number, m: number) {
 }
 
 export function maxStake(m: number) {
-  // Full-clear prize stays within the 9Qa global cap (9e15 coins).
-  return Math.floor(900_000_000_000_000_000 / hundredths(SIZE - m, m));
+  if (!valid(m - 1, 23)) throw new RangeError('Minas inválidas');
+  return MAX_STAKE;
+}
+
+export function exactPrize(bet: Money, k: number, m: number) {
+  return coins(cents(bet) * BigInt(hundredths(k, m)) / 100n);
 }
 
 export function prize(bet: number, k: number, m: number) {
-  const h = hundredths(k, m);
-  if (bet * h <= Number.MAX_SAFE_INTEGER) return bet * h / 100;
-  // Huge integer stakes: split so the product stays exact, then settle to whole coins.
-  const q = Math.floor(bet / 100);
-  return q * h + Math.round((bet - q * 100) * h / 100);
+  return Number(exactPrize(bet, k, m));
 }
 
 export function uniform(n: number) {
@@ -70,18 +72,20 @@ export function start(bet: number, count = 3, draw = uniform) {
 
 export function saveProgress(round: Round | null): Progress | null {
   if (round?.status !== 'active') return null;
-  const { bet, count, opened } = round;
-  return { bet, count, opened };
+  const { bet, count, opened, stake } = round;
+  return { bet, count, opened, ...(stake !== undefined && { stake }) };
 }
 
 export function restoreRound(raw: unknown): Round | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { bet, count, opened } = raw as Progress;
+  const { bet, count, opened, stake } = raw as Progress;
+  if (stake !== undefined && (typeof stake !== 'string' || !/^\d{1,34}\.00$/.test(stake)
+    || Number(stake) !== bet || cents(stake) > cents(MAX_STAKE))) return null;
   if (!valid(count - 1, 23) || !Number.isInteger(bet) || bet < 2 || bet > maxStake(count)
     || !Array.isArray(opened) || opened.length >= SIZE - count
     || new Set(opened).size !== opened.length || !opened.every(i => valid(i, 24))) return null;
   // No secret positions in storage. Sample the same conditional distribution on resume.
-  return deal({ bet, count, opened: [...opened] });
+  return deal({ bet, count, opened: [...opened], ...(stake !== undefined && { stake }) });
 }
 
 export function randomCell(round: Round) {

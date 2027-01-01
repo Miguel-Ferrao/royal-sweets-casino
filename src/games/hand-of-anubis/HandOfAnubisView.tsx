@@ -116,7 +116,7 @@ export function HandOfAnubisView({
   const [betIndex, setBetIndex] = useState(3);
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(0);
-  const ladder = useBetLadder(game, { betIndex, setBetIndex, idle: !busy && auto <= 0 && !round.recovery });
+  const ladder = useBetLadder(game, { round, betIndex, setBetIndex, idle: !busy && auto <= 0 && !round.recovery });
   const steps = ladder.steps;
   const currentIndex = Math.min(Math.max(0, steps.length - 1), betIndex);
   const bet = round.fixedBet ?? steps[currentIndex] ?? 20;
@@ -534,7 +534,7 @@ export function HandOfAnubisView({
   }, [auto, busy, modal, stageReady]);
 
   const adjustBet = (delta: number) => {
-    setBetIndex(Math.min(Math.max(ladder.maxIndex, delta < 0 ? currentIndex : 0), Math.max(0, currentIndex + delta)));
+    setBetIndex(Math.min(Math.max(maxAffordableIndex, delta < 0 ? currentIndex : 0), Math.max(0, currentIndex + delta)));
   };
 
   const toggleTurbo = () => {
@@ -547,11 +547,12 @@ export function HandOfAnubisView({
   const displayBalance = busy && !round.battleOption ? shownBalance : balance;
   const activeInventory = buySelection === 'judgment' ? superVouchers : vouchers;
 
-  const maxAffordableIndex = ladder.maxIndex;
+  const shopFactor = modal === 'shop' ? MODE_COST[buySelection] : 1;
+  const maxAffordableIndex = ladder.limitIndex(shopFactor);
   const selectMaxBet = () => {
     if (locked || tournament) return;
     audioManager.play('click');
-    setBetIndex(maxAffordableIndex);
+    ladder.selectMax(shopFactor);
   };
 
   const betControls = (
@@ -569,7 +570,7 @@ export function HandOfAnubisView({
         type="button"
         className="hoa-value tabular"
         aria-label="Selecionar aposta"
-        title={formatCoins(bet)}
+        title={formatCoins(round.fixedBet ?? ladder.selected)}
         disabled={locked || tournament}
         onClick={() => setModal('bet')}
       >
@@ -579,7 +580,7 @@ export function HandOfAnubisView({
         type="button"
         className="btn-ghost-dark"
         aria-label="Aumentar aposta"
-        disabled={locked || tournament || currentIndex >= ladder.maxIndex}
+        disabled={locked || tournament || currentIndex >= maxAffordableIndex}
         onClick={() => adjustBet(1)}
       >
         <Plus />
@@ -587,7 +588,7 @@ export function HandOfAnubisView({
       <button
         type="button"
         className="hoa-max-btn"
-        data-active={currentIndex === maxAffordableIndex ? 'true' : 'false'}
+        data-active={ladder.atMax(shopFactor) ? 'true' : 'false'}
         aria-label="Aposta máxima"
         title="Selecionar a maior aposta coberta pelo saldo"
         disabled={locked || tournament}
@@ -764,7 +765,7 @@ export function HandOfAnubisView({
               <button
                 type="button"
                 className="tabular font-bold text-white"
-                title={formatCoins(displayBalance)}
+                title={formatCoins(busy || tournament ? displayBalance : ladder.balance)}
                 disabled={locked || tournament}
                 onClick={onOpenRefill}
               >
@@ -995,7 +996,7 @@ export function HandOfAnubisView({
                 <div className="mb-3 mt-6 flex justify-center text-sm">
                   <BetValueInput
                     autoEdit
-                    title={formatCoins(bet)}
+                    title={formatCoins(round.fixedBet ?? ladder.selected)}
                     className="hoa-value tabular"
                     onCommit={(value) => {
                       const error = ladder.applyCustomBet(value);
@@ -1009,7 +1010,7 @@ export function HandOfAnubisView({
                 <div className="hoa-steps">
                   {steps.slice(0, ladder.maxIndex + 1).map((n, i) => (
                     <button
-                      key={n}
+                      key={ladder.exact[i]}
                       type="button"
                       aria-pressed={bet === n}
                       onClick={() => {
@@ -1056,7 +1057,8 @@ export function HandOfAnubisView({
                 <button
                   type="button"
                   className="btn-primary-emerald mt-2 h-11 w-full rounded-xl text-sm font-bold"
-                  title={formatCoins(bet * MODE_COST[buySelection])}
+                  disabled={!ladder.covers(MODE_COST[buySelection])}
+                  title={formatCoins(ladder.cost(MODE_COST[buySelection]))}
                   onClick={() => void play(buySelection, false)}
                 >
                   Comprar {MODE_NAMES[buySelection]} · {compact(bet * MODE_COST[buySelection])}

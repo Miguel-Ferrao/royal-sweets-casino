@@ -1,3 +1,4 @@
+import { cents } from '../src/core/money.ts';
 // node --test scripts/challenges.test.mjs
 import assert from 'node:assert/strict';
 import { after, beforeEach, test } from 'node:test';
@@ -420,10 +421,10 @@ test('wheel draws settle the advertised amount once and charge only the selected
   assert.equal(normal.sliceIndex, 8);
   assert.equal(normal.slice.amount, 6250000000000);
   assert.equal(wallet.getState().diamonds, 625);
-  assert.equal(wallet.getState().balance, normal.slice.amount);
+  assert.equal(wallet.getState().balance, '6250000000000.00');
   const premium = s.prepareFortuneWheelSpin('premium');
   assert.equal(premium.slice.amount, normal.slice.amount * 10);
-  assert.equal(wallet.getState().balance, normal.slice.amount * 11);
+  assert.equal(wallet.getState().balance, '68750000000000.00');
   assert.equal(s.prepareFortuneWheelSpin('premium').ok, false);
   assert.equal(s.freeRemaining(), 3);
 });
@@ -957,7 +958,7 @@ for (const level of [1,25,50,100,200,250]) {
       last = coins;
       const before = wallet.getState().balance;
       assert.equal(state.claimDailyStreak().coins, coins);
-      assert.equal(wallet.getState().balance, before + coins);
+      assert.equal(cents(wallet.getState().balance), cents(before) + cents(coins));
       assert.equal(store.getState().claimDailyStreak().ok, false);
     }
     const status = walletService.getRefillStatus();

@@ -71,22 +71,22 @@ export const MATH_CONFIG = {
 
   /** VS reel count distribution per spin in Base Game (0..5 distinct reels). */
   baseVsCountWeights: [
-    { value: 0, weight: 9874.3 },
+    { value: 0, weight: 9874.495 },
     { value: 1, weight: 101.1 },
     { value: 2, weight: 19.95 },
     { value: 3, weight: 3.95 },
-    { value: 4, weight: 0.65 },
+    { value: 4, weight: 0.455 },
     { value: 5, weight: 0.05 },
   ] as ReadonlyArray<WeightedItem<number>>,
 
   /** VS reel count distribution per spin in Duel at Dawn (0..5 distinct reels). */
   duelVsCountWeights: [
-    { value: 0, weight: 7811 },
-    { value: 1, weight: 1453 },
-    { value: 2, weight: 541 },
-    { value: 3, weight: 159 },
-    { value: 4, weight: 31.2 },
-    { value: 5, weight: 4.8 },
+    { value: 0, weight: 4746.5 },
+    { value: 1, weight: 3300 },
+    { value: 2, weight: 1830 },
+    { value: 3, weight: 114.5 },
+    { value: 4, weight: 7 },
+    { value: 5, weight: 2 },
   ] as ReadonlyArray<WeightedItem<number>>,
 
   /** Paying symbol weights for Base Game reels (calibrated for ~19.3% spin hit rate). */
@@ -134,18 +134,19 @@ export const MATH_CONFIG = {
     { value: 'wild', weight: 22 },
   ] as ReadonlyArray<WeightedItem<PayingSymbolId>>,
 
-  /** Paying symbol weights for Dead Man's Hand Showdown (regular cells before placing collected wilds). */
+  // More regular revolver lines raise the median without awarding extra Wilds.
+  // Only Phase 1 supplies Wilds to the Showdown.
   deadShowdownSymbolWeights: [
-    { value: '10', weight: 116 },
-    { value: 'J', weight: 116 },
-    { value: 'Q', weight: 116 },
-    { value: 'K', weight: 116 },
-    { value: 'A', weight: 116 },
-    { value: 'skull', weight: 84 },
-    { value: 'outlaw', weight: 84 },
-    { value: 'moneyBag', weight: 66 },
-    { value: 'whiskey', weight: 66 },
-    { value: 'revolver', weight: 56 },
+    { value: '10', weight: 40 },
+    { value: 'J', weight: 40 },
+    { value: 'Q', weight: 40 },
+    { value: 'K', weight: 40 },
+    { value: 'A', weight: 40 },
+    { value: 'skull', weight: 55 },
+    { value: 'outlaw', weight: 55 },
+    { value: 'moneyBag', weight: 120 },
+    { value: 'whiskey', weight: 120 },
+    { value: 'revolver', weight: 450 },
     { value: 'wild', weight: 0 },
   ] as ReadonlyArray<WeightedItem<PayingSymbolId>>,
 
@@ -168,33 +169,33 @@ export const MATH_CONFIG = {
 
   /** Weighted DuelReels™ winning multiplier distribution (Duel at Dawn). */
   duelVsMultiplierWeights: [
-    { value: 2, weight: 235 },
-    { value: 3, weight: 205 },
-    { value: 4, weight: 160 },
+    { value: 2, weight: 220 },
+    { value: 3, weight: 200 },
+    { value: 4, weight: 165 },
     { value: 5, weight: 120 },
-    { value: 6, weight: 75 },
-    { value: 7, weight: 55 },
-    { value: 8, weight: 40 },
-    { value: 9, weight: 30 },
-    { value: 10, weight: 30 },
-    { value: 20, weight: 18 },
+    { value: 6, weight: 80 },
+    { value: 7, weight: 60 },
+    { value: 8, weight: 45 },
+    { value: 9, weight: 32 },
+    { value: 10, weight: 32 },
+    { value: 20, weight: 19 },
     { value: 25, weight: 13 },
-    { value: 50, weight: 10 },
-    { value: 100, weight: 9 },
+    { value: 50, weight: 9 },
+    { value: 100, weight: 8 },
   ] as ReadonlyArray<WeightedItem<VsMultiplier>>,
 
   /** Dead Man's Hand Phase 1 (Collect) per-cell drop probabilities on the 5×5 grid. */
-  deadCollectCellWildChance: 0.016065,
-  deadCollectCellMultChance: 0.0084,
+  deadCollectCellWildChance: 0.025908,
+  deadCollectCellMultChance: 0.002092,
 
   /** Dead Man's Hand Phase 1 multiplier values added to the Showdown multiplier (capped at 31×). */
   deadCollectMultiplierWeights: [
-    { value: 1, weight: 35 },
-    { value: 2, weight: 30 },
-    { value: 3, weight: 18 },
+    { value: 1, weight: 900 },
+    { value: 2, weight: 40 },
+    { value: 3, weight: 16 },
     { value: 4, weight: 8 },
     { value: 5, weight: 6 },
-    { value: 10, weight: 3 },
+    { value: 10, weight: 30 },
   ] as ReadonlyArray<WeightedItem<number>>,
 
   /** Celebration thresholds (multiples of baseBet) */

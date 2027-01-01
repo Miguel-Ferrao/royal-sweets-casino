@@ -62,6 +62,7 @@ import { PAYTABLE_ORDER, SUGAR_RUSH_SYMBOLS } from './config/symbols';
 import {
   createEmptySpotsMatrix,
   createSuperBonusSpotsMatrix,
+  freeSpinBudget,
   sugarRushEngine,
 } from './engine/SugarRushEngine';
 import {
@@ -69,7 +70,7 @@ import {
   type SugarRushTimeline,
 } from './engine/spinResolver';
 import { PixiStage } from './renderer/PixiStage';
-import { roundCoinAmount } from '../../core/roundCoins.ts';
+import { normalizeStoredCoins, roundCoinAmount } from '../../core/roundCoins.ts';
 
 interface SugarRushViewProps extends SlotViewProps {
   onOpenRefill: () => void;
@@ -373,12 +374,13 @@ export function SugarRushView({
     async (
       mode: 'free_spin' | 'super_free_spin',
       initialSpins: number,
-      sessionBet: number
+      sessionBet: number,
+      triggerWin: number
     ) => {
       let remaining = initialSpins;
       let totalSpinsPlayed = initialSpins;
       let accumulatedWin = 0;
-      const maxWinCap = sessionBet * SUGAR_RUSH_MAX_WIN_CAP_MULT;
+      const maxWinCap = freeSpinBudget(sessionBet, triggerWin);
 
       let stickySpots =
         mode === 'super_free_spin'
@@ -440,7 +442,8 @@ export function SugarRushView({
           baseBet: sessionBet,
           mode,
           stickySpots,
-          remainingWinCap: Math.max(0, maxWinCap - accumulatedWin),
+          freeSpinsPlayed: totalSpinsPlayed - before.remaining,
+          remainingWinCap: normalizeStoredCoins(maxWinCap - accumulatedWin),
         }));
         setLastTimeline(timeline);
 
@@ -476,7 +479,7 @@ export function SugarRushView({
         }
 
         if (timeline.totalWin > 0) {
-          accumulatedWin = roundCoinAmount((accumulatedWin + timeline.totalWin));
+          accumulatedWin = normalizeStoredCoins(accumulatedWin + timeline.totalWin);
           setFreeSpinsTotalWin(accumulatedWin);
           animateWinCounter(timeline.totalWin);
           stageRef.current?.setMachineWin(timeline.totalWin, highestOnBoard, false);
@@ -503,7 +506,7 @@ export function SugarRushView({
           if (accumulatedWin >= maxWinCap) {
             await winCountTweenRef.current?.then();
             if (!mountedRef.current) return;
-            await showMaxWin(game.title, SUGAR_RUSH_MAX_WIN_CAP_MULT, accumulatedWin, true);
+            await showMaxWin(game.title, SUGAR_RUSH_MAX_WIN_CAP_MULT, roundCoinAmount(triggerWin + accumulatedWin), true);
             if (!mountedRef.current) return;
             break;
           } else if (
@@ -731,7 +734,8 @@ export function SugarRushView({
           await runFreeSpinsSession(
             bonusMode,
             timeline.scatterResult.awardedSpins,
-            baseBet
+            baseBet,
+            timeline.totalWin
           );
         }
         if (mountedRef.current) round.finish(baseBet);

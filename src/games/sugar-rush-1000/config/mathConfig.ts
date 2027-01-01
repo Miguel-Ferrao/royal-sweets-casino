@@ -37,18 +37,26 @@ export const SUGAR_RUSH_MATH_CONFIG = {
 
   // Each draw can copy one neighbour or sample the symbol table once.
   baseClumpChance: 0.045,
-  freeSpinClumpChance: 0.17045,
-  superFreeSpinClumpChance: 0.16595,
-  refillClumpChance: 0.04,
+  freeSpinClumpChance: 0.1462,
+  superFreeSpinClumpChance: 0.147,
+  baseRefillClumpChance: 0.04,
+  freeSpinRefillClumpChance: 0.196,
+  superFreeSpinRefillClumpChance: 0.254,
+
+  // Fixed reel profiles by spin number. The first 10 spins are common to
+  // every award. Only a retrigger can extend a session beyond 30 spins.
+  extendedFreeSpinClumpChance: 0.065,
+  extendedFreeSpinRefillClumpChance: 0.09,
+  extendedSuperRefillClumpChance: 0.035,
 
   /**
    * Per-column Scatter probability on initial drop (max 1 scatter per column -> up to 7 scatters),
    * plus per-cell Scatter probability during tumble refills for columns without a Scatter yet.
    */
-  baseScatterPerColumnChance: 0.06698,
-  freeSpinScatterPerColumnChance: 0.0345,
+  baseScatterPerColumnChance: 0.062,
+  freeSpinScatterPerColumnChance: 0.072,
   baseScatterTumbleCellChance: 0.0069,
-  freeSpinScatterTumbleCellChance: 0.0045,
+  freeSpinScatterTumbleCellChance: 0.0105,
 
   /**
    * Weighted scatter count distribution when buying Normal or Super Bonus (3 to 7 scatters).

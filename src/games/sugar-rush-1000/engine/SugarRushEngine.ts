@@ -16,7 +16,7 @@ import {
   type SugarRushRegularSymbolId,
   type SugarRushSymbolId,
 } from '../config/symbols';
-import { roundCoinAmount } from '../../../core/roundCoins.ts';
+import { normalizeStoredCoins, roundCoinAmount } from '../../../core/roundCoins.ts';
 
 export type SugarRushSpinMode = 'base' | 'free_spin' | 'super_free_spin';
 
@@ -67,6 +67,10 @@ export interface SugarRushScatterResult {
   anticipationStartCol: number;
 }
 
+// Direct callers (including battles) pass finalSpots back for the next spin.
+// The view also supplies the count explicitly when resuming a JSON snapshot.
+type SessionSpots = number[][] & { freeSpinsPlayed?: number };
+
 export interface SugarRushSpinResult {
   seed: string;
   mode: SugarRushSpinMode;
@@ -74,7 +78,7 @@ export interface SugarRushSpinResult {
   initialGrid: SugarRushSymbolId[][];
   finalGrid: SugarRushSymbolId[][];
   initialSpots: number[][];
-  finalSpots: number[][];
+  finalSpots: SessionSpots;
   cascades: SugarRushCascadeStep[];
   scatterResult: SugarRushScatterResult;
   totalWin: number;
@@ -86,7 +90,8 @@ export interface SugarRushSpinOptions {
   baseBet: number;
   mode: SugarRushSpinMode;
   /** Persistent 7x7 spot hits matrix (used during Free Spins; omitted/zeroed in base game) */
-  stickySpots?: number[][];
+  stickySpots?: SessionSpots;
+  freeSpinsPlayed?: number;
   /** Force 3..7 scatters on initial grid (used by Normal & Super Bonus Buy) */
   forceBonusBuyScatters?: boolean | 'super';
   /** Remaining cap allowance for an ongoing Free Spins session */
@@ -109,8 +114,10 @@ export function createSuperBonusSpotsMatrix(): number[][] {
   );
 }
 
-export function cloneSpotsMatrix(spots: number[][]): number[][] {
-  return spots.map((col) => [...col]);
+export function cloneSpotsMatrix(spots: SessionSpots): SessionSpots {
+  const copy: SessionSpots = spots.map((col) => [...col]);
+  if (spots.freeSpinsPlayed !== undefined) copy.freeSpinsPlayed = spots.freeSpinsPlayed;
+  return copy;
 }
 
 function cloneGrid(grid: SugarRushSymbolId[][]): SugarRushSymbolId[][] {
@@ -121,6 +128,11 @@ function roundCoins(n: number): number {
   return roundCoinAmount(n);
 }
 
+/** The activation spin is credited separately but shares the round cap. */
+export function freeSpinBudget(baseBet: number, triggerWin: number): number {
+  return Math.max(0, normalizeStoredCoins(baseBet * SUGAR_RUSH_MAX_WIN_CAP_MULT - triggerWin));
+}
+
 const baseEntries = REGULAR_SYMBOLS.map((value) => ({
   value, weight: SUGAR_RUSH_MATH_CONFIG.baseSymbolWeights[value],
 }));
@@ -128,22 +140,31 @@ const freeSpinEntries = REGULAR_SYMBOLS.map((value) => ({
   value, weight: SUGAR_RUSH_MATH_CONFIG.freeSpinSymbolWeights[value],
 }));
 
+function clumpChances(mode: SugarRushSpinMode, played: number) {
+  const cfg = SUGAR_RUSH_MATH_CONFIG;
+  if (mode === 'base') {
+    return { initial: cfg.baseClumpChance, refill: cfg.baseRefillClumpChance };
+  }
+  if (mode === 'free_spin') {
+    return played < 10
+      ? { initial: cfg.freeSpinClumpChance, refill: cfg.freeSpinRefillClumpChance }
+      : { initial: cfg.extendedFreeSpinClumpChance, refill: cfg.extendedFreeSpinRefillClumpChance };
+  }
+  // Independent initial draws on spins 11–30. Long Super sessions recover
+  // the opening neighbour bias, keeping the extended refill rate.
+  return {
+    initial: played >= 10 && played < 30 ? 0 : cfg.superFreeSpinClumpChance,
+    refill: played < 10 ? cfg.superFreeSpinRefillClumpChance : cfg.extendedSuperRefillClumpChance,
+  };
+}
+
 export class SugarRushEngine {
   private pickRegularSymbol(
     rng: SeededPRNG,
     mode: SugarRushSpinMode,
     neighborHint?: SugarRushRegularSymbolId,
-    refill = false
+    clumpChance = 0
   ): SugarRushRegularSymbolId {
-    const config = SUGAR_RUSH_MATH_CONFIG;
-    const clumpChance = refill
-      ? config.refillClumpChance
-      : mode === 'super_free_spin'
-        ? config.superFreeSpinClumpChance
-        : mode === 'free_spin'
-          ? config.freeSpinClumpChance
-          : config.baseClumpChance;
-
     if (neighborHint && rng.next() < clumpChance) {
       return neighborHint;
     }
@@ -170,7 +191,8 @@ export class SugarRushEngine {
   private generateInitialGrid(
     rng: SeededPRNG,
     mode: SugarRushSpinMode,
-    forceBonusBuyScatters: boolean | 'super'
+    forceBonusBuyScatters: boolean | 'super',
+    clumpChance: number
   ): SugarRushSymbolId[][] {
     const grid: SugarRushSymbolId[][] = [];
     for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
@@ -188,7 +210,7 @@ export class SugarRushEngine {
         if (candidates.length > 0) {
           hint = candidates[rng.nextInt(0, candidates.length - 1)];
         }
-        col.push(this.pickRegularSymbol(rng, mode, hint));
+        col.push(this.pickRegularSymbol(rng, mode, hint, clumpChance));
       }
       grid.push(col);
     }
@@ -320,11 +342,15 @@ export class SugarRushEngine {
         ? cloneSpotsMatrix(opts.stickySpots)
         : createEmptySpotsMatrix();
 
-    const spots = cloneSpotsMatrix(initialSpots);
+    const played = opts.freeSpinsPlayed ?? opts.stickySpots?.freeSpinsPlayed ?? 0;
+    const chances = clumpChances(mode, played);
+    const spots: SessionSpots = cloneSpotsMatrix(initialSpots);
+    if (mode !== 'base') spots.freeSpinsPlayed = played + 1;
     const initialGrid = this.generateInitialGrid(
       rng,
       mode,
-      opts.forceBonusBuyScatters ?? false
+      opts.forceBonusBuyScatters ?? false,
+      chances.initial
     );
     const grid = cloneGrid(initialGrid);
 
@@ -373,11 +399,12 @@ export class SugarRushEngine {
       }
 
       const stepWin = roundCoins(rawStepWin);
-      if (cumulativeWin + stepWin >= maxCap) {
-        cumulativeWin = roundCoins(maxCap);
+      const nextWin = cumulativeWin + stepWin;
+      if (nextWin >= maxCap || roundCoins(nextWin) >= maxCap) {
+        cumulativeWin = normalizeStoredCoins(maxCap);
         maxWinCapped = true;
       } else {
-        cumulativeWin = roundCoins(cumulativeWin + stepWin);
+        cumulativeWin = roundCoins(nextWin);
       }
 
       // Apply gravity per column & refill new symbols from top (Scatters may also land on tumbles)
@@ -386,31 +413,28 @@ export class SugarRushEngine {
           ? SUGAR_RUSH_MATH_CONFIG.baseScatterTumbleCellChance
           : SUGAR_RUSH_MATH_CONFIG.freeSpinScatterTumbleCellChance
         : 0;
+      // Settle every column first. A lateral hint must refer to a surviving
+      // symbol at its new row, or a cell already filled in this tumble.
+      const gaps = grid.map((column, col) => {
+        const survivors = column.filter((_, row) => !removedSet.has(`${col},${row}`));
+        const gap = SUGAR_RUSH_GRID_ROWS - survivors.length;
+        grid[col] = new Array<SugarRushSymbolId>(gap).concat(survivors);
+        return gap;
+      });
+
       for (let c = 0; c < SUGAR_RUSH_GRID_COLS; c++) {
-        const survivors: SugarRushSymbolId[] = [];
-        for (let r = SUGAR_RUSH_GRID_ROWS - 1; r >= 0; r--) {
-          if (!removedSet.has(`${c},${r}`)) {
-            survivors.push(grid[c][r]);
-          }
-        }
-        let colHasScatter = survivors.includes('scatter');
-        const needed = SUGAR_RUSH_GRID_ROWS - survivors.length;
-        const newTop: SugarRushSymbolId[] = [];
-        for (let i = 0; i < needed; i++) {
+        let colHasScatter = grid[c].includes('scatter');
+        for (let r = 0; r < gaps[c]; r++) {
           if (!colHasScatter && tumbleScatterChance > 0 && rng.next() < tumbleScatterChance) {
-            newTop.push('scatter');
+            grid[c][r] = 'scatter';
             colHasScatter = true;
             continue;
           }
-          const hint =
-            i > 0 && newTop[i - 1] !== 'scatter'
-              ? (newTop[i - 1] as SugarRushRegularSymbolId)
-              : undefined;
-          newTop.push(this.pickRegularSymbol(rng, mode, hint, true));
+          const candidates = [grid[c][r - 1], grid[c - 1]?.[r], grid[c + 1]?.[r], grid[c][r + 1]]
+            .filter((id): id is SugarRushRegularSymbolId => id !== undefined && id !== 'scatter');
+          const hint = candidates.length ? candidates[rng.nextInt(0, candidates.length - 1)] : undefined;
+          grid[c][r] = this.pickRegularSymbol(rng, mode, hint, chances.refill);
         }
-        // Rebuild column top-to-bottom (row 0 is top, row 6 is bottom)
-        const nextCol: SugarRushSymbolId[] = [...newTop, ...survivors.reverse()];
-        grid[c] = nextCol;
       }
 
       cascades.push({

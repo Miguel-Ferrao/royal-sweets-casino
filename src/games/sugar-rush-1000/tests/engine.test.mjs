@@ -10,7 +10,7 @@ const vite = await createServer({
 });
 after(() => vite.close());
 
-const { SugarRushEngine } = await vite.ssrLoadModule(
+const { SugarRushEngine, createSuperBonusSpotsMatrix, freeSpinBudget } = await vite.ssrLoadModule(
   '/src/games/sugar-rush-1000/engine/SugarRushEngine.ts'
 );
 
@@ -79,7 +79,9 @@ test("Free spins preserve symbol rarity, positive refill clumping and natural en
   const { SUGAR_RUSH_MATH_CONFIG: config } = await import('../config/mathConfig.ts');
   const weights = Object.keys(config.baseSymbolWeights).map((id) => config.freeSpinSymbolWeights[id]);
   assert.ok(weights.every((w, i) => w > 0 && (!i || w < weights[i - 1])));
-  assert.ok(config.refillClumpChance >= 0.04 && config.refillClumpChance < 1);
+  const refill = [config.baseRefillClumpChance, config.freeSpinRefillClumpChance, config.superFreeSpinRefillClumpChance];
+  assert.ok(refill.every((chance, i) => chance > 0 && chance < 1 && (!i || chance > refill[i - 1])));
+  assert.ok(config.superFreeSpinClumpChance > config.freeSpinClumpChance);
   const limits = [[.72, .80], [.16, .22], [.03, .05], [.007, .012], [.0025, .004]];
   for (const tiers of [config.bonusBuyScatterWeights, config.superBuyScatterWeights]) {
     const total = tiers.reduce((sum, tier) => sum + tier.weight, 0);
@@ -89,4 +91,78 @@ test("Free spins preserve symbol rarity, positive refill clumping and natural en
       assert.ok(weight / total >= min && weight / total <= max);
     }
   }
+});
+
+test('activation and free spins share one 25,000× budget, including fractional prizes', () => {
+  const engine = new SugarRushEngine();
+  const bet = 20;
+  const triggerWin = 25;
+  const budget = freeSpinBudget(bet, triggerWin);
+  assert.equal(budget, 499975);
+  assert.equal(freeSpinBudget(50, 12.5), 1249987.5);
+  assert.equal(freeSpinBudget(bet, 500000), 0);
+  const prior = budget - 1;
+  const result = engine.spin({
+    mode: 'super_free_spin', baseBet: bet, seed: 'sticky/2/0',
+    stickySpots: createSuperBonusSpotsMatrix(), remainingWinCap: budget - prior,
+  });
+  assert.equal(result.maxWinCapped, true);
+  assert.equal(triggerWin + prior + result.totalWin, bet * 25000);
+});
+
+test('Super starts at 2×, persists through multiple retriggers and resumes at the same spin', () => {
+  const engine = new SugarRushEngine();
+  let stickySpots = createSuperBonusSpotsMatrix();
+  assert.ok(stickySpots.flat().every(hits => hits === 2));
+  let remaining = 10, retriggers = 0, played = 0, budget = freeSpinBudget(20, 0);
+  while (remaining > 0 && budget > 0) {
+    const request = { mode: 'super_free_spin', seed: `sticky/96/${played}`, baseBet: 20, stickySpots, remainingWinCap: budget };
+    const spin = engine.spin(request);
+    if (played === 10 || played === 30) {
+      const resumed = engine.spin({ ...JSON.parse(JSON.stringify(request)), freeSpinsPlayed: played });
+      assert.deepEqual(resumed.finalGrid, spin.finalGrid);
+      assert.deepEqual(resumed.finalSpots, spin.finalSpots);
+      assert.equal(resumed.totalWin, spin.totalWin);
+    }
+    assert.equal(spin.finalSpots.freeSpinsPlayed, ++played);
+    for (const col of spin.finalSpots.keys()) {
+      assert.ok(spin.finalSpots[col].every((hits, row) => hits >= stickySpots[col][row] && hits <= 11));
+    }
+    stickySpots = spin.finalSpots;
+    budget -= spin.totalWin;
+    remaining += spin.scatterResult.awardedSpins - 1;
+    if (spin.scatterResult.retriggeredFreeSpins) retriggers++;
+  }
+  assert.equal(retriggers, 4);
+  assert.equal(played, 50);
+});
+
+test('refills use settled neighbours on both sides and below, never a removed tile or scatter', () => {
+  const engine = new SugarRushEngine();
+  const symbols = ['gummy_orange', 'gummy_red', 'star_green', 'heart_orange'];
+  const grid = Array.from({ length: 7 }, (_, col) =>
+    Array.from({ length: 7 }, (_, row) => symbols[(col + row) % symbols.length]));
+  // Remove a vertical group in the centre. The two survivors fall to rows 5 and 6.
+  grid[3] = ['jelly_pink', 'gummy_purple', ...Array(5).fill('round_pink')];
+  grid[4][1] = 'scatter';
+  engine.generateInitialGrid = () => grid;
+  const hints = new Set();
+  const firstRowHints = new Set();
+  for (let i = 0; i < 64; i++) {
+    let calls = 0;
+    engine.pickRegularSymbol = (_rng, _mode, hint) => {
+      if (calls < 5) {
+        const allowed = [grid[2][calls], grid[4][calls]];
+        if (calls > 0) allowed.push(symbols[(calls - 1) % symbols.length]);
+        if (calls === 4) allowed.push('jelly_pink');
+        assert.ok(allowed.includes(hint) && hint !== 'scatter');
+        hints.add(hint);
+        if (calls === 0) firstRowHints.add(hint);
+      }
+      return symbols[calls++ % symbols.length];
+    };
+    engine.spin({ mode: 'base', baseBet: 20, seed: 'refill/' + i, forceBonusBuyScatters: true });
+  }
+  assert.ok(hints.has('jelly_pink'));
+  assert.deepEqual(firstRowHints, new Set([grid[2][0], grid[4][0]]));
 });

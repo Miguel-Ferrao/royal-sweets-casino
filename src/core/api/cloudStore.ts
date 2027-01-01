@@ -21,7 +21,7 @@ export interface CloudUser {
 }
 
 export interface PendingImportInfo {
-  coins: number;
+  coins: number | string;
   diamonds: number;
   level: number;
 }

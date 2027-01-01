@@ -462,7 +462,7 @@ export function FortuneWheelPanel() {
               </h3>
             </div>
             <p className="mt-1 text-xs text-muted">
-              A partir do nível 50, os prémios acompanham a aposta máxima. Valores multiplicados pelo teu escalão VIP {vip.name} (
+              A partir do nível 50, os prémios acompanham a base VIP do teu nível. Valores multiplicados pelo teu escalão VIP {vip.name} (
               {vip.rewardMultiplier}×).
             </p>
           </div>

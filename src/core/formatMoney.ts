@@ -1,19 +1,7 @@
-const coinFormatter = new Intl.NumberFormat('pt-PT', {
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-
+import { cents, UNITS, type Money } from './money.ts';
 const wholeCoinFormatter = new Intl.NumberFormat('pt-PT', {
   maximumFractionDigits: 0,
 });
-
-const compactNumberFormatter = new Intl.NumberFormat('pt-PT', {
-  maximumFractionDigits: 2,
-  useGrouping: false,
-});
-
-/** Short scale: K (10^3) ... T (10^12), Qa (10^15), Qi (10^18), Sx, Sp, Oc, No, Dc (10^33). */
-const COMPACT_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'] as const;
 
 /** Threshold above which popup hero numbers switch to compact display + full exact secondary line. */
 export const POPUP_COMPACT_THRESHOLD = 1_000_000_000;
@@ -22,25 +10,33 @@ export const POPUP_COMPACT_THRESHOLD = 1_000_000_000;
 export const HUD_COMPACT_THRESHOLD_DESKTOP = 1_000;
 export const HUD_COMPACT_THRESHOLD_COMPACT = 1_000;
 
-export function formatCoins(value: number): string {
-  const safe = Number.isFinite(value) ? value : 0;
-  return coinFormatter.format(safe);
+function safeCents(value: Money) {
+  try { return cents(value); } catch { return 0n; }
 }
 
-export function formatWholeCoins(value: number): string {
-  const safe = Number.isFinite(value) ? value : 0;
-  return wholeCoinFormatter.format(Math.round(safe));
+export function formatCoins(value: Money): string {
+  const n = safeCents(value);
+  const abs = n < 0n ? -n : n;
+  return (n < 0n ? '-' : '') + wholeCoinFormatter.format(abs / 100n) + ',' + String(abs % 100n).padStart(2, '0');
 }
 
-export function formatCompactCoins(value: number): string {
-  const safe = Number.isFinite(value) ? value : 0;
-  let scaled = safe;
-  let unitIdx = 0;
-  while (Math.abs(scaled) >= 999.995 && unitIdx < COMPACT_UNITS.length - 1) {
-    scaled /= 1000;
-    unitIdx += 1;
+export function formatWholeCoins(value: Money): string {
+  const n = safeCents(value);
+  return wholeCoinFormatter.format((n + (n < 0n ? -49n : 50n)) / 100n);
+}
+
+export function formatCompactCoins(value: Money): string {
+  const n = safeCents(value);
+  const abs = n < 0n ? -n : n;
+  let divisor = 1n;
+  let i = 0;
+  while ((abs + divisor / 2n) / divisor >= 100000n && i < UNITS.length - 1) {
+    divisor *= 1000n;
+    i++;
   }
-  return compactNumberFormatter.format(scaled) + COMPACT_UNITS[unitIdx];
+  const rounded = (abs + divisor / 2n) / divisor;
+  const tail = String(rounded % 100n).padStart(2, '0').replace(/0+$/, '');
+  return (n < 0n ? '-' : '') + String(rounded / 100n) + (tail ? ',' + tail : '') + UNITS[i];
 }
 
 export type AmountScaleVariant = 'hero' | 'regular' | 'compact';
@@ -138,18 +134,18 @@ export interface HudAmountDisplay {
  * Formats a balance or win readout for HUD bars so 10–15 digit numbers never push controls offscreen.
  */
 export function formatHudAmount(
-  value: number,
+  value: Money,
   options?: {
     compact?: boolean;
     threshold?: number;
   }
 ): HudAmountDisplay {
-  const safe = Number.isFinite(value) ? value : 0;
+  const safe = Number.isFinite(Number(value)) ? value : 0;
   const threshold =
     options?.threshold ??
     (options?.compact ? HUD_COMPACT_THRESHOLD_COMPACT : HUD_COMPACT_THRESHOLD_DESKTOP);
   const full = formatCoins(safe);
-  const isCompact = Math.abs(safe) >= threshold;
+  const isCompact = Math.abs(Number(safe)) >= threshold;
   return {
     display: isCompact ? formatCompactCoins(safe) : full,
     full,

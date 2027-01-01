@@ -1,3 +1,4 @@
+import type { Money } from './money';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BET_INPUT_ERRORS, parseBetInput, type BetInputError } from './betLadder';
 
@@ -10,7 +11,7 @@ interface BetValueInputProps {
   /** Start in typing mode (e.g. inside a bet picker). */
   autoEdit?: boolean;
   /** Applies a typed bet; returns the error or null when accepted. */
-  onCommit: (value: number | null) => BetInputError | null;
+  onCommit: (value: Money | null) => BetInputError | null;
 }
 
 /**
@@ -51,11 +52,11 @@ export function BetValueInput({ children, disabled = false, title, className = '
         <input
           ref={inputRef}
           value={text}
-          inputMode="decimal"
+          inputMode="text"
           enterKeyHint="done"
           autoComplete="off"
           spellCheck={false}
-          maxLength={14}
+          maxLength={72}
           aria-label="Aposta personalizada (ex.: 50B, 2.5T)"
           aria-invalid={error ? 'true' : 'false'}
           placeholder="ex. 50B"

@@ -14,5 +14,6 @@ export function describeSyncError(code: string, message: string, field?: string)
 
 /** Coin values are only invalid when not finite or negative: T, Qa, Qi and Sx are all valid. */
 export function isSyncableCoins(n: unknown): boolean {
-  return typeof n === 'number' && Number.isFinite(n) && n >= 0;
+  return (typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 1e48)
+    || (typeof n === 'string' && /^\d{1,48}\.\d{2}$/.test(n));
 }

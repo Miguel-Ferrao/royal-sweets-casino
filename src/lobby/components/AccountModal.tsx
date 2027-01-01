@@ -16,7 +16,7 @@ import { cloudSync } from '../../core/api/cloudSyncService';
 import { useCloudStore } from '../../core/api/cloudStore';
 import { audioManager } from '../../core/audio/audioManager';
 import { parseBetInput } from '../../core/betLadder';
-import { roundCoinAmount } from '../../core/roundCoins.ts';
+import type { Money } from '../../core/money';
 import { formatCompactCoins } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
@@ -34,12 +34,12 @@ const ADMIN_QUICK_ACTIONS: ReadonlyArray<{ label: string; mode: 'set' | 'add'; a
   { label: '5Qa', mode: 'set', amount: 5e15 },
 ];
 
-function parseAdminAmount(raw: string, mode: 'set' | 'add'): number | null {
+function parseAdminAmount(raw: string, mode: 'set' | 'add'): Money | null {
   const trimmed = raw.trim();
   if (trimmed === '') return null;
   if (mode === 'set' && /^0(?:[.,]0+)?$/.test(trimmed)) return 0;
   const parsed = parseBetInput(trimmed);
-  return parsed === null ? null : roundCoinAmount(parsed);
+  return parsed;
 }
 
 function formatTime(ts: number | null): string {
@@ -74,14 +74,14 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
   const loggedIn = user !== null && status !== 'anonymous';
   const adminDisabled = adminBusy || status === 'connecting' || status === 'awaiting_import';
 
-  const applyAdminBalance = async (actionMode: 'set' | 'add', amount: number) => {
+  const applyAdminBalance = async (actionMode: 'set' | 'add', amount: Money) => {
     if (adminDisabled) return;
     setAdminBusy(true);
     setAdminFeedback(null);
     audioManager.play('click');
     const res = await cloudSync.adminSetBalance(actionMode, amount);
     setAdminBusy(false);
-    if (res.ok && typeof res.coins === 'number') {
+    if (res.ok && res.coins !== undefined) {
       setAdminInput('');
       setAdminFeedback({ ok: true, text: `Saldo atualizado: ${formatCompactCoins(res.coins)}` });
     } else {
@@ -236,10 +236,10 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
                   <input
                     id="account-admin-balance-input"
                     type="text"
-                    inputMode="decimal"
+                    inputMode="text"
                     autoComplete="off"
                     spellCheck={false}
-                    maxLength={14}
+                    maxLength={72}
                     value={adminInput}
                     onChange={(ev) => {
                       setAdminInput(ev.target.value);

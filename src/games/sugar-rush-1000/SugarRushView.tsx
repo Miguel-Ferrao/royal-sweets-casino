@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
@@ -35,7 +36,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
-import { resolveMaxBetIndex } from '../../core/betUtils';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
@@ -176,7 +176,7 @@ export function SugarRushView({
 
   turboRef.current = turbo;
 
-  const ladder = useBetLadder(game, {
+  const ladder = useBetLadder(game, { round,
     betIndex,
     setBetIndex,
     idle: !isSpinning && autoSpinsLeft <= 0 && !freeSpinMode,
@@ -599,6 +599,7 @@ export function SugarRushView({
         }
       } else {
         const debit = round.debitBet({
+          factor: buyMode === 'super' ? SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier : buyMode ? SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier : 1,
           amount: cost,
           gameId: game.id,
           gameTitle: game.title,
@@ -615,7 +616,7 @@ export function SugarRushView({
           setAutoSpinsLeft(0);
           setShowBuyConfirm(null);
           const currentBalance = 'balanceAfter' in debit ? debit.balanceAfter : balance;
-          if (buyMode && currentBalance >= baseBet) {
+          if (buyMode && Number(currentBalance) >= baseBet) {
             showTempToast('Saldo insuficiente para comprar este bónus.');
           } else {
             showTempToast('Saldo insuficiente! Usa o Bónus de Recarga ou a Roda da Fortuna.');
@@ -844,22 +845,19 @@ export function SugarRushView({
   const missionsReadyBadge =
     unclaimedMissionsCount + (allMissionsClaimed && !dailyChestClaimed ? 1 : 0);
 
-  const hudBalanceCompact = formatHudAmount(balance, { compact: true });
-  const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
+  const hudBalanceCompact = formatHudAmount(tournament ? balance : ladder.balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(tournament ? balance : ladder.balance, { compact: false });
   const hudWinCompact = formatHudAmount(displayWin, { compact: true });
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
-  const maxAffordable = resolveMaxBetIndex(
-    betSteps, maxAllowedBetIndex, balance, 1
-  );
   const maxBetControl = (
     <MaxBetButton
       compact={isCompactFooter || isMobileLandscape}
       disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)}
-      isAtMax={safeBetIndex === maxAffordable}
+      isAtMax={ladder.atMax()}
       onClick={() => {
         audioManager.play('click');
-        setBetIndex(maxAffordable);
+        ladder.selectMax();
       }}
     />
   );
@@ -1537,7 +1535,7 @@ export function SugarRushView({
                   <Minus className="h-3 w-3" />
                 </button>
                 <span className="tabular min-w-[44px] text-center text-xs font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </span>
                 <button
                   type="button"
@@ -1690,7 +1688,7 @@ export function SugarRushView({
                   id="sr-hud-bet"
                   className="tabular min-w-[60px] text-center text-sm font-bold text-white"
                 >
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </span>
                 <button
                   id="sr-bet-plus-btn"
@@ -1940,7 +1938,7 @@ export function SugarRushView({
                   Aposta
                 </div>
                 <div className="tabular truncate text-[11px] font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || Boolean(freeSpinMode)} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                 </div>
               </div>
               <button
@@ -2067,15 +2065,18 @@ export function SugarRushView({
             </p>
             {(() => {
               const activeBuyCost = showBuyConfirm === 'super' ? buySuperCost : buyNormalCost;
-              const canAffordBuy = balance >= activeBuyCost;
+              const buyFactor = showBuyConfirm === 'super' ? SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier : SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier;
+              const canAffordBuy = ladder.covers(buyFactor);
               return (
                 <>
                   <div className="mt-5 rounded-xl border border-white/[0.08] bg-night py-3">
                     <div className="text-[10px] font-medium uppercase tracking-wider text-muted">
                       Custo Total ({showBuyConfirm === 'super' ? '500×' : '100×'} Aposta)
                     </div>
-                    <div className="tabular mt-1 text-2xl font-bold text-reward">
+                    <div className="tabular mt-1 text-2xl font-bold text-reward" title={formatCoins(ladder.cost(buyFactor))}>
                       {formatCompactCoins(activeBuyCost)}
+                    </div>
+                    <div><BuyMax ladder={ladder} factor={buyFactor} />
                     </div>
                   </div>
                   {!canAffordBuy && (
@@ -2214,7 +2215,7 @@ export function SugarRushView({
                 </h2>
                 <p className="tabular text-xs text-[#8B95A5]">
                   Valores para aposta atual de{' '}
-                  <strong className="text-white"><span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span></strong> • RTP{' '}
+                  <strong className="text-white"><span className="whitespace-nowrap" title={formatCoins(round.fixedBet ?? ladder.selected)}>{formatCompactCoins(baseBet)}</span></strong> • RTP{' '}
                   {game.rtp.toFixed(2)}% • Máx. 25.000×
                 </p>
               </div>

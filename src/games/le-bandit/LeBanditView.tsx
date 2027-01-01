@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
@@ -32,7 +33,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
-import { resolveMaxBetIndex } from '../../core/betUtils';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
@@ -177,7 +177,7 @@ export function LeBanditView({
 
   turboRef.current = turbo;
 
-  const ladder = useBetLadder(game, {
+  const ladder = useBetLadder(game, { round,
     betIndex,
     setBetIndex,
     idle: !isSpinning && autoSpinsLeft <= 0 && activeBonusMode === null,
@@ -569,6 +569,7 @@ export function LeBanditView({
       rainbowFeature?: boolean;
       forcedScatters?: 3 | 4 | 5;
       costOverride?: number;
+      costFactor?: number;
       debitLabel?: string;
       useVoucher?: boolean;
     }) => {
@@ -588,6 +589,7 @@ export function LeBanditView({
         }
       } else {
         const debit = round.debitBet({
+          factor: opts?.costFactor ?? (bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1),
           amount: stakeToDebit,
           gameId: game.id,
           gameTitle: game.title,
@@ -817,8 +819,8 @@ export function LeBanditView({
       ? activeBoosters.coins_50 - nowTick
       : 0;
 
-  const hudBalanceCompact = formatHudAmount(balance, { compact: true });
-  const hudBalanceDesktop = formatHudAmount(balance, { compact: false });
+  const hudBalanceCompact = formatHudAmount(tournament ? balance : ladder.balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(tournament ? balance : ladder.balance, { compact: false });
   const hudWinCompact = formatHudAmount(displayWin, { compact: true });
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
@@ -828,17 +830,14 @@ export function LeBanditView({
   const costGlitters = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier);
   const costTreasure = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier);
 
-  const maxAffordable = resolveMaxBetIndex(
-    betSteps, maxAllowedBetIndex, balance, bonusHunt ? LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier : 1
-  );
   const maxBetControl = (
     <MaxBetButton
       compact={isCompactFooter || isMobileLandscape}
       disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-      isAtMax={safeBetIndex === maxAffordable}
+      isAtMax={ladder.atMax()}
       onClick={() => {
         audioManager.play('click');
-        setBetIndex(maxAffordable);
+        ladder.selectMax();
       }}
     />
   );
@@ -1233,7 +1232,7 @@ export function LeBanditView({
                     </div>
                     <div className="text-[10px] text-[#94A3B8]">5 Modos</div>
                   </div>
-                  <span className="tabular font-extrabold text-[#FFE484]" title={formatCoins(costLuck)}>
+                  <span className="tabular font-extrabold text-[#FFE484]" title={formatCoins(ladder.cost(LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier))}>
                     {formatCompactCoins(costLuck)}
                   </span>
                 </button>
@@ -1315,7 +1314,7 @@ export function LeBanditView({
                         <Minus className="h-3 w-3" />
                       </button>
                       <span className="tabular min-w-[48px] text-center text-xs font-extrabold text-white">
-                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                       </span>
                       <button
                         type="button"
@@ -1447,7 +1446,7 @@ export function LeBanditView({
                       <Minus className="h-3.5 w-3.5" />
                     </button>
                     <span className="tabular min-w-[66px] text-center text-sm font-extrabold text-white">
-                      <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                      <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                     </span>
                     <button
                       type="button"
@@ -1640,7 +1639,7 @@ export function LeBanditView({
               <div className="text-center">
                 <div className="text-[8px] uppercase text-[#8B95A5]">Aposta</div>
                 <div className="tabular text-[11px] font-bold text-white">
-                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(effectiveStake)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
+                  <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.cost())} onCommit={ladder.applyCustomBet}>{formatCompactCoins(effectiveStake)}</BetValueInput>
                 </div>
               </div>
               <button
@@ -1702,7 +1701,7 @@ export function LeBanditView({
                   Le Bandit — Comprar Bónus (5 Modos)
                 </h2>
                 <p className="text-[11px] text-muted">
-                  Aposta base: <span className="tabular font-bold text-reward"><span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span></span>
+                  Aposta base: <span className="tabular font-bold text-reward"><span className="whitespace-nowrap" title={formatCoins(round.fixedBet ?? ladder.selected)}>{formatCompactCoins(baseBet)}</span></span>
                 </p>
               </div>
               <button
@@ -1731,6 +1730,7 @@ export function LeBanditView({
                     ativar um jogo de Rodadas Grátis!
                   </p>
                 </div>
+                <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier} />
                 <button
                   disabled={tournament}
                   type="button"
@@ -1761,19 +1761,20 @@ export function LeBanditView({
                     para revelar moedas de valor inteiro (mínimo 1×), Trevos e Potes de Ouro.
                   </p>
                 </div>
+                <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier} />
                 <button
                   type="button"
-                  disabled={balance < costRainbow}
+                  disabled={!ladder.covers(LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier)}
                   onClick={() =>
                     void executeBaseSpin({
                       rainbowFeature: true,
-                      costOverride: costRainbow,
+                      costOverride: costRainbow, costFactor: LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier,
                       debitLabel: `Rainbow FeatureSpins (${LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier}×)`,
                     })
                   }
                   className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
-                  Jogar por <span title={formatCoins(costRainbow)}>{formatCompactCoins(costRainbow)}</span>
+                  Jogar por <span title={formatCoins(ladder.cost(LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier))}>{formatCompactCoins(costRainbow)}</span>
                 </button>
               </div>
 
@@ -1794,19 +1795,20 @@ export function LeBanditView({
                   </p>
                 </div>
                 <div className="mt-4 space-y-2">
+                  <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier} />
                   <button
                     type="button"
-                    disabled={balance < costLuck}
+                    disabled={!ladder.covers(LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier)}
                     onClick={() =>
                       void executeBaseSpin({
                         forcedScatters: 3,
-                        costOverride: costLuck,
+                        costOverride: costLuck, costFactor: LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier,
                         debitLabel: `Compra Bónus: Luck of the Bandit (${LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier}×)`,
                       })
                     }
                     className="btn-action w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                   >
-                    Comprar por <span title={formatCoins(costLuck)}>{formatCompactCoins(costLuck)}</span>
+                    Comprar por <span title={formatCoins(ladder.cost(LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier))}>{formatCompactCoins(costLuck)}</span>
                   </button>
                   {bonusVouchers > 0 && (
                     <button
@@ -1843,19 +1845,20 @@ export function LeBanditView({
                     durante todo o bónus, com pelo menos um Arco-Íris por bónus.
                   </p>
                 </div>
+                <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier} />
                 <button
                   type="button"
-                  disabled={balance < costGlitters}
+                  disabled={!ladder.covers(LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier)}
                   onClick={() =>
                     void executeBaseSpin({
                       forcedScatters: 4,
-                      costOverride: costGlitters,
+                      costOverride: costGlitters, costFactor: LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier,
                       debitLabel: `Compra Bónus: All That Glitters Is Gold (${LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier}×)`,
                     })
                   }
                   className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
-                  Comprar por <span title={formatCoins(costGlitters)}>{formatCompactCoins(costGlitters)}</span>
+                  Comprar por <span title={formatCoins(ladder.cost(LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier))}>{formatCompactCoins(costGlitters)}</span>
                 </button>
               </div>
 
@@ -1875,19 +1878,20 @@ export function LeBanditView({
                     Quadrados de Ouro permanentes, Arco-Íris em todas as rodadas e só moedas de Prata e Ouro.
                   </p>
                 </div>
+                <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier} />
                 <button
                   type="button"
-                  disabled={tournament || isSpinning || balance < costTreasure}
+                  disabled={tournament || isSpinning || !ladder.covers(LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier)}
                   onClick={() =>
                     void executeBaseSpin({
                       forcedScatters: 5,
-                      costOverride: costTreasure,
+                      costOverride: costTreasure, costFactor: LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier,
                       debitLabel: `Compra Bónus: Treasure at the End of the Rainbow (${LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier}×)`,
                     })
                   }
                   className="btn-action mt-4 w-full rounded-xl py-2.5 text-xs font-extrabold uppercase disabled:opacity-40"
                 >
-                  Comprar por <span title={formatCoins(costTreasure)}>{formatCompactCoins(costTreasure)}</span>
+                  Comprar por <span title={formatCoins(ladder.cost(LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier))}>{formatCompactCoins(costTreasure)}</span>
                 </button>
               </div>
             </div>
@@ -2043,7 +2047,7 @@ export function LeBanditView({
 
               <div>
                 <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#E5B84B]">
-                  Tabela de Pagamentos Cluster Pays (Aposta <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>)
+                  Tabela de Pagamentos Cluster Pays (Aposta <span className="whitespace-nowrap" title={formatCoins(round.fixedBet ?? ladder.selected)}>{formatCompactCoins(baseBet)}</span>)
                 </h3>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                   {PAYTABLE_ORDER.map((id) => {

@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
@@ -68,7 +69,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   const [index, setIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState(0);
-  const ladder = useBetLadder(game, { betIndex: index, setBetIndex: setIndex, idle: !busy && !auto });
+  const ladder = useBetLadder(game, { round, betIndex: index, setBetIndex: setIndex, idle: !busy && !auto });
   const steps = ladder.steps;
   const pos = Math.min(index, steps.length - 1);
   const bet = round.fixedBet ?? steps[pos];
@@ -222,8 +223,8 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
   }, [busy, modal, prize, tournament, auto, autoMenu]);
 
   const displayedBalance = busy && !tournament ? stakeBalance + won : balance;
-  const hudBalanceCompact = formatHudAmount(displayedBalance, { compact: true });
-  const hudBalanceDesktop = formatHudAmount(displayedBalance, { compact: false });
+  const hudBalanceCompact = formatHudAmount(busy || tournament ? displayedBalance : ladder.balance, { compact: true });
+  const hudBalanceDesktop = formatHudAmount(busy || tournament ? displayedBalance : ladder.balance, { compact: false });
   const hudWinCompact = formatHudAmount(won, { compact: true });
   const hudWinDesktop = formatHudAmount(won, { compact: false });
   const tumbleHud = formatHudAmount(spinTumbleTotal, { compact: true });
@@ -255,7 +256,7 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
       </button>
       <BetValueInput
         disabled={blocked}
-        title={formatCoins(bet)}
+        title={formatCoins(round.fixedBet ?? ladder.selected)}
         onCommit={ladder.applyCustomBet}
         className={`ff-bet-select tabular flex items-center justify-center whitespace-nowrap text-center font-bold text-white ${
           compact ? 'min-w-[48px] text-xs' : 'min-w-[60px] text-sm'
@@ -277,8 +278,8 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
       <MaxBetButton
         compact={compact}
         disabled={blocked || balance < steps[0]}
-        isAtMax={pos === max}
-        onClick={() => { audioManager.play('click'); setIndex(max); }}
+        isAtMax={ladder.atMax()}
+        onClick={() => { audioManager.play('click'); ladder.selectMax(); }}
       />
     </div>
   );
@@ -685,8 +686,9 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
               </p>
               <div className="rounded-xl border border-white/[0.08] bg-[#0B132B]/70 px-4 py-3 text-sm">
                 <div className="text-[11px] uppercase tracking-wider text-[#94A3B8]">Custo Total</div>
+                <BuyMax ladder={ladder} factor={BONUS_BUY_COST_MULT} />
                 <div className="tabular mt-0.5 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                  <span className="whitespace-nowrap text-lg font-extrabold text-white" title={formatCoins(price)}>
+                  <span className="whitespace-nowrap text-lg font-extrabold text-white" title={formatCoins(ladder.cost(BONUS_BUY_COST_MULT))}>
                     {formatCompactCoins(price)}
                   </span>
                   <span className="whitespace-nowrap text-xs font-medium text-[#94A3B8]" title={`${formatCoins(bet)} × ${BONUS_BUY_COST_MULT}`}>
@@ -696,15 +698,15 @@ export function FerraoForgeView({ game, onExitToLobby, onOpenRefill, onOpenHisto
               </div>
               <button
                 type="button"
-                disabled={price > balance}
-                title={formatCoins(price)}
+                disabled={!ladder.covers(BONUS_BUY_COST_MULT)}
+                title={formatCoins(ladder.cost(BONUS_BUY_COST_MULT))}
                 onClick={() => void play(true)}
                 className="btn-vip-gold flex h-11 w-full items-center justify-center gap-2 rounded-xl text-sm font-bold disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <Gift className="h-4 w-4 shrink-0" />
                 <span className="tabular whitespace-nowrap">Comprar por {formatCompactCoins(price)}</span>
               </button>
-              {price > balance && (
+              {!ladder.covers(BONUS_BUY_COST_MULT) && (
                 <p className="!my-0 text-xs font-medium text-rose-400">
                   Saldo insuficiente. Reduz a aposta ou usa a recarga.
                 </p>

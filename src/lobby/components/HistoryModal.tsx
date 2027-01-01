@@ -1,3 +1,4 @@
+import { formatHudAmount } from '../../core/formatMoney';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -142,7 +143,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               Maior Prémio
             </div>
             <div className="tabular mt-1 text-lg font-bold text-reward">
-              {formatCoins(biggestWin)}
+              <span title={formatCoins(biggestWin)}>{formatHudAmount(biggestWin, { threshold: 1e9 }).display}</span>
             </div>
           </div>
           <div className="rounded-xl border border-reward/22 bg-night/80 p-3">
@@ -187,7 +188,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
             <div className="space-y-2">
               {filtered.map((tx) => {
                 const style = badgeForType(tx.type);
-                const sign = tx.amount > 0 ? '+' : '';
+                const sign = Number(tx.amount) > 0 ? '+' : '';
                 const hasCoins = tx.amount !== 0;
                 const hasDiamonds = typeof tx.diamonds === 'number' && tx.diamonds !== 0;
                 return (
@@ -226,7 +227,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                         {hasCoins && (
                           <span className={`tabular text-xs font-bold sm:text-sm ${style.amountClass}`}>
                             {sign}
-                            {formatCoins(tx.amount)}
+                            <span title={formatCoins(tx.amount)}>{formatHudAmount(tx.amount, { threshold: 1e9 }).display}</span>
                           </span>
                         )}
                         {hasDiamonds && (
@@ -237,7 +238,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                         )}
                       </div>
                       <div className="tabular text-[10px] text-muted">
-                        Saldo: {formatCoins(tx.balanceAfter)}
+                        Saldo: <span title={formatCoins(tx.balanceAfter)}>{formatHudAmount(tx.balanceAfter, { threshold: 1e9 }).display}</span>
                       </div>
                     </div>
                   </div>

@@ -27,7 +27,7 @@ import {
   useWalletStore,
 } from '../wallet/walletStore';
 import { useCloudStore, type CloudUser } from './cloudStore';
-import { normalizeStoredCoins, roundCoinAmount } from '../roundCoins.ts';
+import { cents, stored, coins, type Money } from '../money';
 import { describeSyncError } from './syncErrors.ts';
 
 // ---------------------------------------------------------------------------
@@ -56,15 +56,15 @@ const MAX_CONFLICT_RETRIES = 2;
 interface WinDto {
   tx_id: string;
   game_id: string;
-  bet: number;
-  win: number;
+  bet: Money;
+  win: Money;
   multiplier: number;
   created_at?: number;
   ts?: number;
 }
 
 interface PlayerDto {
-  coins: number;
+  coins: Money;
   diamonds: number;
   level: number;
   xp: number;
@@ -84,7 +84,7 @@ interface StateResponse {
 }
 
 interface Snapshot {
-  coins: number;
+  coins: Money;
   diamonds: number;
   level: number;
   xp: number;
@@ -296,7 +296,7 @@ function buildSnapshot(): Snapshot {
   const level = Math.max(1, Math.floor(Number(p.level) || 1));
   const totalXp = Number(p.totalXp) || 0;
   return {
-    coins: Number(w.balance) || 0,
+    coins: stored(w.balance),
     diamonds: Math.max(0, Math.floor(Number(w.diamonds) || 0)),
     level,
     xp: Math.max(0, Math.floor(Number(p.xp) || 0)),
@@ -315,9 +315,9 @@ function hasLocalProgress(): boolean {
   return (
     w.totalSpins > 0 ||
     w.history.length > 0 ||
-    w.vaultBalance > 0 ||
-    w.rakebackBalance > 0 ||
-    Math.abs(w.balance - INITIAL_BALANCE) > 0.005 ||
+    Number(w.vaultBalance) > 0 ||
+    Number(w.rakebackBalance) > 0 ||
+    Math.abs(Number(w.balance) - INITIAL_BALANCE) > 0.005 ||
     w.diamonds !== INITIAL_DIAMONDS ||
     p.level > 1 ||
     p.tournamentState.tournamentSession !== null || p.tournamentHistory.length > 0 ||
@@ -334,7 +334,8 @@ function collectWins(sinceTs: number): WinDto[] {
     wins.push({
       tx_id: tx.id,
       game_id: tx.gameId,
-      bet: mult > 0 ? roundCoinAmount((tx.amount / mult)) : 0,
+      // Only pre-migration history lacks the original stake.
+      bet: tx.betAmount ?? (cents(mult) > 0n ? coins((cents(tx.amount) * 100n + cents(mult) / 2n) / cents(mult)) : 0),
       win: tx.amount,
       multiplier: mult,
       ts: tx.timestamp,
@@ -382,18 +383,14 @@ function winsToTransactions(wins: WinDto[]): WalletTransaction[] {
     id: w.tx_id,
     timestamp: w.created_at ?? Date.now(),
     type: 'win' as const,
-    amount: w.win,
+    amount: stored(w.win),
+    betAmount: stored(w.bet),
     balanceAfter: 0,
     gameId: w.game_id,
     gameTitle: w.game_id,
     label: 'Prémio de Rodada',
     multiplier: w.multiplier > 0 ? w.multiplier : undefined,
   }));
-}
-
-function safeNonNegCoins(v: unknown): number {
-  const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) && n >= 0 ? normalizeStoredCoins(n) : 0;
 }
 
 function applyPlayerToStores(data: StateResponse): void {
@@ -414,11 +411,14 @@ function applyPlayerToStores(data: StateResponse): void {
     ...(pickedWallet as object),
     minas: restoreRound(w.minas),
     battles: restoreLedger(pickedWallet.battles),
-    balance: player.coins,
+    balance: stored(player.coins),
+    totalWagered: stored(w.totalWagered),
+    totalWon: stored(w.totalWon),
+    biggestWin: stored(w.biggestWin),
     diamonds: player.diamonds,
-    vaultBalance: safeNonNegCoins(pickedWallet.vaultBalance),
-    rakebackBalance: safeNonNegCoins(pickedWallet.rakebackBalance),
-    totalRakebackClaimed: safeNonNegCoins(pickedWallet.totalRakebackClaimed),
+    vaultBalance: stored(w.vaultBalance),
+    rakebackBalance: stored(w.rakebackBalance),
+    totalRakebackClaimed: stored(w.totalRakebackClaimed),
     history,
   });
 
@@ -481,8 +481,8 @@ function permanent(snap: Snapshot) {
     unlockedThemes: Array.isArray(p.unlockedThemes) ? p.unlockedThemes.filter(t => VALID_THEME_IDS.includes(t)) : [],
     records: sanitizeRecords(p.records),
     achievements: (p.achievements ?? {}) as ReturnType<typeof mergePermanent>['achievements'],
-    biggestWin: safeNonNegCoins(w.biggestWin),
-    biggestMultiplier: safeNonNegCoins(w.biggestMultiplier),
+    biggestWin: stored(w.biggestWin),
+    biggestMultiplier: Number(stored(w.biggestMultiplier)),
   };
 }
 
@@ -1092,12 +1092,12 @@ async function logout(): Promise<void> {
 
 async function adminSetBalance(
   mode: 'set' | 'add',
-  amount: number
-): Promise<CloudResult & { coins?: number }> {
+  amount: Money
+): Promise<CloudResult & { coins?: Money }> {
   const token = getToken();
   if (!token) return { ok: false, message: 'Sessão em falta.' };
-  const safeAmount = roundCoinAmount(amount);
-  if (!Number.isFinite(safeAmount) || safeAmount < 0) {
+  const safeAmount = stored(amount, -1);
+  if (safeAmount === -1) {
     return { ok: false, message: 'Valor inválido.' };
   }
   if (syncEnabled && meta.dirty) {
@@ -1105,13 +1105,13 @@ async function adminSetBalance(
   }
   const hadDirty = meta.dirty;
   try {
-    const res = await request<{ coins: number; updated_at: number }>(
+    const res = await request<{ coins: Money; updated_at: number }>(
       'POST',
       '/admin/set-balance.php',
       { token, body: { mode, amount: safeAmount } }
     );
     if (token !== getToken()) return { ok: false, message: 'A sessão mudou.' };
-    const nextCoins = normalizeStoredCoins(res.coins);
+    const nextCoins = stored(res.coins);
     clearTimers();
     applyingRemote = true;
     try {

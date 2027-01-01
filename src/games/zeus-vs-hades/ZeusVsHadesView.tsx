@@ -1,3 +1,4 @@
+import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
 import {
@@ -36,7 +37,6 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
-import { resolveMaxBetIndex } from '../../core/betUtils';
 import { BetValueInput } from '../../core/BetValueInput';
 import { useBetLadder } from '../../core/useBetLadder';
 import { formatHudAmount } from '../../core/formatMoney';
@@ -185,7 +185,7 @@ export function ZeusVsHadesView({
   modeRef.current = godMode;
 
   const modeCfg = GOD_MODE_CONFIG[godMode];
-  const ladder = useBetLadder(game, {
+  const ladder = useBetLadder(game, { round,
     betIndex,
     setBetIndex,
     idle: !isSpinning && autoSpinsLeft <= 0 && !inFreeSpins,
@@ -573,6 +573,7 @@ export function ZeusVsHadesView({
     async (opts?: {
       buyBonus?: 'normal' | 'super';
       costOverride?: number;
+      costFactor?: number;
       debitLabel?: string;
       useVoucher?: boolean;
     }) => {
@@ -595,6 +596,7 @@ export function ZeusVsHadesView({
         }
       } else {
         const debit = round.debitBet({
+          factor: opts?.costFactor ?? 1,
           amount: stakeToDebit,
           gameId: game.id,
           gameTitle: game.title,
@@ -832,7 +834,7 @@ export function ZeusVsHadesView({
       kind === 'super'
         ? `Super Free Spins ${modeCfg.label} (${mult}×)`
         : `Free Spins ${modeCfg.label} (${mult}×)`;
-    void executeBaseSpin({ buyBonus: kind, costOverride: cost, debitLabel: label });
+    void executeBaseSpin({ buyBonus: kind, costOverride: cost, costFactor: mult, debitLabel: label });
   };
 
   const refillStatus = walletService.getRefillStatus(nowTick);
@@ -847,17 +849,14 @@ export function ZeusVsHadesView({
 
   const isOlympus = godMode === 'olympus';
 
-  const maxAffordable = resolveMaxBetIndex(
-    betSteps, maxAllowedBetIndex, balance, 1
-  );
   const maxBetControl = (
     <MaxBetButton
       compact={isCompactFooter || isMobileLandscape}
       disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins}
-      isAtMax={safeBetIndex === maxAffordable}
+      isAtMax={ladder.atMax()}
       onClick={() => {
         audioManager.play('click');
-        setBetIndex(maxAffordable);
+        ladder.selectMax();
       }}
     />
   );
@@ -1215,7 +1214,7 @@ export function ZeusVsHadesView({
                       10 Free Spins ({modeCfg.label})
                     </div>
                     <div className="tabular mt-2 rounded-lg bg-[#E5B84B] px-2.5 py-1.5 text-center text-sm font-extrabold text-[#0B0E14]">
-                      <span title={formatCoins(fsBuyCost)}>{formatCompactCoins(fsBuyCost)}</span>
+                      <span title={formatCoins(ladder.cost(modeCfg.freeSpinsBuyMultiplier))}>{formatCompactCoins(fsBuyCost)}</span>
                     </div>
                   </button>
 
@@ -1244,7 +1243,7 @@ export function ZeusVsHadesView({
                       Wild Garantido na 1.ª FS
                     </div>
                     <div className="tabular mt-2 rounded-lg bg-[#080C15] px-2.5 py-1.5 text-center text-sm font-bold text-amber-300 ring-1 ring-amber-400/30">
-                      <span title={formatCoins(superBuyCost)}>{formatCompactCoins(superBuyCost)}</span>
+                      <span title={formatCoins(ladder.cost(modeCfg.superFreeSpinsBuyMultiplier))}>{formatCompactCoins(superBuyCost)}</span>
                     </div>
                   </button>
                 </>
@@ -1444,8 +1443,8 @@ export function ZeusVsHadesView({
 
             <footer className="px-2.5 pt-1.5 pb-[calc(0.45rem+env(safe-area-inset-bottom))] lg:px-6 lg:py-2.5">
               {(() => {
-                const hudBalCompact = formatHudAmount(balance, { compact: true });
-                const hudBalDesktop = formatHudAmount(balance, { compact: false });
+                const hudBalCompact = formatHudAmount(tournament ? balance : ladder.balance, { compact: true });
+                const hudBalDesktop = formatHudAmount(tournament ? balance : ladder.balance, { compact: false });
                 const hudWinCompact = formatHudAmount(displayWin, { compact: true });
                 const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
                 return isCompactFooter ? (
@@ -1486,7 +1485,7 @@ export function ZeusVsHadesView({
                       <Minus className="h-3 w-3" />
                     </button>
                     <div className="tabular min-w-[54px] text-center text-xs font-bold text-white">
-                      <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                      <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                     </div>
                     <button
                       type="button"
@@ -1609,7 +1608,7 @@ export function ZeusVsHadesView({
                         <Minus className="h-3.5 w-3.5" />
                       </button>
                       <span className="tabular min-w-[74px] text-center text-sm font-bold text-white">
-                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                        <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
                       </span>
                       <button
                         type="button"
@@ -1805,7 +1804,7 @@ export function ZeusVsHadesView({
                 <Minus className="h-3 w-3" />
               </button>
               <span className="tabular text-[11px] font-bold text-white">
-                <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(baseBet)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
+                <BetValueInput className="whitespace-nowrap" disabled={tournament || isSpinning || autoSpinsLeft > 0 || inFreeSpins} title={formatCoins(round.fixedBet ?? ladder.selected)} onCommit={ladder.applyCustomBet}>{formatCompactCoins(baseBet)}</BetValueInput>
               </span>
               <button
                 type="button"
@@ -1854,7 +1853,7 @@ export function ZeusVsHadesView({
                   Comprar Bónus • {modeCfg.label}
                 </h2>
                 <p className="text-xs text-muted">
-                  {modeCfg.volatilityLabel} — Aposta base <span className="whitespace-nowrap" title={formatCoins(baseBet)}>{formatCompactCoins(baseBet)}</span>
+                  {modeCfg.volatilityLabel} — Aposta base <span className="whitespace-nowrap" title={formatCoins(round.fixedBet ?? ladder.selected)}>{formatCompactCoins(baseBet)}</span>
                 </p>
               </div>
               <button
@@ -1867,9 +1866,10 @@ export function ZeusVsHadesView({
             </div>
 
             <div className="mt-4 space-y-3">
+              <BuyMax ladder={ladder} factor={modeCfg.freeSpinsBuyMultiplier} />
               <button
                 type="button"
-                disabled={balance < fsBuyCost}
+                disabled={!ladder.covers(modeCfg.freeSpinsBuyMultiplier)}
                 onClick={() => handleBuyBonus('normal')}
                 className="flex w-full items-center justify-between rounded-xl border border-reward/45 bg-panel p-4 text-left transition hover:border-reward disabled:opacity-45"
               >
@@ -1885,7 +1885,7 @@ export function ZeusVsHadesView({
                   </div>
                 </div>
                 <div className="tabular ml-3 shrink-0 rounded-xl bg-coral px-3.5 py-2 text-sm font-extrabold text-night">
-                  <span title={formatCoins(fsBuyCost)}>{formatCompactCoins(fsBuyCost)}</span>
+                  <span title={formatCoins(ladder.cost(modeCfg.freeSpinsBuyMultiplier))}>{formatCompactCoins(fsBuyCost)}</span>
                 </div>
               </button>
 
@@ -1908,9 +1908,10 @@ export function ZeusVsHadesView({
                 </button>
               )}
 
+              <BuyMax ladder={ladder} factor={modeCfg.superFreeSpinsBuyMultiplier} />
               <button
                 type="button"
-                disabled={balance < superBuyCost}
+                disabled={!ladder.covers(modeCfg.superFreeSpinsBuyMultiplier)}
                 onClick={() => handleBuyBonus('super')}
                 className={`flex w-full items-center justify-between rounded-xl border p-4 text-left transition disabled:opacity-45 ${
                   isOlympus
@@ -1931,7 +1932,7 @@ export function ZeusVsHadesView({
                   </div>
                 </div>
                 <div className="tabular ml-3 shrink-0 rounded-xl bg-coral px-3.5 py-2 text-sm font-extrabold text-night">
-                  <span title={formatCoins(superBuyCost)}>{formatCompactCoins(superBuyCost)}</span>
+                  <span title={formatCoins(ladder.cost(modeCfg.superFreeSpinsBuyMultiplier))}>{formatCompactCoins(superBuyCost)}</span>
                 </div>
               </button>
               {superVouchers > 0 && (

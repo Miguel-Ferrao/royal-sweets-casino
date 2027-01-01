@@ -230,6 +230,9 @@ export const VIP_TIERS: VipTierDefinition[] = [
 ];
 
 export function getVipTierForXp(totalXp: number, level?: number): VipTierDefinition {
+  const last = VIP_TIERS[VIP_TIERS.length - 1];
+  // High stakes can cross thousands of levels. The last prestige tier is level-based.
+  if (level && level >= last.approxLevel) return last;
   const effectiveXp = Math.max(totalXp, cumulativeXpForLevel(level ?? 1));
   let current = VIP_TIERS[0];
   for (const tier of VIP_TIERS) {
@@ -304,7 +307,7 @@ export function computeLevelFromTotalXp(totalXp: number): { level: number; xp: n
 }
 
 /**
- * Complete progressive maximum bet milestones shared across Lobby UI & Slot engines.
+ * Historical reward bases for VIP benefits only. Never restrict playable stakes.
  */
 export const BET_TIER_MILESTONES: BetTierMilestone[] = [
   { range: 'Nível 1–4', minLevel: 1, maxBet: 1_000 },

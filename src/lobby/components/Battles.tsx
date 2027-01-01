@@ -1,8 +1,9 @@
+import { affordable, compare, multiply } from '../../core/money';
 import { ArrowLeft, ChevronDown, ChevronRight, Coins, Medal, Minus, Plus, RotateCcw, Swords, Trophy, UsersRound } from 'lucide-react';
 import { useState } from 'react';
 import { useCloudStore } from '../../core/api/cloudStore';
 import { bets, startBattle, type Match } from '../../core/battles/actions';
-import { games, purchases, coins, type Settings } from '../../core/battles/engines';
+import { games, purchases, type Settings } from '../../core/battles/engines';
 import { rank, rivals, type Battle } from '../../core/battles/model';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { formatCompactCoins } from '../../core/types/game';
@@ -36,8 +37,8 @@ export function Battles({ last, launch, classic }: Props) {
   const game = games.find(g => g.id === slot)!;
   const options = purchases[slot];
   const price = options.find(p => p.id === option)!.price;
-  const cost = coins(price * bet);
-  const steps = bets(slot, level);
+  const cost = multiply(bet, price);
+  const steps = bets(slot, level).filter(n => n === bet || affordable(balance, n, price));
   const index = steps.indexOf(bet);
   function change(patch: Partial<Settings>) {
     setConfig(c => ({ ...c, ...patch }));
@@ -53,7 +54,7 @@ export function Battles({ last, launch, classic }: Props) {
     const tied = standings.filter(s => s.place === player.place).length > 1;
     const outcome = player.place === 1 ? 'Vitória' : player.place === 2 && result.size === 4 ? '2.º lugar' : 'Derrota';
     const rematch = purchases[result.slot]?.some(p => p.id === result.option) &&
-      bets(result.slot, level).includes(result.bet) && balance >= result.cost;
+      bets(result.slot, level).includes(result.bet) && compare(balance, result.cost) >= 0;
     return <section className="battle-panel" aria-label="Resumo da batalha">
       <div className="battle-hero">
         <Trophy size={31} />
@@ -72,7 +73,7 @@ export function Battles({ last, launch, classic }: Props) {
           <b>{s.place}.º</b>
           <div><b>{s.seat === 0 ? 'Tu' : rivals[s.seat - 1]}</b> {s.seat > 0 && <em>CPU</em>}
             <small>{s.detail}</small></div>
-          <div><strong>{number(s.total / result.bet)}×</strong><small>{formatCompactCoins(s.total)} para o pote</small></div>
+          <div><strong>{number(Number(s.total) / result.bet)}×</strong><small>{formatCompactCoins(s.total)} para o pote</small></div>
           <div><small>Prémio</small><b>{formatCompactCoins(s.prize)}</b></div>
         </li>)}
       </ol>
@@ -113,16 +114,16 @@ export function Battles({ last, launch, classic }: Props) {
       <div><small>Aposta base</small><div className="battle-step">
         <button aria-label="Diminuir aposta" disabled={index <= 0} onClick={() => change({ bet: steps[index-1] })}><Minus size={14} /></button>
         <select aria-label="Aposta base" value={bet} onChange={e => change({ bet: Number(e.target.value) })}>
-          {steps.map(n => <option key={n} value={n}>{number(n)}</option>)}
+          {steps.map(n => <option key={n} value={n}>{formatCompactCoins(n)}</option>)}
         </select>
         <button aria-label="Aumentar aposta" disabled={index >= steps.length - 1} onClick={() => change({ bet: steps[index+1] })}><Plus size={14} /></button>
       </div></div>
       <div><small>Entrada · {number(price)}×</small><b>{formatCompactCoins(cost)}</b></div>
-      <button className="action" disabled={connecting || !!battles.active || balance < cost || index < 0} onClick={() => play(config)}>
+      <button className="action" disabled={connecting || !!battles.active || !affordable(balance, bet, price) || index < 0} onClick={() => play(config)}>
         <Swords size={16} /> Iniciar batalha
       </button>
     </div>
-    {(error || balance < cost) && <p role="alert">{error || 'Saldo insuficiente. Escolhe uma aposta ou um bónus de menor valor.'}</p>}
+    {(error || !affordable(balance, bet, price)) && <p role="alert">{error || 'Saldo insuficiente. Escolhe uma aposta ou um bónus de menor valor.'}</p>}
     <p>Todos jogam o mesmo bónus com a mesma aposta. O pote soma os prémios gerados. Em caso de empate, dividem-se as parcelas dos lugares ocupados. Se saíres, a batalha é liquidada automaticamente.</p>
     <div className="battle-heading"><h3>O teu histórico</h3><small>{battles.played} {battles.played === 1 ? 'batalha' : 'batalhas'}</small></div>
     <div className="battle-totals">

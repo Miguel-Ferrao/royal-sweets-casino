@@ -269,7 +269,7 @@ export function GlobalHeader({
               type="button"
               onClick={() => {
                 audioManager.play('click');
-                onOpenVault(rakebackBalance >= 0.01 && vaultBalance === 0 ? 'rakeback' : 'vault');
+                onOpenVault(Number(rakebackBalance) >= 0.01 && vaultBalance === 0 ? 'rakeback' : 'vault');
               }}
               className="relative flex h-8 w-8 items-center justify-center gap-1.5 rounded-xl border border-reward/26 bg-night/88 text-xs font-bold text-reward shadow-[inset_0_1px_0_rgba(242,166,84,0.08)] transition hover:border-reward/55 hover:bg-edge sm:h-9 sm:w-auto sm:px-2.5"
               title={`Cofre VIP: ${formatCoins(vaultBalance)} • Rakeback: ${formatCoins(rakebackBalance)}`}
@@ -277,9 +277,9 @@ export function GlobalHeader({
             >
               <Vault className="h-3.5 w-3.5 shrink-0 text-reward" />
               <span className="tabular hidden md:inline">
-                {vaultBalance > 0 ? formatCompactCoins(vaultBalance) : 'Cofre'}
+                {Number(vaultBalance) > 0 ? formatCompactCoins(vaultBalance) : 'Cofre'}
               </span>
-              {rakebackBalance >= 0.01 && (
+              {Number(rakebackBalance) >= 0.01 && (
                 <span
                   className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-night bg-reward shadow-[0_0_8px_rgba(242,166,84,0.85)]"
                   title={`Rakeback disponível: ${formatCoins(rakebackBalance)}`}

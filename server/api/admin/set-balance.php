@@ -2,7 +2,7 @@
 /**
  * POST /api/admin/set-balance.php  (Authorization: Bearer <token>)
  *
- * Corpo: { "mode": "set" | "add", "amount": <número >= 0> }
+ * Corpo: { "mode": "set" | "add", "amount": <decimal >= 0> }
  * Reservado exclusivamente a contas autorizadas em ADMIN_EMAILS / ADMIN_USER_IDS (config.php).
  */
 
@@ -20,35 +20,29 @@ if (!is_string($mode) || !in_array($mode, ['set', 'add'], true)) {
     fail(422, 'invalid_field', 'Modo inválido (usa "set" ou "add").', ['field' => 'mode']);
 }
 
-$amount = (float) num_field($in, 'amount', 0, COIN_CEILING, false);
-if ($amount >= 1000000.0) {
-    $amount = round($amount);
-}
-
+$amount = money_field($in['amount'] ?? null, 'amount');
 $pdo = db();
-$existing = fetch_state_row($userId); // garante que a linha existe antes do bloqueio
-$projected = $mode === 'add' ? ((float) $existing['coins'] + $amount) : $amount;
-if (!is_finite($projected) || $projected < 0 || $projected > COIN_CEILING) {
-    fail(422, 'out_of_range', 'Valor fora dos limites: coins.', ['field' => 'coins']);
-}
-if ($amount > LEGACY_DECIMAL_MAX || $projected > LEGACY_DECIMAL_MAX) {
-    ensure_money_columns();
-}
-
+ensure_money_columns();
+fetch_state_row($userId);
 $pdo->beginTransaction();
 try {
     $row = fetch_state_row($userId, true);
-    $newCoins = $mode === 'add' ? ((float) $row['coins'] + $amount) : $amount;
-    if (!is_finite($newCoins) || $newCoins < 0 || $newCoins > COIN_CEILING) {
-        $pdo->rollBack();
-        fail(422, 'out_of_range', 'Valor fora dos limites: coins.', ['field' => 'coins']);
+    $newCoins = $amount;
+    if ($mode === 'add') {
+        // The extra integer digit lets us detect overflow before writing the row.
+        $sum = $pdo->prepare('SELECT CAST(? AS DECIMAL(50,2)) + CAST(? AS DECIMAL(50,2))');
+        $sum->execute([$row['coins'], $amount]);
+        $newCoins = (string) $sum->fetchColumn();
+        if (strlen($newCoins) > 51) {
+            $pdo->rollBack();
+            fail(422, 'out_of_range', 'Saldo acima da capacidade da base de dados.', ['field' => 'coins']);
+        }
     }
-    $newCoins = $newCoins >= 1000000.0 ? round($newCoins) : round($newCoins, 2);
 
     $currentMs = sql_to_ms((string) $row['updated_at']);
     $newMs = max(now_ms(), $currentMs + 1);
     $stmt = $pdo->prepare('UPDATE player_state SET coins = ?, updated_at = ? WHERE user_id = ?');
-    $stmt->execute([money_sql($newCoins), ms_to_sql($newMs), $userId]);
+    $stmt->execute([$newCoins, ms_to_sql($newMs), $userId]);
     $pdo->commit();
 } catch (Throwable $e) {
     if ($pdo->inTransaction()) {

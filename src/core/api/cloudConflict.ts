@@ -1,3 +1,4 @@
+import { compare, larger, stored, type Money } from '../money';
 import { cumulativeXpForLevel } from '../progression/vipConfig';
 import { trimHistory } from '../wallet/history';
 import type { AchievementProgress, PlayerRecordsState } from '../progression/progressionStore';
@@ -24,14 +25,14 @@ export function compareProgress(local: Progress, remote: Progress): number {
   return local.level - remote.level || local.xp - remote.xp ||
     effectiveTotalXp(local) - effectiveTotalXp(remote) ||
     (Number(a.totalSpins) || 0) - (Number(b.totalSpins) || 0) ||
-    (Number(a.totalWagered) || 0) - (Number(b.totalWagered) || 0);
+    compare(stored(a.totalWagered), stored(b.totalWagered));
 }
 
 interface Permanent {
   unlockedThemes: string[];
   achievements: Record<string, AchievementProgress>;
   records: PlayerRecordsState;
-  biggestWin: number;
+  biggestWin: Money;
   biggestMultiplier: number;
 }
 
@@ -80,7 +81,7 @@ export function mergePermanent(a: Permanent, b: Permanent): Permanent {
     unlockedThemes: [...new Set([...a.unlockedThemes, ...b.unlockedThemes])],
     achievements,
     records: mergeRecords(a.records, b.records),
-    biggestWin: Math.max(a.biggestWin, b.biggestWin),
+    biggestWin: larger(a.biggestWin, b.biggestWin),
     biggestMultiplier: Math.max(a.biggestMultiplier, b.biggestMultiplier),
   };
 }

@@ -265,7 +265,7 @@ export function LobbyView({
                   type="button"
                   onClick={() => {
                     audioManager.play('click');
-                    onOpenVault(rakebackBalance >= 0.01 ? 'rakeback' : 'vault');
+                    onOpenVault(Number(rakebackBalance) >= 0.01 ? 'rakeback' : 'vault');
                   }}
                   className="neo-glass group flex items-center justify-between gap-3 rounded-2xl border-reward/28 p-4 text-left transition hover:border-reward/55 hover:shadow-[0_12px_32px_rgba(242,166,84,0.10)]"
                 >
@@ -275,24 +275,24 @@ export function LobbyView({
                       <span>Cofre & Rakeback</span>
                     </div>
                     <div className="tabular mt-1 truncate text-base font-bold text-white">
-                      {rakebackBalance >= 0.01
+                      {Number(rakebackBalance) >= 0.01
                         ? `+${formatCompactCoins(rakebackBalance)}`
                         : formatCompactCoins(vaultBalance)}
                     </div>
                     <div className="tabular mt-0.5 truncate text-xs text-muted">
-                      {rakebackBalance >= 0.01
+                      {Number(rakebackBalance) >= 0.01
                         ? `Rakeback ${(currentVip.rakebackRate * 100).toFixed(1)}% pronto a resgatar`
                         : `VIP ${currentVip.name} • ${(currentVip.rakebackRate * 100).toFixed(1)}% Rakeback`}
                     </div>
                   </div>
                   <span
                     className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                      rakebackBalance >= 0.01
+                      Number(rakebackBalance) >= 0.01
                         ? 'bg-reward/18 text-reward ring-1 ring-reward/45'
                         : 'border border-reward/30 bg-reward/12 text-reward'
                     }`}
                   >
-                    {rakebackBalance >= 0.01 ? 'Resgatar' : 'Cofre'}
+                    {Number(rakebackBalance) >= 0.01 ? 'Resgatar' : 'Cofre'}
                   </span>
                 </button>
               )}

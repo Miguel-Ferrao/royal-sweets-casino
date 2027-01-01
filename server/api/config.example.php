@@ -29,11 +29,8 @@ return [
     'SESSION_TTL_DAYS' => 30,
 
     // --- Limites de segurança (valores máximos aceites no estado sincronizado) ---
-    // MAX_COINS é ignorado: a API usa sempre o teto técnico 1e30 (DECIMAL(38,2)); valores antigos
-    // (1e12, 1e14 = 100T, 9e15) bloqueavam o sync de saldos legítimos.
-    'MAX_COINS'    => 1.0e30,
     'MAX_DIAMONDS' => 100000000,
-    'MAX_LEVEL'    => 1000,
+    'MAX_LEVEL'    => 1000000,
 
     // --- Administradores (atalho de gestão de saldo) ---
     // Apenas utilizadores com email em ADMIN_EMAILS ou ID em ADMIN_USER_IDS têm acesso admin.

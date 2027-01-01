@@ -1,3 +1,5 @@
+import { parseBetInput } from '../../core/betLadder';
+import { add, cents, compare, type Money as StakeValue } from '../../core/money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Coins, Equal, Layers3, SkipForward, X } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
@@ -70,7 +72,7 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
   const active = useMemo(() => resume(tx), [tx]);
   const level = useProgressionStore(s => s.level);
   const [base, setBase] = useState(drawCard);
-  const [amount, setAmount] = useState(String(active?.bet ?? game.minBet));
+  const [amount, setAmount] = useState(String(tx ? String(tx.amount).replace(/^-/, "") : game.minBet));
   const [last, setLast] = useState<Round | null>(null);
   const [previous, setPrevious] = useState<number | null>(null);
   const [celebrate, setCelebrate] = useState(false);
@@ -79,9 +81,10 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
   const round = active ?? last;
   const card = round?.card ?? base;
   const dealing = previous !== null;
-  const bet = active?.bet ?? Number(amount);
-  const max = betLimit(level, balance + (active?.bet ?? 0));
-  const valid = Number.isInteger(bet) && bet >= game.minBet && bet <= max;
+  const entered = parseBetInput(amount) ?? 0;
+  const bet = active?.bet ?? Number(entered);
+  const max = betLimit(level, add(balance, active?.bet ?? 0));
+  const valid = Number.isInteger(bet) && bet >= game.minBet && cents(entered) % 100n === 0n && compare(entered, max) <= 0;
   const total = round ? prize(round) : 0;
   const profit = round ? total - round.bet : 0;
   const hits = round?.hits ?? 0;
@@ -132,8 +135,8 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
         setBase(drawCard());
         deal();
       } else if (action === 'primary') {
-        if (max < game.minBet) { onOpenRefill(); return; }
-        if (!valid || !place(bet, card)) return;
+        if (Number(max) < game.minBet) { onOpenRefill(); return; }
+        if (!valid || !place(entered, card)) return;
         setLast(null);
         audioManager.play('click');
       }
@@ -145,7 +148,6 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
     if (next.status !== 'active') {
       setLast(next);
       setBase(next.card);
-      setAmount(String(next.bet));
     }
     if (action === 'primary') feedback(next);
     else deal(next);
@@ -166,8 +168,8 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
     return () => window.removeEventListener('keydown', key);
   });
 
-  function configure(value: number) {
-    setAmount(String(Math.max(game.minBet, Math.min(max, Math.floor(value)))));
+  function configure(value: StakeValue) {
+    setAmount(String(Number(value) < game.minBet ? game.minBet : value));
     setLast(null);
   }
 
@@ -221,10 +223,10 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
           <SkipForward /> Saltar carta {active && <small>{skips}/{MAX_SKIPS}</small>}
         </button>
         <button className="fh-primary fo-primary btn-vip-gold" onClick={() => act('primary')}
-          disabled={dealing || unavailable || celebrate || (active ? !hits : !valid && max >= game.minBet)}>
+          disabled={dealing || unavailable || celebrate || (active ? !hits : !valid && Number(max) >= game.minBet)}>
           {active ? hits ? <>Levantar <Money value={total} /></> : 'Faz o primeiro palpite' :
-            max < game.minBet ? 'Recarregar saldo' : valid ? 'Apostar' :
-            bet > balance ? 'Saldo insuficiente' : <>Aposta de <Money value={game.minBet} /> a <Money value={max} /></>}
+            Number(max) < game.minBet ? 'Recarregar saldo' : valid ? 'Apostar' :
+            compare(entered, balance) > 0 ? 'Saldo insuficiente' : <>Aposta de <Money value={game.minBet} /> a <Money value={max} /></>}
         </button>
         <div className="fh-keys"><span><kbd>↑</kbd><kbd>↓</kbd> Palpite</span><span><kbd>S</kbd> Saltar</span>
           <span><kbd>Espaço</kbd> {active ? 'Levantar' : 'Apostar'}</span></div>

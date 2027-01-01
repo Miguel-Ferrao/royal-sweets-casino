@@ -38,3 +38,21 @@ if (is_admin_user(['id' => 7, 'email' => 'jogador@example.com'], $adminCfg)) {
     throw new RuntimeException('Utilizador normal não pode ser admin');
 }
 echo "Proteção de progresso PHP OK\n";
+
+$huge = '1000000000000000000000000.01';
+if (money_field($huge, 'coins') !== $huge ||
+    money_field('1.1', 'coins') !== '1.10' ||
+    money_compare($huge, '1000000000000000000000000.00') <= 0 ||
+    money_field(MAX_STAKE, 'bet', MAX_STAKE) !== MAX_STAKE ||
+    money_field(str_repeat('9', 48) . '.99', 'win') !== str_repeat('9', 48) . '.99') {
+    throw new RuntimeException('Perda de precisão monetária');
+}
+$giantState = static function (string $wager) use ($old): array {
+    $state = json_decode($old['state_json'], true);
+    $state['wallet']['totalWagered'] = $wager;
+    return array_replace($old, ['state_json' => json_encode($state)]);
+};
+if (!progress_regresses($giantState($huge), $giantState('1000000000000000000000000.00'))) {
+    throw new RuntimeException('Recuo de um cêntimo não detetado');
+}
+echo "Precisão decimal PHP OK\n";

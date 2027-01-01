@@ -22,7 +22,7 @@ export function placeBet(round: Round, mode: Mode, bet: number, voucher: boolean
   const amount = voucher ? 0 : COST[mode] * bet;
   const ok = voucher
     ? buy && useProgressionStore.getState().consumeBonusVoucher(mode === 'maxx')
-    : round.debitBet({ ...game, amount, isBonusBuy: buy, label: names[mode] }).ok;
+    : round.debitBet({ ...game, amount, factor: COST[mode], isBonusBuy: buy, label: names[mode] }).ok;
   if (ok) round.emit('SPIN_PLACED', { gameId: game.gameId, bet: amount, isBonusBuy: buy });
   return ok;
 }

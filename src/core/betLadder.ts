@@ -1,36 +1,18 @@
-import { roundCoinAmount } from './roundCoins.ts';
-/**
- * Dynamic bet ladder shared by every game.
- *
- * Precision audit (client, engines, server, DB):
- * - Coins are JS floats rounded to cents with `roundCoinAmount(n)` (wallet store/service,
- *   engines' `roundCoins`); they are never stored as integer cents.
- * - MySQL keeps `coins`, `bet` and `win` as DECIMAL(18,2) (16 integer digits) and the PHP API
- *   rejects/clamps anything above `MAX_COINS` / `9.0e15`.
- * - Doubles stay exact for integers up to Number.MAX_SAFE_INTEGER (9,007,199,254,740,991).
- *
- * Amounts from 1M up are rounded to whole coins (see roundCoins.ts), so nothing is ever multiplied
- * by 100 near the cap. The global prize ceiling is SAFE_COIN_LIMIT = 9,000,000,000,000,000 (9Qa):
- * below MAX_SAFE_INTEGER (~9.007Qa) and inside DECIMAL(18,2) (9.999Qa) and the server's 9e15 clamp.
- * A bet is technically safe when `bet × maxWinMultiplier <= SAFE_COIN_LIMIT`.
- */
+import { UNITS, MAX_STAKE, maximum, cents, coins, compare, affordable, type Money } from './money.ts';
 
-export const SAFE_COIN_LIMIT = 9_000_000_000_000_000;
-
-/** Highest bet whose biggest possible win stays within SAFE_COIN_LIMIT (whole coins). */
-export function safeMaxBet(maxWinMultiplier: number): number {
-  const mult = Number.isFinite(maxWinMultiplier) && maxWinMultiplier >= 1 ? maxWinMultiplier : 1;
-  return Math.floor(SAFE_COIN_LIMIT / mult);
+export const SAFE_COIN_LIMIT = MAX_STAKE;
+// Kept as a compatibility entry point for the catalog and older consumers.
+export function safeMaxBet(_maxWinMultiplier?: number): number {
+  return MAX_STAKE;
 }
 
 /** Clean `1, 2, 5 × 10^n` values strictly above `from` and up to `upTo` (inclusive). */
 export function dynamicBetSteps(from: number, upTo: number): number[] {
   const out: number[] = [];
   if (!Number.isFinite(from) || !Number.isFinite(upTo) || upTo <= from) return out;
-  for (let exp = 0; exp <= 16; exp++) {
-    const base = 10 ** exp;
+  for (let exp = 0; exp <= 33; exp++) {
     for (const m of [1, 2, 5]) {
-      const v = m * base;
+      const v = Number(`${m}e${exp}`);
       if (v > upTo) return out;
       if (v > from) out.push(v);
     }
@@ -41,7 +23,7 @@ export function dynamicBetSteps(from: number, upTo: number): number[] {
 export interface BetLadderOptions {
   /** Classic fixed steps (kept untouched). */
   baseSteps: readonly number[];
-  balance: number;
+  balance: Money;
   maxWinMultiplier: number;
   minBet?: number;
   /** Cost of one spin as a multiple of the bet (ante, bonus hunt...). */
@@ -58,11 +40,12 @@ export function buildBetLadder(options: BetLadderOptions): number[] {
   const cap = safeMaxBet(options.maxWinMultiplier);
   const minBet = options.minBet ?? 0;
   const mult = options.stakeMultiplier && options.stakeMultiplier > 0 ? options.stakeMultiplier : 1;
-  const balance = Number.isFinite(options.balance) && options.balance > 0 ? options.balance : 0;
+  const balance = Number.isFinite(Number(options.balance)) ? options.balance : 0;
   const classic = options.baseSteps.filter((n) => n >= minBet && n <= cap);
   const top = classic.length > 0 ? classic[classic.length - 1] : 0;
-  const affordable = Math.min(cap, Math.floor(balance / mult));
-  const set = new Set<number>([...classic, ...dynamicBetSteps(top, affordable)]);
+  const limit = maximum(balance, mult);
+  const dynamic = dynamicBetSteps(top, Number(limit)).filter(n => compare(n, limit) <= 0);
+  const set = new Set<number>([...classic, ...dynamic]);
   const custom = options.customBet;
   if (custom !== undefined && custom !== null && Number.isFinite(custom) && custom >= minBet && custom > 0 && custom <= cap) {
     set.add(custom);
@@ -72,31 +55,22 @@ export function buildBetLadder(options: BetLadderOptions): number[] {
 }
 
 /** Highest index whose cost (`step × stakeMultiplier`) the balance covers; 0 when none. */
-export function highestAffordableIndex(ladder: readonly number[], balance: number, stakeMultiplier = 1): number {
+export function highestAffordableIndex(ladder: readonly number[], balance: Money, stakeMultiplier = 1): number {
   const mult = stakeMultiplier > 0 ? stakeMultiplier : 1;
   for (let i = ladder.length - 1; i >= 0; i--) {
-    if (roundCoinAmount(ladder[i] * mult) <= balance) return i;
+    if (affordable(balance, ladder[i], mult)) return i;
   }
   return 0;
 }
-
-const SUFFIXES: Record<string, number> = {
-  '': 1,
-  k: 1e3,
-  m: 1e6,
-  b: 1e9,
-  t: 1e12,
-  qa: 1e15,
-};
 
 /**
  * Parses a typed bet: `50B`, `2.5T`, `2,5 t`, `1 500`, `1.000.000`, `750k`. Returns null when it
  * is not a finite number > 0. Results are rounded to cents.
  */
-export function parseBetInput(raw: string): number | null {
-  if (typeof raw !== 'string') return null;
+export function parseBetInput(raw: string): Money | null {
+  if (typeof raw !== 'string' || raw.length > 80) return null;
   const text = raw.trim().toLowerCase().replace(/\s+/g, '');
-  const match = /^([0-9.,]+)(qa|k|m|b|t)?$/.exec(text);
+  const match = /^([0-9.,]+)([a-z]+)?$/.exec(text);
   if (!match) return null;
   let digits = match[1];
   const suffix = match[2] ?? '';
@@ -119,22 +93,24 @@ export function parseBetInput(raw: string): number | null {
     digits = digits.replace('.', '');
   }
   if (!/^\d*\.?\d+$|^\d+\.$/.test(digits)) return null;
-  const value = Number(digits) * SUFFIXES[suffix];
-  if (!Number.isFinite(value) || value <= 0) return null;
-  return roundCoinAmount(value);
+  const index = UNITS.findIndex(unit => unit.toLowerCase() === suffix);
+  if (index < 0) return null;
+  const value = cents(digits, index * 3);
+  return value > 0n ? coins(value) : null;
 }
 
 export type BetInputError = 'invalid' | 'below_min' | 'above_balance' | 'above_cap';
 
 export function validateBet(
-  value: number | null,
-  limits: { balance: number; maxWinMultiplier: number; minBet?: number; stakeMultiplier?: number },
-): { ok: true; value: number } | { ok: false; error: BetInputError } {
-  if (value === null || !Number.isFinite(value) || value <= 0) return { ok: false, error: 'invalid' };
-  if (limits.minBet !== undefined && value < limits.minBet) return { ok: false, error: 'below_min' };
-  if (value > safeMaxBet(limits.maxWinMultiplier)) return { ok: false, error: 'above_cap' };
+  value: Money | null,
+  limits: { balance: Money; maxWinMultiplier: number; minBet?: number; stakeMultiplier?: number },
+): { ok: true; value: Money } | { ok: false; error: BetInputError } {
+  if (value === null || !Number.isFinite(Number(value)) || Number(value) <= 0) return { ok: false, error: 'invalid' };
+  if (limits.minBet !== undefined && compare(value, limits.minBet) < 0) return { ok: false, error: 'below_min' };
+  if (compare(value, MAX_STAKE) > 0) return { ok: false, error: 'above_cap' };
   const mult = limits.stakeMultiplier && limits.stakeMultiplier > 0 ? limits.stakeMultiplier : 1;
-  if (roundCoinAmount(value * mult) > limits.balance) return { ok: false, error: 'above_balance' };
+  if (!affordable(MAX_STAKE, value, mult)) return { ok: false, error: 'above_cap' };
+  if (!affordable(limits.balance, value, mult)) return { ok: false, error: 'above_balance' };
   return { ok: true, value };
 }
 

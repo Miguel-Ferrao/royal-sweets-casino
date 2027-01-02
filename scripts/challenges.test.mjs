@@ -801,7 +801,7 @@ test('slot music map keeps the seven tracks, adds hand-of-anubis, and has no fal
     'zeus-vs-hades': 'zeus-olympus',
     'power-of-merlin-megaways': 'merlin',
   };
-  assert.deepEqual({ ...SLOT_BGM }, { ...OLD_BGM, 'hand-of-anubis': 'zeus-hades', 'ferrao-canyon': 'le-bandit', 'ferrao-forge': 'merlin', 'sticky-diamonds': 'merlin' });
+  assert.deepEqual({ ...SLOT_BGM }, { ...OLD_BGM, 'hand-of-anubis': 'zeus-hades', 'ferrao-canyon': 'le-bandit', 'ferrao-forge': 'merlin', 'sticky-diamonds': 'merlin', 'dust-and-lead': 'zeus-hades' });
   assert.ok(Object.isFrozen(SLOT_BGM));
   for (const [id, track] of Object.entries(OLD_BGM)) assert.equal(bgmTrackForGame(id), track, id);
   assert.equal(bgmTrackForGame('hand-of-anubis'), 'zeus-hades');

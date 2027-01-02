@@ -14,6 +14,7 @@ export const SLOT_BGM: Readonly<Record<string, BgmTrackId>> = Object.freeze({
   'ferrao-canyon': 'le-bandit',
   'ferrao-forge': 'merlin',
   'sticky-diamonds': 'merlin',
+  'dust-and-lead': 'zeus-hades',
 });
 
 /** Track for a slot, or null so the lobby starts no music for a slot without an entry. */

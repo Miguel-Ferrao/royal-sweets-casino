@@ -6,6 +6,7 @@ import type { Progress as HiLoProgress } from '../../games/ferrao-hilo/engine';
 import canyonThumb from '../../games/ferrao-canyon/assets/lobby-cover.webp';
 import forgeThumb from '../../games/ferrao-forge/assets/cover.webp';
 import stickyThumb from '../../games/sticky-diamonds/assets/lobby-cover.webp';
+import dustAndLeadThumb from '../../games/dust-and-lead/assets/cover/cover.webp';
 import candyBombBlitzThumb from '../../lobby/assets/candy-bomb-blitz.webp';
 import fiveLionsThumb from '../../lobby/assets/five-lions-megaways.webp';
 import handOfAnubisThumb from '../../lobby/assets/hand-of-anubis.webp';
@@ -270,6 +271,23 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     tags: ['10 linhas', 'Diamantes Sticky', 'Mystery Retrigger'],
     accentColor: '#d9b261',
     gridLabel: '5×3 · 10 linhas',
+  },
+  {
+    id: 'dust-and-lead',
+    title: 'Dust & Lead',
+    subtitle: '5×5 • 15 Linhas • DuelReels™ VS até 100× • 3 Modos de Bónus',
+    provider: 'Ferrão Play',
+    thumbnail: dustAndLeadThumb,
+    rtp: 96.38,
+    maxWinMultiplier: 12500,
+    volatility: 'high',
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
+    betSteps: GLOBAL_BET_STEPS,
+    status: 'playable',
+    tags: ['DuelReels™', '3 Bónus', 'Compra de Bónus'],
+    accentColor: '#d97706',
+    gridLabel: '5×5 · 15 linhas',
   },
   {
     id: 'ferrao-minas',

@@ -22,6 +22,7 @@ const EURO_PRICES = [
     'ferrao-forge' => [[100],[10000]],
     'ferrao-canyon' => [[100,125],[10000]],
     'sticky-diamonds' => [[100],[]],
+    'dust-and-lead' => [[100],[8000,20000,40000]],
     'ferrao-minas' => [[100],[]],
     'ferrao-hilo' => [[100],[]],
 ];

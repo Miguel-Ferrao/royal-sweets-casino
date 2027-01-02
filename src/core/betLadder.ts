@@ -2,8 +2,10 @@ import { affordable, cents, coins, compare, maximum, type Money } from './money.
 import { maxBetForLevel } from './progression/progressionConfig.ts';
 
 export const EURO_STEPS = [
-  0.10, 0.20, 0.40, 0.50, 0.80, 1, 2, 3, 5, 10, 20, 25, 50, 100,
-  200, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000,
+  0.10, 0.20, 0.40, 0.50, 0.80, 1, 1.50, 2, 3, 4, 5, 7.50, 10,
+  15, 20, 25, 30, 40, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750,
+  1_000, 1_500, 2_000, 2_500, 3_000, 4_000, 5_000, 7_500,
+  10_000, 15_000, 20_000, 25_000, 30_000, 40_000, 50_000,
 ] as const;
 
 export function fullBetLadder(level: number): number[] {

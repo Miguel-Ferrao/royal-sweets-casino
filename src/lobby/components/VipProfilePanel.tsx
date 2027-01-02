@@ -1,8 +1,16 @@
 import { formatCount } from '../../core/formatMoney';
+import { formatIntPt, formatMultiplierPt, formatPercentPt } from '../../core/formatPt';
 import { getTodayKey, weekKey, useProgressionStore } from '../../core/progression/progressionStore';
 import { formatCompactCoins } from '../../core/types/game';
-import { Award, Check, Crown, Gem, Lock, Percent, Shield, TrendingUp, Trophy, Vault, Zap } from 'lucide-react';
+import { Award, Check, Lock, Percent, Shield, TrendingUp } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
+import {
+  BoltBoosterIcon,
+  CrownVipIcon,
+  DiamondIcon,
+  TrophyIcon,
+  VaultIcon,
+} from '../../core/ui/CasinoIcons';
 
 import {
   BET_TIER_MILESTONES,
@@ -64,19 +72,19 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-coral/60 to-transparent" />
         <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-coral/35 bg-night/85 shadow-[0_0_24px_rgba(58,12,163,0.16)]">
-              <Crown className="h-7 w-7" style={{ color: currentVip.accentColor }} />
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-coral/35 bg-night/85 shadow-[0_0_24px_rgba(58,12,163,0.16)]" style={{ color: currentVip.accentColor }}>
+              <CrownVipIcon size={28} active />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-xl font-extrabold tracking-tight text-white">
                   {perks.legend ? '✦ Lenda Ferrão' : 'Clube VIP ' + currentVip.name}
                 </h2>
-                <span className="tabular rounded-md border border-reward/40 bg-reward/12 px-2 py-0.5 text-[11px] font-bold text-reward">
-                  {currentVip.rewardMultiplier}× Prémios
+                <span className="tabular whitespace-nowrap rounded-md border border-reward/40 bg-reward/12 px-2 py-0.5 text-[11px] font-bold text-reward">
+                  {formatMultiplierPt(currentVip.rewardMultiplier, 2)} Prémios
                 </span>
-                <span className="tabular rounded-md border border-reward/40 bg-reward/12 px-2 py-0.5 text-[11px] font-bold text-reward">
-                  {(currentVip.rakebackRate * 100).toFixed(1)}% Rakeback
+                <span className="tabular whitespace-nowrap rounded-md border border-reward/40 bg-reward/12 px-2 py-0.5 text-[11px] font-bold text-reward">
+                  {formatPercentPt(currentVip.rakebackRate, 1)} Rakeback
                 </span>
               </div>
               <p className="tabular mt-1 text-xs text-muted">
@@ -140,7 +148,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
             >
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-reward/35 bg-reward/12 text-reward">
-                  <Vault className="h-5 w-5" />
+                  <VaultIcon size={20} active />
                 </div>
                 <div>
                   <div className="flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider text-reward">
@@ -152,7 +160,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                   </div>
                 </div>
               </div>
-              <span className="rounded-lg border border-reward/35 bg-reward/12 px-2.5 py-1 text-xs font-bold text-reward">
+              <span className="shrink-0 whitespace-nowrap rounded-lg border border-reward/35 bg-reward/12 px-2.5 py-1 text-xs font-bold text-reward">
                 Gerir
               </span>
             </button>
@@ -171,14 +179,14 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                 </div>
                 <div>
                   <div className="text-[10px] font-semibold uppercase tracking-wider text-reward">
-                    Rakeback Acumulado ({(currentVip.rakebackRate * 100).toFixed(1)}%)
+                    Rakeback Acumulado ({formatPercentPt(currentVip.rakebackRate, 1)})
                   </div>
                   <div className="tabular text-base font-extrabold text-white">
                     {formatCompactCoins(rakebackBalance)}
                   </div>
                 </div>
               </div>
-              <span className="btn-action rounded-lg px-2.5 py-1 text-xs font-bold">
+              <span className="btn-action shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1 text-xs font-bold">
                 Resgatar
               </span>
             </button>
@@ -198,10 +206,10 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted">
-              <Zap className="h-3.5 w-3.5 text-coral" />
+              <BoltBoosterIcon size={14} active className="text-coral" />
               <span>Rodadas Totais</span>
             </div>
-            <div className="tabular mt-1 text-lg font-bold text-white">{totalSpins}</div>
+            <div className="tabular mt-1 text-lg font-bold text-white">{formatIntPt(totalSpins)}</div>
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted">
@@ -214,7 +222,7 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted">
-              <Trophy className="h-3.5 w-3.5 text-reward" />
+              <TrophyIcon size={14} active className="text-reward" />
               <span>Maior Prémio</span>
             </div>
             <div className="tabular mt-1 text-lg font-bold text-reward">
@@ -223,12 +231,12 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
           </div>
           <div className="rounded-xl border border-white/[0.08] bg-night/70 p-3.5">
             <div className="flex items-center gap-1.5 text-[11px] text-muted">
-              <Gem className="h-3.5 w-3.5 text-coral" />
+              <DiamondIcon size={14} active className="text-coral" />
               <span>Melhor Mult. / ◆</span>
             </div>
             <div className="tabular mt-1 text-lg font-bold text-reward">
-              {biggestMultiplier > 0 ? `${biggestMultiplier.toFixed(1)}×` : '—'}{' '}
-              <span className="text-xs font-semibold text-coral">• {diamonds}◆</span>
+              {biggestMultiplier > 0 ? formatMultiplierPt(biggestMultiplier, 1) : '—'}{' '}
+              <span className="text-xs font-semibold text-coral">• {formatIntPt(diamonds)}◆</span>
             </div>
           </div>
         </div>
@@ -320,11 +328,11 @@ export function VipProfilePanel({ onOpenVault }: VipProfilePanelProps) {
                     <span className="text-sm font-bold text-white">{tier.name}</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="tabular rounded-md border border-reward/30 bg-reward/12 px-1.5 py-0.5 text-[10px] font-bold text-reward">
-                      {(tier.rakebackRate * 100).toFixed(1)}% RB
+                    <span className="tabular whitespace-nowrap rounded-md border border-reward/30 bg-reward/12 px-1.5 py-0.5 text-[10px] font-bold text-reward">
+                      {formatPercentPt(tier.rakebackRate, 1)} RB
                     </span>
-                    <span className="tabular rounded-md border border-reward/25 bg-reward/10 px-1.5 py-0.5 text-[10px] font-bold text-reward">
-                      {tier.rewardMultiplier}×
+                    <span className="tabular whitespace-nowrap rounded-md border border-reward/25 bg-reward/10 px-1.5 py-0.5 text-[10px] font-bold text-reward">
+                      {formatMultiplierPt(tier.rewardMultiplier, 2)}
                     </span>
                   </div>
                 </div>

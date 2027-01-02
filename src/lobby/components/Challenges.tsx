@@ -1,8 +1,7 @@
-import { Swords } from 'lucide-react';
 import { Battles } from './Battles';
 import type { Match } from '../../core/battles/actions';
 import type { Battle } from '../../core/battles/model';
-import { ArrowRight, Check, Crosshair, Gem, Medal, Pause, Trophy, X } from 'lucide-react';
+import { ArrowRight, Check, Medal, Pause, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
   allDone,
@@ -29,8 +28,11 @@ import {
   type Mode,
   type Session,
 } from '../../core/challenges/model';
+import { formatIntPt, formatMultiplierPt } from '../../core/formatPt';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { CASINO_GAMES, formatCompactCoins as coins, type SlotGameMeta } from '../../core/types/game';
+import { ChallengesIcon, DiamondIcon, MissionsIcon, TrophyIcon } from '../../core/ui/CasinoIcons';
+import { NotificationBadge, StatusPill } from '../../core/ui/NotificationBadge';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import './challenges.css';
 
@@ -44,25 +46,43 @@ export function ChallengeLink({ open, banner }: { open: () => void; banner?: boo
     (s) => s.tournamentHistory.some((e) => !e.claimed) || periods.some((k) => ready(s.mechanicHunts[k]))
   );
   const session = useProgressionStore((s) => s.tournamentState.tournamentSession);
+
+  if (banner) {
+    return (
+      <button id="lobby-challenges" type="button" onClick={open} className="challenge-banner group">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-coral/35 bg-coral/14 text-coral shadow-[0_0_16px_rgba(255,94,75,0.16)]">
+          <ChallengesIcon size={20} active />
+        </div>
+        <div className="min-w-0 flex-1 text-left">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-sm font-extrabold tracking-tight text-white">Desafios</span>
+            {pending && (
+              <StatusPill tone="gold" solid>
+                Prémio pronto
+              </StatusPill>
+            )}
+          </div>
+          <small className="mt-0.5 block truncate text-xs font-medium text-[#CBD5E1]">
+            {session ? `Retomar · ${session.remaining} rodadas` : 'Batalhas CPU · Torneios · Caçadas'}
+          </small>
+        </div>
+        <ArrowRight className="h-4 w-4 shrink-0 text-coral transition group-hover:translate-x-0.5" />
+      </button>
+    );
+  }
+
   return (
     <button
-      id={banner ? 'lobby-challenges' : 'nav-challenges'}
+      id="nav-challenges"
+      type="button"
       onClick={open}
-      className={
-        banner
-          ? 'challenge-banner'
-          : 'relative flex flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-coral hover:bg-coral/10 lg:flex-row lg:gap-2 lg:px-3 lg:text-xs'
-      }
+      className="relative flex flex-col items-center justify-center gap-1 rounded-xl border border-transparent px-1 py-1.5 text-[10px] font-semibold text-coral transition hover:border-coral/25 hover:bg-coral/10 lg:flex-row lg:gap-2 lg:px-3.5 lg:py-2 lg:text-xs"
     >
-      <Crosshair size={banner ? 24 : 16} />
-      <span>Desafios</span>
-      {banner && (
-        <>
-          <small>{session ? 'Retomar · ' + session.remaining + ' spins' : 'Batalhas CPU · Torneios · Caçadas'}</small>
-          <ArrowRight size={17} />
-        </>
-      )}
-      {pending && <i className="challenge-dot" aria-label="Prémio disponível" />}
+      <span className="relative inline-flex items-center justify-center">
+        <ChallengesIcon size={17} active={pending} className="text-coral" />
+        {pending && <NotificationBadge dot tone="gold" cutout="night" label="Prémio disponível" />}
+      </span>
+      <span className="truncate">Desafios</span>
     </button>
   );
 }
@@ -122,8 +142,8 @@ export function ChallengeToast() {
 function Reward({ value }: { value: ReturnType<typeof huntPrize> & { coins?: number } }) {
   return (
     <span className="challenge-reward" title={value.coins === undefined ? undefined : coins(value.coins)}>
-      {value.xp > 0 && value.xp + ' XP · '}
-      <Gem size={13} /> {value.diamonds}
+      {value.xp > 0 && formatIntPt(value.xp) + ' XP · '}
+      <DiamondIcon size={13} active className="text-coral" /> {formatIntPt(value.diamonds)}
       {value.coins && ' · ' + coins(value.coins)}
       {value.voucher && ' · 1 Voucher de Bónus Grátis'}
     </span>
@@ -140,7 +160,7 @@ function Summary({ entry, history }: { entry: Entry; history: Entry[] }) {
       </strong>
       <h2>{result(entry)}</h2>
       <p>
-        Banca final {coins(entry.bank)} · Lucro {coins(entry.profit)} · Melhor {entry.best.toFixed(2)}×
+        Banca final {coins(entry.bank)} · Lucro {coins(entry.profit)} · Melhor {formatMultiplierPt(entry.best, 2)}
       </p>
       <p>Recorde pessoal · {result(top(history, entry.mode)[0])}</p>
       <Reward value={prize(entry, level)} />
@@ -323,13 +343,15 @@ export function Challenges({ close, play, launch, last, classic }: {
         </div>
         <nav>
           <button aria-pressed={tab === 'battle'} onClick={() => setTab('battle')}>
-            <Swords size={16} /> Batalhas CPU
+            <ChallengesIcon size={16} active={tab === 'battle'} /> Batalhas CPU
           </button>
           <button aria-pressed={tab === 'classic'} onClick={() => setTab('classic')}>
-            <Trophy size={16} /> Torneios{pending && <i className="challenge-dot" />}
+            <TrophyIcon size={16} active={tab === 'classic'} /> Torneios
+            {pending && <NotificationBadge dot tone="gold" cutout="none" placement="inline" />}
           </button>
           <button aria-pressed={tab === 'hunt'} onClick={() => setTab('hunt')}>
-            <Crosshair size={16} /> Caçadas{huntPending && <i className="challenge-dot" />}
+            <MissionsIcon size={16} active={tab === 'hunt'} /> Caçadas
+            {huntPending && <NotificationBadge dot tone="gold" cutout="none" placement="inline" />}
           </button>
         </nav>
       </header>

@@ -1,15 +1,14 @@
 import { formatHudAmount } from '../../core/formatMoney';
+import { formatIntPt, formatMultiplierPt } from '../../core/formatPt';
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Gem,
-  Gift,
   Sparkles,
-  Trophy,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { formatCoins, type TransactionType } from '../../core/types/game';
+import { DiamondIcon, GiftBonusIcon, TrophyIcon } from '../../core/ui/CasinoIcons';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
 interface HistoryModalProps {
@@ -54,7 +53,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
             type === 'rakeback_claim' ? (
               <Sparkles className="h-4 w-4 text-reward" />
             ) : (
-              <Trophy className="h-4 w-4 text-reward" />
+              <TrophyIcon size={16} active className="text-reward" />
             ),
           bg: 'bg-reward/12',
           amountClass: 'text-reward',
@@ -70,7 +69,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
             ) : type === 'vault_withdraw' ? (
               <ArrowDownLeft className="h-4 w-4 text-reward" />
             ) : (
-              <Gift className="h-4 w-4 text-reward" />
+              <GiftBonusIcon size={16} active className="text-reward" />
             ),
           bg: 'bg-reward/12',
           amountClass: 'text-reward',
@@ -83,7 +82,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
         };
       case 'diamond_spend':
         return {
-          icon: <Gem className="h-4 w-4 text-reward" />,
+          icon: <DiamondIcon size={16} active className="text-reward" />,
           bg: 'bg-reward/10',
           amountClass: 'text-muted',
         };
@@ -113,8 +112,8 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-coral/60 to-transparent" />
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Trophy className="h-4 w-4 text-reward" />
+          <div className="flex items-center gap-2.5">
+            <TrophyIcon size={18} active className="text-reward" />
             <h2 className="text-base font-bold text-white">
               Histórico de Prémios & Carteira
             </h2>
@@ -135,7 +134,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               Rodadas
             </div>
             <div className="tabular mt-1 text-lg font-bold text-white">
-              {totalSpins}
+              {formatIntPt(totalSpins)}
             </div>
           </div>
           <div className="rounded-xl border border-reward/20 bg-night/80 p-3">
@@ -151,7 +150,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
               Melhor Mult.
             </div>
             <div className="tabular mt-1 text-lg font-bold text-reward">
-              {biggestMultiplier > 0 ? `${biggestMultiplier.toFixed(1)}×` : '—'}
+              {biggestMultiplier > 0 ? formatMultiplierPt(biggestMultiplier, 1) : '—'}
             </div>
           </div>
         </div>
@@ -207,7 +206,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                           {tx.label}
                           {tx.multiplier && tx.multiplier >= 1 && (
                             <span className="tabular ml-2 rounded bg-reward/15 px-1.5 py-0.5 text-[10px] font-bold text-reward">
-                              {tx.multiplier.toFixed(1)}×
+                              {formatMultiplierPt(tx.multiplier, 1)}
                             </span>
                           )}
                         </div>
@@ -233,7 +232,7 @@ export function HistoryModal({ open, onClose }: HistoryModalProps) {
                         {hasDiamonds && (
                           <span className="tabular rounded bg-reward/12 px-1.5 py-0.5 text-[11px] font-bold text-reward">
                             {(tx.diamonds ?? 0) > 0 ? '+' : ''}
-                            {tx.diamonds}◆
+                            {formatIntPt(tx.diamonds ?? 0)}◆
                           </span>
                         )}
                       </div>

@@ -1,13 +1,11 @@
 import {
   Cloud,
   CloudOff,
-  Coins,
   LogOut,
   Mail,
   RefreshCw,
   ShieldCheck,
   User,
-  UserRound,
   Lock,
   X,
 } from 'lucide-react';
@@ -18,6 +16,7 @@ import { audioManager } from '../../core/audio/audioManager';
 import { parseBetInput } from '../../core/betLadder';
 import type { Money } from '../../core/money';
 import { formatCompactCoins } from '../../core/types/game';
+import { GoldCoinIcon, ProfileIcon } from '../../core/ui/CasinoIcons';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
 interface AccountModalProps {
@@ -149,8 +148,8 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-coral/60 to-transparent" />
 
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <UserRound className="h-4 w-4 text-reward" />
+          <div className="flex items-center gap-2.5">
+            <ProfileIcon size={18} active className="text-reward" />
             <h2 className="text-base font-bold text-white">
               {loggedIn ? 'A Minha Conta' : 'Conta Ferrão Play'}
             </h2>
@@ -182,9 +181,9 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
             <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-night/80 px-3 py-2.5 text-xs">
               <span className="flex items-center gap-2 text-muted">
                 {status === 'offline' ? (
-                  <CloudOff className="h-4 w-4 text-reward" />
+                  <CloudOff className="h-4 w-4 text-rose-400" />
                 ) : (
-                  <Cloud className="h-4 w-4 text-reward" />
+                  <Cloud className="h-4 w-4 text-emerald-400" />
                 )}
                 Estado
               </span>
@@ -210,7 +209,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
               >
                 <div className="flex items-center justify-between gap-2 text-[11px]">
                   <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-reward">
-                    <Coins className="h-3.5 w-3.5" />
+                    <GoldCoinIcon size={14} active />
                     Saldo (Admin)
                   </span>
                   <span className="tabular font-semibold text-white">

@@ -1,19 +1,20 @@
 import { refillReward } from '../../core/progression/progressionConfig';
-import {
-  Clock,
-  Coins,
-  Crown,
-  Gift,
-  ShieldCheck,
-  Sparkles,
-  X,
-  Zap,
-} from 'lucide-react';
+import { formatMultiplierPt } from '../../core/formatPt';
+import { ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { getVipTierForXp } from '../../core/progression/vipConfig';
 import { formatCompactCoins } from '../../core/types/game';
+import {
+  BoltBoosterIcon,
+  CrownVipIcon,
+  FortuneWheelIcon,
+  GiftBonusIcon,
+  GoldCoinIcon,
+  TimerClockIcon,
+} from '../../core/ui/CasinoIcons';
+import { pushToast } from '../../core/ui/toastBus';
 import { walletService } from '../../core/wallet/walletService';
 import {
   EMERGENCY_REFILL_THRESHOLD,
@@ -69,9 +70,15 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
     const res = claimTimedRefill();
     if (res.ok) {
       audioManager.play('free_spins_trigger');
-      setClaimedMessage(
-        `+${formatCompactCoins(res.coinsAwarded ?? effectiveAmount)} creditados na carteira.`
-      );
+      const credited = formatCompactCoins(res.coinsAwarded ?? effectiveAmount);
+      setClaimedMessage(`+${credited} creditados na carteira.`);
+      pushToast({
+        tone: 'emerald',
+        kicker: status.isEmergency ? 'Resgate de Banca' : 'Recarga Creditada',
+        title: `+${credited} na carteira`,
+        detail: 'Saldo pronto para jogar em todas as slots.',
+        icon: 'gift',
+      });
       setNow(Date.now());
     }
   };
@@ -87,8 +94,8 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-coral/60 to-transparent" />
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Gift className="h-4 w-4 text-reward" />
+          <div className="flex items-center gap-2.5">
+            <GiftBonusIcon size={18} active className="text-reward" />
             <h2 className="text-base font-bold text-white">Bónus de Recarga Grátis</h2>
           </div>
           <button
@@ -104,7 +111,7 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
         <div className="space-y-4 p-5">
           <div className="rounded-xl border border-coral/16 bg-night/80 p-5 text-center">
             <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-xl border border-reward/30 bg-reward/10 text-reward">
-              <Coins className="h-5 w-5" />
+              <GoldCoinIcon size={22} active />
             </div>
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted">
               {status.isEmergency
@@ -117,12 +124,12 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
 
             <div hidden={status.isEmergency} className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
               <span className="inline-flex items-center gap-1 rounded-md border border-reward/30 bg-reward/10 px-2 py-0.5 text-reward">
-                <Crown className="h-3 w-3" />
-                VIP {vip.name} {vip.rewardMultiplier.toFixed(2).replace(/\.00$/, '')}×
+                <CrownVipIcon size={12} active />
+                VIP {vip.name} {formatMultiplierPt(vip.rewardMultiplier, 2)}
               </span>
               {coinBoostActive && (
                 <span className="inline-flex items-center gap-1 rounded-md border border-reward/30 bg-reward/10 px-2 py-0.5 text-reward">
-                  <Zap className="h-3 w-3" />
+                  <BoltBoosterIcon size={12} active />
                   Booster +50%
                 </span>
               )}
@@ -134,7 +141,7 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
           </div>
 
           {claimedMessage && (
-            <div className="rounded-lg border border-reward/35 bg-reward/10 px-4 py-2.5 text-center text-xs font-semibold text-reward">
+            <div className="rounded-lg border border-emerald-400/35 bg-emerald-400/10 px-4 py-2.5 text-center text-xs font-semibold text-emerald-200">
               {claimedMessage}
             </div>
           )}
@@ -152,7 +159,7 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
           >
             {status.canRefill ? (
               <>
-                <Gift className="h-4 w-4" />
+                <GiftBonusIcon size={16} active />
                 <span>
                   {status.isEmergency
                     ? 'Resgatar Banca Agora'
@@ -161,7 +168,7 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
               </>
             ) : (
               <>
-                <Clock className="h-4 w-4 text-reward" />
+                <TimerClockIcon size={16} active className="text-reward" />
                 <span>Disponível em {formatHms(status.cooldownRemainingMs)}</span>
               </>
             )}
@@ -177,7 +184,7 @@ function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
               }}
               className="btn-ghost-dark flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold"
             >
-              <Sparkles className="h-3.5 w-3.5 text-reward" />
+              <FortuneWheelIcon size={15} active className="text-reward" />
               <span>Abrir Roda da Fortuna & Streak de 7 Dias</span>
             </button>
           )}

@@ -12,7 +12,7 @@ import type {
   LineWin,
 } from '../wanted-dead-or-a-wild/engine/types';
 import { DUEL_REEL_ART, SYMBOL_ART } from './assets';
-import { paylineSvgPoints, spinBlurStrip } from './motion';
+import { collectBlurStrip, paylineSvgPoints, spinBlurStrip } from './motion';
 
 export type ReelMotion = 'still' | 'spin' | 'land';
 export type DuelAnimPhase = 'hidden' | 'expanding' | 'aim' | 'shot' | 'locked';
@@ -27,6 +27,8 @@ export interface BoardProps {
   grid: Grid;
   /** Optional Dead Man's Hand Phase 1 collect grid (renders dead/wild/multiplier cells). */
   collectGrid?: CollectCell[][] | null;
+  /** Highlighted collect cells (newly landed Wilds / Multipliers in Phase 1). */
+  collectHighlightCells?: readonly GridPosition[];
   reelStates: readonly ReelMotion[];
   tensionReels: readonly number[];
   turbo: boolean;
@@ -41,11 +43,15 @@ export interface BoardProps {
   hitCells: readonly GridPosition[];
   scatterCells?: readonly GridPosition[];
   activeLineWin?: LineWin | null;
+  /** Optional Showdown global multiplier badge shown alongside active line wins. */
+  showdownMultiplier?: number;
   calloutText?: string;
   /** Summed VS multipliers on active winning line (when 2+ expanded VS reels cross it). */
   vsSumBadges?: readonly number[];
   /** Shake the cabinet slightly during duel shots. */
   shake?: boolean;
+  /** Optional tap/click callback on stage (used to skip win count-up immediately). */
+  onStageTap?: () => void;
 }
 
 function posSet(list: readonly GridPosition[] | undefined): Set<string> {
@@ -73,6 +79,7 @@ function DeadCellPlate() {
 export function Board({
   grid,
   collectGrid = null,
+  collectHighlightCells,
   reelStates,
   tensionReels,
   turbo,
@@ -84,12 +91,15 @@ export function Board({
   hitCells,
   scatterCells,
   activeLineWin = null,
+  showdownMultiplier = 0,
   calloutText = '',
   vsSumBadges = [],
   shake = false,
+  onStageTap,
 }: BoardProps) {
   const stickySet = posSet(stickyWilds);
   const freshSet = posSet(freshStickyWilds);
+  const collectHitSet = posSet(collectHighlightCells);
   const hitSet = posSet(hitCells);
   const scatterSet = posSet(scatterCells);
   const tensionSet = new Set(tensionReels);
@@ -97,7 +107,10 @@ export function Board({
   const hasFocusHighlight = hitSet.size > 0;
 
   return (
-    <div className={`dl-stage${shake ? ' dl-stage-shake' : ''}`}>
+    <div
+      className={`dl-stage${shake ? ' dl-stage-shake' : ''}`}
+      onClick={onStageTap}
+    >
       <div className="dl-board" role="grid" aria-label="Grelha 5 por 5 Dust & Lead">
         {Array.from({ length: GRID_COLS }, (_, col) => {
           const motion = reelStates[col] ?? 'still';
@@ -117,12 +130,27 @@ export function Board({
                 (isTension ? ' dl-reel-tension' : '')
               }
             >
-              {/* Spinning motion strip (rendered behind pinned sticky wilds) */}
+              {/* Spinning motion strip (standard symbols OR Dead Man's Hand collect plates) */}
               {isSpinning && !collectGrid && (
                 <div className={'dl-spin-strip' + (turbo ? ' dl-turbo-strip' : '')} aria-hidden="true">
                   {spinBlurStrip(col, allowVsInStrip).map((sym, idx) => (
                     <img key={idx} src={SYMBOL_ART[sym]} alt="" draggable={false} />
                   ))}
+                </div>
+              )}
+              {isSpinning && collectGrid && (
+                <div className={'dl-spin-strip' + (turbo ? ' dl-turbo-strip' : '')} aria-hidden="true">
+                  {collectBlurStrip(col).map((kind, idx) =>
+                    kind === 'wild' ? (
+                      <img key={idx} src={SYMBOL_ART.wild} alt="" draggable={false} />
+                    ) : kind === 'mult' ? (
+                      <div key={idx} className="dl-collect-strip-mult">
+                        +×
+                      </div>
+                    ) : (
+                      <div key={idx} className="dl-collect-strip-dead" />
+                    ),
+                  )}
                 </div>
               )}
 
@@ -135,11 +163,17 @@ export function Board({
 
                 if (collectGrid) {
                   const cell = collectGrid[col]?.[row] ?? { kind: 'dead' };
+                  const isCollectGlow = collectHitSet.has(key) && cell.kind !== 'dead';
                   return (
                     <div
                       key={row}
                       data-cell={key}
-                      className={'dl-cell' + (cell.kind !== 'dead' ? ' dl-cell-sticky-fresh' : '')}
+                      className={
+                        'dl-cell' +
+                        (cell.kind !== 'dead' && !isSpinning ? ' dl-cell-sticky-fresh' : '') +
+                        (isCollectGlow ? ' dl-cell-collect-glow' : '')
+                      }
+                      style={isSpinning ? { opacity: 0.12 } : undefined}
                     >
                       {cell.kind === 'dead' ? (
                         <DeadCellPlate />
@@ -287,6 +321,9 @@ export function Board({
                 ) : activeLineWin.vsMultiplierSum > 0 ? (
                   <span className="dl-callout-vs-sum">VS {activeLineWin.vsMultiplierSum}×</span>
                 ) : null}
+                {showdownMultiplier > 1 && (
+                  <span className="dl-callout-vs-sum">×{showdownMultiplier} SHOWDOWN</span>
+                )}
                 <span className="text-[#fde68a]">
                   {formatCompactCoins(activeLineWin.totalPayout)}
                 </span>

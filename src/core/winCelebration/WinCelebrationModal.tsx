@@ -39,6 +39,8 @@ export interface WinCelebrationModalProps {
   turbo?: boolean;
   /** Play celebration SFX automatically on mount (respects global audio mute). */
   playSound?: boolean;
+  /** Optional explicit count-up duration override in ms. */
+  countDurationMs?: number;
   /** Optional explicit auto-close override in ms (0 disables auto-close). */
   autoCloseMs?: number;
   /** Called when the modal is dismissed by click, Space/Enter, CTA, or auto-close. */
@@ -62,6 +64,7 @@ export function WinCelebrationModal({
   ctaLabel = 'Continuar',
   turbo = false,
   playSound = false,
+  countDurationMs,
   autoCloseMs,
   onClose,
 }: WinCelebrationModalProps) {
@@ -89,11 +92,6 @@ export function WinCelebrationModal({
   }, [onClose]);
 
   const finishCountOrClose = useCallback(() => {
-    if (kind === 'celebration') {
-      // Base-game celebration skips immediately on click/Space
-      dismiss();
-      return;
-    }
     if (!countDone) {
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
@@ -103,7 +101,9 @@ export function WinCelebrationModal({
       setCountDone(true);
       return;
     }
-    audioManager.play('click');
+    if (kind === 'bonus_summary') {
+      audioManager.play('click');
+    }
     dismiss();
   }, [countDone, dismiss, kind, safeAmount]);
 
@@ -117,9 +117,10 @@ export function WinCelebrationModal({
   useEffect(() => {
     if (safeAmount <= 0) return;
 
+    const baseMs = countDurationMs ?? tierMeta.countDurationMs;
     const durationMs = Math.max(
-      260,
-      Math.round(tierMeta.countDurationMs * (turbo ? 0.45 : 1))
+      220,
+      Math.round(baseMs * (turbo ? 0.5 : 1))
     );
     const start = performance.now();
 
@@ -144,9 +145,9 @@ export function WinCelebrationModal({
         rafRef.current = null;
       }
     };
-  }, [safeAmount, tierMeta.countDurationMs, turbo]);
+  }, [countDurationMs, safeAmount, tierMeta.countDurationMs, turbo]);
 
-  // Optional auto-close for transient win celebrations
+  // Optional auto-close for transient win celebrations (never auto-closes bonus_summary)
   useEffect(() => {
     if (kind !== 'celebration') return;
     const ms =
@@ -161,7 +162,14 @@ export function WinCelebrationModal({
   // Space / Enter / Escape keyboard skip (capture phase prevents spin beneath)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+      if (e.code === 'Escape') {
+        if (e.repeat) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dismiss();
+        return;
+      }
+      if (e.code === 'Space' || e.code === 'Enter') {
         if (e.repeat) return;
         e.preventDefault();
         e.stopPropagation();
@@ -170,7 +178,7 @@ export function WinCelebrationModal({
     };
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, [finishCountOrClose]);
+  }, [dismiss, finishCountOrClose]);
 
   const formatted = formatPopupAmount(shown, {
     scaleReferenceValue: safeAmount,
@@ -242,7 +250,7 @@ export function WinCelebrationModal({
           <div className="wcm-meta-row">
             {multiplier > 0 && (
               <span className="wcm-mult-pill">
-                {multiplier.toFixed(1)}× APOSTA
+                {multiplier.toFixed(1).replace('.', ',')}× APOSTA
               </span>
             )}
             {metaLine && <span className="wcm-meta-text">{metaLine}</span>}
@@ -261,7 +269,11 @@ export function WinCelebrationModal({
             {countDone ? ctaLabel : 'Mostrar Total'}
           </button>
         ) : (
-          <div className="wcm-hint">Clica ou prime Espaço para continuar</div>
+          <div className="wcm-hint">
+            {countDone
+              ? 'Clica ou prime Espaço para continuar'
+              : 'Clica ou prime Espaço para saltar contagem'}
+          </div>
         )}
       </div>
     </div>

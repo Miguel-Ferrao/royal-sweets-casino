@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
@@ -186,8 +187,8 @@ export function SugarRushView({
   const maxAllowedBetIndex = ladder.maxIndex;
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
-  const buyNormalCost = roundCoinAmount(baseBet * SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier);
-  const buySuperCost = roundCoinAmount(baseBet * SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier);
+  const buyNormalCost = Number(ladder.cost(SUGAR_RUSH_MATH_CONFIG.buyNormalCostMultiplier));
+  const buySuperCost = Number(ladder.cost(SUGAR_RUSH_MATH_CONFIG.buySuperCostMultiplier));
 
   useEffect(() => {
     onBusyChange?.(
@@ -1400,7 +1401,7 @@ export function SugarRushView({
                         />
                       </div>
                       <span className="tabular text-[10px] text-[#8B95A5]">
-                        {Math.floor(m.progress)}/{m.target}
+                        {formatMissionProgress(m)}
                       </span>
                     </div>
                   </div>
@@ -1496,7 +1497,7 @@ export function SugarRushView({
               <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/68 px-2.5 py-1.5 backdrop-blur-sm">
             <div className="min-w-0">
               <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                Saldo
+                Saldo <span className="virtual-tag">FUN</span>
               </div>
               <div
                 className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
@@ -1656,7 +1657,7 @@ export function SugarRushView({
           <div className="flex min-w-0 items-center gap-4">
             <div className="min-w-0">
               <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                Saldo
+                Saldo <span className="virtual-tag">FUN</span>
               </div>
               <div
                 id="sr-hud-balance"
@@ -1843,7 +1844,7 @@ export function SugarRushView({
           <div className="space-y-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5">
             <div className="flex items-center justify-between gap-1">
               <span className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
-                Saldo
+                Saldo <span className="virtual-tag">FUN</span>
               </span>
               <span
                 id="sr-hud-balance-landscape"

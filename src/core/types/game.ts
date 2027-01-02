@@ -1,4 +1,5 @@
-import { MAX_STAKE, type Money } from '../money';
+import { EURO_STEPS } from '../betLadder';
+import { type Money } from '../money';
 import minasThumb from '../../games/ferrao-minas/assets/cover.webp';
 import hiloThumb from '../../games/ferrao-hilo/cover.webp';
 import type { Progress as HiLoProgress } from '../../games/ferrao-hilo/engine';
@@ -39,6 +40,10 @@ export interface WalletTransaction {
   /** Positive for coin credits, negative for coin debits */
   amount: Money;
   betAmount?: Money;
+  baseBet?: Money;
+  factor?: number;
+  stakeLevel?: number;
+  rescue?: boolean;
   /** Optional diamond delta (+ earned / - spent) */
   diamonds?: number;
   balanceAfter: Money;
@@ -72,38 +77,7 @@ export interface SlotViewProps {
   onExitToLobby: () => void;
 }
 
-/**
- * Global SpinArena-style bet ladder shared across all current & future slots.
- * Classic fixed steps; above 2,500,000,000 `core/betLadder.ts` extends them with `1-2-5 × 10^n`
- * steps up to the balance and the global technical cap (no level gate).
- */
-export const GLOBAL_BET_STEPS: number[] = [
-  2,
-  5,
-  10,
-  20,
-  40,
-  60,
-  100,
-  200,
-  500,
-  1_000,
-  2_500,
-  5_000,
-  7_500,
-  10_000,
-  15_000,
-  25_000,
-  50_000,
-  100_000,
-  250_000,
-  500_000,
-  1_000_000,
-  2_500_000,
-  5_000_000,
-  10_000_000, 15_000_000, 25_000_000, 50_000_000, 75_000_000, 100_000_000,
-  150_000_000, 250_000_000, 500_000_000, 750_000_000, 1_000_000_000, 1_500_000_000, 2_500_000_000,
-];
+export const GLOBAL_BET_STEPS = [...EURO_STEPS];
 
 /**
  * Shared modular slot catalog.
@@ -119,8 +93,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.53,
     maxWinMultiplier: 25000,
     volatility: 'high',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['WebGL PixiJS', 'Compra de Bónus', 'Bombas 2500×'],
@@ -136,8 +110,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.53,
     maxWinMultiplier: 25000,
     volatility: 'extreme',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['7×7 Cluster', 'Spots 1024×', 'Super 500×'],
@@ -153,8 +127,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.50,
     maxWinMultiplier: 5000,
     volatility: 'extreme',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['200.704 Ways', 'Wild 40×', '7 Opções FS'],
@@ -170,8 +144,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.34,
     maxWinMultiplier: 10000,
     volatility: 'medium',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['6×5 Cluster', 'Quadrados Ouro', '3 Modos FS'],
@@ -187,8 +161,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.05,
     maxWinMultiplier: 15000,
     volatility: 'extreme',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['Olympus & Hades', 'Wilds 100×', 'Sticky FS'],
@@ -204,8 +178,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.08,
     maxWinMultiplier: 40000,
     volatility: 'high',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['117.649 Ways', 'Raio Wild', 'Gamble FS'],
@@ -221,8 +195,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.22,
     maxWinMultiplier: 12500,
     volatility: 'medium',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['19 Linhas', 'FeatureSpins™', 'Compra de Bónus'],
@@ -238,8 +212,8 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.13,
     maxWinMultiplier: 10000,
     volatility: 'extreme',
-    minBet: 2,
-    maxBet: MAX_STAKE,
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['5×6 Cluster', 'Soul Orbs', 'Underworld & Judgment'],
@@ -256,7 +230,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: GLOBAL_BET_STEPS[0],
-    maxBet: MAX_STAKE,
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['20 linhas', 'Hot Spots', 'Compra de bónus'],
@@ -273,7 +247,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 5000,
     volatility: 'high',
     minBet: GLOBAL_BET_STEPS[0],
-    maxBet: MAX_STAKE,
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['Canyon Ways', 'Aposta Extra', 'Compra de bónus'],
@@ -290,7 +264,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 2000,
     volatility: 'medium',
     minBet: GLOBAL_BET_STEPS[0],
-    maxBet: MAX_STAKE,
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['10 linhas', 'Diamantes Sticky', 'Mystery Retrigger'],
@@ -307,7 +281,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 5_096_294,
     volatility: 'medium',
     minBet: GLOBAL_BET_STEPS[0],
-    maxBet: MAX_STAKE,
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['Original', 'Minas', 'Diamantes'],
@@ -324,7 +298,7 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     maxWinMultiplier: 10_000,
     volatility: 'medium',
     minBet: GLOBAL_BET_STEPS[0],
-    maxBet: MAX_STAKE,
+    maxBet: 50_000,
     betSteps: GLOBAL_BET_STEPS,
     status: 'playable',
     tags: ['Original', 'Cartas', 'Mais ou Menos'],
@@ -340,9 +314,9 @@ export const CASINO_GAMES: SlotGameMeta[] = [
     rtp: 96.2,
     maxWinMultiplier: 15000,
     volatility: 'high',
-    minBet: 5,
-    maxBet: MAX_STAKE,
-    betSteps: GLOBAL_BET_STEPS.filter((v) => v >= 5),
+    minBet: GLOBAL_BET_STEPS[0],
+    maxBet: 50_000,
+    betSteps: GLOBAL_BET_STEPS,
     status: 'coming_soon',
     tags: ['Hold & Spin', 'Jackpot'],
     accentColor: '#ec4899',

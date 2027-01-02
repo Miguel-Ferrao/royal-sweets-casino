@@ -1,3 +1,4 @@
+import { formatCount } from '../../core/formatMoney';
 import { formatHudAmount } from '../../core/formatMoney';
 import {
   ArrowDownToLine,
@@ -13,7 +14,7 @@ import {
   Vault,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import {
@@ -37,7 +38,11 @@ interface VipVaultModalProps {
 }
 
 
-export function VipVaultModal({
+export function VipVaultModal(props: VipVaultModalProps) {
+  return props.open ? <VipVaultModalBody key={props.initialTab} {...props} /> : null;
+}
+
+function VipVaultModalBody({
   open,
   initialTab = 'vault',
   onClose,
@@ -56,13 +61,6 @@ export function VipVaultModal({
   const [amountInput, setAmountInput] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
-  useEffect(() => {
-    if (open) {
-      setTab(initialTab);
-      setFeedback(null);
-      setAmountInput('');
-    }
-  }, [open, initialTab]);
 
   if (!open) return null;
 
@@ -288,7 +286,7 @@ export function VipVaultModal({
               <div className="flex items-center gap-2 rounded-xl border border-coral/18 bg-coral/[0.05] px-3.5 py-2.5 text-[11px] text-[#CBD5E1]">
                 <ShieldCheck className="h-4 w-4 shrink-0 text-coral" />
                 <span>
-                  Moedas no Cofre ficam <strong>100% protegidas</strong> — nunca são debitadas em
+                  Os euros no Cofre ficam <strong>100% protegidos</strong> — nunca são debitadas em
                   spins, Ante Bets ou Compras de Bónus.
                 </span>
               </div>
@@ -489,7 +487,7 @@ export function VipVaultModal({
                         : 'Estatuto Supremo Atingido'}
                     </span>
                     <span className="tabular font-bold text-reward">
-                      {nextVip ? `${formatWholeCoins(Math.max(0, nextVip.minTotalXp - totalXp))} XP` : 'LENDA FERRÃO ★'}
+                      {nextVip ? `${formatCount(Math.max(0, nextVip.minTotalXp - totalXp))} XP` : 'LENDA FERRÃO ★'}
                     </span>
                   </div>
                   <div className="neo-xp-track h-1.5 overflow-hidden rounded-full">
@@ -505,7 +503,7 @@ export function VipVaultModal({
                   <div className="flex items-center gap-2 text-muted">
                     <TrendingUp className="h-4 w-4 text-coral" />
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider">Base das recompensas</div>
+                      <div className="text-[10px] uppercase tracking-wider">Max Bet atual</div>
                       <div className="tabular font-extrabold text-white">
                         {formatWholeCoins(currentMaxBet)}
                       </div>

@@ -1,3 +1,5 @@
+import { formatMissionProgress } from '../../core/formatMoney';
+import { formatCount } from '../../core/formatMoney';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import {
   ArrowLeft,
@@ -483,7 +485,7 @@ export function HandOfAnubisView({
         const mult = totalPaid / full.baseBet;
         setStatusMessage(
           totalPaid > 0
-            ? `Ganho ${compact(totalPaid)} (${formatCoins(mult)}×)`
+            ? `Ganho ${compact(totalPaid)} (${formatCount(mult)}×)`
             : '5×6 Cluster Pays • Soul Orbs até 9.999×',
         );
       } else {
@@ -761,7 +763,7 @@ export function HandOfAnubisView({
         <div className="hoa-console mx-auto max-w-6xl">
           <div className="hoa-readouts">
             <div className="hoa-balance">
-              <small>Saldo</small>
+              <small>Saldo <span className="virtual-tag">FUN</span></small>
               <button
                 type="button"
                 className="tabular font-bold text-white"
@@ -941,7 +943,7 @@ export function HandOfAnubisView({
                       />
                     </div>
                     <span className="tabular text-[10px] text-muted">
-                      {Math.floor(m.progress)}/{m.target}
+                      {formatMissionProgress(m)}
                     </span>
                   </div>
                 </div>
@@ -1023,7 +1025,7 @@ export function HandOfAnubisView({
                   ))}
                 </div>
                 <p className="mt-3 text-center text-xs text-slate-400">
-                  Escreve a aposta (ex.: 50B, 2.5T) · limite técnico {compact(ladder.cap)}
+                  Aposta base desde €0,10 · máximo do nível {compact(ladder.cap)}
                 </p>
               </>
             )}

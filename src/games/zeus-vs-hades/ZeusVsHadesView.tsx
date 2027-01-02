@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
@@ -195,8 +196,8 @@ export function ZeusVsHadesView({
   const maxAllowedBetIndex = ladder.maxIndex;
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
-  const fsBuyCost = roundCoinAmount(baseBet * modeCfg.freeSpinsBuyMultiplier);
-  const superBuyCost = roundCoinAmount(baseBet * modeCfg.superFreeSpinsBuyMultiplier);
+  const fsBuyCost = Number(ladder.cost(modeCfg.freeSpinsBuyMultiplier));
+  const superBuyCost = Number(ladder.cost(modeCfg.superFreeSpinsBuyMultiplier));
 
   useEffect(() => {
     onBusyChange?.(
@@ -1353,7 +1354,7 @@ export function ZeusVsHadesView({
                           />
                         </div>
                         <span className="tabular text-[10px] text-[#8B95A5]">
-                          {Math.floor(m.progress)}/{m.target}
+                          {formatMissionProgress(m)}
                         </span>
                       </div>
                     </div>
@@ -1453,7 +1454,7 @@ export function ZeusVsHadesView({
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5">
                   <div className="min-w-0">
                     <div className="text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
-                      Saldo
+                      Saldo <span className="virtual-tag">FUN</span>
                     </div>
                     <div
                       className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
@@ -1584,7 +1585,7 @@ export function ZeusVsHadesView({
                 <div className="flex min-w-0 items-center gap-5 lg:gap-6">
                   <div className="min-w-0">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-[#8B95A5]">
-                      Saldo
+                      Saldo <span className="virtual-tag">FUN</span>
                     </div>
                     <div
                       className="tabular truncate whitespace-nowrap text-base font-bold text-white"

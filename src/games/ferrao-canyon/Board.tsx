@@ -102,7 +102,7 @@ export function Board({ frame, free, gain, stop }: BoardProps) {
     {frame.award && (
       <div className="fc-award" role="status">
         <img src={freeSpinsBanner} alt="Jogadas grátis" />
-        <small>{frame.scatterCount} moedas</small>
+        <small>{frame.scatterCount}</small>
         <strong>{free ? '+' : ''}{frame.award}</strong>
       </div>
     )}
@@ -125,15 +125,15 @@ export function Rules() {
     </table>
     <p>Os vencedores desaparecem. Os símbolos descem sem mudar a altura dos rolos e a faixa desliza para a esquerda.
       O Wild surge nos rolos 2 a 5 e substitui qualquer símbolo regular.</p>
-    <p>As moedas de bónus ficam nos rolos verticais durante as cascatas.
+    <p>As euros virtuais de bónus ficam nos rolos verticais durante as cascatas.
       A mesma tabela aplica-se à entrada natural e à compra.</p>
     <table>
-      <thead><tr><th>Moedas</th><th>Prémio</th><th>Jogadas grátis</th></tr></thead>
+      <thead><tr><th>Euros virtuais</th><th>Prémio</th><th>Jogadas grátis</th></tr></thead>
       <tbody>{Object.entries(scatterAwards).map(([count, award]) => (
         <tr key={count}><th>{count}</th><td>{award.pay}×</td><td>{award.spins}</td></tr>
       ))}</tbody>
     </table>
-    <p>Nas jogadas grátis, três ou mais moedas dão mais cinco jogadas sem limite de reativações.
+    <p>Nas jogadas grátis, três ou mais euros virtuais dão mais cinco jogadas sem limite de reativações.
       Se houver prémio nas cascatas, todos os Wilds dessa jogada multiplicam o acumulador por 2, 3 ou 5, uma única vez por símbolo. Os que ficam na grelha são recolhidos no fim.
       O acumulador aplica-se à soma das cascatas e volta a 1× a cada jogada.</p>
     <p>A Aposta Extra custa mais 25% e duplica a probabilidade de bónus.

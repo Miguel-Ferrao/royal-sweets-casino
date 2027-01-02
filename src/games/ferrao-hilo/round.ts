@@ -1,4 +1,5 @@
-import { affordable, cents, coins, maximum, stored, type Money } from '../../core/money';
+import { maxBaseBet } from '../../core/betLadder';
+import { cents, coins, stored, type Money } from '../../core/money';
 import { casinoEvents } from '../../core/progression/casinoEvents';
 import type { WalletTransaction } from '../../core/types/game';
 import { walletService } from '../../core/wallet/walletService';
@@ -7,9 +8,8 @@ import { exactPrize, move, restoreRound, saveProgress, start, type Action, type 
 
 const game = { gameId: 'ferrao-hilo', gameTitle: 'Ferrão Hi-Lo' };
 
-/** Balance and the technical cap only (no level gate). */
-export function betLimit(_level: number, balance: Money) {
-  return coins(cents(maximum(balance)) / 100n * 100n);
+export function betLimit(level: number, balance: Money) {
+  return maxBaseBet(level, balance);
 }
 
 // The debit and its public transcript travel together in the existing wallet
@@ -26,8 +26,7 @@ export function place(value: Money, card: number) {
   const stake = stored(value);
   const bet = Number(stake);
   const wallet = useWalletStore.getState();
-  if (cents(stake) % 100n || !affordable(wallet.balance, stake)) return false;
-  if (pending(wallet) || !Number.isInteger(bet) || bet < 2) return false;
+  if (pending(wallet) || bet < 0.1 || bet > 50_000 || Number(value) !== bet) return false;
   const hilo = saveProgress(start(bet, card));
   if (!walletService.debitBet({ ...game, amount: stake, hilo }).ok) return false;
   casinoEvents.emit('SPIN_PLACED', { gameId: game.gameId, bet, wager: stake });

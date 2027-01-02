@@ -43,7 +43,11 @@ function formatTimer(ms: number): string {
   return `${mins}:${String(remSec).padStart(2, '0')}`;
 }
 
-export function VipShopModal({
+export function VipShopModal(props: VipShopModalProps) {
+  return props.open ? <VipShopModalBody key={props.initialTab} {...props} /> : null;
+}
+
+function VipShopModalBody({
   open,
   initialTab = 'boosters',
   onClose,
@@ -65,15 +69,8 @@ export function VipShopModal({
     kind: 'ok' | 'err';
     text: string;
   } | null>(null);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
-  useEffect(() => {
-    if (open) {
-      setTab(initialTab);
-      setFeedback(null);
-      setNow(Date.now());
-    }
-  }, [open, initialTab]);
 
   useEffect(() => {
     if (!open) return;
@@ -139,7 +136,7 @@ export function VipShopModal({
     audioManager.play('big_win');
     showFeedback(
       'ok',
-      `Recarga High Roller creditada: +${formatWholeCoins(res.coinsAwarded ?? refillAmount)} moedas!`
+      `Recarga High Roller creditada: +${formatWholeCoins(res.coinsAwarded ?? refillAmount)}!`
     );
   };
 
@@ -397,7 +394,7 @@ export function VipShopModal({
                       Desbloqueia o botão{' '}
                       <strong className="text-white">“Usar Voucher (Grátis)”</strong> nos
                       modais de Compra de Bónus base (75× / 100× / 110× / 150×) em qualquer slot na
-                      tua stake atual, sem debitar moedas.
+                      tua stake atual, sem debitar euros virtuais.
                     </p>
                   </div>
 
@@ -435,7 +432,7 @@ export function VipShopModal({
                     <p className="text-xs leading-relaxed text-muted">
                       Credita imediatamente{' '}
                       <strong className="tabular text-reward">
-                        +{formatWholeCoins(refillAmount)} moedas
+                        +{formatWholeCoins(refillAmount)}
                       </strong>{' '}
                       no teu saldo ativo (10× a tua base VIP de{' '}
                       <span className="tabular">{formatWholeCoins(maxStake)}</span>).

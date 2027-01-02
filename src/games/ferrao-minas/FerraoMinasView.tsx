@@ -1,9 +1,9 @@
+import { formatCount } from '../../core/formatMoney';
 import { parseBetInput } from '../../core/betLadder';
-import { add, cents, compare, type Money as StakeValue } from '../../core/money';
+import { add, compare, type Money as StakeValue } from '../../core/money';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ArrowRight, Coins, Dices, X, Zap } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
-import { formatCoins, formatCompactCoins } from '../../core/formatMoney';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import type { SlotViewProps } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
@@ -52,7 +52,7 @@ function Board({ round, pick }: { round: Round | null; pick: (i: number) => void
   </div>;
 }
 
-const factor = (n: number) => (n >= 10_000 ? formatCompactCoins(n) : formatCoins(n)) + '×';
+const factor = (n: number) => formatCount(n) + '×';
 
 export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill, onOpenHistory, onBusyChange }: Props) {
   const balance = useWalletStore(s => s.balance);
@@ -73,7 +73,7 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
   const bet = active?.bet ?? Number(entered);
   const count = active?.count ?? mines;
   const max = betLimit(count, level, balance);
-  const valid = Number.isInteger(bet) && bet >= game.minBet && cents(entered) % 100n === 0n && compare(entered, max) <= 0;
+  const valid = bet >= game.minBet && compare(entered, max) <= 0;
   const found = round?.opened.length ?? 0;
   const remaining = SIZE - count - found;
   const current = last && !active && last.status === 'lost' ? 0 : found ? multiplier(found, count) : 1;
@@ -177,7 +177,7 @@ export function FerraoMinasView({ game, onExitToLobby, overlayOpen, onOpenRefill
     <dialog ref={rules} className="fo-rules" aria-labelledby="fm-help">
       <button aria-label="Fechar" onClick={() => rules.current?.close()}><X /></button>
       <small>Ferrão Minas</small><h2 id="fm-help">Como jogar</h2>
-      <p>Escolhe entre 1 e 24 minas e aposta em moedas inteiras. Cada esmeralda aumenta o valor que podes levantar. A casa aleatória escolhe uma das casas fechadas ao acaso.</p>
+      <p>Escolhe entre 1 e 24 minas e aposta em euros virtuais inteiras. Cada esmeralda aumenta o valor que podes levantar. A casa aleatória escolhe uma das casas fechadas ao acaso.</p>
       <p>Se tocares numa mina, perdes a aposta. Depois da primeira esmeralda podes levantar quando quiseres. Ao encontrares a última, recebes o prémio automaticamente.</p>
       <p>Ao recarregar, manténs a aposta e as esmeraldas. As minas são redistribuídas ao acaso pelas casas fechadas.</p>
       <p>O retorno teórico é de 98% antes do arredondamento do multiplicador por defeito às centésimas. O retorno efetivo varia entre 97,28% e 98%.</p>

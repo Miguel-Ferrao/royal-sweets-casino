@@ -23,7 +23,7 @@ async function setup(t, dirty = false) {
   t.after(() => vite.close());
   const memory = new Map([
     [base + 'token', token],
-    [base + 'meta', JSON.stringify({ user, baseUpdatedAt: 1, dirty })],
+    [base + 'meta-eur', JSON.stringify({ user, baseUpdatedAt: 1, dirty })],
   ]);
   const timers = new Map();
   let id = 0;
@@ -80,7 +80,7 @@ async function setup(t, dirty = false) {
     }
   };
   return { cloudSync, xp, wallet, cloud, server, flush, memory, load,
-    meta: () => JSON.parse(memory.get(base + 'meta')) };
+    meta: () => JSON.parse(memory.get(base + 'meta-eur')) };
 }
 
 test('XP efetivo, nível administrativo, rodadas e volume, nunca saldo ou diamantes', async t => {
@@ -236,7 +236,7 @@ test('saída UTF-8: reduz só históricos, preserva a carteira local e volta a e
   assert.equal(body.state.wallet.vaultBalance, 21);
   assert.equal(body.state.wallet.history[0].id, 'w0');
   assert.ok(body.state.wallet.history.length < 120);
-  assert.equal(JSON.parse(memory.get('royal-sweets-casino-wallet-v2')).state.history.length, 120);
+  assert.equal(JSON.parse(memory.get('ferrao-eur-wallet-v1')).state.history.length, 120);
   assert.equal(meta().dirty, true);
   await cloudSync.syncNow();
   assert.equal(server.posts[1].body.state.wallet.history.length, 120);
@@ -308,7 +308,7 @@ test('resposta tardia de outra sessão não altera a conta atual', async t => {
 
 test('uma gravação intermédia sem resposta não apaga o prémio final no arranque', async t => {
   const { cloudSync, memory, wallet, server, flush } = await setup(t, true);
-  const key = base + 'meta';
+  const key = base + 'meta-eur';
   memory.set(key, JSON.stringify({ ...JSON.parse(memory.get(key)), pendingReceipt: 'intermedia' }));
   wallet.setState({ balance: 450, totalSpins: 5, totalWagered: 10 });
   server.data = player(1, 2, 5);
@@ -349,7 +349,7 @@ test('sync de saldos e acumulados gigantes: 100T, 8Qa, 50Qa e 5Qi', async t => {
     assert.equal(roundCoinAmount(value + 0.4), value);
   }
   for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -1, '5']) assert.equal(isSyncableCoins(bad), false);
-  assert.match(describeSyncError('out_of_range', 'Valor fora dos limites: coins.', 'coins'), /limite de moedas antigo/);
+  assert.match(describeSyncError('out_of_range', 'Valor fora dos limites: coins.', 'coins'), /limite de saldo antigo/);
   assert.match(describeSyncError('db_schema_outdated', ''), /ALTER TABLE/);
   assert.match(describeSyncError('server_error', 'Erro'), /Falha na sincronização: Erro/);
 });
@@ -357,7 +357,7 @@ test('servidor: campos monetários decimais sem redução a float', async () => 
   const { readFileSync } = await import('node:fs');
   const php = readFileSync('server/api/_bootstrap.php', 'utf8');
   const sql = readFileSync('server/schema.sql', 'utf8');
-  assert.match(php, /const MAX_STAKE = '10{33}\.00'/);
+  assert.ok(php.includes("'bet', euro_band((int)$level)"));
   assert.doesNotMatch(php, /\(float\) \$\w+\['(?:coins|bet|win)'\]/);
   assert.equal(sql.match(/DECIMAL\(50,2\)/g).length, 3);
 });
@@ -412,4 +412,28 @@ test('saldo, aposta original e prémio atravessam o JSON sem perda de cêntimos'
   assert.equal(body.wins[0].bet, betAmount);
   assert.equal(body.wins[0].win, amount);
   assert.equal(body.state.wallet.history[0].balanceAfter, body.coins);
+});
+
+test('uma compra 500× envia a base, o débito e meio XP por euro na ordem correta', async t => {
+  const { cloudSync, wallet, load, server } = await setup(t);
+  const { initProgressionEventBus } = await load('progression/progressionStore');
+  const { createRound } = await load('challenges/useSlotRound');
+  initProgressionEventBus();
+  server.data.coins = 1000;
+  server.data.state.v = 2;
+  cloudSync.init();
+  await tick();
+  const gameId = 'sugar-rush-1000';
+  const route = createRound(gameId);
+  route.selectStake(2);
+  assert.ok(route.debitBet({gameId,gameTitle:'Test',factor:500,amount:1000,isBonusBuy:true}).ok);
+  route.emit('SPIN_PLACED',{gameId,bet:1000,isBonusBuy:true});
+  await cloudSync.syncNow();
+  const body = server.posts.at(-1).body;
+  assert.deepEqual(body.movements.map(m => m.slice(1)), [
+    ['bonus_buy', -1000, gameId, 2, 500, 1], ['wager_xp', 100000], ['level_up', 27],
+  ]);
+  assert.equal(body.level, 2);
+  assert.equal(body.xp, 0);
+  assert.equal(wallet.getState().outbox.length, 0);
 });

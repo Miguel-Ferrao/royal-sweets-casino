@@ -1,42 +1,43 @@
-import { cents, UNITS, type Money } from './money.ts';
-const wholeCoinFormatter = new Intl.NumberFormat('pt-PT', {
-  maximumFractionDigits: 0,
-});
-
-/** Threshold above which popup hero numbers switch to compact display + full exact secondary line. */
-export const POPUP_COMPACT_THRESHOLD = 1_000_000_000;
-
-/** Default thresholds for HUD balance/win compaction. */
-export const HUD_COMPACT_THRESHOLD_DESKTOP = 1_000;
-export const HUD_COMPACT_THRESHOLD_COMPACT = 1_000;
+import { cents, type Money } from './money.ts';
+export const POPUP_COMPACT_THRESHOLD = 1_000_000;
+export const HUD_COMPACT_THRESHOLD_DESKTOP = 1_000_000;
+export const HUD_COMPACT_THRESHOLD_COMPACT = 100_000;
 
 function safeCents(value: Money) {
   try { return cents(value); } catch { return 0n; }
 }
 
+function grouped(n: bigint) {
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 export function formatCoins(value: Money): string {
   const n = safeCents(value);
   const abs = n < 0n ? -n : n;
-  return (n < 0n ? '-' : '') + wholeCoinFormatter.format(abs / 100n) + ',' + String(abs % 100n).padStart(2, '0');
+  return (n < 0n ? '−€' : '€') + grouped(abs / 100n) + ',' + String(abs % 100n).padStart(2, '0');
 }
 
-export function formatWholeCoins(value: Money): string {
-  const n = safeCents(value);
-  return wholeCoinFormatter.format((n + (n < 0n ? -49n : 50n)) / 100n);
-}
+export const formatWholeCoins = formatCoins;
 
 export function formatCompactCoins(value: Money): string {
   const n = safeCents(value);
   const abs = n < 0n ? -n : n;
-  let divisor = 1n;
-  let i = 0;
-  while ((abs + divisor / 2n) / divisor >= 100000n && i < UNITS.length - 1) {
-    divisor *= 1000n;
-    i++;
-  }
+  if (abs < 10_000_000n) return formatCoins(value);
+  const [divisor, unit] = abs >= 99_999_500_000n ? [1_000_000_000n, 'B'] as const
+    : abs >= 99_999_500n ? [1_000_000n, 'M'] as const : [1_000n, 'K'] as const;
   const rounded = (abs + divisor / 2n) / divisor;
   const tail = String(rounded % 100n).padStart(2, '0').replace(/0+$/, '');
-  return (n < 0n ? '-' : '') + String(rounded / 100n) + (tail ? ',' + tail : '') + UNITS[i];
+  return (n < 0n ? '−€' : '€') + grouped(rounded / 100n) + (tail ? ',' + tail : '') + unit;
+}
+
+export function formatCount(n: number) {
+  if (Math.abs(n) >= 100_000) return formatCompactCoins(n).replace('€', '');
+  return n.toLocaleString('pt-PT', { maximumFractionDigits: 3 });
+}
+
+export function formatMissionProgress(m: { metric: string; progress: number; target: number }) {
+  const format = m.metric === 'total_bet' || m.metric === 'total_win' ? formatCoins : formatCount;
+  return `${format(Math.min(m.progress, m.target))} / ${format(m.target)}`;
 }
 
 export type AmountScaleVariant = 'hero' | 'regular' | 'compact';
@@ -80,8 +81,8 @@ export function getResponsiveAmountFontSize(
 
 /**
  * Formats a win/prize amount for celebration popups & summary modals with guaranteed anti-overflow:
- * - Below 1.000.000.000: full formatted value with character-scaled typography.
- * - >= 1.000.000.000: crisp compact hero (`4,98T`, `12,5B`) + full exact value on secondary line.
+ * - Below 1.000.000: full formatted value with character-scaled typography.
+ * - >= 1.000.000: compact euro amount + full exact value on secondary line.
  */
 export function formatPopupAmount(
   value: number,

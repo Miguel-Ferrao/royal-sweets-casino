@@ -4,19 +4,23 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { WalletTransaction } from '../types/game';
 import { trimHistory } from './history';
-import { stored, type Money } from '../money';
+import { compare, stored, type Money } from '../money';
 
-export const INITIAL_BALANCE = 10_000;
+export const INITIAL_BALANCE = 1_000;
 export const INITIAL_DIAMONDS = 25;
-export const REFILL_BASE_AMOUNT = 2_500;
-export const EMERGENCY_REFILL_AMOUNT = 1_000;
+export const REFILL_BASE_AMOUNT = 50;
+export const EMERGENCY_REFILL_AMOUNT = 250;
 /** Rhythmic 2-hour cooldown for Free Refill Bonus */
 export const REFILL_COOLDOWN_MS = 2 * 60 * 60 * 1000;
-/** Safety threshold: below minimum bet (2.00 coins) */
-export const EMERGENCY_REFILL_THRESHOLD = 2;
+export const EMERGENCY_REFILL_THRESHOLD = 1;
 export const MAX_HISTORY_ITEMS = 120;
 
+// Oldest first. This outbox is independent of the 120-entry display history.
+// A lost HTTP response is reconciled with the last acknowledged movement ID.
+type Movement = [id: string, kind: string, amount: Money, ...details: Money[]];
+
 export interface WalletState {
+  outbox: Movement[];
   minas: Round | null;
   battles: Ledger;
   balance: Money;
@@ -33,6 +37,8 @@ export interface WalletState {
   biggestWin: Money;
   biggestMultiplier: number;
   lastRefillAt: number | null;
+  lastRescueAt: number | null;
+  rescuesToday: number;
   history: WalletTransaction[];
 
   /** Low-level mutator invoked exclusively via walletService */
@@ -43,6 +49,7 @@ export interface WalletState {
 export const useWalletStore = create<WalletState>()(
   persist(
     (set) => ({
+      outbox: [],
       minas: null,
       battles: emptyLedger(),
       balance: INITIAL_BALANCE,
@@ -56,13 +63,27 @@ export const useWalletStore = create<WalletState>()(
       biggestWin: 0,
       biggestMultiplier: 0,
       lastRefillAt: null,
+      lastRescueAt: null,
+      rescuesToday: 0,
       history: [],
 
-      _applyState: (updater) => set((state) => updater(state)),
+      _applyState: (updater) => set((state) => {
+        const patch = updater(state);
+        const tx = patch.history?.[0];
+        if (!tx || tx.id === state.history[0]?.id || patch.balance === undefined ||
+            compare(patch.balance, state.balance) === 0) return patch;
+        const movement: Movement = [tx.id, tx.type, tx.amount];
+        if (tx.type === 'bet' || tx.type === 'bonus_buy') {
+          movement.push(tx.gameId, tx.baseBet!, tx.factor!, tx.stakeLevel!);
+        } else if (tx.type === 'free_refill') {
+          movement.push(tx.timestamp, tx.rescue ? 1 : 0);
+        }
+        return { ...patch, outbox: [...state.outbox, movement] };
+      }),
       clearHistory: () => set(s => ({ history: trimHistory(s.history, 0) })),
     }),
     {
-      name: 'royal-sweets-casino-wallet-v2',
+      name: 'ferrao-eur-wallet-v1',
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<WalletState>;
         return {
@@ -81,6 +102,7 @@ export const useWalletStore = create<WalletState>()(
         };
       },
       partialize: (state) => ({
+        outbox: state.outbox,
         minas: saveProgress(state.minas),
         battles: state.battles,
         balance: state.balance,
@@ -94,6 +116,8 @@ export const useWalletStore = create<WalletState>()(
         biggestWin: state.biggestWin,
         biggestMultiplier: state.biggestMultiplier,
         lastRefillAt: state.lastRefillAt,
+        lastRescueAt: state.lastRescueAt,
+        rescuesToday: state.rescuesToday,
         history: state.history,
       }),
     }

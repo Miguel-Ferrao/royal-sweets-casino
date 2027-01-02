@@ -1,4 +1,4 @@
-import { DAILY_STREAK_REWARDS, type BoosterType } from './missionsConfig';
+import { DAILY_STREAK_REWARDS, type BoosterType } from './missionsConfig.ts';
 import { roundCoinAmount } from '../roundCoins.ts';
 
 export type VipTierId =
@@ -36,7 +36,8 @@ export interface VipTierDefinition {
 export interface BetTierMilestone {
   range: string;
   minLevel: number;
-  maxBet: number;
+  maxBaseBet: number;
+  xp: number;
 }
 
 export function benefits(level: number) {
@@ -52,9 +53,61 @@ export function shopPrice(amount: number, level: number) {
   return Math.round((amount * (100 - benefits(level).discount)) / 100);
 }
 
-// Preserve historical XP thresholds. Ease future progress gradually from 101 to 200.
-export function spinXpFactor(level: number) {
-  return 1 + Math.min(100, Math.max(0, level - 100)) / 100;
+// XP is the cost of passing each level within the band, not its cumulative threshold.
+export const BET_TIER_MILESTONES: BetTierMilestone[] = [
+  { range: 'Nível 1–4', minLevel: 1, maxBaseBet: 10, xp: 500 },
+  { range: 'Nível 5–9', minLevel: 5, maxBaseBet: 20, xp: 1_500 },
+  { range: 'Nível 10–14', minLevel: 10, maxBaseBet: 25, xp: 3_000 },
+  { range: 'Nível 15–19', minLevel: 15, maxBaseBet: 50, xp: 6_000 },
+  { range: 'Nível 20–29', minLevel: 20, maxBaseBet: 100, xp: 12_000 },
+  { range: 'Nível 30–39', minLevel: 30, maxBaseBet: 200, xp: 25_000 },
+  { range: 'Nível 40–49', minLevel: 40, maxBaseBet: 250, xp: 40_000 },
+  { range: 'Nível 50–74', minLevel: 50, maxBaseBet: 500, xp: 100_000 },
+  { range: 'Nível 75–99', minLevel: 75, maxBaseBet: 1_000, xp: 250_000 },
+  { range: 'Nível 100–124', minLevel: 100, maxBaseBet: 2_500, xp: 750_000 },
+  { range: 'Nível 125–149', minLevel: 125, maxBaseBet: 5_000, xp: 1_750_000 },
+  { range: 'Nível 150–199', minLevel: 150, maxBaseBet: 10_000, xp: 4_000_000 },
+  { range: 'Nível 200–249', minLevel: 200, maxBaseBet: 25_000, xp: 12_500_000 },
+  { range: 'Nível 250+', minLevel: 250, maxBaseBet: 50_000, xp: 25_000_000 },
+];
+
+function band(level: number) {
+  return BET_TIER_MILESTONES.findLast(t => t.minLevel <= level) ?? BET_TIER_MILESTONES[0];
+}
+
+export function maxBetForLevel(level: number) {
+  return band(level).maxBaseBet;
+}
+
+export function xpRequiredForLevel(level: number) {
+  return band(level).xp;
+}
+
+export function cumulativeXpForLevel(target: number) {
+  let sum = 0;
+  for (const [i, tier] of BET_TIER_MILESTONES.entries()) {
+    const end = Math.min(Math.floor(target), BET_TIER_MILESTONES[i + 1]?.minLevel ?? Infinity);
+    if (tier.minLevel >= end) break;
+    sum += tier.xp * (end - tier.minLevel);
+  }
+  return sum;
+}
+
+export function computeLevelFromTotalXp(totalXp: number) {
+  let xp = Math.max(0, totalXp);
+  let level = 1;
+  for (const [i, tier] of BET_TIER_MILESTONES.entries()) {
+    const levels = Math.min(Math.floor(xp / tier.xp), (BET_TIER_MILESTONES[i+1]?.minLevel ?? Infinity) - level);
+    level += levels;
+    xp -= levels * tier.xp;
+  }
+  return { level, xp };
+}
+
+// One unit is 0.005 XP, including a one-cent buy at half weight.
+export function xpFromSpinBet(cost: number, options?: { isFreeSpin?: boolean; isBonusBuy?: boolean }) {
+  if (options?.isFreeSpin || !Number.isFinite(cost) || cost <= 0) return 0;
+  return Math.round(cost * 100) / (options?.isBonusBuy ? 200 : 100);
 }
 
 function prestige(
@@ -90,7 +143,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'bronze',
     name: 'Bronze',
-    minTotalXp: 0,
+    minTotalXp: cumulativeXpForLevel(1),
     approxLevel: 1,
     rewardMultiplier: 1.0,
     levelUpDiamondBonus: 0,
@@ -107,7 +160,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'prata',
     name: 'Prata',
-    minTotalXp: 15_000,
+    minTotalXp: cumulativeXpForLevel(7),
     approxLevel: 7,
     rewardMultiplier: 1.15,
     levelUpDiamondBonus: 2,
@@ -124,7 +177,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'ouro',
     name: 'Ouro',
-    minTotalXp: 120_000,
+    minTotalXp: cumulativeXpForLevel(13),
     approxLevel: 13,
     rewardMultiplier: 1.35,
     levelUpDiamondBonus: 4,
@@ -141,7 +194,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'platina',
     name: 'Platina',
-    minTotalXp: 750_000,
+    minTotalXp: cumulativeXpForLevel(21),
     approxLevel: 21,
     rewardMultiplier: 1.6,
     levelUpDiamondBonus: 7,
@@ -158,7 +211,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'diamante',
     name: 'Diamante',
-    minTotalXp: 3_500_000,
+    minTotalXp: cumulativeXpForLevel(33),
     approxLevel: 33,
     rewardMultiplier: 1.9,
     levelUpDiamondBonus: 10,
@@ -175,7 +228,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'elite',
     name: 'Elite',
-    minTotalXp: 15_000_000,
+    minTotalXp: cumulativeXpForLevel(51),
     approxLevel: 51,
     rewardMultiplier: 2.25,
     levelUpDiamondBonus: 15,
@@ -192,7 +245,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'royal',
     name: 'Royal',
-    minTotalXp: 52_000_000,
+    minTotalXp: cumulativeXpForLevel(75),
     approxLevel: 75,
     rewardMultiplier: 2.75,
     levelUpDiamondBonus: 25,
@@ -209,7 +262,7 @@ export const VIP_TIERS: VipTierDefinition[] = [
   {
     id: 'imperial',
     name: 'Imperial',
-    minTotalXp: 134_000_000,
+    minTotalXp: cumulativeXpForLevel(100),
     approxLevel: 100,
     rewardMultiplier: 3.5,
     levelUpDiamondBonus: 40,
@@ -230,107 +283,12 @@ export const VIP_TIERS: VipTierDefinition[] = [
 ];
 
 export function getVipTierForXp(totalXp: number, level?: number): VipTierDefinition {
-  const last = VIP_TIERS[VIP_TIERS.length - 1];
-  // High stakes can cross thousands of levels. The last prestige tier is level-based.
-  if (level && level >= last.approxLevel) return last;
-  const effectiveXp = Math.max(totalXp, cumulativeXpForLevel(level ?? 1));
-  let current = VIP_TIERS[0];
-  for (const tier of VIP_TIERS) {
-    if (
-      level && tier.approxLevel >= 125 ? level >= tier.approxLevel : effectiveXp >= tier.minTotalXp
-    )
-      current = tier;
-  }
-  return current;
+  return VIP_TIERS.findLast(tier => level === undefined
+    ? totalXp >= tier.minTotalXp : level >= tier.approxLevel) ?? VIP_TIERS[0];
 }
 
 export function getNextVipTier(totalXp: number, level?: number) {
   return VIP_TIERS[VIP_TIERS.indexOf(getVipTierForXp(totalXp, level)) + 1] ?? null;
-}
-
-/**
- * Diminishing-returns XP awarded per spin (SpinArena-style soft root curve).
- * Raising the bet 10× yields ~2.82× XP instead of 10×, preventing instant multi-level skips
- * at high stakes or Bonus Buys while still rewarding higher bets meaningfully.
- */
-export function xpFromSpinBet(
-  bet: number,
-  options?: { isFreeSpin?: boolean; isBonusBuy?: boolean }
-): number {
-  const safeBet = Math.max(1, bet);
-  if (options?.isFreeSpin) {
-    return Math.max(10, Math.round(4 * Math.pow(safeBet, 0.4)));
-  }
-  if (options?.isBonusBuy) {
-    // Bonus Buy passes total cost (100x / 500x base bet); cap via soft root & 0.45 weight
-    return Math.max(25, Math.round(5.5 * Math.pow(safeBet, 0.45)));
-  }
-  return Math.max(8, Math.round(12 * Math.pow(safeBet, 0.45)));
-}
-
-/**
- * Demanding progressive SpinArena XP curve:
- * - Levels 1–4:   fast initial onboarding (first few minutes)
- * - Levels 5–10:  first solid session (~5K to ~25K XP/level)
- * - Levels 10–30: several consistent sessions (~25K to ~295K XP/level)
- * - Levels 50–100: serious medium-term milestones (~930K to ~4.4M XP/level)
- * - Levels 200+:  true long-term SpinArena prestige (~21M+ XP/level)
- */
-export function xpRequiredForLevel(level: number): number {
-  const lvl = Math.max(1, Math.floor(level));
-  if (lvl === 1) return 600;
-  if (lvl === 2) return 1_100;
-  if (lvl === 3) return 1_800;
-  if (lvl === 4) return 2_900;
-  return Math.floor(140 * Math.pow(lvl, 2.25));
-}
-
-/** Cumulative XP required to reach `targetLevel` (with 0 XP progress inside that level). */
-export function cumulativeXpForLevel(targetLevel: number): number {
-  const target = Math.max(1, Math.floor(targetLevel));
-  let sum = 0;
-  for (let l = 1; l < target; l++) {
-    sum += xpRequiredForLevel(l);
-  }
-  return sum;
-}
-
-/** Derives `{ level, xp }` from a total accumulated XP amount using the calibrated curve. */
-export function computeLevelFromTotalXp(totalXp: number): { level: number; xp: number } {
-  let remaining = Math.max(0, Math.floor(totalXp));
-  let level = 1;
-  while (remaining >= xpRequiredForLevel(level)) {
-    remaining -= xpRequiredForLevel(level);
-    level += 1;
-  }
-  return { level, xp: remaining };
-}
-
-/**
- * Historical reward bases for VIP benefits only. Never restrict playable stakes.
- */
-export const BET_TIER_MILESTONES: BetTierMilestone[] = [
-  { range: 'Nível 1–4', minLevel: 1, maxBet: 1_000 },
-  { range: 'Nível 5–9', minLevel: 5, maxBet: 2_500 },
-  { range: 'Nível 10–14', minLevel: 10, maxBet: 10_000 },
-  { range: 'Nível 15–19', minLevel: 15, maxBet: 25_000 },
-  { range: 'Nível 20–29', minLevel: 20, maxBet: 50_000 },
-  { range: 'Nível 30–39', minLevel: 30, maxBet: 100_000 },
-  { range: 'Nível 40–49', minLevel: 40, maxBet: 250_000 },
-  { range: 'Nível 50–74', minLevel: 50, maxBet: 500_000 },
-  { range: 'Nível 75–99', minLevel: 75, maxBet: 1_000_000 },
-  { range: 'Nível 100–124', minLevel: 100, maxBet: 2_500_000 },
-  { range: 'Nível 125–149', minLevel: 125, maxBet: 25_000_000 },
-  { range: 'Nível 150–199', minLevel: 150, maxBet: 100_000_000 },
-  { range: 'Nível 200–249', minLevel: 200, maxBet: 500_000_000 },
-  { range: 'Nível 250+', minLevel: 250, maxBet: 2_500_000_000 },
-];
-
-export function maxBetForLevel(level: number): number {
-  return BET_TIER_MILESTONES.reduce(
-    (limit, tier) => (level >= tier.minLevel ? tier.maxBet : limit),
-    1000
-  );
 }
 
 export function missionReward(
@@ -338,7 +296,7 @@ export function missionReward(
   state: { level: number; totalXp: number; getActiveCoinMultiplier(): number }
 ) {
   const factor = getVipTierForXp(state.totalXp, state.level).rewardMultiplier;
-  const floor = state.level >= 50 ? maxBetForLevel(state.level) : 0;
+  const floor = state.level >= 50 ? maxBetForLevel(state.level) / 20 : 0;
   return {
     coins: Math.round(Math.max(floor, m.rewardCoins) * factor * state.getActiveCoinMultiplier()),
     diamonds: Math.round(m.rewardDiamonds * factor),
@@ -348,27 +306,14 @@ export function missionReward(
 export function nextBetTierInfo(level: number): { unlockLevel: number; maxBet: number } | null {
   for (const m of BET_TIER_MILESTONES) {
     if (m.minLevel > 1 && level < m.minLevel) {
-      return { unlockLevel: m.minLevel, maxBet: m.maxBet };
+      return { unlockLevel: m.minLevel, maxBet: m.maxBaseBet };
     }
   }
   return null;
 }
 
-/**
- * Balanced Level-Up coin bonus that scales seamlessly into High Roller stakes above Level 50:
- */
 export function levelUpCoinRewardBase(level: number): number {
-  const lvl = Math.max(1, Math.floor(level));
-  if (lvl <= 4) return 250 + lvl * 75; // 325..550
-  if (lvl <= 9) return 800 + (lvl - 4) * 200; // 1.000..1.800
-  if (lvl <= 14) return 2_500 + (lvl - 9) * 500; // 3.000..5.000
-  if (lvl <= 19) return 6_000 + (lvl - 14) * 1_000; // 7.000..11.000
-  if (lvl <= 29) return 12_500 + (lvl - 19) * 1_250; // 13.750..25.000
-  const legacyHigh = 27_500 + (lvl - 29) * 1_500;
-  if (lvl >= 50) {
-    return Math.max(legacyHigh, maxBetForLevel(lvl) * 2);
-  }
-  return legacyHigh;
+  return Math.round(25 + maxBetForLevel(level) / 5);
 }
 
 /** Diamonds remain the prized reward of leveling up alongside occasional Boosters. */
@@ -400,12 +345,12 @@ export function levelUpBoosterReward(level: number): BoosterType | null {
   return null;
 }
 
-// Daily rewards use 1–4 unlocked bets before VIP and active boosters.
+// Daily rewards grow gradually with the unlocked base bet.
 export function dailyStreakReward(dayIndex: number, state: {
   level: number; totalXp: number; getActiveCoinMultiplier(): number;
 }) {
   const reward = DAILY_STREAK_REWARDS[dayIndex];
-  const floor = state.level >= 50 ? maxBetForLevel(state.level) * (1 + dayIndex / 2) : 0;
+  const floor = state.level >= 50 ? maxBetForLevel(state.level) * (1 + dayIndex / 2) / 20 : 0;
   const vip = getVipTierForXp(state.totalXp, state.level);
   const coins = Math.round(Math.max(reward.coins, floor) * vip.rewardMultiplier * state.getActiveCoinMultiplier());
   return { ...reward, coins };
@@ -413,7 +358,7 @@ export function dailyStreakReward(dayIndex: number, state: {
 
 export function refillReward(status: { baseAmount: number; isEmergency: boolean },
   level: number, vipMultiplier: number, coinBoost: number) {
-  // Emergency grants have no cooldown, so only the timed grant scales.
-  const floor = level >= 50 && !status.isEmergency ? maxBetForLevel(level) / 2 : 0;
+  if (status.isEmergency) return status.baseAmount;
+  const floor = level >= 50 ? maxBetForLevel(level) / 10 : 0;
   return roundCoinAmount(Math.max(status.baseAmount, floor) * vipMultiplier * coinBoost);
 }

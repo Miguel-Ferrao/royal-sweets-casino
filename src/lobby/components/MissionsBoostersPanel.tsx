@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import {
   CheckCircle2,
   Coins,
@@ -46,7 +47,7 @@ export function MissionsBoostersPanel() {
   const activateBooster = useProgressionStore((s) => s.activateBooster);
   const getActiveCoinMultiplier = useProgressionStore((s) => s.getActiveCoinMultiplier);
 
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -154,7 +155,7 @@ export function MissionsBoostersPanel() {
                     <div className="mb-1.5 flex justify-between text-[11px]">
                       <span className="text-muted">Progresso</span>
                       <span className="tabular font-semibold text-white">
-                        {formatCompactCoins(m.progress)} / {formatCompactCoins(m.target)}
+                        {formatMissionProgress(m)}
                       </span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
@@ -190,7 +191,7 @@ export function MissionsBoostersPanel() {
                         if (res.ok) {
                           audioManager.play('free_spins_trigger');
                           flash(
-                            `Missão resgatada: +${formatWholeCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes.`
+                            `Missão resgatada: +${formatWholeCoins(res.coins ?? 0)} e +${res.diamonds ?? 0} Diamantes.`
                           );
                         }
                       }}
@@ -225,8 +226,8 @@ export function MissionsBoostersPanel() {
               <div className="text-sm font-bold text-white">Baú Diário de Missões</div>
               <div className="tabular mt-0.5 text-xs text-muted">
                 <span className="font-semibold text-reward">
-                  +{formatCompactCoins(Math.max(level >= 50 ? maxBetForLevel(level) * 3 : 0, DAILY_CHEST_REWARD.coins) * vip.rewardMultiplier * coinBoost)}{' '}
-                  Moedas
+                  +{formatCompactCoins(Math.max(level >= 50 ? maxBetForLevel(level) / 5 : 0, DAILY_CHEST_REWARD.coins) * vip.rewardMultiplier * coinBoost)}{' '}
+                  Euros virtuais
                 </span>{' '}
                 • <span className="font-semibold text-white">+{Math.round(DAILY_CHEST_REWARD.diamonds * vip.rewardMultiplier)}◆</span>{' '}
                 • 1× XP 2× (15 min)
@@ -243,7 +244,7 @@ export function MissionsBoostersPanel() {
               if (res.ok) {
                 audioManager.play('big_win');
                 flash(
-                  `Baú Diário aberto: +${formatWholeCoins(res.coins ?? 0)} Moedas, +${res.diamonds ?? 0} Diamantes e +1 XP 2×.`
+                  `Baú Diário aberto: +${formatWholeCoins(res.coins ?? 0)}, +${res.diamonds ?? 0} Diamantes e +1 XP 2×.`
                 );
               }
             }}

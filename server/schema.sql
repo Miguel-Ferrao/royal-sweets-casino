@@ -43,11 +43,11 @@ CREATE TABLE IF NOT EXISTS `user_sessions` (
 -- última recarga, estatísticas da carteira, histórico recente e Desafios
 -- (progression.tournamentState, tournamentHistory e mechanicHunts).
 -- `updated_at` (milissegundos, UTC) é usado na proteção de conflitos entre dispositivos.
--- `state_json = '{}'` significa conta "fresca" (nunca sincronizada) -> permite importar progresso local.
+-- A API marca contas novas com {"v":2,"fresh":true} para permitir importar progresso local.
 -- ---------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `player_state` (
   `user_id`    INT UNSIGNED    NOT NULL,
-  `coins`      DECIMAL(50,2)   NOT NULL DEFAULT 10000.00,
+  `coins`      DECIMAL(50,2)   NOT NULL DEFAULT 1000.00,
   `diamonds`   INT UNSIGNED    NOT NULL DEFAULT 25,
   `level`      INT UNSIGNED    NOT NULL DEFAULT 1,
   `xp`         BIGINT UNSIGNED NOT NULL DEFAULT 0,

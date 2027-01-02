@@ -190,8 +190,8 @@ export const ACHIEVEMENTS_CATALOG: AchievementDefinition[] = [
   {
     id: 'high_roller_bet',
     title: 'High Roller',
-    description: 'Efetua uma aposta de 1.000.000 ou superior.',
-    target: 1_000_000,
+    description: 'Efetua uma aposta de €1.000,00 ou superior.',
+    target: 1_000,
     unit: 'coins',
     rewardDiamonds: 50,
     category: 'banca',
@@ -199,8 +199,8 @@ export const ACHIEVEMENTS_CATALOG: AchievementDefinition[] = [
   {
     id: 'vault_50m',
     title: 'Banca Blindada',
-    description: 'Guarda pelo menos 50.000.000 de moedas no Cofre VIP.',
-    target: 50_000_000,
+    description: 'Guarda pelo menos €10.000,00 no Cofre VIP.',
+    target: 10_000,
     unit: 'coins',
     rewardDiamonds: 40,
     category: 'banca',

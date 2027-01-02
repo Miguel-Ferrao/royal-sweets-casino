@@ -74,7 +74,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
   const pos = Math.min(index, steps.length - 1);
   const bet = round.fixedBet ?? steps[pos];
   const max = ladder.maxIndex;
-  const price = bet * BONUS_BUY_COST_MULT;
+  const price = Number(ladder.cost(BONUS_BUY_COST_MULT));
   const [frame, setFrame] = useState<Frame>({ board: preview.final, duration: 0, multiplier: 1, phase: 'rest', amount: 0 });
   const [won, setWon] = useState(0);
   const [spinTumbleTotal, setSpinTumbleTotal] = useState(0);
@@ -408,7 +408,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
             <button type="button" disabled={blocked} aria-pressed={ante} onClick={() => setAnte(!ante)}>
               Aposta Extra +25% {ante && '✓'}
             </button>}
-          <span>{free ? 'Ganho' : 'Custo'} · {formatCompactCoins(free ? spinTumbleTotal : bet * stakeMultiplier)}</span>
+          <span>{free ? 'Ganho' : 'Custo'} · {formatCompactCoins(free ? spinTumbleTotal : ladder.cost())}</span>
         </div>
       </main>
 
@@ -418,7 +418,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
           <div className="mx-auto flex max-w-2xl flex-col gap-1.5">
             <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5">
               <div className="min-w-0">
-                <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">Saldo</div>
+                <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">Saldo <span className="virtual-tag">FUN</span></div>
                 <button
                   type="button"
                   disabled={blocked}
@@ -509,7 +509,7 @@ export function FerraoCanyonView({ game, onExitToLobby, onOpenRefill, onOpenHist
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-4">
               <div className="min-w-0">
-                <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">Saldo</div>
+                <div className="text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">Saldo <span className="virtual-tag">FUN</span></div>
                 <button
                   type="button"
                   disabled={blocked}

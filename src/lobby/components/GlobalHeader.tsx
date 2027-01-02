@@ -1,3 +1,4 @@
+import { formatCount } from '../../core/formatMoney';
 import {
   Clock,
   Cloud,
@@ -76,7 +77,7 @@ export function GlobalHeader({
     audioManager.getSettings()
   );
   const [showAudioMenu, setShowAudioMenu] = useState(false);
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
 
   useEffect(() => audioManager.subscribe(setAudioSettings), []);
 
@@ -93,7 +94,7 @@ export function GlobalHeader({
   const xpPower = (activeBoosters.xp_5x ?? 0) > now ? 5 : (activeBoosters.xp_3x ?? 0) > now ? 3 : 2;
   const xpBoostRem = (activeBoosters[`xp_${xpPower}x`] ?? 0) - now;
   const xpText = <span className="tabular whitespace-nowrap text-[10px] text-muted" title={`${xp} / ${xpNeeded} XP`}>
-    {formatCompactCoins(xp)} / {formatCompactCoins(xpNeeded)} XP
+    {formatCount(xp)} / {formatCount(xpNeeded)} XP
   </span>;
   const coinBoostRem =
     activeBoosters.coins_50 && activeBoosters.coins_50 > now
@@ -215,6 +216,7 @@ export function GlobalHeader({
           <div className="col-span-3 flex min-w-0 max-w-full items-center justify-self-end gap-1 rounded-xl border border-reward/22 bg-night/90 py-0.5 pl-2 pr-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:gap-2 sm:py-1 md:pl-3 sm:pr-1">
             <Coins className="h-3.5 w-3.5 shrink-0 text-reward" />
             <div className="min-w-0 pr-0.5">
+              <span className="virtual-tag block">VIRTUAL</span>
               <div
                 id="header-balance-value"
                 className="tabular truncate whitespace-nowrap text-xs font-bold leading-none text-reward sm:text-sm"

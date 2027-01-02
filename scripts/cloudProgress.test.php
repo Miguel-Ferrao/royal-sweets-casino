@@ -43,7 +43,7 @@ $huge = '1000000000000000000000000.01';
 if (money_field($huge, 'coins') !== $huge ||
     money_field('1.1', 'coins') !== '1.10' ||
     money_compare($huge, '1000000000000000000000000.00') <= 0 ||
-    money_field(MAX_STAKE, 'bet', MAX_STAKE) !== MAX_STAKE ||
+    money_field(50000, 'bet', '50000.00') !== '50000.00' ||
     money_field(str_repeat('9', 48) . '.99', 'win') !== str_repeat('9', 48) . '.99') {
     throw new RuntimeException('Perda de precisão monetária');
 }
@@ -56,3 +56,39 @@ if (!progress_regresses($giantState($huge), $giantState('10000000000000000000000
     throw new RuntimeException('Recuo de um cêntimo não detetado');
 }
 echo "Precisão decimal PHP OK\n";
+
+$row = ['state_json'=>'{"v":2}', 'coins'=>'1000.00', 'level'=>1, 'xp'=>0];
+$batch = static function(string $coins, int $level, int $xp, array $wallet, int $fraction = 0): array {
+    $state = ['v'=>2, 'wallet'=>$wallet, 'progression'=>['xpFraction'=>$fraction]];
+    return compact('coins','level','xp') + ['state_json'=>json_encode($state)];
+};
+$buy = $batch('0.00',2,0,['totalSpins'=>1,'totalWagered'=>1000]);
+$debit = ['a','bonus_buy',-1000,'sugar-rush-1000',10,100,1];
+$moves = [$debit,['x','wager_xp',100000]];
+$poor = array_replace($row,['coins'=>'999.99']);
+if (!euro_valid_batch($row,$buy,$moves)
+    || euro_valid_batch($poor,$buy,[...$moves,['w','win',0.01]])
+    || euro_valid_batch($row,$buy,[$debit,$debit])
+    || euro_valid_batch($row,$buy,[$debit,['x','wager_xp',50000]])
+    || euro_debit(['a','bonus_buy',-1001,'sugar-rush-1000',10.01,100,1],1) !== -1
+    || euro_debit(['a','bonus_buy',-1000,'sugar-rush-1000',5,200,1],1) !== -1
+    || euro_debit(['a','bet',-12.5,'sweet-bonanza-2500',10,1.25,1],1) !== 1250
+    || euro_debit(['a','bet',-50000,'ferrao-hilo',50000,1,250],250) !== 5000000
+    || euro_debit(['a','bet',-50000,'ferrao-minas',50000,1,249],249) !== -1
+    || !euro_valid_batch($row,$batch('999.87',1,0,['totalSpins'=>1,'totalWagered'=>0.13],26),
+       [['a','bet',-0.13,'sweet-bonanza-2500',0.1,1.25,1],['x','wager_xp',26]])
+    || euro_sum('1000000000000000000000000.99','0.01') !== '1000000000000000000000001.00') {
+    throw new RuntimeException('Erro de validação de base, custo, saldo ou XP');
+}
+$time = 10 * 86400000 + 12 * 3600000;
+$rescue = [['r','free_refill',250,$time,1]];
+$prior = static fn(int $ago, int $count) => array_replace($row, $batch('0.99',1,0,['lastRescueAt'=>$time-$ago,'rescuesToday'=>$count]));
+$after = $batch('250.99',1,0,['lastRescueAt'=>$time,'rescuesToday'=>3]);
+if (!euro_refill(1, '50.00') || !euro_refill(7, '86.25') || !euro_refill(250, '187500.00')
+    || euro_refill(1, '250.00') || !euro_valid_batch($prior(7200000,2),$after,$rescue)
+    || euro_valid_batch($prior(7199999,2),$after,$rescue)
+    || euro_valid_batch($prior(7200000,3),$batch('250.99',1,0,['lastRescueAt'=>$time,'rescuesToday'=>4]),$rescue)
+    || euro_valid_batch(array_replace($prior(7200000,2),['coins'=>'1.00']), array_replace($after,['coins'=>'251.00']),$rescue)) {
+    throw new RuntimeException('Resgate inválido');
+}
+echo "Validação de movimentos e resgate OK\n";

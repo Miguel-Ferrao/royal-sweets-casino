@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
@@ -167,7 +168,7 @@ export function PowerOfMerlinView({
   const availableBetSteps = ladder.steps;
 
   const baseBet = round.fixedBet ?? availableBetSteps[Math.min(betIndex, availableBetSteps.length - 1)] ?? 20;
-  const buyBonusCost = roundCoinAmount(baseBet * MERLIN_BONUS_BUY_MULT);
+  const buyBonusCost = Number(ladder.cost(MERLIN_BONUS_BUY_MULT));
 
   const showTempToast = useCallback((msg: string) => {
     setToastMsg(msg);
@@ -764,7 +765,7 @@ export function PowerOfMerlinView({
               className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
               title={hudBalanceDesktop.full}
             >
-              <span className="lg:hidden">{hudBalanceCompact.display}</span>
+              <small className="virtual-tag">FUN </small><span className="lg:hidden">{hudBalanceCompact.display}</span>
               <span className="hidden lg:inline">{hudBalanceDesktop.display}</span>
             </span>
           </div>
@@ -1552,7 +1553,7 @@ export function PowerOfMerlinView({
                     </div>
                     <div className="mt-2 flex items-center justify-between text-[11px]">
                       <span className="tabular text-[#8B95A5]">
-                        {Math.min(m.progress, m.target)}/{m.target}
+                        {formatMissionProgress(m)}
                       </span>
                       {m.completed && !m.claimed ? (
                         <button

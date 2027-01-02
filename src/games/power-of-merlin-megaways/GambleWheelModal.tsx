@@ -20,7 +20,11 @@ interface GambleWheelModalProps {
   onComplete: (finalSpins: number) => void;
 }
 
-export function GambleWheelModal({
+export function GambleWheelModal(props: GambleWheelModalProps) {
+  return props.open ? <GambleWheelModalBody key={props.initialSpins} {...props} /> : null;
+}
+
+function GambleWheelModalBody({
   open,
   initialSpins,
   scatterCount,
@@ -35,26 +39,16 @@ export function GambleWheelModal({
   const angle = useRef(270);
 
   const [isSpinning, setIsSpinning] = useState(false);
-  const [resultState, setResultState] = useState<'idle' | 'won' | 'lost' | 'maxed'>('idle');
-  const [statusMsg, setStatusMsg] = useState('');
+  const [resultState, setResultState] = useState<'idle' | 'won' | 'lost' | 'maxed'>(initialSpins >= 30 ? 'maxed' : 'idle');
+  const [statusMsg, setStatusMsg] = useState(initialSpins >= 30
+    ? 'Máximo de 30 Rodadas Grátis alcançado!'
+    : 'Arrisca na Roda Mágica para ganhar +4 Rodadas Grátis ou Recolhe agora!');
 
   const spinTimerRef = useRef<number | null>(null);
   const frame = useRef(0);
 
   useEffect(() => {
-    if (open) {
-      setCurrentSpins(initialSpins);
-      angle.current = 270;
-      busy.current = false;
-      if (disc.current) disc.current.style.transform = 'rotate(270deg)';
-      setIsSpinning(false);
-      setResultState(initialSpins >= 30 ? 'maxed' : 'idle');
-      setStatusMsg(
-        initialSpins >= 30
-          ? 'Máximo de 30 Rodadas Grátis alcançado!'
-          : 'Arrisca na Roda Mágica para ganhar +4 Rodadas Grátis ou Recolhe agora!'
-      );
-    }
+    if (disc.current) disc.current.style.transform = 'rotate(270deg)';
     return () => {
       if (spinTimerRef.current) window.clearTimeout(spinTimerRef.current);
       cancelAnimationFrame(frame.current);

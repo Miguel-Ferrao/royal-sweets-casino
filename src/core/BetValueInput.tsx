@@ -15,7 +15,7 @@ interface BetValueInputProps {
 }
 
 /**
- * Tap/click the HUD bet value to type a bet (`50B`, `2.5T`, `750k`). Same footprint as the value:
+ * Tap/click the HUD bet value to type a bet in euros. Same footprint as the value:
  * the input inherits the font and fills the button box, so the HUD never reflows.
  */
 export function BetValueInput({ children, disabled = false, title, className = '', autoEdit = false, onCommit }: BetValueInputProps) {
@@ -27,9 +27,7 @@ export function BetValueInput({ children, disabled = false, title, className = '
   useEffect(() => {
     if (editing) inputRef.current?.select();
   }, [editing]);
-  useEffect(() => {
-    if (disabled) setEditing(false);
-  }, [disabled]);
+  if (disabled && editing) setEditing(false);
 
   const commit = () => {
     if (text.trim() === '') {
@@ -52,14 +50,14 @@ export function BetValueInput({ children, disabled = false, title, className = '
         <input
           ref={inputRef}
           value={text}
-          inputMode="text"
+          inputMode="decimal"
           enterKeyHint="done"
           autoComplete="off"
           spellCheck={false}
           maxLength={72}
-          aria-label="Aposta personalizada (ex.: 50B, 2.5T)"
+          aria-label="Aposta personalizada (ex.: €0,10 ou €1.250,00)"
           aria-invalid={error ? 'true' : 'false'}
-          placeholder="ex. 50B"
+          placeholder="0,10"
           onChange={(e) => {
             setText(e.target.value);
             setError(null);

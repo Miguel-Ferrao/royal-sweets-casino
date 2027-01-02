@@ -28,10 +28,10 @@ interface AccountModalProps {
 type Mode = 'login' | 'register';
 
 const ADMIN_QUICK_ACTIONS: ReadonlyArray<{ label: string; mode: 'set' | 'add'; amount: number }> = [
-  { label: '+100T', mode: 'add', amount: 100e12 },
-  { label: '100T', mode: 'set', amount: 100e12 },
-  { label: '1Qa', mode: 'set', amount: 1e15 },
-  { label: '5Qa', mode: 'set', amount: 5e15 },
+  { label: '+€250', mode: 'add', amount: 250 },
+  { label: '€1.000', mode: 'set', amount: 1_000 },
+  { label: '€10.000', mode: 'set', amount: 10_000 },
+  { label: '€50.000', mode: 'set', amount: 50_000 },
 ];
 
 function parseAdminAmount(raw: string, mode: 'set' | 'add'): Money | null {
@@ -92,7 +92,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
   const applyAdminInput = (actionMode: 'set' | 'add') => {
     const value = parseAdminAmount(adminInput, actionMode);
     if (value === null) {
-      setAdminFeedback({ ok: false, text: 'Valor inválido (ex.: 250T, 1.5Qa, 500B).' });
+      setAdminFeedback({ ok: false, text: 'Valor inválido (ex.: €1.250,00).' });
       return;
     }
     void applyAdminBalance(actionMode, value);
@@ -251,7 +251,7 @@ export function AccountModal({ open, onClose }: AccountModalProps) {
                         applyAdminInput('set');
                       }
                     }}
-                    placeholder="ex. 250T, 1.5Qa"
+                    placeholder="ex. €1.250,00"
                     aria-label="Valor de saldo admin"
                     className="min-w-0 flex-1 rounded-lg border border-white/[0.1] bg-black/40 px-2.5 py-1.5 text-xs text-white placeholder:text-muted/70 outline-none focus:border-reward/55"
                   />

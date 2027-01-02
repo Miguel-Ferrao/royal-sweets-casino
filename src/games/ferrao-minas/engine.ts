@@ -1,4 +1,4 @@
-import { MAX_STAKE, cents, coins, type Money } from '../../core/money.ts';
+import { cents, coins, type Money } from '../../core/money.ts';
 export const SIZE = 25;
 export const cells = Array.from({ length: SIZE }, (_, i) => i);
 export interface Progress {
@@ -36,7 +36,7 @@ export function multiplier(k: number, m: number) {
 
 export function maxStake(m: number) {
   if (!valid(m - 1, 23)) throw new RangeError('Minas inválidas');
-  return MAX_STAKE;
+  return 50_000;
 }
 
 export function exactPrize(bet: Money, k: number, m: number) {
@@ -66,7 +66,7 @@ function deal(progress: Progress, draw = uniform): Round {
 }
 
 export function start(bet: number, count = 3, draw = uniform) {
-  if (!Number.isInteger(bet) || bet < 2 || bet > maxStake(count)) throw new RangeError('Aposta inválida');
+  if (!Number.isFinite(bet) || bet < 0.1 || Number(coins(cents(bet))) !== bet || bet > maxStake(count)) throw new RangeError('Aposta inválida');
   return deal({ bet, count, opened: [] }, draw);
 }
 
@@ -80,8 +80,8 @@ export function restoreRound(raw: unknown): Round | null {
   if (!raw || typeof raw !== 'object') return null;
   const { bet, count, opened, stake } = raw as Progress;
   if (stake !== undefined && (typeof stake !== 'string' || !/^\d{1,34}\.00$/.test(stake)
-    || Number(stake) !== bet || cents(stake) > cents(MAX_STAKE))) return null;
-  if (!valid(count - 1, 23) || !Number.isInteger(bet) || bet < 2 || bet > maxStake(count)
+    || Number(stake) !== bet || cents(stake) > cents(50_000))) return null;
+  if (!valid(count - 1, 23) || !Number.isFinite(bet) || bet < 0.1 || Number(coins(cents(bet))) !== bet || bet > maxStake(count)
     || !Array.isArray(opened) || opened.length >= SIZE - count
     || new Set(opened).size !== opened.length || !opened.every(i => valid(i, 24))) return null;
   // No secret positions in storage. Sample the same conditional distribution on resume.

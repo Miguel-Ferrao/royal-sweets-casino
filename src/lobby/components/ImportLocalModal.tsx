@@ -54,7 +54,7 @@ export function ImportLocalModal() {
           </h2>
           <p id="import-local-text" className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">
             Encontrámos progresso local neste dispositivo (Saldo:{' '}
-            <strong className="tabular text-reward">{formatCoins(pending.coins)}</strong> moedas).
+            <strong className="tabular text-reward">{formatCoins(pending.coins)}</strong> euros virtuais).
             Queres importar este saldo para a tua conta?
           </p>
 
@@ -64,7 +64,7 @@ export function ImportLocalModal() {
               <div className="tabular mt-1 text-sm font-bold text-white">
                 {formatCoins(pending.coins)}
               </div>
-              <div className="text-[10px] uppercase tracking-wider text-muted">Moedas</div>
+              <div className="text-[10px] uppercase tracking-wider text-muted">Euros virtuais</div>
             </div>
             <div className="rounded-xl border border-white/[0.08] bg-night/80 p-2.5">
               <Gem className="mx-auto h-4 w-4 text-coral" />

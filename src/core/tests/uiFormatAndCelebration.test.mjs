@@ -15,48 +15,48 @@ import {
   resolveWinCelebrationTier,
 } from '../winCelebration/winCelebrationConfig.ts';
 
-test('formatCompactCoins handles K, M, B, T, and Qa up to 15+ digits', () => {
-  assert.equal(formatCompactCoins(950), '950');
-  assert.equal(formatCompactCoins(12_500), '12,5K');
-  assert.equal(formatCompactCoins(12_500_000), '12,5M');
-  assert.equal(formatCompactCoins(4_982_141_042), '4,98B');
-  assert.equal(formatCompactCoins(4_982_141_042_898), '4,98T');
-  assert.equal(formatCompactCoins(999_999_999_999_999), '1Qa');
+test('formatCompactCoins handles euros, K, M and B up to 15+ digits', () => {
+  assert.equal(formatCompactCoins(950), '€950,00');
+  assert.equal(formatCompactCoins(12_500), '€12.500,00');
+  assert.equal(formatCompactCoins(12_500_000), '€12,5M');
+  assert.equal(formatCompactCoins(4_982_141_042), '€4,98B');
+  assert.equal(formatCompactCoins(4_982_141_042_898), '€4.982,14B');
+  assert.equal(formatCompactCoins(999_999_999_999_999), '€1.000.000B');
 });
 
-test('formatPopupAmount keeps full display below 1B and switches to compact + secondary line at >= 1B', () => {
-  const below = formatPopupAmount(999_999_999);
+test('formatPopupAmount keeps full display below 1M and switches to compact + secondary line at >= 1M', () => {
+  const below = formatPopupAmount(999_999);
   assert.equal(below.isCompact, false);
   assert.equal(below.secondary, null);
-  assert.equal(below.primary, formatCoins(999_999_999));
+  assert.equal(below.primary, formatCoins(999_999));
   assert.match(below.fontSizeCss, /^clamp\(/);
 
   const atThreshold = formatPopupAmount(POPUP_COMPACT_THRESHOLD);
   assert.equal(atThreshold.isCompact, true);
-  assert.equal(atThreshold.primary, '1B');
+  assert.equal(atThreshold.primary, '€1M');
   assert.equal(atThreshold.secondary, formatCoins(POPUP_COMPACT_THRESHOLD));
 
   // 13-digit payout like 4 982 141 042 898,00
   const huge13 = formatPopupAmount(4_982_141_042_898);
   assert.equal(huge13.isCompact, true);
-  assert.equal(huge13.primary, '4,98T');
+  assert.equal(huge13.primary, '€4.982,14B');
   assert.equal(huge13.secondary, formatCoins(4_982_141_042_898));
   assert.equal(huge13.full, formatCoins(4_982_141_042_898));
-  assert.ok(huge13.primary.length <= 7, `compact hero must stay short, got "${huge13.primary}"`);
+  assert.ok(huge13.primary.length <= 10, `compact hero must stay short, got "${huge13.primary}"`);
   assert.match(huge13.fontSizeCss, /^clamp\(/);
   assert.match(huge13.secondaryFontSizeCss, /^clamp\(/);
 
   // 15-digit extreme payout
   const huge15 = formatPopupAmount(987_654_321_987_654);
   assert.equal(huge15.isCompact, true);
-  assert.equal(huge15.primary, '987,65T');
+  assert.equal(huge15.primary, '€987.654,32B');
   assert.equal(huge15.secondary, formatCoins(987_654_321_987_654));
-  assert.ok(huge15.primary.length <= 8);
+  assert.ok(huge15.primary.length <= 12);
 
   // Locking scaleReferenceValue keeps compact mode consistent during count-up from 0
   const midCountUp = formatPopupAmount(150_000, { scaleReferenceValue: 4_982_141_042_898 });
   assert.equal(midCountUp.isCompact, true);
-  assert.equal(midCountUp.primary, '150K');
+  assert.equal(midCountUp.primary, '€150K');
   assert.equal(midCountUp.secondary, formatCoins(150_000));
 });
 
@@ -71,17 +71,17 @@ test('formatHudAmount compacts large HUD balances while preserving full exact to
   const huge = 4_982_141_042_898;
   const desktop = formatHudAmount(huge, { compact: false });
   assert.equal(desktop.isCompact, true);
-  assert.equal(desktop.display, '4,98T');
+  assert.equal(desktop.display, '€4.982,14B');
   assert.equal(desktop.full, formatCoins(huge));
 
   const mobileMid = formatHudAmount(25_400, { compact: true });
-  assert.equal(mobileMid.isCompact, true);
-  assert.equal(mobileMid.display, '25,4K');
+  assert.equal(mobileMid.isCompact, false);
+  assert.equal(mobileMid.display, '€25.400,00');
   assert.equal(mobileMid.full, formatCoins(25_400));
 
   const desktopMid = formatHudAmount(25_400, { compact: false });
-  assert.equal(desktopMid.isCompact, true);
-  assert.equal(desktopMid.display, '25,4K');
+  assert.equal(desktopMid.isCompact, false);
+  assert.equal(desktopMid.display, '€25.400,00');
   assert.equal(desktopMid.full, formatCoins(25_400));
 });
 
@@ -242,7 +242,7 @@ test('Auto-Spin infinito (∞) arranca, mantém estado entre jogadas, para manua
 
 test('saldos e prémios compactos nos jogos, incluindo High Roller', async () => {
   const { readdirSync, readFileSync } = await import('node:fs');
-  for (const [value, label] of [[500e6,'500M'],[483980000000,'483,98B'],[7220000000000,'7,22T']]) {
+  for (const [value, label] of [[500e6,'€500M'],[483980000000,'€483,98B'],[7220000000000,'€7.220B']]) {
     assert.equal(formatCompactCoins(value),label);
     for (const compact of [true,false]) assert.equal(formatHudAmount(value,{compact}).display,label);
   }

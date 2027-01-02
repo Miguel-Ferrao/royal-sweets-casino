@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+require_once __DIR__ . '/_euros.php';
 date_default_timezone_set('UTC');
 mb_internal_encoding('UTF-8');
 
@@ -23,8 +24,6 @@ const VIP_TIERS = [
 const MAX_STATE_BYTES = 262144; // 256 KB
 const MAX_WINS_PER_REQUEST = 200;
 const HISTORY_RETURN_LIMIT = 120;
-// 1 Dc por débito. Saldos e prémios podem usar toda a precisão de DECIMAL(50,2).
-const MAX_STAKE = '1000000000000000000000000000000000.00';
 
 // ---------------------------------------------------------------------------
 // Configuração
@@ -98,16 +97,8 @@ function ok(array $data = []): never
 }
 
 /** Inicializa um endpoint: CORS, preflight OPTIONS e método HTTP permitido. */
-const FP_EURO_STAGE = true;
 function init_endpoint(string $method): void
 {
-    // Keep an old request from writing a v1 snapshot across the cutover.
-    $GLOBALS['fp_shared_lock'] = fopen(__FILE__, 'r');
-    if (!$GLOBALS['fp_shared_lock'] || !flock($GLOBALS['fp_shared_lock'], LOCK_SH | LOCK_NB)
-        || (int)db()->query("SELECT JSON_EXTRACT(state_json,'$.v') FROM player_state ORDER BY user_id LIMIT 1")->fetchColumn() === 2) {
-        header('Retry-After: 90');
-        fail(503, 'maintenance', 'Atualização da banca em curso. Aguarda alguns minutos e atualiza o jogo.');
-    }
     set_exception_handler(static function (Throwable $e): void {
         error_log('[royal-sweets-api] ' . get_class($e) . ': ' . $e->getMessage());
         $debug = false;
@@ -140,7 +131,7 @@ function read_json_body(): array
     if ($raw === false || $raw === '') {
         return [];
     }
-    if (strlen($raw) > MAX_STATE_BYTES * 2) {
+    if (strlen($raw) > MAX_STATE_BYTES * 8) {
         fail(413, 'payload_too_large', 'Pedido demasiado grande.');
     }
     $data = json_decode($raw, true, 512, JSON_BIGINT_AS_STRING);
@@ -323,7 +314,7 @@ function default_player_state_row(int $userId): void
 {
     $stmt = db()->prepare(
         "INSERT IGNORE INTO player_state (user_id, coins, diamonds, level, xp, vip_tier, state_json, updated_at)
-         VALUES (?, 10000.00, 25, 1, 0, 'bronze', '{}', ?)"
+         VALUES (?, 1000.00, 25, 1, 0, 'bronze', '{\"v\":2,\"fresh\":true}', ?)"
     );
     $stmt->execute([$userId, ms_to_sql(now_ms())]);
 }
@@ -339,7 +330,7 @@ function state_row_is_fresh(array $row): bool
         return true;
     }
     $decoded = json_decode($json, true);
-    return is_array($decoded) && count($decoded) === 0;
+    return $decoded === [] || $decoded === ['v' => 2, 'fresh' => true];
 }
 
 function format_state_row(array $row): array
@@ -446,11 +437,7 @@ function progress_regresses(array $row, array $payload): bool
     $newXp = (int) ($new['progression']['totalXp'] ?? 0);
     if ($oldXp !== $newXp) {
         // Mesma curva de leitura de cumulativeXpForLevel em progressionConfig.ts.
-        $floor = $payload['xp'];
-        $initial = [1 => 600, 2 => 1100, 3 => 1800, 4 => 2900];
-        for ($level = 1; $level < $payload['level']; $level++) {
-            $floor += $initial[$level] ?? (int) floor(140 * pow($level, 2.25));
-        }
+        $floor = euro_total($payload['level'], $payload['xp']);
         if (max($oldXp, $newXp) > $floor) {
             return $newXp < $oldXp;
         }
@@ -484,6 +471,9 @@ function validate_state_payload(array $in): array
     if (!is_array($state) || count($state) === 0) {
         fail(422, 'invalid_field', 'Campo inválido: state.', ['field' => 'state']);
     }
+    if (($state['v'] ?? null) !== 2) fail(409, 'economy_changed', 'Atualiza o jogo para usar a banca em euros virtuais.');
+    $fraction = $state['progression']['xpFraction'] ?? 0;
+    if (!is_int($fraction) || $fraction < 0 || $fraction >= 200) fail(422, 'invalid_field', 'Fração de XP inválida.');
     $stateJson = json_encode($state, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
     if ($stateJson === false || strlen($stateJson) > MAX_STATE_BYTES) {
         fail(413, 'state_too_large', 'Estado demasiado grande.');
@@ -503,7 +493,7 @@ function validate_state_payload(array $in): array
         if ($txId === '' || $gameId === '' || !preg_match('/^[A-Za-z0-9_\-.]+$/', $txId)) {
             continue;
         }
-        $bet = money_field($w['bet'] ?? 0, 'bet', MAX_STAKE);
+        $bet = money_field($w['bet'] ?? 0, 'bet', euro_band((int)$level)[1] . '.00');
         $win = money_field($w['win'] ?? 0, 'win');
         $mult = isset($w['multiplier']) && is_numeric($w['multiplier']) ? max(0.0, min(1.0e9, (float) $w['multiplier'])) : 0.0;
         $ts = isset($w['ts']) && is_numeric($w['ts']) ? (int) $w['ts'] : now_ms();
@@ -518,18 +508,14 @@ function validate_state_payload(array $in): array
         ];
     }
 
-    // Validate actual debit amounts, including the entire cost of bonus purchases.
-    $history = $state['wallet']['history'] ?? [];
-    if (is_array($history)) {
-        foreach ($history as $tx) {
-            if (!is_array($tx) || !in_array($tx['type'] ?? '', ['bet', 'bonus_buy'], true)) continue;
-            $amount = $tx['amount'] ?? null;
-            if (is_string($amount) && str_starts_with($amount, '-')) {
-                $amount = substr($amount, 1);
-            } elseif (is_int($amount) || is_float($amount)) {
-                $amount = abs($amount);
-            }
-            money_field($amount, 'amount', MAX_STAKE);
+    // The visible history may be trimmed on page exit. The outbox never is.
+    foreach (($state['wallet']['history'] ?? []) as $tx) {
+        if (!in_array($tx['type'] ?? '', ['bet', 'bonus_buy'], true)) continue;
+        $at = $tx['stakeLevel'] ?? 0;
+        $move = [$tx['id'] ?? '', $tx['type'], $tx['amount'] ?? null, $tx['gameId'] ?? null,
+                 $tx['baseBet'] ?? null, $tx['factor'] ?? null, $at];
+        if (!is_int($at) || $at < 1 || $at > $level || euro_debit($move, $at) < 0) {
+            fail(422, 'invalid_bet', 'Aposta inválida para este nível.');
         }
     }
     ensure_money_columns();

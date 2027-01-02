@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
@@ -188,7 +189,7 @@ export function LeBanditView({
   const safeBetIndex = Math.min(betIndex, betSteps.length - 1);
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = bonusHunt
-    ? roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier)
+    ? Number(ladder.cost(LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier))
     : baseBet;
   const inFreeSpins = activeBonusMode !== null;
 
@@ -824,11 +825,11 @@ export function LeBanditView({
   const hudWinCompact = formatHudAmount(displayWin, { compact: true });
   const hudWinDesktop = formatHudAmount(displayWin, { compact: false });
 
-  const costBonusHunt = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier);
-  const costRainbow = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier);
-  const costLuck = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier);
-  const costGlitters = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier);
-  const costTreasure = roundCoinAmount(baseBet * LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier);
+  const costBonusHunt = Number(ladder.cost(LE_BANDIT_MATH_CONFIG.bonusHuntCostMultiplier));
+  const costRainbow = Number(ladder.cost(LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier));
+  const costLuck = Number(ladder.cost(LE_BANDIT_MATH_CONFIG.buyLuckCostMultiplier));
+  const costGlitters = Number(ladder.cost(LE_BANDIT_MATH_CONFIG.buyGlittersCostMultiplier));
+  const costTreasure = Number(ladder.cost(LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier));
 
   const maxBetControl = (
     <MaxBetButton
@@ -1179,7 +1180,7 @@ export function LeBanditView({
                   Quadrados de Ouro
                 </div>
                 <p className="mt-1 text-[11px] leading-snug text-[#CBD5E1]">
-                  Símbolos vencedores ativam Moedas de Bronze, Prata e Ouro através do Arco-Íris!
+                  Símbolos vencedores ativam Euros virtuais de Bronze, Prata e Ouro através do Arco-Íris!
                 </p>
               </div>
             </div>
@@ -1270,7 +1271,7 @@ export function LeBanditView({
                 <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-white/[0.10] bg-[#161C2C]/72 px-2.5 py-1.5">
                   <div className="min-w-0">
                     <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
-                      Saldo
+                      Saldo <span className="virtual-tag">FUN</span>
                     </div>
                     <div
                       id="lb-balance-value"
@@ -1417,7 +1418,7 @@ export function LeBanditView({
               <div className="flex min-w-0 items-center gap-4 lg:gap-5">
                 <div className="min-w-0">
                   <div className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
-                    Saldo
+                    Saldo <span className="virtual-tag">FUN</span>
                   </div>
                   <div
                     id="lb-balance-value"
@@ -1758,7 +1759,7 @@ export function LeBanditView({
                   </div>
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante um <strong className="text-white">Arco-Íris + Quadrados de Ouro</strong>{' '}
-                    para revelar moedas de valor inteiro (mínimo 1×), Trevos e Potes de Ouro.
+                    para revelar euros virtuais de valor inteiro (mínimo 1×), Trevos e Potes de Ouro.
                   </p>
                 </div>
                 <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.rainbowFeatureCostMultiplier} />
@@ -1875,7 +1876,7 @@ export function LeBanditView({
                   </div>
                   <p className="mt-2 text-xs text-[#CBD5E1]">
                     Garante <strong className="text-white">5 Scatters FS (12 Rodadas Grátis)</strong>.
-                    Quadrados de Ouro permanentes, Arco-Íris em todas as rodadas e só moedas de Prata e Ouro.
+                    Quadrados de Ouro permanentes, Arco-Íris em todas as rodadas e só euros virtuais de Prata e Ouro.
                   </p>
                 </div>
                 <BuyMax ladder={ladder} factor={LE_BANDIT_MATH_CONFIG.buyTreasureCostMultiplier} />
@@ -2002,7 +2003,7 @@ export function LeBanditView({
                 <div className="rounded-xl border border-[#E5B84B]/25 bg-[#060913]/80 p-3">
                   <div className="font-bold text-[#FFE484]">Arco-Íris, Trevos & Potes de Ouro</div>
                   <p className="mt-1 text-[11px] text-[#94A3B8]">
-                    O Arco-Íris revela Moedas (Bronze 0,2×–4× no jogo base, 1×–4× nas Rodadas Grátis e Rainbow FeatureSpins;
+                    O Arco-Íris revela Euros virtuais (Bronze 0,2×–4× no jogo base, 1×–4× nas Rodadas Grátis e Rainbow FeatureSpins;
                     Prata 5×–20×, Ouro 25×–500×). Os Trevos multiplicam primeiro; os Potes recolhem
                     sucessivamente e só depois reativam os restantes Quadrados.
                   </p>
@@ -2120,7 +2121,7 @@ export function LeBanditView({
                         <div className="mt-0.5 text-[11px] text-[#94A3B8]">{m.description}</div>
                       </div>
                       <span className="tabular shrink-0 text-[11px] font-bold text-[#E5B84B]">
-                        {Math.min(m.progress, m.target)}/{m.target}
+                        {formatMissionProgress(m)}
                       </span>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">

@@ -76,8 +76,7 @@ export function TournamentBar({
   busy: boolean;
   pause: () => void;
 }) {
-  const compact = (n: number) =>
-    n.toLocaleString('pt-PT', { notation: 'compact', maximumFractionDigits: 1 });
+  const compact = coins;
   return (
     <div className="tournament-bar">
       <b>TORNEIO</b>
@@ -122,10 +121,10 @@ export function ChallengeToast() {
 
 function Reward({ value }: { value: ReturnType<typeof huntPrize> & { coins?: number } }) {
   return (
-    <span className="challenge-reward" title={value.coins?.toLocaleString("pt-PT")}>
+    <span className="challenge-reward" title={value.coins === undefined ? undefined : coins(value.coins)}>
       {value.xp > 0 && value.xp + ' XP · '}
       <Gem size={13} /> {value.diamonds}
-      {value.coins && ' · ' + coins(value.coins) + ' moedas'}
+      {value.coins && ' · ' + coins(value.coins)}
       {value.voucher && ' · 1 Voucher de Bónus Grátis'}
     </span>
   );

@@ -39,7 +39,7 @@ export const API_BASE: string = (
 ).replace(/\/+$/, '');
 
 const TOKEN_KEY = 'royal-sweets-cloud-token';
-const META_KEY = 'royal-sweets-cloud-meta';
+const META_KEY = 'royal-sweets-cloud-meta-eur';
 const BACKUP_KEY = 'royal-sweets-local-backup-v1';
 
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -279,6 +279,8 @@ const WALLET_SYNC_KEYS = [
   'biggestWin',
   'biggestMultiplier',
   'lastRefillAt',
+  'lastRescueAt',
+  'rescuesToday',
 ] as const;
 
 function buildSnapshot(): Snapshot {
@@ -301,8 +303,20 @@ function buildSnapshot(): Snapshot {
     level,
     xp: Math.max(0, Math.floor(Number(p.xp) || 0)),
     vip_tier: getVipTierForXp(totalXp, level).id,
-    state: { v: 1, wallet, progression },
+    state: { v: 2, wallet, progression: { ...progression, xpFraction: Math.round((Number(p.xp) % 1) * 200) } },
   };
+}
+
+function acknowledgeMovements(lastId: unknown) {
+  const { outbox } = useWalletStore.getState();
+  const index = outbox.findIndex(([id]) => id === lastId);
+  if (index < 0) return;
+  applyingRemote = true;
+  try {
+    useWalletStore.setState({ outbox: outbox.slice(index + 1) });
+  } finally {
+    applyingRemote = false;
+  }
 }
 
 function fingerprint(snap: Snapshot): string {
@@ -409,6 +423,7 @@ function applyPlayerToStores(data: StateResponse): void {
   const pickedWallet = pickTyped(w, walletInit, WALLET_SYNC_KEYS);
   useWalletStore.setState({
     ...(pickedWallet as object),
+    outbox: [],
     minas: restoreRound(w.minas),
     battles: restoreLedger(pickedWallet.battles),
     balance: stored(player.coins),
@@ -424,7 +439,7 @@ function applyPlayerToStores(data: StateResponse): void {
 
   const pickedProg = pickTyped(p, progInit, PROGRESSION_SYNC_KEYS);
   const safeLevel = Math.max(1, Math.floor(Number(player.level) || 1));
-  const safeXp = Math.max(0, Math.floor(Number(player.xp) || 0));
+  const safeXp = Math.max(0, Math.floor(Number(player.xp) || 0)) + (Number(p.xpFraction) || 0) / 200;
   const alignedTotalXp = typeof p.totalXp === 'number' ? Math.max(0, p.totalXp) : effectiveTotalXp(player);
 
   const rawThemes = Array.isArray(pickedProg.unlockedThemes)
@@ -674,6 +689,7 @@ function resolveRemote(data: StateResponse, source: Source) {
   const retain = order > 0 || (order === 0 && (ownWrite || source === 'deferred' ||
     ((source === 'restore' || source === 'login') && sameRevision && meta.dirty)));
 
+  if (ownWrite) acknowledgeMovements(remote.state.lastMovement);
   if (retain) {
     deferredRemote = null;
     checkAfterSpin = false;
@@ -738,7 +754,9 @@ async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
   }
 
   const syncReceipt = meta.pendingReceipt ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
-  const full = { base_updated_at: meta.baseUpdatedAt, ...snap, state: { ...snap.state, syncReceipt }, wins };
+  const movements = useWalletStore.getState().outbox;
+  const lastMovement = movements.at(-1)?.[0];
+  const full = { base_updated_at: meta.baseUpdatedAt, ...snap, state: { ...snap.state, syncReceipt, lastMovement }, movements, wins };
   const body = opts.keepalive ? exitPayload(full) : full;
   if (!body) {
     // The critical state alone exceeds the browser quota. Do not lose or truncate it.
@@ -762,6 +780,7 @@ async function saveNow(opts: { keepalive?: boolean } = {}): Promise<void> {
     if (token !== sessionToken || token !== getToken()) return;
     retryAfter = conflictRetries = 0;
     meta.baseUpdatedAt = res.updated_at;
+    acknowledgeMovements(lastMovement);
     // A reduced exit request must not acknowledge omitted history or skip unsent wins.
     meta.pendingReceipt = undefined;
     if (body.wins.length === wins.length) meta.lastWinTs = maxWinTs(wins, meta.lastWinTs);
@@ -861,7 +880,7 @@ async function restoreSession(): Promise<void> {
     const res = await request<StateResponse>('GET', '/state/get.php', { token });
     if (token !== sessionToken || token !== getToken()) return;
     clearTimers();
-    const switched = res.user && meta.user && meta.user.id !== res.user.id;
+    const switched = !meta.user || (res.user && meta.user.id !== res.user.id);
     if (res.user) meta.user = res.user;
     if (before !== fingerprint(buildSnapshot())) meta.dirty = true;
     cloud()._set({ user: meta.user, isAdmin: resolveIsAdmin(res) });
@@ -989,13 +1008,15 @@ async function confirmImport(): Promise<CloudResult> {
   if (!token || !pendingFresh) return { ok: false, message: 'Sessão em falta.' };
   const snap = buildSnapshot();
   const wins = collectWins(0);
+  const movements = useWalletStore.getState().outbox;
   try {
     const res = await request<{ updated_at: number }>('POST', '/state/import-local.php', {
       token,
-      body: { ...snap, wins },
+      body: { ...snap, wins, movements },
     });
     if (token !== getToken()) return { ok: false, message: 'A sessão mudou.' };
     meta.baseUpdatedAt = res.updated_at;
+    acknowledgeMovements(movements.at(-1)?.[0]);
     meta.lastWinTs = maxWinTs(wins, 0);
     meta.dirty = fingerprint(snap) !== fingerprint(buildSnapshot());
     saveMeta();
@@ -1102,6 +1123,9 @@ async function adminSetBalance(
   }
   if (syncEnabled && meta.dirty) {
     await saveNow();
+  }
+  if (useWalletStore.getState().outbox.length || saving) {
+    return { ok: false, message: 'A sincronização tem movimentos pendentes. Tenta novamente após a gravação.' };
   }
   const hadDirty = meta.dirty;
   try {

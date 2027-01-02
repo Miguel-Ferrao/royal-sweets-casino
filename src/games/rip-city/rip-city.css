@@ -449,6 +449,9 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
+  max-height: min(44dvh, 320px);
+  overflow-y: auto;
+  padding-right: 4px;
 }
 .rc section p {
   margin: 12px 0;

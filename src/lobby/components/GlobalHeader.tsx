@@ -1,22 +1,8 @@
-import { formatCount } from '../../core/formatMoney';
-import {
-  Clock,
-  Cloud,
-  CloudOff,
-  Coins,
-  Gem,
-  Gift,
-  History,
-  Trophy,
-  UserRound,
-  Vault,
-  Volume2,
-  VolumeX,
-  Zap,
-} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useCloudStore } from '../../core/api/cloudStore';
 import { audioManager, type AudioSettings } from '../../core/audio/audioManager';
+import { formatCount } from '../../core/formatMoney';
+import { formatIntPt } from '../../core/formatPt';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import {
   getVipTierForXp,
@@ -24,6 +10,20 @@ import {
 } from '../../core/progression/vipConfig';
 import { ACHIEVEMENTS_CATALOG } from '../../core/progression/vipEconomyConfig';
 import { formatCoins, formatCompactCoins } from '../../core/types/game';
+import {
+  BoltBoosterIcon,
+  DiamondIcon,
+  GiftBonusIcon,
+  GoldCoinIcon,
+  HistoryClockIcon,
+  ProfileIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+  TimerClockIcon,
+  TrophyIcon,
+  VaultIcon,
+} from '../../core/ui/CasinoIcons';
+import { NotificationBadge } from '../../core/ui/NotificationBadge';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import type { RecordsModalTab } from './RecordsAchievementsModal';
@@ -93,9 +93,14 @@ export function GlobalHeader({
   const refillStatus = walletService.getRefillStatus(now);
   const xpPower = (activeBoosters.xp_5x ?? 0) > now ? 5 : (activeBoosters.xp_3x ?? 0) > now ? 3 : 2;
   const xpBoostRem = (activeBoosters[`xp_${xpPower}x`] ?? 0) - now;
-  const xpText = <span className="tabular whitespace-nowrap text-[10px] text-muted" title={`${xp} / ${xpNeeded} XP`}>
-    {formatCount(xp)} / {formatCount(xpNeeded)} XP
-  </span>;
+  const xpText = (
+    <span
+      className="tabular whitespace-nowrap text-[10px] text-muted"
+      title={`${formatIntPt(xp)} / ${formatIntPt(xpNeeded)} XP`}
+    >
+      {formatCount(xp)} / {formatCount(xpNeeded)} XP
+    </span>
+  );
   const coinBoostRem =
     activeBoosters.coins_50 && activeBoosters.coins_50 > now
       ? activeBoosters.coins_50 - now
@@ -111,8 +116,19 @@ export function GlobalHeader({
     return Boolean(st && st.unlockedAt && !st.claimed);
   }).length;
 
+  const hasRakebackReady = Number(rakebackBalance) >= 0.01;
+
+  // Clean semantic dot on profile button (zero illegible micro-icon inside circle)
+  const accountDot = cloudUser
+    ? cloudStatus === 'offline'
+      ? { tone: 'danger' as const, label: 'Conta sem ligação' }
+      : cloudStatus === 'pending' || cloudStatus === 'awaiting_import'
+        ? { tone: 'gold' as const, label: 'Sincronização pendente' }
+        : { tone: 'emerald' as const, label: `Conta sincronizada (${cloudUser.username})` }
+    : null;
+
   return (
-    <header className="relative z-40 border-b border-coral/15 bg-night/82 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.45)]">
+    <header className="relative z-40 border-b border-white/[0.08] bg-night/88 shadow-[0_8px_32px_rgba(0,0,0,0.45)] backdrop-blur-xl">
       <div className="mx-auto grid max-w-7xl grid-cols-5 items-center justify-items-center gap-y-2 px-3 py-2 sm:flex sm:min-h-[62px] sm:flex-wrap sm:justify-between sm:gap-2 sm:px-4 lg:px-6">
         {/* Left: Brand + VIP/XP Progress */}
         <div className="col-span-2 flex min-w-0 items-center justify-self-start gap-2 sm:gap-3">
@@ -123,20 +139,20 @@ export function GlobalHeader({
               audioManager.play('click');
               onGoHome?.();
             }}
-            className="group flex shrink-0 items-center gap-1.5 sm:gap-2.5 text-left transition hover:opacity-95"
+            className="group flex shrink-0 items-center gap-1.5 text-left transition hover:opacity-95 sm:gap-2.5"
           >
             <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="Ferrão Play" className="w-8 shrink-0 sm:w-10" />
             <div className="block" aria-hidden="true">
-              <div className="text-xs font-extrabold leading-none sm:text-base tracking-tight">
+              <div className="text-xs font-extrabold leading-none tracking-tight sm:text-base">
                 FERRÃO <span className="text-coral">PLAY</span>
               </div>
-              <div className="mt-1 text-[7px] font-semibold tracking-[0.08em] sm:text-[8px] sm:tracking-[0.15em] text-muted">
+              <div className="mt-1 text-[7px] font-semibold tracking-[0.08em] text-muted sm:text-[8px] sm:tracking-[0.15em]">
                 BY FERRÃO SOLUÇÕES
               </div>
             </div>
           </button>
 
-          {/* Desktop Level + VIP + Energetic Glowing XP Bar */}
+          {/* Desktop Level + VIP + Glowing XP Bar */}
           <button
             id="header-vip-progress-btn"
             type="button"
@@ -144,10 +160,10 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenVip?.();
             }}
-            className="hidden items-center gap-2.5 rounded-xl border border-coral/18 bg-night/75 px-3 py-1.5 text-left backdrop-blur-md transition hover:border-coral/42 hover:bg-edge/85 lg:flex"
+            className="hidden items-center gap-2.5 rounded-xl border border-white/[0.09] bg-panel/75 px-3 py-1.5 text-left backdrop-blur-md transition hover:border-coral/40 hover:bg-edge/85 lg:flex"
             title="Abrir Perfil & VIP"
           >
-            <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-reward/40 bg-reward/12 text-xs font-extrabold text-reward shadow-[0_0_12px_rgba(58,12,163,0.22)]">
+            <div className="tabular flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-reward/40 bg-reward/14 text-xs font-extrabold text-reward shadow-[0_0_12px_rgba(242,166,84,0.18)]">
               {level}
             </div>
             <div className="w-48 xl:w-52">
@@ -179,10 +195,10 @@ export function GlobalHeader({
                     audioManager.play('click');
                     onOpenShop?.('boosters');
                   }}
-                  className="tabular inline-flex items-center gap-1 rounded-lg border border-coral/35 bg-coral/10 px-2 py-1 text-[11px] font-semibold text-coral shadow-[0_0_12px_rgba(58,12,163,0.12)] transition hover:bg-coral/18"
+                  className="tabular inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-coral/35 bg-coral/12 px-2 py-1 text-[11px] font-semibold text-coral transition hover:bg-coral/20"
                   title="Booster XP ativo — clicar para gerir na Loja VIP"
                 >
-                  <Zap className="h-3 w-3" />
+                  <BoltBoosterIcon size={13} active />
                   XP {xpPower}× {formatShortTimer(xpBoostRem)}
                 </button>
               )}
@@ -193,16 +209,16 @@ export function GlobalHeader({
                     audioManager.play('click');
                     onOpenShop?.('boosters');
                   }}
-                  className="tabular inline-flex items-center gap-1 rounded-lg border border-reward/38 bg-reward/12 px-2 py-1 text-[11px] font-semibold text-reward transition hover:bg-reward/20"
+                  className="tabular inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-reward/38 bg-reward/12 px-2 py-1 text-[11px] font-semibold text-reward transition hover:bg-reward/20"
                   title="Turbo Rakeback +2% ativo — clicar para gerir na Loja VIP"
                 >
-                  <Zap className="h-3 w-3 text-reward" />
+                  <BoltBoosterIcon size={13} active className="text-reward" />
                   +2% RB {formatShortTimer(rbBoostRem)}
                 </button>
               )}
               {coinBoostRem > 0 && (
-                <span className="tabular inline-flex items-center gap-1 rounded-lg border border-reward/35 bg-reward/10 px-2 py-1 text-[11px] font-semibold text-reward">
-                  <Coins className="h-3 w-3" />
+                <span className="tabular inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-reward/35 bg-reward/10 px-2 py-1 text-[11px] font-semibold text-reward">
+                  <GoldCoinIcon size={13} active />
                   +50% {formatShortTimer(coinBoostRem)}
                 </span>
               )}
@@ -210,22 +226,19 @@ export function GlobalHeader({
           )}
         </div>
 
-        {/* Right: Dual-Currency Wallet + Records + History + Audio */}
-        <div className="contents items-center sm:flex sm:gap-1 md:gap-2">
-          {/* Wallet */}
-          <div className="col-span-3 flex min-w-0 max-w-full items-center justify-self-end gap-1 rounded-xl border border-reward/22 bg-night/90 py-0.5 pl-2 pr-0.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] md:gap-2 sm:py-1 md:pl-3 sm:pr-1">
-            <Coins className="h-3.5 w-3.5 shrink-0 text-reward" />
+        {/* Right: Dual-Currency Wallet + Vault + Diamonds + Trophy + Profile + History + Audio */}
+        <div className="contents items-center sm:flex sm:gap-1.5 md:gap-2">
+          {/* Wallet Pill */}
+          <div className="col-span-3 flex min-w-0 max-w-full items-center justify-self-end gap-1.5 rounded-xl border border-reward/28 bg-panel/85 py-1 pl-2 pr-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] md:gap-2 md:pl-2.5">
+            <GoldCoinIcon size={18} active className="text-reward" />
             <div className="min-w-0 pr-0.5">
               <span className="virtual-tag block">VIRTUAL</span>
               <div
                 id="header-balance-value"
-                className="tabular truncate whitespace-nowrap text-xs font-bold leading-none text-reward sm:text-sm"
+                className="tabular truncate whitespace-nowrap text-xs font-extrabold leading-none text-reward sm:text-sm"
                 title={formatCoins(balance)}
               >
-                <span className="sm:hidden">
-                  {formatCompactCoins(balance)}
-                </span>
-                <span className="hidden sm:inline">{formatCompactCoins(balance)}</span>
+                {formatCompactCoins(balance)}
               </div>
             </div>
             <button
@@ -235,10 +248,10 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenRefill();
               }}
-              className={`tabular flex h-7 items-center gap-1 rounded-lg px-1.5 text-[10px] font-bold transition sm:px-2 sm:text-[11px] ${
+              className={`tabular flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2 text-[10px] font-bold transition sm:px-2.5 sm:text-[11px] ${
                 refillStatus.canRefill
                   ? 'btn-action'
-                  : 'border border-white/[0.08] bg-white/[0.04] text-muted hover:border-coral/30 hover:text-white'
+                  : 'border border-white/[0.08] bg-white/[0.04] text-[#CBD5E1] hover:border-coral/35 hover:text-white'
               }`}
               title={
                 refillStatus.canRefill
@@ -248,14 +261,14 @@ export function GlobalHeader({
             >
               {refillStatus.canRefill ? (
                 <>
-                  <Gift className="h-3 w-3" />
+                  <GiftBonusIcon size={14} active />
                   <span className="hidden md:inline">
                     {refillStatus.isEmergency ? 'Resgate' : 'Grátis'}
                   </span>
                 </>
               ) : (
                 <>
-                  <Clock className="h-3 w-3 text-reward" />
+                  <TimerClockIcon size={13} className="text-reward" />
                   <span className="hidden text-[10px] min-[375px]:inline">
                     {formatShortTimer(refillStatus.cooldownRemainingMs)}
                   </span>
@@ -264,33 +277,37 @@ export function GlobalHeader({
             </button>
           </div>
 
-          {/* Compact VIP Vault & Rakeback Chip */}
+          {/* VIP Vault & Rakeback Button */}
           {onOpenVault && (
             <button
               id="header-vault-btn"
               type="button"
               onClick={() => {
                 audioManager.play('click');
-                onOpenVault(Number(rakebackBalance) >= 0.01 && vaultBalance === 0 ? 'rakeback' : 'vault');
+                onOpenVault(hasRakebackReady && vaultBalance === 0 ? 'rakeback' : 'vault');
               }}
-              className="relative flex h-8 w-8 items-center justify-center gap-1.5 rounded-xl border border-reward/26 bg-night/88 text-xs font-bold text-reward shadow-[inset_0_1px_0_rgba(242,166,84,0.08)] transition hover:border-reward/55 hover:bg-edge sm:h-9 sm:w-auto sm:px-2.5"
+              className="relative flex h-8 w-8 items-center justify-center gap-1.5 rounded-xl border border-reward/28 bg-panel/80 text-xs font-bold text-reward shadow-[inset_0_1px_0_rgba(242,166,84,0.08)] transition hover:border-reward/55 hover:bg-edge sm:h-9 sm:w-auto sm:px-2.5"
               title={`Cofre VIP: ${formatCoins(vaultBalance)} • Rakeback: ${formatCoins(rakebackBalance)}`}
               aria-label="Abrir Cofre VIP e Rakeback"
             >
-              <Vault className="h-3.5 w-3.5 shrink-0 text-reward" />
-              <span className="tabular hidden md:inline">
+              <span className="relative inline-flex items-center justify-center">
+                <VaultIcon size={17} active={hasRakebackReady} className="text-reward" />
+                {hasRakebackReady && (
+                  <NotificationBadge
+                    dot
+                    tone="gold"
+                    cutout="night"
+                    label={`Rakeback disponível: ${formatCoins(rakebackBalance)}`}
+                  />
+                )}
+              </span>
+              <span className="tabular hidden whitespace-nowrap md:inline">
                 {Number(vaultBalance) > 0 ? formatCompactCoins(vaultBalance) : 'Cofre'}
               </span>
-              {Number(rakebackBalance) >= 0.01 && (
-                <span
-                  className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full border border-night bg-reward shadow-[0_0_8px_rgba(242,166,84,0.85)]"
-                  title={`Rakeback disponível: ${formatCoins(rakebackBalance)}`}
-                />
-              )}
             </button>
           )}
 
-          {/* VIP Diamond Shop */}
+          {/* VIP Diamond Shop Pill */}
           <button
             id="header-diamonds-pill"
             type="button"
@@ -298,16 +315,16 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenShop?.('boosters');
             }}
-            className="flex h-8 items-center gap-1 rounded-xl border border-coral/30 bg-night/88 px-2 shadow-[inset_0_1px_0_rgba(58,12,163,0.12)] transition hover:border-coral/60 hover:bg-edge hover:shadow-[0_0_16px_rgba(58,12,163,0.2)] sm:h-9 sm:gap-1.5 sm:px-2.5"
+            className="flex h-8 items-center gap-1.5 rounded-xl border border-coral/32 bg-panel/80 px-2.5 shadow-[inset_0_1px_0_rgba(255,94,75,0.1)] transition hover:border-coral/60 hover:bg-edge sm:h-9"
             title="Abrir Loja VIP de Diamantes"
             aria-label="Abrir Loja VIP de Diamantes"
           >
-            <Gem className="h-3.5 w-3.5 shrink-0 text-coral" />
+            <DiamondIcon size={15} active className="text-coral" />
             <span
               id="header-diamonds-value"
-              className="tabular text-xs font-bold text-white sm:text-sm"
+              className="tabular whitespace-nowrap text-xs font-extrabold text-white sm:text-sm"
             >
-              {diamonds}
+              {formatIntPt(diamonds)}
             </span>
           </button>
 
@@ -320,27 +337,28 @@ export function GlobalHeader({
                 audioManager.play('click');
                 onOpenRecords(claimableAchievements > 0 ? 'achievements' : 'records');
               }}
-              className="btn-ghost-dark relative flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
+              className="btn-ghost-dark relative flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9"
               title="Hall of Fame & Conquistas"
               aria-label="Hall of Fame e Conquistas"
             >
-              <Trophy
-                className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${
-                  claimableAchievements > 0 ? 'text-reward' : 'text-[#CBD5E1]'
-                }`}
-              />
-              {claimableAchievements > 0 && (
-                <span
+              <span className="relative inline-flex items-center justify-center">
+                <TrophyIcon
+                  size={17}
+                  active={claimableAchievements > 0}
+                  className={claimableAchievements > 0 ? 'text-reward' : 'text-[#CBD5E1]'}
+                />
+                <NotificationBadge
                   id="header-achievements-badge"
-                  className="tabular absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full border border-night bg-reward px-1 text-[9px] font-extrabold text-night shadow-[0_0_8px_rgba(242,166,84,0.75)]"
-                >
-                  {claimableAchievements}
-                </span>
-              )}
+                  count={claimableAchievements}
+                  tone="gold"
+                  cutout="night"
+                  label={`${claimableAchievements} conquistas por resgatar`}
+                />
+              </span>
             </button>
           )}
 
-          {/* Account / Cloud Sync */}
+          {/* Account / Profile Button — Clean semantic status dot, zero illegible icon inside */}
           <button
             id="header-account-btn"
             type="button"
@@ -348,29 +366,32 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenAccount?.();
             }}
-            className="btn-ghost-dark relative flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
-            title={cloudUser ? `Conta: ${cloudUser.username}` : 'Entrar / Criar conta'}
+            className="btn-ghost-dark relative flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9"
+            title={
+              cloudUser
+                ? `Conta: ${cloudUser.username} (${cloudStatus === 'offline' ? 'Sem ligação' : 'Sincronizada'})`
+                : 'Entrar / Criar conta'
+            }
             aria-label={cloudUser ? 'Abrir conta' : 'Entrar ou criar conta'}
           >
-            <UserRound
-              className={`h-3.5 w-3.5 sm:h-4 sm:w-4 ${cloudUser ? 'text-reward' : 'text-muted'}`}
-            />
-            {cloudUser && (
-              <span
-                className={`absolute -right-0.5 -top-0.5 flex h-3.5 w-3.5 items-center justify-center rounded-full border border-night ${
-                  cloudStatus === 'offline' ? 'bg-reward' : 'bg-reward'
-                }`}
-              >
-                {cloudStatus === 'offline' ? (
-                  <CloudOff className="h-2 w-2 text-night" />
-                ) : (
-                  <Cloud className="h-2 w-2 text-night" />
-                )}
-              </span>
-            )}
+            <span className="relative inline-flex items-center justify-center">
+              <ProfileIcon
+                size={17}
+                active={Boolean(cloudUser)}
+                className={cloudUser ? 'text-reward' : 'text-[#CBD5E1]'}
+              />
+              {accountDot && (
+                <NotificationBadge
+                  dot
+                  tone={accountDot.tone}
+                  cutout="night"
+                  label={accountDot.label}
+                />
+              )}
+            </span>
           </button>
 
-          {/* History (Desktop/Tablet sm+; on < sm available in mobile sub-strip) */}
+          {/* History (Desktop/Tablet sm+) */}
           <button
             id="header-history-btn"
             type="button"
@@ -378,11 +399,11 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="btn-ghost-dark hidden h-9 w-9 items-center justify-center rounded-lg sm:flex"
+            className="btn-ghost-dark hidden h-9 w-9 items-center justify-center rounded-xl sm:flex"
             title="Histórico de Prémios"
             aria-label="Histórico de Prémios"
           >
-            <History className="h-4 w-4" />
+            <HistoryClockIcon size={17} className="text-[#CBD5E1]" />
           </button>
 
           {/* Audio Controls Dropdown */}
@@ -391,19 +412,19 @@ export function GlobalHeader({
               id="header-audio-btn"
               type="button"
               onClick={() => setShowAudioMenu((prev) => !prev)}
-              className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-lg sm:h-9 sm:w-9"
+              className="btn-ghost-dark flex h-8 w-8 items-center justify-center rounded-xl sm:h-9 sm:w-9"
               title="Controlos de Áudio"
               aria-label="Controlos de Áudio"
             >
               {audioSettings.muted ? (
-                <VolumeX className="h-3.5 w-3.5 text-muted sm:h-4 sm:w-4" />
+                <SoundOffIcon size={17} className="text-muted" />
               ) : (
-                <Volume2 className="h-3.5 w-3.5 text-reward sm:h-4 sm:w-4" />
+                <SoundOnIcon size={17} active className="text-reward" />
               )}
             </button>
 
             {showAudioMenu && (
-              <div className="glass-panel absolute right-0 mt-2 w-64 rounded-xl p-4">
+              <div className="glass-panel absolute right-0 mt-2 w-64 rounded-2xl border-white/[0.1] p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[11px] font-semibold uppercase tracking-wider text-muted">
                     Áudio
@@ -488,8 +509,8 @@ export function GlobalHeader({
         </div>
       </div>
 
-      {/* Compact Mobile VIP + Energetic XP + Active Booster + History Sub-Strip (< lg) */}
-      <div className="border-t border-coral/12 bg-night/92 px-3 py-1.5 lg:hidden">
+      {/* Compact Mobile VIP + XP + Active Booster + History Sub-Strip (< lg) */}
+      <div className="border-t border-white/[0.06] bg-night/94 px-3 py-1.5 lg:hidden">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-[11px]">
           <button
             type="button"
@@ -497,7 +518,7 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenVip?.();
             }}
-            className="flex min-w-0 flex-wrap flex-1 items-center gap-2 text-left"
+            className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-left"
           >
             <span className="tabular rounded-md border border-reward/35 bg-reward/12 px-1.5 py-0.5 text-[10px] font-bold text-reward">
               Nv.{level}
@@ -518,7 +539,7 @@ export function GlobalHeader({
             <div className="flex shrink-0 items-center gap-1">
               {xpBoostRem > 0 && (
                 <span className="tabular inline-flex items-center gap-0.5 rounded-md border border-coral/30 bg-coral/12 px-1.5 py-0.5 text-[10px] font-semibold text-coral">
-                  <Zap className="h-2.5 w-2.5" />
+                  <BoltBoosterIcon size={11} active />
                   {formatShortTimer(xpBoostRem)}
                 </span>
               )}
@@ -541,10 +562,10 @@ export function GlobalHeader({
               audioManager.play('click');
               onOpenHistory();
             }}
-            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-semibold text-muted hover:text-white sm:hidden"
+            className="inline-flex shrink-0 items-center gap-1 rounded-md border border-white/[0.09] bg-white/[0.04] px-2 py-0.5 text-[10px] font-semibold text-[#CBD5E1] transition hover:text-white sm:hidden"
             title="Histórico de Prémios"
           >
-            <History className="h-3 w-3" />
+            <HistoryClockIcon size={12} />
             <span>Histórico</span>
           </button>
         </div>

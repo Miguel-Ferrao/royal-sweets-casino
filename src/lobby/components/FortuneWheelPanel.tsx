@@ -1,6 +1,7 @@
 import { dailyStreakReward, refillReward } from '../../core/progression/progressionConfig';
+import { formatIntPt, formatMultiplierPt } from '../../core/formatPt';
 import gsap from 'gsap';
-import { Calendar, Check, Clock, Coins, Gem, Gift, Zap } from 'lucide-react';
+import { Calendar, Check, Coins, Gem, Gift, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
 import {
@@ -13,6 +14,14 @@ import {
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { maxBetForLevel, getVipTierForXp } from '../../core/progression/vipConfig';
 import { formatCompactCoins } from '../../core/types/game';
+import {
+  BoltBoosterIcon,
+  DiamondIcon,
+  FortuneWheelIcon,
+  GiftBonusIcon,
+  GoldCoinIcon,
+  TimerClockIcon,
+} from '../../core/ui/CasinoIcons';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
@@ -177,8 +186,9 @@ export function FortuneWheelPanel() {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <section className="vip-card flex flex-col items-center justify-between rounded-2xl p-6 lg:col-span-7">
           <div className="text-center">
-            <div className="text-[11px] font-semibold uppercase tracking-[0.14em] text-reward">
-              Roda da Fortuna
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-reward">
+              <FortuneWheelIcon size={14} active />
+              <span>Roda da Fortuna</span>
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-white">
               {premium ? 'Giros VIP · Prémios 10×' : 'Euros virtuais, diamantes, boosters e vouchers'}
@@ -186,7 +196,7 @@ export function FortuneWheelPanel() {
             <p className="mt-1 text-xs text-muted">
               Euros virtuais e diamantes com multiplicador{' '}
               <span className="font-semibold text-reward">
-                VIP {vip.name} ({vip.rewardMultiplier}×)
+                VIP {vip.name} ({formatMultiplierPt(vip.rewardMultiplier, 2)})
               </span>
             </p>
           </div>
@@ -364,7 +374,7 @@ export function FortuneWheelPanel() {
                     : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
                 }`}
               >
-                <Gift className="h-4 w-4" />
+                <GiftBonusIcon size={16} active />
                 <span>{freeAvailable ? `Giro grátis · ${freeRemaining}` : 'Sem giros grátis'}</span>
               </button>
 
@@ -379,8 +389,8 @@ export function FortuneWheelPanel() {
                     : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
                 }`}
               >
-                <Gem className="h-4 w-4" />
-                <span>Giro Extra ({extraCost}◆)</span>
+                <DiamondIcon size={15} active />
+                <span>Giro Extra ({formatIntPt(extraCost)}◆)</span>
               </button>
             </div>
           )}
@@ -391,12 +401,12 @@ export function FortuneWheelPanel() {
           <div>
             <div className="flex items-center justify-between">
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-reward">
-                <Clock className="h-3.5 w-3.5" />
+                <TimerClockIcon size={14} active />
                 <span>Recarga grátis · 2h</span>
               </span>
               {coinBoost > 1 && (
                 <span className="inline-flex items-center gap-1 rounded-md bg-reward/15 px-2 py-0.5 text-[11px] font-semibold text-reward">
-                  <Zap className="h-3 w-3" />
+                  <BoltBoosterIcon size={12} active />
                   +50% Ativo
                 </span>
               )}
@@ -410,11 +420,11 @@ export function FortuneWheelPanel() {
             </p>
 
             <div className="mt-5 rounded-xl border border-white/[0.08] bg-night p-5 text-center">
-              <Coins className="mx-auto h-7 w-7 text-reward" />
+              <GoldCoinIcon size={28} active className="mx-auto text-reward" />
               <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
                 {refillStatus.isEmergency
                   ? 'Resgate de Banca'
-                  : `Prémio Atual • VIP ${vip.name} ${vip.rewardMultiplier}×`}
+                  : `Prémio Atual • VIP ${vip.name} ${formatMultiplierPt(vip.rewardMultiplier, 2)}`}
               </div>
               <div className="tabular mt-1 text-3xl font-bold text-white">
                 +{formatCompactCoins(expectedRefillCoins)}
@@ -435,14 +445,14 @@ export function FortuneWheelPanel() {
           >
             {refillStatus.canRefill ? (
               <>
-                <Gift className="h-4 w-4" />
+                <GiftBonusIcon size={16} active />
                 <span>
                   {refillStatus.isEmergency ? 'Resgatar Banca' : 'Resgatar Recarga 2h'}
                 </span>
               </>
             ) : (
               <>
-                <Clock className="h-4 w-4 text-reward" />
+                <TimerClockIcon size={16} active className="text-reward" />
                 <span>Próxima em {formatTimer(refillStatus.cooldownRemainingMs)}</span>
               </>
             )}
@@ -462,7 +472,7 @@ export function FortuneWheelPanel() {
             </div>
             <p className="mt-1 text-xs text-muted">
               A partir do nível 50, os prémios acompanham a base VIP do teu nível. Valores multiplicados pelo teu escalão VIP {vip.name} (
-              {vip.rewardMultiplier}×).
+              {formatMultiplierPt(vip.rewardMultiplier, 2)}).
             </p>
           </div>
 
@@ -510,8 +520,8 @@ export function FortuneWheelPanel() {
                     +{formatCompactCoins(scaledCoins)}
                   </div>
                   <div className="flex items-center justify-center gap-1 text-xs font-semibold text-reward">
-                    <Gem className="h-3 w-3" />
-                    <span>+{item.diamonds}</span>
+                    <DiamondIcon size={12} active />
+                    <span>+{formatIntPt(item.diamonds)}</span>
                   </div>
                   {item.booster && (
                     <div className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-[#CBD5E1]">

@@ -3,7 +3,6 @@ import {
   Check,
   Clock,
   Coins,
-  Gem,
   Palette,
   Sparkles,
   Ticket,
@@ -12,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
+import { formatIntPt, formatPercentPt } from '../../core/formatPt';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { shopPrice, benefits, getVipTierForXp, maxBetForLevel } from '../../core/progression/vipConfig';
 import {
@@ -24,6 +24,7 @@ import {
   type VipShopBoosterId,
 } from '../../core/progression/vipEconomyConfig';
 import { formatWholeCoins } from '../../core/types/game';
+import { DiamondIcon } from '../../core/ui/CasinoIcons';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
 export type VipShopTab = 'boosters' | 'vouchers' | 'themes';
@@ -183,7 +184,7 @@ function VipShopModalBody({
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-coral/35 bg-coral/12 text-coral">
-              <Gem className="h-5 w-5" />
+              <DiamondIcon size={20} active />
             </div>
             <div>
               <h2 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
@@ -197,12 +198,12 @@ function VipShopModalBody({
 
           <div className="flex items-center gap-2.5">
             <div className="flex items-center gap-1.5 rounded-xl border border-coral/30 bg-night/90 px-3 py-1.5">
-              <Gem className="h-3.5 w-3.5 text-coral" />
+              <DiamondIcon size={15} active className="text-coral" />
               <span
                 id="vip-shop-diamonds-balance"
                 className="tabular text-sm font-extrabold text-white"
               >
-                {diamonds}
+                {formatIntPt(diamonds)}
               </span>
             </div>
             <button
@@ -322,11 +323,11 @@ function VipShopModalBody({
                           <div className="tabular text-[11px] text-[#CBD5E1]">
                             Taxa VIP {vip.name}:{' '}
                             <span className="text-muted">
-                              {(vip.rakebackRate * 100).toFixed(1)}%
+                              {formatPercentPt(vip.rakebackRate, 1)}
                             </span>{' '}
                             →{' '}
                             <span className="font-bold text-reward">
-                              {((vip.rakebackRate + 0.02) * 100).toFixed(1)}%
+                              {formatPercentPt(vip.rakebackRate + 0.02, 1)}
                             </span>
                           </div>
                         )}
@@ -343,7 +344,7 @@ function VipShopModalBody({
                             : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                         }`}
                       >
-                        <Gem className="h-3.5 w-3.5" />
+                        <DiamondIcon size={14} active />
                         <span>
                           {activeRem > 0 ? `+${item.durationMinutes}m` : 'Ativar'} •{' '}
                           {price(item.diamondCost)}
@@ -409,7 +410,7 @@ function VipShopModalBody({
                         : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                     }`}
                   >
-                    <Gem className="h-3.5 w-3.5" />
+                    <DiamondIcon size={14} active />
                     <span>Comprar • {price(BONUS_VOUCHER_DIAMOND_COST)}</span>
                   </button>
                 </div>
@@ -450,7 +451,7 @@ function VipShopModalBody({
                         : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-[#64748B]'
                     }`}
                   >
-                    <Gem className="h-3.5 w-3.5" />
+                    <DiamondIcon size={14} active />
                     <span>Recarregar • {price(HIGH_ROLLER_REFILL_DIAMOND_COST)}</span>
                   </button>
                 </div>
@@ -532,7 +533,7 @@ function VipShopModalBody({
                         <span>Equipar Tema</span>
                       ) : (
                         <>
-                          <Gem className="h-3.5 w-3.5" />
+                          <DiamondIcon size={14} active />
                           <span>Desbloquear • {price(theme.diamondCost)}</span>
                         </>
                       )}

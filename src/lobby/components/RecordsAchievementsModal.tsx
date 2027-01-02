@@ -2,15 +2,14 @@ import {
   Award,
   CheckCircle2,
   Coins,
-  Crown,
   Flame,
   Gem,
   Sparkles,
-  Trophy,
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
+import { pluralPt } from '../../core/formatPt';
 import type { WinRecordMode } from '../../core/progression/casinoEvents';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import {
@@ -22,6 +21,8 @@ import {
   formatCoins,
   formatCompactCoins,
 } from '../../core/types/game';
+import { CrownVipIcon, TrophyIcon } from '../../core/ui/CasinoIcons';
+import { NotificationBadge } from '../../core/ui/NotificationBadge';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
 export type RecordsModalTab = 'records' | 'achievements';
@@ -160,7 +161,7 @@ function RecordsAchievementsModalBody({
     if (!res.ok) return;
     audioManager.play('free_spins_trigger');
     setClaimBanner(
-      `Conquista "${def.title}" resgatada: +${res.diamonds ?? def.rewardDiamonds} Diamantes!`
+      `Conquista "${def.title}" resgatada: +${pluralPt(res.diamonds ?? def.rewardDiamonds, 'Diamante', 'Diamantes')}!`
     );
   };
 
@@ -180,7 +181,7 @@ function RecordsAchievementsModalBody({
         <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-reward/38 bg-reward/12 text-reward">
-              <Trophy className="h-5 w-5" />
+              <TrophyIcon size={20} active />
             </div>
             <div>
               <h2 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
@@ -218,10 +219,10 @@ function RecordsAchievementsModalBody({
                 : 'border border-transparent text-muted hover:bg-white/[0.04] hover:text-white'
             }`}
           >
-            <Crown
-              className={`h-3.5 w-3.5 ${
-                tab === 'records' ? 'text-reward' : 'text-muted'
-              }`}
+            <CrownVipIcon
+              size={15}
+              active={tab === 'records'}
+              className={tab === 'records' ? 'text-reward' : 'text-muted'}
             />
             <span>Hall of Fame (Recordes)</span>
           </button>
@@ -247,11 +248,12 @@ function RecordsAchievementsModalBody({
             <span>
               Conquistas ({completedCount}/{ACHIEVEMENTS_CATALOG.length})
             </span>
-            {claimableCount > 0 && (
-              <span className="tabular flex h-4 min-w-[16px] items-center justify-center rounded-full bg-reward px-1 text-[10px] font-bold text-night">
-                {claimableCount}
-              </span>
-            )}
+            <NotificationBadge
+              count={claimableCount}
+              tone="gold"
+              cutout="none"
+              placement="inline"
+            />
           </button>
         </div>
 
@@ -568,7 +570,7 @@ function RecordsAchievementsModalBody({
                             {claimed ? (
                               <CheckCircle2 className="h-4 w-4" />
                             ) : (
-                              <Trophy className="h-4 w-4" />
+                              <TrophyIcon size={16} active />
                             )}
                           </div>
                           <div>

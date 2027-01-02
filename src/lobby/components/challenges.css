@@ -13,26 +13,20 @@
   position: relative;
   width: 100%;
   border-radius: 16px;
-  padding: 14px 18px;
+  padding: 13px 16px;
+  text-align: left;
+  color: #F8FAFC;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(115deg, rgba(19, 27, 54, 0.96), rgba(19, 27, 54, 0.92) 62%, rgba(255, 94, 75, 0.14));
+  transition: border-color 180ms ease, background 180ms ease;
 }
 .challenge-banner small {
-  color: #cbd5e1;
-  flex: 1;
+  color: #94A3B8;
   text-align: left;
   font-weight: 500;
 }
 .challenge-banner:hover {
-  border-color: #FF5E4B;
-}
-.challenge-dot {
-  position: absolute;
-  right: 4px;
-  top: 4px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #F2A654;
-  box-shadow: 0 0 10px #F2A654;
+  border-color: rgba(255, 94, 75, 0.45);
 }
 .challenge-toast {
   pointer-events: none;

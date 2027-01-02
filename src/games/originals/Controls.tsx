@@ -1,9 +1,15 @@
 import { type Money as StakeValue } from '../../core/money';
 import { EURO_STEPS, parseBetInput } from '../../core/betLadder';
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Coins, History, Info, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Info } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
 import { formatCoins, formatHudAmount } from '../../core/formatMoney';
+import {
+  GoldCoinIcon,
+  HistoryClockIcon,
+  SoundOffIcon,
+  SoundOnIcon,
+} from '../../core/ui/CasinoIcons';
 import './originals.css';
 
 export function Money({ value }: { value: StakeValue }) {
@@ -33,9 +39,9 @@ export function Header({ title, balance, onBack, onRefill, onHistory, onRules }:
       <small className="virtual-tag">FUN</small><Money value={balance} />
     </button>
     <button className="btn-ghost-dark" aria-label={muted ? 'Ativar som' : 'Silenciar'} onClick={() => audioManager.toggleMute()}>
-      {muted ? <VolumeX /> : <Volume2 />}
+      {muted ? <SoundOffIcon size={16} /> : <SoundOnIcon size={16} active />}
     </button>
-    <button className="btn-ghost-dark" aria-label="Histórico da carteira" onClick={onHistory}><History /></button>
+    <button className="btn-ghost-dark" aria-label="Histórico da carteira" onClick={onHistory}><HistoryClockIcon size={16} /></button>
     <button className="btn-ghost-dark" aria-label="Regras" onClick={onRules}><Info /></button>
   </header>;
 }
@@ -61,7 +67,7 @@ export function Stake({ id, amount, bet, min, max, locked, onEdit, onSet }: Stak
   return <div className="fo-stake fo-panel">
     <label htmlFor={id}>Aposta <span>Máx. <Money value={max} /></span></label>
     <div className="fo-field">
-      <Coins />
+      <GoldCoinIcon size={16} active />
       <input id={id} disabled={locked} inputMode="decimal" maxLength={72} title={full}
         value={editing && !locked ? amount : display}
         onFocus={e => {

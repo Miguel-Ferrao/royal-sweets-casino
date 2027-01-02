@@ -1,14 +1,10 @@
 import { formatMissionProgress } from '../../core/formatMoney';
+import { formatIntPt, pluralPt } from '../../core/formatPt';
 import {
   CheckCircle2,
-  Coins,
-  Gem,
-  Gift,
   RefreshCw,
   ShoppingBag,
   Sparkles,
-  Target,
-  Zap,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { audioManager } from '../../core/audio/audioManager';
@@ -22,6 +18,14 @@ import {
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import { missionReward, maxBetForLevel, shopPrice, getVipTierForXp } from '../../core/progression/vipConfig';
 import { formatWholeCoins, formatCompactCoins } from '../../core/types/game';
+import {
+  BoltBoosterIcon,
+  DiamondIcon,
+  GiftBonusIcon,
+  GoldCoinIcon,
+  MissionsIcon,
+} from '../../core/ui/CasinoIcons';
+import { pushToast } from '../../core/ui/toastBus';
 import { useWalletStore } from '../../core/wallet/walletStore';
 
 function formatMinSec(ms: number): string {
@@ -48,7 +52,6 @@ export function MissionsBoostersPanel() {
   const getActiveCoinMultiplier = useProgressionStore((s) => s.getActiveCoinMultiplier);
 
   const [now, setNow] = useState(Date.now);
-  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
@@ -59,27 +62,32 @@ export function MissionsBoostersPanel() {
   const vip = getVipTierForXp(totalXp, level);
   const coinBoost = getActiveCoinMultiplier(now);
   const claimedCount = missions.filter((m) => m.claimed).length;
+  const remainingMissions = Math.max(0, 3 - claimedCount);
   const canOpenDailyChest = claimedCount === 3 && !dailyChestClaimed;
 
-  const flash = (msg: string) => {
-    setNotice(msg);
-    window.setTimeout(() => setNotice((c) => (c === msg ? null : c)), 3500);
+  const notify = (
+    title: string,
+    detail: string,
+    tone: 'emerald' | 'coral' | 'gold' = 'emerald',
+    icon: 'gift' | 'mission' | 'diamond' | 'check' = 'check'
+  ) => {
+    pushToast({
+      tone,
+      kicker: tone === 'coral' ? 'Aviso' : 'Recompensa',
+      title,
+      detail,
+      icon,
+    });
   };
 
   return (
     <div className="space-y-6">
-      {notice && (
-        <div className="rounded-xl border border-reward/35 bg-panel px-4 py-3 text-xs font-semibold text-reward">
-          {notice}
-        </div>
-      )}
-
       {/* Daily Missions */}
       <section className="vip-card rounded-2xl p-5 sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <Target className="h-4 w-4 text-reward" />
+              <MissionsIcon size={18} active className="text-reward" />
               <h2 className="tabular text-lg font-bold tracking-tight text-white sm:text-xl">
                 Missões Diárias ({claimedCount}/3)
               </h2>
@@ -98,15 +106,15 @@ export function MissionsBoostersPanel() {
                 const res = refreshMissionSet();
                 if (res.ok) {
                   audioManager.play('click');
-                  flash('Novo conjunto de 3 missões ativado.');
+                  notify('Missões renovadas', 'Novo conjunto de 3 missões ativado.', 'gold', 'mission');
                 } else {
-                  flash('Diamantes insuficientes.');
+                  notify('Diamantes insuficientes', 'Acumula mais diamantes para renovar.', 'coral', 'diamond');
                 }
               }}
               className="btn-ghost-dark flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40"
             >
               <RefreshCw className="h-3.5 w-3.5 text-reward" />
-              <span>Renovar ({MISSION_SET_REFRESH_COST_DIAMONDS}◆)</span>
+              <span>Renovar ({formatIntPt(MISSION_SET_REFRESH_COST_DIAMONDS)}◆)</span>
             </button>
           )}
         </div>
@@ -138,14 +146,14 @@ export function MissionsBoostersPanel() {
                           const res = rerollMission(m.uid);
                           if (res.ok) {
                             audioManager.play('click');
-                            flash('Missão substituída.');
+                            notify('Missão substituída', 'Foi atribuído um novo objetivo diário.', 'gold', 'mission');
                           }
                         }}
                         className="btn-ghost-dark flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-[10px] font-semibold disabled:opacity-35"
-                        title={`Trocar missão (${MISSION_REROLL_COST_DIAMONDS} Diamantes)`}
+                        title={`Trocar missão (${formatIntPt(MISSION_REROLL_COST_DIAMONDS)} Diamantes)`}
                       >
                         <RefreshCw className="h-2.5 w-2.5 text-reward" />
-                        <span className="tabular">{MISSION_REROLL_COST_DIAMONDS}◆</span>
+                        <span className="tabular">{formatIntPt(MISSION_REROLL_COST_DIAMONDS)}◆</span>
                       </button>
                     )}
                   </div>
@@ -160,9 +168,7 @@ export function MissionsBoostersPanel() {
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          m.completed ? 'bg-reward' : 'bg-reward'
-                        }`}
+                        className="h-full rounded-full bg-reward transition-all duration-500"
                         style={{ width: `${pct}%` }}
                       />
                     </div>
@@ -172,10 +178,10 @@ export function MissionsBoostersPanel() {
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
                   <div className="tabular flex items-center gap-2.5 text-xs font-semibold">
                     <span title={formatWholeCoins(scaledCoins)} className="flex items-center gap-1 text-reward">
-                      <Coins className="h-3.5 w-3.5" />+{formatCompactCoins(scaledCoins)}
+                      <GoldCoinIcon size={14} active />+{formatCompactCoins(scaledCoins)}
                     </span>
                     <span className="flex items-center gap-1 text-white">
-                      <Gem className="h-3 w-3 text-reward" />+{gems}
+                      <DiamondIcon size={13} active className="text-reward" />+{formatIntPt(gems)}
                     </span>
                   </div>
 
@@ -190,8 +196,11 @@ export function MissionsBoostersPanel() {
                         const res = claimMission(m.uid);
                         if (res.ok) {
                           audioManager.play('free_spins_trigger');
-                          flash(
-                            `Missão resgatada: +${formatWholeCoins(res.coins ?? 0)} e +${res.diamonds ?? 0} Diamantes.`
+                          notify(
+                            'Missão resgatada',
+                            `+${formatWholeCoins(res.coins ?? 0)} e +${formatIntPt(res.diamonds ?? 0)} Diamantes.`,
+                            'emerald',
+                            'gift'
                           );
                         }
                       }}
@@ -220,7 +229,7 @@ export function MissionsBoostersPanel() {
         >
           <div className="flex items-center gap-3.5">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-reward/30 bg-reward/10 text-reward">
-              <Gift className="h-5 w-5" />
+              <GiftBonusIcon size={20} active />
             </div>
             <div>
               <div className="text-sm font-bold text-white">Baú Diário de Missões</div>
@@ -229,7 +238,7 @@ export function MissionsBoostersPanel() {
                   +{formatCompactCoins(Math.max(level >= 50 ? maxBetForLevel(level) / 5 : 0, DAILY_CHEST_REWARD.coins) * vip.rewardMultiplier * coinBoost)}{' '}
                   Euros virtuais
                 </span>{' '}
-                • <span className="font-semibold text-white">+{Math.round(DAILY_CHEST_REWARD.diamonds * vip.rewardMultiplier)}◆</span>{' '}
+                • <span className="font-semibold text-white">+{formatIntPt(Math.round(DAILY_CHEST_REWARD.diamonds * vip.rewardMultiplier))}◆</span>{' '}
                 • 1× XP 2× (15 min)
               </div>
             </div>
@@ -243,12 +252,15 @@ export function MissionsBoostersPanel() {
               const res = claimDailyChest();
               if (res.ok) {
                 audioManager.play('big_win');
-                flash(
-                  `Baú Diário aberto: +${formatWholeCoins(res.coins ?? 0)}, +${res.diamonds ?? 0} Diamantes e +1 XP 2×.`
+                notify(
+                  'Baú Diário aberto',
+                  `+${formatWholeCoins(res.coins ?? 0)}, +${formatIntPt(res.diamonds ?? 0)}◆ e +1 XP 2×.`,
+                  'emerald',
+                  'gift'
                 );
               }
             }}
-            className={`shrink-0 rounded-xl px-4 py-2.5 text-xs font-bold transition ${
+            className={`shrink-0 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold transition ${
               canOpenDailyChest
                 ? 'btn-action'
                 : 'cursor-not-allowed border border-white/[0.08] bg-white/[0.04] text-muted'
@@ -258,7 +270,7 @@ export function MissionsBoostersPanel() {
               ? 'Baú Aberto ✓'
               : canOpenDailyChest
                 ? 'Abrir Baú Diário'
-                : `Faltam ${3 - claimedCount} missões`}
+                : `${remainingMissions === 1 ? 'Falta' : 'Faltam'} ${pluralPt(remainingMissions, 'missão', 'missões')}`}
           </button>
         </div>
       </section>
@@ -268,7 +280,7 @@ export function MissionsBoostersPanel() {
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <Zap className="h-4 w-4 text-reward" />
+              <BoltBoosterIcon size={18} active className="text-reward" />
               <h2 className="text-lg font-bold tracking-tight text-white sm:text-xl">
                 Inventário & Loja de Boosters
               </h2>
@@ -278,8 +290,8 @@ export function MissionsBoostersPanel() {
             </p>
           </div>
           <div className="tabular inline-flex items-center gap-1.5 rounded-lg border border-white/[0.08] bg-night px-3 py-1.5 text-xs font-semibold text-white">
-            <Gem className="h-3.5 w-3.5 text-reward" />
-            <span>{diamonds} Diamantes</span>
+            <DiamondIcon size={14} active className="text-reward" />
+            <span>{formatIntPt(diamonds)} Diamantes</span>
           </div>
         </div>
 
@@ -301,7 +313,7 @@ export function MissionsBoostersPanel() {
                       {type === 'xp_2x' ? (
                         <Sparkles className="h-5 w-5" />
                       ) : (
-                        <Coins className="h-5 w-5" />
+                        <GoldCoinIcon size={20} active />
                       )}
                     </div>
                     <div>
@@ -309,8 +321,8 @@ export function MissionsBoostersPanel() {
                       <p className="mt-0.5 text-xs text-muted">{def.description}</p>
                     </div>
                   </div>
-                  <span className="tabular shrink-0 rounded-md border border-white/[0.08] bg-panel px-2.5 py-1 text-xs font-semibold text-white">
-                    Stock: {stock}
+                  <span className="tabular shrink-0 whitespace-nowrap rounded-md border border-white/[0.08] bg-panel px-2.5 py-1 text-xs font-semibold text-white">
+                    Stock: {formatIntPt(stock)}
                   </span>
                 </div>
 
@@ -329,7 +341,7 @@ export function MissionsBoostersPanel() {
                       const res = activateBooster(type);
                       if (res.ok) {
                         audioManager.play('free_spins_trigger');
-                        flash(`${def.name} ativado (+15 min).`);
+                        notify(`${def.name} ativado`, 'Duração prolongada em +15 minutos.', 'emerald', 'check');
                       }
                     }}
                     className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
@@ -338,7 +350,7 @@ export function MissionsBoostersPanel() {
                         : 'cursor-not-allowed border border-white/[0.06] bg-white/[0.03] text-muted'
                     }`}
                   >
-                    <Zap className="h-3.5 w-3.5" />
+                    <BoltBoosterIcon size={14} active />
                     <span>{remainingMs > 0 ? 'Prolongar (+15m)' : 'Ativar'}</span>
                   </button>
 
@@ -350,9 +362,9 @@ export function MissionsBoostersPanel() {
                       const res = buyBooster(type);
                       if (res.ok) {
                         audioManager.play('click');
-                        flash(`Compraste 1× ${def.name}.`);
+                        notify('Booster adquirido', `Compraste 1× ${def.name}.`, 'emerald', 'diamond');
                       } else {
-                        flash('Diamantes insuficientes.');
+                        notify('Diamantes insuficientes', 'Acumula mais diamantes para comprar.', 'coral', 'diamond');
                       }
                     }}
                     className={`tabular flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition ${
@@ -362,7 +374,7 @@ export function MissionsBoostersPanel() {
                     }`}
                   >
                     <ShoppingBag className="h-3.5 w-3.5" />
-                    <span>Comprar ({shopPrice(def.diamondCost, level)}◆)</span>
+                    <span>Comprar ({formatIntPt(shopPrice(def.diamondCost, level))}◆)</span>
                   </button>
                 </div>
               </div>

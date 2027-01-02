@@ -1,17 +1,15 @@
 import { formatCount } from '../../core/formatMoney';
 import { formatHudAmount } from '../../core/formatMoney';
+import { formatPercentPt } from '../../core/formatPt';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
   CheckCircle2,
-  Coins,
-  Crown,
   Lock,
   Percent,
   ShieldCheck,
   Sparkles,
   TrendingUp,
-  Vault,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -24,6 +22,8 @@ import {
   nextBetTierInfo,
 } from '../../core/progression/vipConfig';
 import { formatCoins, formatWholeCoins } from '../../core/types/game';
+import { CrownVipIcon, GoldCoinIcon, VaultIcon } from '../../core/ui/CasinoIcons';
+import { NotificationBadge } from '../../core/ui/NotificationBadge';
 import { walletService } from '../../core/wallet/walletService';
 import { useWalletStore } from '../../core/wallet/walletStore';
 import { compare, multiply, stored } from '../../core/money';
@@ -166,7 +166,7 @@ function VipVaultModalBody({
         <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-reward/35 bg-reward/12 text-reward">
-              <Vault className="h-4 w-4" />
+              <VaultIcon size={18} active />
             </div>
             <div>
               <h2 className="text-sm font-bold text-white sm:text-base">
@@ -178,7 +178,7 @@ function VipVaultModalBody({
                 </span>
                 <span>•</span>
                 <span className="tabular font-semibold text-reward">
-                  {(currentVip.rakebackRate * 100).toFixed(1)}% Rakeback
+                  {formatPercentPt(currentVip.rakebackRate, 1)} Rakeback
                 </span>
               </div>
             </div>
@@ -231,7 +231,7 @@ function VipVaultModalBody({
             <Percent className="h-3.5 w-3.5" />
             <span>Rakeback & VIP</span>
             {Number(rakebackBalance) >= 0.01 && (
-              <span className="h-2 w-2 rounded-full bg-reward shadow-[0_0_8px_rgba(242,166,84,0.8)]" />
+              <NotificationBadge dot tone="gold" cutout="none" placement="inline" />
             )}
           </button>
         </div>
@@ -258,7 +258,7 @@ function VipVaultModalBody({
               <div className="grid grid-cols-2 gap-3">
                 <div className="rounded-xl border border-white/[0.08] bg-night/85 p-3.5">
                   <div className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-muted">
-                    <Coins className="h-3.5 w-3.5 text-reward" />
+                    <GoldCoinIcon size={14} active className="text-reward" />
                     <span>Saldo Ativo</span>
                   </div>
                   <div
@@ -420,7 +420,7 @@ function VipVaultModalBody({
                     <div className="tabular mt-1 text-[11px] text-muted">
                       Taxa ativa:{' '}
                       <strong className="text-reward">
-                        {(currentVip.rakebackRate * 100).toFixed(1)}%
+                        {formatPercentPt(currentVip.rakebackRate, 1)}
                       </strong>{' '}
                       em cada aposta válida • Total resgatado:{' '}
                       <strong className="text-white">
@@ -438,7 +438,7 @@ function VipVaultModalBody({
                     onClick={() => handleClaimRakeback('balance')}
                     className="btn-action flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-40"
                   >
-                    <Coins className="h-3.5 w-3.5" />
+                    <GoldCoinIcon size={15} active />
                     <span>Resgatar p/ Saldo</span>
                   </button>
                   <button
@@ -459,7 +459,7 @@ function VipVaultModalBody({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5">
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/[0.1] bg-night">
-                      <Crown className="h-5 w-5" style={{ color: currentVip.accentColor }} />
+                      <CrownVipIcon size={20} active style={{ color: currentVip.accentColor }} />
                     </div>
                     <div>
                       <div className="text-sm font-extrabold text-white">
@@ -474,7 +474,7 @@ function VipVaultModalBody({
                     </div>
                   </div>
                   <span className="tabular rounded-lg border border-reward/35 bg-reward/12 px-2.5 py-1 text-xs font-extrabold text-reward">
-                    {(currentVip.rakebackRate * 100).toFixed(1)}%
+                    {formatPercentPt(currentVip.rakebackRate, 1)}
                   </span>
                 </div>
 
@@ -483,7 +483,7 @@ function VipVaultModalBody({
                   <div className="flex items-center justify-between text-[11px]">
                     <span className="text-muted">
                       {nextVip
-                        ? `Próximo escalão: VIP ${nextVip.name} (${(nextVip.rakebackRate * 100).toFixed(1)}% RB)`
+                        ? `Próximo escalão: VIP ${nextVip.name} (${formatPercentPt(nextVip.rakebackRate, 1)} RB)`
                         : 'Estatuto Supremo Atingido'}
                     </span>
                     <span className="tabular font-bold text-reward">

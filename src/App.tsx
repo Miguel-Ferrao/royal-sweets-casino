@@ -4,7 +4,7 @@ import { settleBattle, type Match } from './core/battles/actions';
 import type { Battle } from './core/battles/model';
 import { useWalletStore } from './core/wallet/walletStore';
 import { BattleContext, TournamentId } from './core/challenges/useSlotRound';
-import { Challenges, ChallengeToast, TournamentBar } from './lobby/components/Challenges';
+import { Challenges, TournamentBar } from './lobby/components/Challenges';
 import { useEffect, useState } from 'react';
 import { useCloudStore } from './core/api/cloudStore';
 import { cloudSync } from './core/api/cloudSyncService';
@@ -12,6 +12,7 @@ import { audioManager } from './core/audio/audioManager';
 import { initProgressionEventBus, useProgressionStore } from './core/progression/progressionStore';
 import { applyCasinoTheme } from './core/progression/vipEconomyConfig';
 import type { SlotGameMeta } from './core/types/game';
+import { NotificationCenter } from './core/ui/NotificationCenter';
 import { FerraoMinasView } from './games/ferrao-minas/FerraoMinasView';
 import { FerraoHiLoView } from './games/ferrao-hilo/FerraoHiLoView';
 import { FerraoCanyonView } from './games/ferrao-canyon/FerraoCanyonView';
@@ -27,10 +28,8 @@ import { SugarRushView } from './games/sugar-rush-1000/SugarRushView';
 import { SweetBonanzaView } from './games/sweet-bonanza-2500/SweetBonanzaView';
 import { ZeusVsHadesView } from './games/zeus-vs-hades/ZeusVsHadesView';
 import { AccountModal } from './lobby/components/AccountModal';
-import { AchievementToast } from './lobby/components/AchievementToast';
 import { HistoryModal } from './lobby/components/HistoryModal';
 import { ImportLocalModal } from './lobby/components/ImportLocalModal';
-import { LevelUpModal } from './lobby/components/LevelUpModal';
 import {
   RecordsAchievementsModal,
   type RecordsModalTab,
@@ -171,7 +170,14 @@ export function App() {
 
   return (
     <>
-      <ChallengeToast />
+      <NotificationCenter
+        onOpenAchievements={() => handleOpenRecords('achievements')}
+        onOpenChallenges={() => {
+          setSummary(undefined);
+          setClassic(false);
+          setChallenges(true);
+        }}
+      />
       {playing && <TournamentBar session={playing} busy={slotBusy} pause={handleExitToLobby} />}
       {match && <BattleBar battle={match.battle} amount={generated} finish={handleExitToLobby} />}
       {activeGame && Slot ? (
@@ -264,9 +270,7 @@ export function App() {
         initialTab={recordsTab}
         onClose={() => setRecordsOpen(false)}
       />
-      <AchievementToast onOpenAchievements={() => handleOpenRecords('achievements')} />
       <ImportLocalModal />
-      <LevelUpModal />
     </>
   );
 }

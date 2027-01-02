@@ -53,6 +53,8 @@ jobs:
           src/games/ferrao-canyon/tests/ui.test.mjs
           src/games/sticky-diamonds/tests/engine.test.mjs
           src/games/sticky-diamonds/tests/ui.test.mjs
+          scripts/wantedDeadOrAWild.test.mjs
+          src/games/dust-and-lead/tests/ui.test.mjs
 
       - name: Proteção de progresso da API
         run: php scripts/cloudProgress.test.php

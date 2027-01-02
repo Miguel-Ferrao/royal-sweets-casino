@@ -1,9 +1,9 @@
-import { MAX_STAKE, cents, coins, type Money } from '../../core/money.ts';
+import { cents, coins, type Money } from '../../core/money.ts';
 export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'] as const;
 export const SUITS = ['espadas', 'copas', 'ouros', 'paus'] as const;
 export const MAX_SKIPS = 20;
 export const CAP = 10_000;
-export const MAX_BET = MAX_STAKE;
+export const MAX_BET = 50_000;
 export type Direction = 'up' | 'down';
 export type Action = Direction | 'skip';
 export type Draw = () => number;
@@ -58,7 +58,7 @@ export interface Round extends Progress {
 }
 
 export function start(bet: number, initial: number): Round {
-  if (!Number.isInteger(bet) || bet < 2 || bet > MAX_BET || !validCard(initial)) {
+  if (!Number.isFinite(bet) || bet < 0.1 || Number(coins(cents(bet))) !== bet || bet > MAX_BET || !validCard(initial)) {
     throw new RangeError('Aposta ou carta inválida');
   }
   return { bet, initial, card: initial, steps: [], hits: 0, skips: 0, numerator: 1n,
@@ -109,7 +109,7 @@ export function restoreRound(bet: number, raw: unknown): Round | null {
   const { initial, steps } = raw as Progress;
   // 0.98 × (13/12)^116 reaches the cap even on the slowest path.
   // Only active transcripts (at most 115 hits) can be resumed.
-  if (!Number.isInteger(bet) || bet < 2 || bet > MAX_BET || !validCard(initial)
+  if (!Number.isFinite(bet) || bet < 0.1 || Number(coins(cents(bet))) !== bet || bet > MAX_BET || !validCard(initial)
     || !Array.isArray(steps) || steps.length > MAX_SKIPS + 115) return null;
   let round = start(bet, initial);
   for (const step of steps) {

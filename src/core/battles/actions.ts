@@ -1,6 +1,6 @@
 import { affordable, compare, enginePrize, multiply } from '../money';
 import { grantXp, useProgressionStore } from '../progression/progressionStore';
-import { spinXpFactor, xpFromSpinBet, xpRequiredForLevel } from '../progression/vipConfig';
+import { xpFromSpinBet } from '../progression/vipConfig';
 import { fullBetLadder } from '../betLadder';
 import { walletService } from '../wallet/walletService';
 import { useWalletStore } from '../wallet/walletStore';
@@ -9,9 +9,9 @@ import type { Battle, Score } from './model';
 
 export type Match = { battle: Battle; playback: Playback };
 // Same stake limit for every slot and table size.
-export function bets(slot: string, _level: number) {
+export function bets(slot: string, level: number) {
   const g = games.find(g => g.id === slot);
-  return g ? fullBetLadder(g.betSteps, g.maxWinMultiplier, g.minBet) : [];
+  return g ? fullBetLadder(level) : [];
 }
 const nonce = () => Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
 
@@ -34,8 +34,8 @@ export function startBattle(settings: Settings): Match | null {
     const j = Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 * (i + 1));
     [scores[i], scores[j]] = [scores[j], scores[i]];
   }
-  const xp = Math.min(xpRequiredForLevel(level), Math.round(xpFromSpinBet(Number(cost), { isBonusBuy: true }) * spinXpFactor(level)));
-  const battle = { id, time: Date.now(), slot, option, bet, size, cost, scores, xp };
+  const xp = xpFromSpinBet(Number(cost), { isBonusBuy: true });
+  const battle = { id, time: Date.now(), slot, option, bet, size, cost, factor: buy.price, scores, xp };
   if (!walletService.recordBattle(battle, 'open')) return null;
   return { battle, playback: results[0].playback };
 }

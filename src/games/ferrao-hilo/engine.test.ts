@@ -87,7 +87,7 @@ test('Monte Carlo: 500 000 rondas, RTP de 98% sobre as apostas iniciais', () => 
     { name: '3 passos', rounds: 0, returned: 0 },
     { name: 'aleatória', rounds: 0, returned: 0 },
   ];
-  const bet = 1_000_000;
+  const bet = 50_000;
   for (let i = 0; i < 500_000; i++) {
     const strategy = strategies[i % 3];
     const length = i % 3 === 2 ? 1 + Math.floor(random() * 3) : i % 3 === 0 ? 1 : 3;
@@ -146,7 +146,7 @@ test('teto seguro em caminhos curtos e longos, sem pagamento adicional', () => {
     assert.equal(round.denominator, 1n);
     assert.equal(round.multiplier, CAP);
     assert.equal(round.payout, MAX_BET * CAP);
-    assert.ok(Number.isFinite(round.payout) && round.payout > 9e15);
+    assert.ok(Number.isFinite(round.payout) && round.payout === 500_000_000);
     assert.equal(move(round, 'cashout'), round);
     assert.equal(restoreRound(MAX_BET, saveProgress(round)), null);
   }

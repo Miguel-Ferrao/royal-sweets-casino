@@ -1,6 +1,5 @@
 /** JSON-safe coins. Small amounts keep the legacy number shape. All arithmetic uses integer cents. */
 export type Money = string | number;
-export const UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qad', 'Qid'] as const;
 export const MAX_STAKE = 1e33;
 export const MAX_STAKE_CENTS = 10n ** 35n;
 

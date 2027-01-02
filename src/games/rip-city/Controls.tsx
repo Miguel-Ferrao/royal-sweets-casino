@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import {
   ArrowLeft,
   Gem,
@@ -203,7 +204,7 @@ export function Missions({ tournament, close }: { tournament: boolean; close: ()
                 />
               </div>
               <span className="tabular text-[10px] text-muted">
-                {Math.floor(m.progress)}/{m.target}
+                {formatMissionProgress(m)}
               </span>
             </div>
           </div>

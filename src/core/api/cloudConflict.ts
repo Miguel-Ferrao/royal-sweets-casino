@@ -22,7 +22,9 @@ export function effectiveTotalXp(snap: Progress) {
 export function compareProgress(local: Progress, remote: Progress): number {
   const a = fields(local.state.wallet);
   const b = fields(remote.state.wallet);
-  return local.level - remote.level || local.xp - remote.xp ||
+  const xpUnits = (snap: Progress) => Math.floor(snap.xp) * 200 +
+    Number(fields(snap.state.progression).xpFraction ?? Math.round(snap.xp % 1 * 200));
+  return local.level - remote.level || xpUnits(local) - xpUnits(remote) ||
     effectiveTotalXp(local) - effectiveTotalXp(remote) ||
     (Number(a.totalSpins) || 0) - (Number(b.totalSpins) || 0) ||
     compare(stored(a.totalWagered), stored(b.totalWagered));

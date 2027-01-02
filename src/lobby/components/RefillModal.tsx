@@ -37,22 +37,21 @@ function formatHms(ms: number): string {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
-export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
+export function RefillModal(props: RefillModalProps) {
+  return props.open ? <RefillModalBody {...props} /> : null;
+}
+
+function RefillModalBody({ open, onClose, onOpenWheel }: RefillModalProps) {
   const balance = useWalletStore((s) => s.balance);
   const totalXp = useProgressionStore((s) => s.totalXp);
   const level = useProgressionStore(s => s.level);
   const activeBoosters = useProgressionStore((s) => s.activeBoosters);
   const claimTimedRefill = useProgressionStore((s) => s.claimTimedRefill);
 
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(Date.now);
   const [claimedMessage, setClaimedMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!open) {
-      setClaimedMessage(null);
-      return;
-    }
-    setNow(Date.now());
     const id = window.setInterval(() => setNow(Date.now()), 500);
     return () => window.clearInterval(id);
   }, [open]);
@@ -71,7 +70,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setClaimedMessage(
-        `+${formatCompactCoins(res.coinsAwarded ?? effectiveAmount)} moedas creditadas na carteira.`
+        `+${formatCompactCoins(res.coinsAwarded ?? effectiveAmount)} creditados na carteira.`
       );
       setNow(Date.now());
     }
@@ -109,14 +108,14 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
             </div>
             <div className="text-[11px] font-medium uppercase tracking-wider text-muted">
               {status.isEmergency
-                ? 'Resgate de Emergência'
+                ? 'Resgate de Banca'
                 : 'Recarga grátis (2h)'}
             </div>
             <div className="tabular mt-1 text-3xl font-bold text-white">
               +{formatCompactCoins(effectiveAmount)}
             </div>
 
-            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
+            <div hidden={status.isEmergency} className="mt-2.5 flex flex-wrap items-center justify-center gap-1.5 text-[11px] font-semibold">
               <span className="inline-flex items-center gap-1 rounded-md border border-reward/30 bg-reward/10 px-2 py-0.5 text-reward">
                 <Crown className="h-3 w-3" />
                 VIP {vip.name} {vip.rewardMultiplier.toFixed(2).replace(/\.00$/, '')}×
@@ -156,7 +155,7 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
                 <Gift className="h-4 w-4" />
                 <span>
                   {status.isEmergency
-                    ? 'Resgatar Emergência Agora'
+                    ? 'Resgatar Banca Agora'
                     : 'Resgatar Bónus de 2h'}
                 </span>
               </>
@@ -186,9 +185,8 @@ export function RefillModal({ open, onClose, onOpenWheel }: RefillModalProps) {
           <div className="flex items-start gap-2.5 rounded-lg bg-night p-3 text-[11px] leading-relaxed text-muted">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-reward" />
             <p>
-              Moedas 100% fictícias para entretenimento social. Se o saldo baixar de{' '}
-              {formatCompactCoins(EMERGENCY_REFILL_THRESHOLD)}, o Resgate de Emergência é
-              desbloqueado de imediato.
+              Com saldo inferior a{' '}
+              {formatCompactCoins(EMERGENCY_REFILL_THRESHOLD)}, o Resgate de Banca dá €250,00 a cada 2 horas, até 3 vezes por dia (UTC).
             </p>
           </div>
         </div>

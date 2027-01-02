@@ -77,7 +77,11 @@ function formatProgressValue(def: AchievementDefinition, value: number): string 
   return `${Math.floor(clamped).toLocaleString('pt-PT')} / ${def.target.toLocaleString('pt-PT')}`;
 }
 
-export function RecordsAchievementsModal({
+export function RecordsAchievementsModal(props: RecordsAchievementsModalProps) {
+  return props.open ? <RecordsAchievementsModalBody key={props.initialTab} {...props} /> : null;
+}
+
+function RecordsAchievementsModalBody({
   open,
   initialTab = 'records',
   onClose,
@@ -98,8 +102,6 @@ export function RecordsAchievementsModal({
 
   useEffect(() => {
     if (open) {
-      setTab(initialTab);
-      setClaimBanner(null);
       evaluateAchievements({ silent: true });
     }
   }, [open, initialTab, evaluateAchievements]);
@@ -387,7 +389,7 @@ export function RecordsAchievementsModal({
                           : 'text-muted hover:text-white'
                       }`}
                     >
-                      Maior Valor (Moedas)
+                      Maior Valor (Euros virtuais)
                     </button>
                   </div>
                 </div>

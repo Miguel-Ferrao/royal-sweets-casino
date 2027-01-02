@@ -713,7 +713,7 @@ export function LobbyView({
       </main>
       <footer className="border-t border-edge px-5 py-7 text-center text-xs leading-6 text-muted">
         <strong className="font-semibold text-ink">© 2026 Ferrão Play</strong> • Entertainment by Ferrão Soluções.{' '}
-        Todos os direitos reservados. Jogo virtual para fins recreativos.
+        Todos os direitos reservados. <p>Saldo virtual em euros, apenas para entretenimento e sem valor monetário real.</p>
       </footer>
     </div>
   );

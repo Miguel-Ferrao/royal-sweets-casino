@@ -80,7 +80,7 @@ export function placeBet(
   const amount = voucher ? 0 : roundCoins(MODE_COST[mode] * bet);
   const ok = voucher
     ? isBuy && useProgressionStore.getState().consumeBonusVoucher(mode === 'judgment')
-    : round.debitBet({ ...GAME_META, amount, factor: MODE_COST[mode], isBonusBuy: isBuy, label: MODE_NAMES[mode] }).ok;
+    : round.debitBet({ ...GAME_META, amount, baseBet: bet, factor: MODE_COST[mode], isBonusBuy: isBuy, label: MODE_NAMES[mode] }).ok;
 
   if (ok) {
     round.emit('SPIN_PLACED', { gameId: GAME_META.gameId, bet: amount, isBonusBuy: isBuy });

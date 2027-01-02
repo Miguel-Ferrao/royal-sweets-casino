@@ -1,5 +1,7 @@
 # Ferrão Play · Apostas e compras de bónus
 
+> Documento histórico da economia anterior. Para a versão atual, consultar [Euros virtuais](economia-euros.md).
+
 ## Instalação
 
 1. Fazer uma cópia de segurança da BD e suspender as escritas. Selecionar a BD do casino no phpMyAdmin.

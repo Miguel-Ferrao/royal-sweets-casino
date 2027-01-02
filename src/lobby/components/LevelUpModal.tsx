@@ -31,9 +31,9 @@ export function LevelUpModal() {
       <div className="tabular min-w-0 flex-1">
         <strong className="text-sm text-reward">Nv. {notice.previousLevel} → {notice.newLevel}</strong>
         {notice.vipUpgraded && <span> · VIP {notice.vipTierName}</span>}
-        <div>+{formatCompactCoins(notice.coinsAwarded)} moedas · +{notice.diamondsAwarded} diamantes
+        <div>+{formatCompactCoins(notice.coinsAwarded)} · +{notice.diamondsAwarded} diamantes
           {notice.boostersAwarded && <> · {notice.boostersAwarded.length} bónus</>}
-          {notice.maxBetUnlocked && <> · Base VIP {formatCompactCoins(notice.newMaxBet)}</>}
+          {notice.maxBetUnlocked && <> · Max Bet {formatCompactCoins(notice.newMaxBet)}</>}
         </div>
       </div>
       <button type="button" aria-label="Fechar aviso de nível" onClick={dismiss}

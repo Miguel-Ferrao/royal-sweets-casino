@@ -1,5 +1,5 @@
-import { cents, coins, type Money as StakeValue } from '../../core/money';
-import { parseBetInput } from '../../core/betLadder';
+import { type Money as StakeValue } from '../../core/money';
+import { EURO_STEPS, parseBetInput } from '../../core/betLadder';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, Coins, History, Info, Volume2, VolumeX } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
@@ -29,8 +29,8 @@ export function Header({ title, balance, onBack, onRefill, onHistory, onRules }:
     </button>
     <h1>{title}</h1>
     <span className="fo-brand">Ferrão Originals</span>
-    <button className="fo-balance" aria-label={'Saldo: ' + formatCoins(balance) + ' moedas. Recarregar'} onClick={onRefill}>
-      <Coins /><Money value={balance} />
+    <button className="fo-balance" aria-label={'Saldo: ' + formatCoins(balance) + ' virtuais. Recarregar'} onClick={onRefill}>
+      <small className="virtual-tag">FUN</small><Money value={balance} />
     </button>
     <button className="btn-ghost-dark" aria-label={muted ? 'Ativar som' : 'Silenciar'} onClick={() => audioManager.toggleMute()}>
       {muted ? <VolumeX /> : <Volume2 />}
@@ -55,16 +55,14 @@ export function Stake({ id, amount, bet, min, max, locked, onEdit, onSet }: Stak
   const [editing, setEditing] = useState(false);
   const disabled = locked || Number(max) < min;
   const entered = parseBetInput(amount) ?? 0;
-  const scale = (n: bigint, d: bigint) => {
-    const scaled = cents(entered) * n / (100n * d) * 100n;
-    onSet(scaled > cents(max) ? max : coins(scaled));
-  };
+  const down = EURO_STEPS.findLast(n => n < Number(entered) && n <= Number(max));
+  const up = EURO_STEPS.find(n => n > Number(entered) && n <= Number(max));
   const { display, full } = formatHudAmount(locked ? bet : entered);
   return <div className="fo-stake fo-panel">
     <label htmlFor={id}>Aposta <span>Máx. <Money value={max} /></span></label>
     <div className="fo-field">
       <Coins />
-      <input id={id} disabled={locked} inputMode="text" maxLength={72} title={full}
+      <input id={id} disabled={locked} inputMode="decimal" maxLength={72} title={full}
         value={editing && !locked ? amount : display}
         onFocus={e => {
           const input = e.currentTarget;
@@ -73,8 +71,8 @@ export function Stake({ id, amount, bet, min, max, locked, onEdit, onSet }: Stak
         }}
         onChange={e => onEdit(e.target.value)}
         onBlur={() => { setEditing(false); if (!amount) onEdit(String(min)); }} />
-      <button disabled={disabled} onClick={() => scale(1n, 2n)}>½</button>
-      <button disabled={disabled} onClick={() => scale(2n, 1n)}>2×</button>
+      <button aria-label="Diminuir aposta" disabled={disabled || !down} onClick={() => down && onSet(down)}>−</button>
+      <button aria-label="Aumentar aposta" disabled={disabled || !up} onClick={() => up && onSet(up)}>+</button>
       <button disabled={disabled} onClick={() => onSet(max)}>Máx</button>
     </div>
   </div>;

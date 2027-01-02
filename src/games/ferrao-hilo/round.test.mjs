@@ -30,13 +30,12 @@ beforeEach(() => {
   xp.setState(xp.getInitialState());
 });
 
-test('limites pelo saldo e teto técnico, moedas inteiras, saldo e XP', () => {
-  // Sem teto por nível: só o saldo e o teto técnico.
-  assert.equal(betLimit(1, 10000), 10000);
-  assert.equal(betLimit(200, 1e9), 1_000_000_000);
-  assert.equal(betLimit(250, 1e16), '10000000000000000.00');
-  assert.equal(betLimit(200, 10.9), 10);
-  for (const n of [1, 2.5, NaN, 1e15]) assert.equal(place(n, 0), false);
+test('limites por nível em euros, saldo e XP', () => {
+  assert.equal(betLimit(1, 10000), 10);
+  assert.equal(betLimit(200, 1e9), 25_000);
+  assert.equal(betLimit(250, 1e16), 50_000);
+  assert.equal(betLimit(200, 10.9), 10.9);
+  for (const n of [0.09, 2.501, NaN, 1e15]) assert.equal(place(n, 0), false);
   wallet.setState({ balance: 5 });
   assert.equal(place(6, 0), false);
   assert.equal(state().history.length, 0);
@@ -44,6 +43,7 @@ test('limites pelo saldo e teto técnico, moedas inteiras, saldo e XP', () => {
 });
 
 test('retoma o débito e a série sem duplicar saldo, recordes ou XP', async () => {
+  xp.setState({ level: 20 });
   assert.ok(place(100, 6));
   assert.equal(place(100, 6), false);
   const debit = active();
@@ -54,7 +54,7 @@ test('retoma o débito e a série sem duplicar saldo, recordes ou XP', async () 
   const tx = active();
   const earned = xp.getState().totalXp;
   assert.ok(earned > 0);
-  assert.equal(state().balance, 9900);
+  assert.equal(state().balance, 900);
   await wallet.persist.rehydrate();
   assert.deepEqual(resume(active()), resume(tx));
   assert.equal(play(tx, 'cashout'), null);
@@ -67,7 +67,7 @@ test('retoma o débito e a série sem duplicar saldo, recordes ou XP', async () 
   assert.equal(play(current, 'cashout'), null);
   await wallet.persist.rehydrate();
   assert.equal(active(), undefined);
-  assert.equal(state().balance, 12266);
+  assert.equal(state().balance, 3266);
   assert.equal(xp.getState().totalXp, earned);
   assert.equal(records().spins, 1);
   assert.equal(records().biggestWin, 2366);
@@ -102,7 +102,7 @@ test('auto-levantamento liquida exatamente uma vez', () => {
   const tx = active();
   assert.equal(play(tx, 'down', () => 0).payout, 100_000);
   assert.equal(play(tx, 'down', () => 0), null);
-  assert.equal(state().balance, 109_990);
+  assert.equal(state().balance, 100_990);
   assert.equal(state().totalSpins, 1);
   assert.equal(state().totalWon, 100_000);
   assert.equal(records().bestMultiplier, 10_000);

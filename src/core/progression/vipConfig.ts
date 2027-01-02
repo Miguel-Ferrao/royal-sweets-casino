@@ -12,7 +12,7 @@ export {
   levelUpDiamondRewardBase,
   maxBetForLevel,
   nextBetTierInfo,
-  benefits, shopPrice, spinXpFactor, missionReward,
+  benefits, shopPrice, missionReward,
   xpFromSpinBet,
   xpRequiredForLevel,
   type BetTierMilestone,

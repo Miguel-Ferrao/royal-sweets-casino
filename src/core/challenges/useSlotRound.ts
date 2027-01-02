@@ -62,13 +62,13 @@ export function createRound(slotId: string, id?: string, battle?: BattleRoute) {
       if (battle) return { ok: recovering && !finished && !req.isBonusBuy && req.amount === battle.battle.bet };
       if (!id) {
         debit = undefined;
-        paidStake = selected;
+        paidStake = req.baseBet ?? selected;
         if (paidStake === undefined) return walletService.debitBet(req);
         const factor = req.factor ?? 1;
         const balance = useWalletStore.getState().balance;
         if (!affordable(balance, paidStake, factor)) return { ok: false, balanceAfter: balance, reason: 'INSUFFICIENT_FUNDS' };
         debit = multiply(paidStake, factor);
-        return walletService.debitBet({ ...req, amount: debit });
+        return walletService.debitBet({ ...req, baseBet: paidStake, factor, amount: debit });
       }
       const s = session();
       return {

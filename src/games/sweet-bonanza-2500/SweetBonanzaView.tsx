@@ -1,3 +1,4 @@
+import { formatMissionProgress } from '../../core/formatMoney';
 import { BuyMax } from '../../core/BuyMax';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { showMaxWin } from '../../core/PrizeDialog';
@@ -182,10 +183,10 @@ export function SweetBonanzaView({
 
   const baseBet = round.fixedBet ?? betSteps[safeBetIndex] ?? 20;
   const effectiveStake = anteBet
-    ? roundCoinAmount(baseBet * MATH_CONFIG.anteBetMultiplier)
+    ? Number(ladder.cost(MATH_CONFIG.anteBetMultiplier))
     : baseBet;
-  const buyStandardCost = roundCoinAmount(baseBet * MATH_CONFIG.buyFreeSpinsCostMultiplier);
-  const buySuperCost = roundCoinAmount(baseBet * MATH_CONFIG.buySuperFreeSpinsCostMultiplier);
+  const buyStandardCost = Number(ladder.cost(MATH_CONFIG.buyFreeSpinsCostMultiplier));
+  const buySuperCost = Number(ladder.cost(MATH_CONFIG.buySuperFreeSpinsCostMultiplier));
 
   // Report busy state so LevelUpModal waits until spin/celebration finishes
   useEffect(() => {
@@ -1452,7 +1453,7 @@ export function SweetBonanzaView({
                         />
                       </div>
                       <span className="tabular text-[10px] text-[#8B95A5]">
-                        {Math.floor(m.progress)}/{m.target}
+                        {formatMissionProgress(m)}
                       </span>
                     </div>
                   </div>
@@ -1593,7 +1594,7 @@ export function SweetBonanzaView({
             <div className="min-w-0">
               <div className="flex items-center gap-1 text-[9px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 <Coins className="h-2.5 w-2.5 shrink-0 text-[#E5B84B]" />
-                <span>Saldo</span>
+                <span>Saldo <span className="virtual-tag">FUN</span></span>
               </div>
               <div
                 className="tabular truncate whitespace-nowrap text-xs font-bold text-white sm:text-sm"
@@ -1755,7 +1756,7 @@ export function SweetBonanzaView({
             <div className="min-w-0">
               <div className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8B95A5]">
                 <Coins className="h-3 w-3 shrink-0 text-[#E5B84B]" />
-                <span>Saldo</span>
+                <span>Saldo <span className="virtual-tag">FUN</span></span>
               </div>
               <div
                 id="slot-hud-balance"
@@ -1946,7 +1947,7 @@ export function SweetBonanzaView({
           <div className="space-y-1 rounded-xl border border-white/[0.08] bg-white/[0.03] px-2 py-1.5">
             <div className="flex items-center justify-between gap-1">
               <span className="text-[9px] font-semibold uppercase tracking-wider text-[#8B95A5]">
-                Saldo
+                Saldo <span className="virtual-tag">FUN</span>
               </span>
               <span
                 id="sb-hud-balance-landscape"

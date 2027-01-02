@@ -51,6 +51,7 @@ try {
         $in['state'] = $merged;
         $payload = validate_state_payload($in);
     }
+    verify_euro_batch($row, $payload, $in);
     $newMs = write_state($userId, $payload, $currentMs);
     $pdo->commit();
 } catch (Throwable $e) {

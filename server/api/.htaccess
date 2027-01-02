@@ -1,7 +1,7 @@
 # Royal Sweets API — proteção e compatibilidade cPanel/Apache
 
 # Nunca servir ficheiros internos via web
-<FilesMatch "^(_bootstrap\.php|config\.php|config\.example\.php)$">
+<FilesMatch "^(_bootstrap\.php|_euros\.php|config\.php|config\.example\.php)$">
   <IfModule mod_authz_core.c>
     Require all denied
   </IfModule>

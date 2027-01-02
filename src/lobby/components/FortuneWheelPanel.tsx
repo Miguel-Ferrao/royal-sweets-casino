@@ -145,7 +145,7 @@ export function FortuneWheelPanel() {
         audioManager.play('free_spins_trigger');
         const prize = prep.slice!;
         setPrizeBanner(
-          `Ganhaste ${formatCompactCoins(prize.amount)} ${prize.booster ? BOOSTERS[prize.booster].name + ' · Inventário' : prize.label}`
+          `Ganhaste ${prize.kind === 'coins' ? formatCompactCoins(prize.amount) : prize.amount} ${prize.booster ? BOOSTERS[prize.booster].name + ' · Inventário' : prize.label}`
         );
         setSpinning(false);
       },
@@ -157,7 +157,7 @@ export function FortuneWheelPanel() {
     if (res.ok) {
       audioManager.play('free_spins_trigger');
       setPrizeBanner(
-        `Bónus Diário resgatado: +${formatCompactCoins(res.coins ?? 0)} Moedas e +${res.diamonds ?? 0} Diamantes.`
+        `Bónus Diário resgatado: +${formatCompactCoins(res.coins ?? 0)} e +${res.diamonds ?? 0} Diamantes.`
       );
     }
   };
@@ -166,7 +166,7 @@ export function FortuneWheelPanel() {
     const res = claimTimedRefill();
     if (res.ok) {
       audioManager.play('free_spins_trigger');
-      setPrizeBanner(`Recarga creditada: +${formatCompactCoins(res.coinsAwarded ?? 0)} Moedas.`);
+      setPrizeBanner(`Recarga creditada: +${formatCompactCoins(res.coinsAwarded ?? 0)}.`);
       setNow(Date.now());
     }
   };
@@ -181,10 +181,10 @@ export function FortuneWheelPanel() {
               Roda da Fortuna
             </div>
             <h2 className="mt-1 text-xl font-bold tracking-tight text-white">
-              {premium ? 'Giros VIP · Prémios 10×' : 'Moedas, diamantes, boosters e vouchers'}
+              {premium ? 'Giros VIP · Prémios 10×' : 'Euros virtuais, diamantes, boosters e vouchers'}
             </h2>
             <p className="mt-1 text-xs text-muted">
-              Moedas e diamantes com multiplicador{' '}
+              Euros virtuais e diamantes com multiplicador{' '}
               <span className="font-semibold text-reward">
                 VIP {vip.name} ({vip.rewardMultiplier}×)
               </span>
@@ -264,7 +264,7 @@ export function FortuneWheelPanel() {
                   return (
                     <g key={i}>
                       <title>
-                        {formatCompactCoins(slice.amount)} {slice.label}
+                        {slice.kind === 'coins' ? formatCompactCoins(slice.amount) : slice.amount} {slice.label}
                       </title>
                       <path
                         d={`M180 180 L${polar(a, 155)} A155 155 0 0 1 ${polar(a + sliceAngle, 155)} Z`}
@@ -276,7 +276,7 @@ export function FortuneWheelPanel() {
                         <g data-label="" fill={ink} textAnchor="middle" fontWeight="800">
                           <Icon x="-9" y="-20" width="18" height="18" color={ink} />
                           <text y="12" fontSize={slice.booster ? 11 : 13}>
-                            {slice.booster ? slice.label : formatCompactCoins(slice.amount)}
+                            {slice.booster ? slice.label : slice.kind === 'coins' ? formatCompactCoins(slice.amount) : slice.amount}
                           </text>
                           <text y="23" fontSize="8.8">
                             {slice.booster
@@ -406,15 +406,14 @@ export function FortuneWheelPanel() {
               Bónus de Recarga Grátis
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-muted">
-              Disponível a cada 2 horas. Se o saldo baixar da aposta mínima (2,00), o Resgate de
-              Emergência é desbloqueado automaticamente.
+              Recarga a cada 2 h. Com saldo inferior a €1,00, o Resgate de Banca dá €250,00 a cada 2 h, até 3 vezes por dia (UTC).
             </p>
 
             <div className="mt-5 rounded-xl border border-white/[0.08] bg-night p-5 text-center">
               <Coins className="mx-auto h-7 w-7 text-reward" />
               <div className="mt-2 text-[10px] font-semibold uppercase tracking-wider text-muted">
                 {refillStatus.isEmergency
-                  ? 'Resgate de Emergência'
+                  ? 'Resgate de Banca'
                   : `Prémio Atual • VIP ${vip.name} ${vip.rewardMultiplier}×`}
               </div>
               <div className="tabular mt-1 text-3xl font-bold text-white">
@@ -438,7 +437,7 @@ export function FortuneWheelPanel() {
               <>
                 <Gift className="h-4 w-4" />
                 <span>
-                  {refillStatus.isEmergency ? 'Resgatar Emergência' : 'Resgatar Recarga 2h'}
+                  {refillStatus.isEmergency ? 'Resgatar Banca' : 'Resgatar Recarga 2h'}
                 </span>
               </>
             ) : (

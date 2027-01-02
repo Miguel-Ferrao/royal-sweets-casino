@@ -76,7 +76,7 @@ test('validação e recuperação só com informação pública', () => {
   assert.throws(() => start(maxStake(12) * 2, 12));
   for (let m = 1; m <= 24; m++) {
     const top = prize(maxStake(m), 25 - m, m);
-    assert.ok(Number.isFinite(top) && top > 9e15 && maxStake(m) === 1e33, `minas ${m}`);
+    assert.ok(Number.isFinite(top) && top > 50_000 && maxStake(m) === 50_000, `minas ${m}`);
   }
   assert.throws(() => uniform(0));
   const r = move(start(2, 24, () => 0), 25);

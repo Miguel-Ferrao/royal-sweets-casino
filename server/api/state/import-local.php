@@ -17,7 +17,8 @@ init_endpoint('POST');
 $auth = require_auth();
 $userId = (int) $auth['user']['id'];
 
-$payload = validate_state_payload(read_json_body());
+$in = read_json_body();
+$payload = validate_state_payload($in);
 
 $pdo = db();
 fetch_state_row($userId);
@@ -34,6 +35,7 @@ try {
         ]);
     }
 
+    verify_euro_batch($row, $payload, $in);
     $newMs = write_state($userId, $payload, sql_to_ms((string) $row['updated_at']));
     $pdo->commit();
 } catch (Throwable $e) {

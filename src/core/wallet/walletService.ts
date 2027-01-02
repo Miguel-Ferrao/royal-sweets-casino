@@ -1,3 +1,5 @@
+import { validateBet } from '../betLadder';
+import { useProgressionStore } from '../progression/progressionStore';
 import { add, subtract, historyMultiplier, larger, stored, multiply, compare, MAX_STAKE, type Money } from '../money';
 import { refillReward } from '../progression/progressionConfig';
 import { trimHistory } from './history';
@@ -22,6 +24,8 @@ export interface DebitBetRequest {
   gameTitle: string;
   label?: string;
   isBonusBuy?: boolean;
+  baseBet?: Money;
+  factor?: number;
 }
 
 export interface CreditWinRequest {
@@ -126,7 +130,11 @@ class LocalWalletService implements IWalletService {
     const amount = stored(req.amount);
     const store = useWalletStore.getState();
 
-    if (!amount || compare(amount, MAX_STAKE) > 0) {
+    const stakeLevel = useProgressionStore.getState().level;
+    const baseBet = req.baseBet ?? req.amount;
+    const factor = req.factor ?? 1;
+    if (!Number.isFinite(factor) || factor < 1 || !validateBet(baseBet, { level: stakeLevel, balance: MAX_STAKE, stakeMultiplier: factor }).ok ||
+        compare(multiply(baseBet, factor), amount) !== 0) {
       return {
         ok: false,
         reason: 'INVALID_AMOUNT',
@@ -154,6 +162,7 @@ class LocalWalletService implements IWalletService {
       id: txId,
       timestamp: Date.now(),
       type: req.isBonusBuy ? 'bonus_buy' : 'bet',
+      baseBet, factor, stakeLevel,
       amount: subtract(0, amount),
       balanceAfter,
       gameId: req.gameId,
@@ -231,12 +240,15 @@ class LocalWalletService implements IWalletService {
     const state = useWalletStore.getState();
     const book = state.battles;
     const open = phase === 'open';
+    const stakeLevel = useProgressionStore.getState().level;
+    if (open && !validateBet(battle.bet, { level: stakeLevel, balance: state.balance }).ok) return false;
     if (open ? book.active || compare(battle.cost, state.balance) > 0 || compare(battle.cost, MAX_STAKE) > 0 : book.active !== battle) return false;
     if (book.recent.some(b => b.id === battle.id)) return false;
     const { player, pot } = rank(battle.scores);
     const amount = open ? subtract(0, battle.cost) : player.prize;
     const balance = add(state.balance, amount);
     const tx: WalletTransaction = {
+      ...(open && { baseBet: battle.bet, factor: battle.factor, stakeLevel }),
       id: battle.id + '-' + phase, type: open ? 'bonus_buy' : 'reward',
       gameId: battle.slot, gameTitle: 'Batalhas vs CPU',
       label: (open ? 'Entrada' : 'Prémio') + (battle.size === 2 ? ' · Duelo' : ' · Torneio de 4'),
@@ -544,14 +556,17 @@ class LocalWalletService implements IWalletService {
   }
 
   public getRefillStatus(now = Date.now()): RefillAvailability {
-    const { balance, vaultBalance, lastRefillAt } = useWalletStore.getState();
-    const isEmergency = compare(add(balance, vaultBalance), EMERGENCY_REFILL_THRESHOLD) < 0;
-
-    if (isEmergency) {
+    const { balance, lastRefillAt, lastRescueAt, rescuesToday } = useWalletStore.getState();
+    if (compare(balance, EMERGENCY_REFILL_THRESHOLD) < 0) {
+      // A single UTC day boundary for all devices. The two-hour wait survives midnight.
+      const today = Math.floor(now / 86_400_000);
+      const capped = lastRescueAt !== null && Math.floor(lastRescueAt / 86_400_000) === today && rescuesToday >= 3;
+      const readyAt = Math.max(lastRescueAt === null ? 0 : lastRescueAt + REFILL_COOLDOWN_MS,
+        capped ? (today + 1) * 86_400_000 : 0);
       return {
-        canRefill: true,
+        canRefill: now >= readyAt,
         isEmergency: true,
-        cooldownRemainingMs: 0,
+        cooldownRemainingMs: Math.max(0, readyAt - now),
         baseAmount: EMERGENCY_REFILL_AMOUNT,
       };
     }
@@ -603,18 +618,23 @@ class LocalWalletService implements IWalletService {
       id: txId,
       timestamp: now,
       type: 'free_refill',
+      rescue: status.isEmergency,
       amount: awarded,
       balanceAfter,
       gameId: 'casino-core',
       gameTitle: 'Bónus de Recarga',
       label: status.isEmergency
-        ? 'Resgate de Emergência (Saldo Baixo)'
+        ? 'Resgate de Banca'
         : 'Bónus de Recarga 2h',
     };
 
     store._applyState((s) => ({
       balance: balanceAfter,
-      // Emergency refills don't reset the 2h timer if already waiting; normal refills start 2h timer
+      ...(status.isEmergency && {
+        lastRescueAt: now,
+        rescuesToday: s.lastRescueAt !== null && Math.floor(s.lastRescueAt / 86_400_000) === Math.floor(now / 86_400_000)
+          ? s.rescuesToday + 1 : 1,
+      }),
       lastRefillAt: status.isEmergency ? s.lastRefillAt : now,
       history: trimHistory([refillTx, ...s.history], MAX_HISTORY_ITEMS),
     }));

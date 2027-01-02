@@ -376,3 +376,12 @@ button:focus-visible {
   vertical-align: bottom;
   font-size: min(1em, clamp(11px, 3.2vw, 18px));
 }
+
+.virtual-tag {
+  font-size: 8px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: #e5bf76;
+  white-space: nowrap;
+}

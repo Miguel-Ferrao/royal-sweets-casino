@@ -1,9 +1,9 @@
+import { formatCount } from '../../core/formatMoney';
 import { parseBetInput } from '../../core/betLadder';
-import { add, cents, compare, type Money as StakeValue } from '../../core/money';
+import { add, compare, type Money as StakeValue } from '../../core/money';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Coins, Equal, Layers3, SkipForward, X } from 'lucide-react';
 import { audioManager } from '../../core/audio/audioManager';
-import { formatCoins } from '../../core/formatMoney';
 import { useProgressionStore } from '../../core/progression/progressionStore';
 import type { SlotViewProps } from '../../core/types/game';
 import { useWalletStore } from '../../core/wallet/walletStore';
@@ -23,7 +23,7 @@ interface Props extends SlotViewProps {
   onBusyChange?: (busy: boolean) => void;
 }
 
-const factor = (n: number) => formatCoins(n) + '×';
+const factor = (n: number) => formatCount(n) + '×';
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function Trail({ round, card }: { round: Round | null; card: number }) {
@@ -62,7 +62,7 @@ function Choice({ card, direction, firstDecision, disabled, choose }: {
     <Icon strokeWidth={2.6} />
     <span>{choice.label}</span>
     <strong>{factor(choice.multiplier)}</strong>
-    <small>{formatCoins(choice.probability * 100)}%</small>
+    <small>{choice.probability.toLocaleString('pt-PT', { style: 'percent', maximumFractionDigits: 2 })}</small>
   </button>;
 }
 
@@ -84,7 +84,7 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
   const entered = parseBetInput(amount) ?? 0;
   const bet = active?.bet ?? Number(entered);
   const max = betLimit(level, add(balance, active?.bet ?? 0));
-  const valid = Number.isInteger(bet) && bet >= game.minBet && cents(entered) % 100n === 0n && compare(entered, max) <= 0;
+  const valid = bet >= game.minBet && compare(entered, max) <= 0;
   const total = round ? prize(round) : 0;
   const profit = round ? total - round.bet : 0;
   const hits = round?.hits ?? 0;
@@ -235,7 +235,7 @@ export function FerraoHiLoView({ game, onExitToLobby, overlayOpen, onOpenRefill,
     <dialog className="fo-rules" ref={rules} aria-labelledby="fh-help">
       <button aria-label="Fechar" onClick={() => rules.current?.close()}><X /></button>
       <small>Ferrão Hi-Lo</small><h2 id="fh-help">Como jogar</h2>
-      <p>Escolhe a carta inicial, aposta em moedas inteiras e prevê a próxima carta. Cada extração é independente, com reposição. O naipe não conta.</p>
+      <p>Escolhe a carta inicial, aposta em euros virtuais inteiras e prevê a próxima carta. Cada extração é independente, com reposição. O naipe não conta.</p>
       <p><b>Ás:</b> «Maior» ganha de 2 a K e «Igual» só com outro Ás. <b>Rei:</b> «Igual» ganha só com outro Rei e «Menor» de A a Q.</p>
       <p><b>De 2 a Q:</b> o empate ganha em ambas as opções. A régua vai do Ás, a carta mais baixa, ao Rei, a mais alta.</p>
       <p><b>Saltar carta:</b> sem limite antes da aposta e até {MAX_SKIPS} vezes por ronda, sem alterar o multiplicador.</p>

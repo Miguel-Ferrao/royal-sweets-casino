@@ -24,7 +24,7 @@ import {
   levelUpCoinRewardBase,
   levelUpDiamondRewardBase,
   maxBetForLevel,
-  benefits, dailyStreakReward, missionReward, shopPrice, spinXpFactor,
+  benefits, dailyStreakReward, missionReward, shopPrice,
   xpFromSpinBet,
   xpRequiredForLevel,
   type VipTierId,
@@ -491,7 +491,7 @@ export const useProgressionStore = create<ProgressionState>()(
         const vip = getVipTierForXp(st.totalXp, st.level);
         const coinBoost = st.getActiveCoinMultiplier();
         const coins = Math.round(
-          Math.max(st.level >= 50 ? maxBetForLevel(st.level) * 3 : 0, DAILY_CHEST_REWARD.coins) * vip.rewardMultiplier * coinBoost
+          Math.max(st.level >= 50 ? maxBetForLevel(st.level) / 5 : 0, DAILY_CHEST_REWARD.coins) * vip.rewardMultiplier * coinBoost
         );
         const diamonds = Math.round(DAILY_CHEST_REWARD.diamonds * vip.rewardMultiplier);
 
@@ -923,14 +923,14 @@ export const useProgressionStore = create<ProgressionState>()(
       },
     }),
     {
-      name: 'royal-sweets-progression-v1',
+      name: 'ferrao-eur-progression-v1',
       version: 3,
       migrate: (persistedState: unknown) => (persistedState ?? {}) as Partial<ProgressionState>,
       merge: (persistedState, currentState) => {
         const persisted = (persistedState ?? {}) as Partial<ProgressionState>;
         const merged = { ...currentState, ...persisted };
         const safeLevel = Math.max(1, Math.floor(Number(merged.level) || 1));
-        const safeXp = Math.max(0, Math.floor(Number(merged.xp) || 0));
+        const safeXp = Math.max(0, Number(merged.xp) || 0);
         const minXpForLevel = cumulativeXpForLevel(safeLevel) + safeXp;
         const safeTotalXp = typeof persisted.totalXp === "number" ? Math.max(0, persisted.totalXp) : minXpForLevel;
 
@@ -1023,15 +1023,21 @@ export const useProgressionStore = create<ProgressionState>()(
 // Shared level/VIP rewards. Challenge XP carries no wager, spins or tour points.
 export function grantXp(xpGain: number, wager: Money = 0, now = Date.now(), battleId?: string) {
   if (battleId && useProgressionStore.getState().battleXpId === battleId) return;
-  const safeXpGain = Number.isFinite(xpGain) ? Math.max(0, Math.floor(xpGain)) : 0;
+  const safeXpGain = Number.isFinite(xpGain) ? Math.max(0, Math.round(xpGain * 200) / 200) : 0;
   const safeWager = stored(wager);
   if (safeXpGain <= 0 && !safeWager) return;
 
   const st = useProgressionStore.getState();
+  if (safeXpGain) {
+    const kind = battleId ? 'battle_xp' : safeWager ? 'wager_xp' : 'challenge_xp';
+    useWalletStore.setState(s => ({
+      outbox: [...s.outbox, [crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-'), kind, Math.round(safeXpGain * 200)]],
+    }));
+  }
   const prevVip = getVipTierForXp(st.totalXp, st.level);
-  const nextTotalXp = st.totalXp + safeXpGain;
+  const nextTotalXp = Math.round((st.totalXp + safeXpGain) * 200) / 200;
 
-  let nextXp = st.xp + safeXpGain;
+  let nextXp = Math.round((st.xp + safeXpGain) * 200) / 200;
   let nextLevel = st.level;
   let totalCoinsBonus = 0;
   let totalDiamondsBonus = 0;
@@ -1041,7 +1047,7 @@ export function grantXp(xpGain: number, wager: Money = 0, now = Date.now(), batt
   const provisionalVip = getVipTierForXp(nextTotalXp, st.level);
 
   while (nextXp >= xpRequiredForLevel(nextLevel)) {
-    nextXp -= xpRequiredForLevel(nextLevel);
+    nextXp = Math.round((nextXp - xpRequiredForLevel(nextLevel)) * 200) / 200;
     nextLevel += 1;
     const tierAtLevel = getVipTierForXp(nextTotalXp, nextLevel);
     const lvlCoins = Math.round(
@@ -1160,8 +1166,8 @@ export function initProgressionEventBus(): void {
     const st = useProgressionStore.getState();
     const now = Date.now();
     const xpMult = st.isBoosterActive('xp_5x', now) ? 5 : st.isBoosterActive('xp_3x', now) ? 3 : st.isBoosterActive('xp_2x', now) ? 2 : 1;
-    const rawXp = xpFromSpinBet(bet, { isFreeSpin, isBonusBuy });
-    const xpGain = Math.round(rawXp * xpMult * spinXpFactor(st.level));
+    const rawXp = xpFromSpinBet(Number(wager ?? bet), { isFreeSpin, isBonusBuy });
+    const xpGain = rawXp * xpMult;
 
     grantXp(xpGain, isFreeSpin ? 0 : wager ?? bet, now);
 
@@ -1187,7 +1193,7 @@ export function initProgressionEventBus(): void {
     // Update Missions (spins + total_bet)
     advanceMissions((m) => {
       if (m.metric === 'spins') return 1;
-      if (m.metric === 'total_bet' && !isFreeSpin) return bet;
+      if (m.metric === 'total_bet' && !isFreeSpin) return Number(wager ?? bet);
       return 0;
     });
 

@@ -40,9 +40,9 @@ export const BOOSTERS: Record<BoosterType, BoosterDefinition> = {
   },
   coins_50: {
     id: 'coins_50',
-    name: 'Bónus Moedas +50% (15 min)',
-    shortLabel: '+50% Moedas',
-    description: 'Aumenta em +50% as moedas de Recargas, Missões, Bónus Diário, Tour e Level-Ups.',
+    name: 'Bónus de saldo +50% (15 min)',
+    shortLabel: '+50% Saldo',
+    description: 'Aumenta em 50% as recargas normais e os prémios de missões, bónus diário, Tour e subidas de nível.',
     durationMs: 15 * 60 * 1000,
     diamondCost: 25,
     accentClass: 'from-amber-400 to-orange-500',
@@ -85,7 +85,7 @@ export const MISSION_POOL: MissionTemplate[] = [
     description: 'Realiza 15 rodadas em qualquer slot.',
     metric: 'spins',
     target: 15,
-    rewardCoins: 1_200,
+    rewardCoins: 12,
     rewardDiamonds: 8,
   },
   {
@@ -94,25 +94,25 @@ export const MISSION_POOL: MissionTemplate[] = [
     description: 'Realiza 40 rodadas em qualquer slot.',
     metric: 'spins',
     target: 40,
-    rewardCoins: 2_800,
+    rewardCoins: 28,
     rewardDiamonds: 14,
   },
   {
     templateId: 'win_500',
     title: 'Caçador de Prémios',
-    description: 'Acumula 500 moedas em ganhos totais.',
+    description: 'Acumula €500,00 em ganhos totais.',
     metric: 'total_win',
     target: 500,
-    rewardCoins: 1_500,
+    rewardCoins: 15,
     rewardDiamonds: 10,
   },
   {
     templateId: 'win_2500',
     title: 'Chuva de Ouro',
-    description: 'Acumula 2.500 moedas em ganhos totais.',
+    description: 'Acumula €2.500,00 em ganhos totais.',
     metric: 'total_win',
     target: 2_500,
-    rewardCoins: 3_500,
+    rewardCoins: 35,
     rewardDiamonds: 16,
   },
   {
@@ -121,7 +121,7 @@ export const MISSION_POOL: MissionTemplate[] = [
     description: 'Consegue 1 Big Win (prémio de 15× ou mais).',
     metric: 'big_wins',
     target: 1,
-    rewardCoins: 2_500,
+    rewardCoins: 25,
     rewardDiamonds: 15,
   },
   {
@@ -130,7 +130,7 @@ export const MISSION_POOL: MissionTemplate[] = [
     description: 'Ativa 1 ronda de Rodadas Grátis em qualquer slot.',
     metric: 'bonus_triggers',
     target: 1,
-    rewardCoins: 3_000,
+    rewardCoins: 30,
     rewardDiamonds: 18,
   },
   {
@@ -139,22 +139,22 @@ export const MISSION_POOL: MissionTemplate[] = [
     description: 'Atinge 3 cascatas consecutivas numa só rodada (2 vezes).',
     metric: 'tumble_combos',
     target: 2,
-    rewardCoins: 2_000,
+    rewardCoins: 20,
     rewardDiamonds: 12,
   },
   {
     templateId: 'bet_400',
     title: 'Alto Ritmo',
-    description: 'Aposta um total acumulado de 400 moedas.',
+    description: 'Aposta um total acumulado de €400,00.',
     metric: 'total_bet',
     target: 400,
-    rewardCoins: 1_400,
+    rewardCoins: 14,
     rewardDiamonds: 9,
   },
 ];
 
 export const DAILY_CHEST_REWARD = {
-  coins: 5_000,
+  coins: 50,
   diamonds: 25,
   booster: 'xp_2x' as BoosterType,
 };
@@ -171,13 +171,13 @@ export interface DailyStreakReward {
 }
 
 export const DAILY_STREAK_REWARDS: DailyStreakReward[] = [
-  { day: 1, coins: 1_500, diamonds: 5, label: 'Dia 1' },
-  { day: 2, coins: 2_200, diamonds: 8, label: 'Dia 2' },
-  { day: 3, coins: 3_000, diamonds: 10, booster: 'xp_2x', label: 'Dia 3' },
-  { day: 4, coins: 4_000, diamonds: 12, label: 'Dia 4' },
-  { day: 5, coins: 5_500, diamonds: 15, booster: 'coins_50', label: 'Dia 5' },
-  { day: 6, coins: 7_500, diamonds: 20, label: 'Dia 6' },
-  { day: 7, coins: 12_000, diamonds: 40, booster: 'xp_2x', label: 'Dia 7 • Baú' },
+  { day: 1, coins: 15, diamonds: 5, label: 'Dia 1' },
+  { day: 2, coins: 22, diamonds: 8, label: 'Dia 2' },
+  { day: 3, coins: 30, diamonds: 10, booster: 'xp_2x', label: 'Dia 3' },
+  { day: 4, coins: 40, diamonds: 12, label: 'Dia 4' },
+  { day: 5, coins: 55, diamonds: 15, booster: 'coins_50', label: 'Dia 5' },
+  { day: 6, coins: 75, diamonds: 20, label: 'Dia 6' },
+  { day: 7, coins: 120, diamonds: 40, booster: 'xp_2x', label: 'Dia 7 • Baú' },
 ];
 
 export interface WheelSlice {
@@ -198,9 +198,9 @@ export function wheelSlices(
 ): WheelSlice[] {
   const factor = vip * (premium ? 10 : 1);
   const coins = (multiple: number, weight: number, color: string): WheelSlice => ({
-    label: 'Moedas',
+    label: 'Euros virtuais',
     kind: 'coins',
-    amount: Math.round(maxBet * multiple * factor * coinBoost),
+    amount: Math.round(maxBet * multiple * factor * coinBoost / 10),
     weight,
     color,
   });

@@ -1,3 +1,4 @@
+import { formatCount } from '../../core/formatMoney';
 import { stopTurboOnAutoBonus } from '../../core/autoTurbo';
 import { Minus, Plus, X } from 'lucide-react';
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from 'react';
@@ -247,7 +248,7 @@ export function RipCityView({
         } else if (title) {
           await showPrize({
             title,
-            label: game.title + ' · ' + formatCoins(totalWin / bet) + '×',
+            label: game.title + ' · ' + formatCount(totalWin / bet) + '×',
             amount: totalWin,
             message: prior?.bonus
               ? 'Total do bónus · ' + compact(next.paid - entry)
@@ -289,7 +290,7 @@ export function RipCityView({
             title: 'GANHO TOTAL',
             label: names[final.next.bonus] + ' · ' + final.next.played + ' Free Spins',
             amount,
-            message: formatCoins(amount / bet) + '× a aposta',
+            message: formatCount(amount / bet) + '× a aposta',
             duration: pace(turboRef.current).celebration,
           });
         }
@@ -467,7 +468,7 @@ export function RipCityView({
         <div className="rc-console mx-auto max-w-6xl">
           <div className="rc-readouts">
             <div className="rc-balance">
-              <small>Saldo</small>
+              <small>Saldo <span className="virtual-tag">FUN</span></small>
               <button
                 className="tabular font-bold"
                 title={formatCoins(busy || tournament ? amount : ladder.balance)}
@@ -582,7 +583,7 @@ export function RipCityView({
                     </button>
                   ))}
                 </div>
-                <p>Escreve a aposta (ex.: 50B, 2.5T) · limite técnico {compact(ladder.cap)}</p>
+                <p>Aposta base desde €0,10 · máximo do nível {compact(ladder.cap)}</p>
               </>
             )}
             {modal === 'shop' && (

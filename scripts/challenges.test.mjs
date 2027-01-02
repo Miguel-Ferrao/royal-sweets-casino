@@ -76,7 +76,7 @@ test('UTC boundaries, all eight games and all 24 rules rotate in both pools', ()
 test('legacy state and malformed optional fields default safely', () => {
   const legacy = { level: 12, bonusVouchers: 3, tournamentHistory: [null], tournamentState: {} };
   localStorage.setItem(
-    'royal-sweets-progression-v1',
+    'ferrao-eur-progression-v1',
     JSON.stringify({ version: 3, state: legacy })
   );
   store.persist.rehydrate();
@@ -315,7 +315,7 @@ test('preserve legacy progress, wallet, records and retired tour data through hy
       history: [{ id: 'existing' }],
     };
     localStorage.setItem(
-      'royal-sweets-progression-v1',
+      'ferrao-eur-progression-v1',
       JSON.stringify({ version, state: profile })
     );
     wallet.setState(funds);
@@ -342,11 +342,11 @@ test('preserve legacy progress, wallet, records and retired tour data through hy
 
 test('VIP thresholds, free spins, discounted prices, rakeback and bet selectors', () => {
   for (const [level, cap, multiplier, rate, free, cost] of [
-    [107, 2.5e6, 3.5, 0.045, 1, 150],
-    [125, 25e6, 5, 0.055, 2, 135],
-    [150, 100e6, 8, 0.065, 2, 135],
-    [200, 500e6, 15, 0.08, 3, 120],
-    [250, 2.5e9, 25, 0.095, 3, 120],
+    [107, 2500, 3.5, 0.045, 1, 150],
+    [125, 5000, 5, 0.055, 2, 135],
+    [150, 10000, 8, 0.065, 2, 135],
+    [200, 25000, 15, 0.08, 3, 120],
+    [250, 50000, 25, 0.095, 3, 120],
   ]) {
     const totalXp = vip.cumulativeXpForLevel(level);
     store.setState({ level, totalXp, xp: 0, lastFreeWheelDate: null });
@@ -364,9 +364,9 @@ test('VIP thresholds, free spins, discounted prices, rakeback and bet selectors'
     assert.equal(wallet.getState().rakebackBalance, rate * 10000);
     assert.equal(actions.huntPrize('weekly', false).diamonds, Math.round(10 * multiplier));
   }
-  assert.equal(formatCompactCoins(1330000), '1,33M');
-  assert.equal(formatCompactCoins(2.5e9), '2,5B');
-  assert.equal(formatCompactCoins(1e12), '1T');
+  assert.equal(formatCompactCoins(1330000), '€1,33M');
+  assert.equal(formatCompactCoins(2.5e9), '€2,5B');
+  assert.equal(formatCompactCoins(1e12), '€1.000B');
 });
 
 test('weekly and daily claims are idempotent, premium inventory survives reload', () => {
@@ -404,12 +404,12 @@ test('XP and mission awards use the current level and strongest active booster',
   });
   const state = store.getState();
   const preview = vip.missionReward(mission, state);
-  assert.equal(preview.coins, 800000000);
+  assert.equal(preview.coins, 4000);
   assert.equal(preview.diamonds, mission.rewardDiamonds * 8);
   assert.deepEqual(state.claimMission(mission.uid), { ok: true, ...preview });
   assert.equal(state.claimMission(mission.uid).ok, false);
   casinoEvents.emit('SPIN_PLACED', { bet: 10000, gameId: 'le-bandit' });
-  assert.equal(store.getState().xp, Math.round(vip.xpFromSpinBet(10000) * 5 * 1.5));
+  assert.equal(store.getState().xp, Math.round(vip.xpFromSpinBet(10000) * 5));
 });
 
 test('wheel draws settle the advertised amount once and charge only the selected currency', (t) => {
@@ -419,12 +419,12 @@ test('wheel draws settle the advertised amount once and charge only the selected
   t.mock.method(Math, 'random', () => 0.99999);
   const normal = s.prepareFortuneWheelSpin(true);
   assert.equal(normal.sliceIndex, 8);
-  assert.equal(normal.slice.amount, 6250000000000);
+  assert.equal(normal.slice.amount, 12500000);
   assert.equal(wallet.getState().diamonds, 625);
-  assert.equal(wallet.getState().balance, '6250000000000.00');
+  assert.equal(wallet.getState().balance, 12500000);
   const premium = s.prepareFortuneWheelSpin('premium');
   assert.equal(premium.slice.amount, normal.slice.amount * 10);
-  assert.equal(wallet.getState().balance, '68750000000000.00');
+  assert.equal(wallet.getState().balance, 137500000);
   assert.equal(s.prepareFortuneWheelSpin('premium').ok, false);
   assert.equal(s.freeRemaining(), 3);
 });
@@ -454,7 +454,7 @@ test('six-slot hunts, live sessions and history retain their original assignment
 
 test('RIP City debits the advertised stake once, records wins and redeems each voucher once', () => {
   const round = createRound('rip-city');
-  const bet = 20;
+  const bet = 2;
   const balance = wallet.getState().balance;
   assert.equal(rip.placeBet(round, 'three', bet, false), true);
   assert.equal(wallet.getState().balance, balance - 50 * bet);
@@ -828,7 +828,7 @@ test('slot music map keeps the seven tracks, adds hand-of-anubis, and has no fal
 
 test('Hand of Anubis debits stake once, settles wins, and redeems normal/super vouchers once', () => {
   const round = createRound('hand-of-anubis');
-  const bet = 20;
+  const bet = 2;
   const startBal = wallet.getState().balance;
   assert.equal(anubis.placeBet(round, 'base', bet, false), true);
   assert.equal(wallet.getState().balance, startBal - bet);
@@ -902,8 +902,8 @@ test('XP curve does not skip 2 levels on a single 100x bonus buy at Level 1 and 
     pendingLevelUp: null,
     activeBoosters: { xp_2x: null, xp_3x: null, xp_5x: null, coins_50: null, rakeback_2pct: null },
   });
-  const buyXp = vip.xpFromSpinBet(100_000, { isBonusBuy: true });
-  grantXp(buyXp, 100_000);
+  const buyXp = vip.xpFromSpinBet(1_000, { isBonusBuy: true });
+  grantXp(buyXp, 1_000);
   assert.equal(store.getState().level, 2, 'Compra 100× em Nível 1 deve subir apenas 1 nível');
   assert.equal(store.getState().totalXp, buyXp, 'XP não pode ser creditado em duplicado');
 
@@ -916,7 +916,7 @@ test('XP curve does not skip 2 levels on a single 100x bonus buy at Level 1 and 
   });
   const req4 = vip.xpRequiredForLevel(4);
   const req5 = vip.xpRequiredForLevel(5);
-  grantXp(req4, 0); // Level 4 -> 5 (unlocks maxBet 1,000 -> 2,500)
+  grantXp(req4, 0); // Level 4 -> 5 (€10 -> €20)
   const firstPending = store.getState().pendingLevelUp;
   assert.equal(store.getState().level, 5);
   assert.equal(firstPending?.previousLevel, 4);
@@ -933,8 +933,8 @@ test('XP curve does not skip 2 levels on a single 100x bonus buy at Level 1 and 
   assert.equal(mergedPending?.levelsGained, 2);
   assert.ok(mergedPending.coinsAwarded > firstPending.coinsAwarded);
   assert.ok(mergedPending.diamondsAwarded > firstPending.diamondsAwarded);
-  assert.equal(mergedPending?.previousMaxBet, 1000);
-  assert.equal(mergedPending?.newMaxBet, 2500);
+  assert.equal(mergedPending?.previousMaxBet, 10);
+  assert.equal(mergedPending?.newMaxBet, 20);
   assert.equal(mergedPending?.maxBetUnlocked, true);
   assert.ok((mergedPending?.boostersAwarded?.length ?? 0) >= 2);
 });
@@ -954,7 +954,7 @@ for (const level of [1,25,50,100,200,250]) {
       const state = store.getState();
       const { coins } = vip.dailyStreakReward(i, state);
       if (level < 50) assert.equal(coins, Math.round(base.coins * factor));
-      else assert.ok(coins > last && coins >= vip.maxBetForLevel(level));
+      else assert.ok(coins > last && coins >= vip.maxBetForLevel(level) * factor / 20);
       last = coins;
       const before = wallet.getState().balance;
       assert.equal(state.claimDailyStreak().coins, coins);
@@ -965,7 +965,7 @@ for (const level of [1,25,50,100,200,250]) {
     const expected = vip.refillReward(status, level, factor, 1);
     assert.equal(store.getState().claimTimedRefill().coinsAwarded, expected);
     assert.equal(store.getState().claimTimedRefill().ok, false);
-    assert.equal(vip.refillReward({baseAmount:1000,isEmergency:true}, level, factor, 1), 1000*factor);
+    assert.equal(vip.refillReward({baseAmount:250,isEmergency:true}, level, factor, 1), 250);
   });
 }
 

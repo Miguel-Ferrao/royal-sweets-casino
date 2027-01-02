@@ -8,6 +8,7 @@ export interface Battle extends Settings {
   time: number;
   cost: Money;
   xp: number;
+  factor: number;
   scores: Score[];
 }
 export interface Ledger {
@@ -53,7 +54,7 @@ export function restoreLedger(input: unknown): Ledger {
   function valid(b: Battle | null | undefined): b is Battle {
     return !!b && typeof b.id === 'string' && typeof b.slot === 'string' && typeof b.option === 'string'
       && (b.size === 2 || b.size === 4) && Number.isFinite(b.time) && Number.isFinite(b.bet) && b.bet > 0
-      && !!stored(b.cost) && Number.isSafeInteger(b.xp) && b.xp > 0
+      && !!stored(b.cost) && Number.isFinite(b.xp) && b.xp > 0
       && Array.isArray(b.scores) && b.scores.length === b.size
       && b.scores.every(s => s && Number.isInteger(s.seat) && s.seat >= 0 && s.seat < b.size
         && typeof s.detail === 'string' && stored(s.total, -1) !== -1)

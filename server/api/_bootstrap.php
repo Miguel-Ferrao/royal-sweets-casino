@@ -98,8 +98,16 @@ function ok(array $data = []): never
 }
 
 /** Inicializa um endpoint: CORS, preflight OPTIONS e método HTTP permitido. */
+const FP_EURO_STAGE = true;
 function init_endpoint(string $method): void
 {
+    // Keep an old request from writing a v1 snapshot across the cutover.
+    $GLOBALS['fp_shared_lock'] = fopen(__FILE__, 'r');
+    if (!$GLOBALS['fp_shared_lock'] || !flock($GLOBALS['fp_shared_lock'], LOCK_SH | LOCK_NB)
+        || (int)db()->query("SELECT JSON_EXTRACT(state_json,'$.v') FROM player_state ORDER BY user_id LIMIT 1")->fetchColumn() === 2) {
+        header('Retry-After: 90');
+        fail(503, 'maintenance', 'Atualização da banca em curso. Aguarda alguns minutos e atualiza o jogo.');
+    }
     set_exception_handler(static function (Throwable $e): void {
         error_log('[royal-sweets-api] ' . get_class($e) . ': ' . $e->getMessage());
         $debug = false;

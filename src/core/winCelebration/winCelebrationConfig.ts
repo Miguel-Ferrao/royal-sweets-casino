@@ -101,6 +101,7 @@ export type WinCelebrationThemeId =
   | 'ferrao-canyon'
   | 'ferrao-forge'
   | 'sticky-diamonds'
+  | 'dust-and-lead'
   | 'hand-of-anubis'
   | 'sugar-rush-1000'
   | 'le-bandit'
@@ -157,6 +158,16 @@ const THEMES: Record<WinCelebrationThemeId, WinCelebrationTheme> = {
     lightHex: '#fff1c2',
     secondaryHex: '#c0142b',
     particleCount: 24,
+  },
+  'dust-and-lead': {
+    id: 'dust-and-lead',
+    cssClass: 'wcm-theme-dust',
+    badgeLabel: 'DUST & LEAD',
+    particleStyle: 'embers',
+    accentHex: '#d97706',
+    lightHex: '#fde68a',
+    secondaryHex: '#b91c1c',
+    particleCount: 26,
   },
   'hand-of-anubis': {
     id: 'hand-of-anubis',
@@ -227,6 +238,7 @@ export function getWinCelebrationTheme(
   if (gameId === 'ferrao-canyon') return THEMES['ferrao-canyon'];
   if (gameId === 'ferrao-forge') return THEMES['ferrao-forge'];
   if (gameId === 'sticky-diamonds') return THEMES['sticky-diamonds'];
+  if (gameId === 'dust-and-lead') return THEMES['dust-and-lead'];
   if (gameId === 'hand-of-anubis') return THEMES['hand-of-anubis'];
   if (gameId === 'sugar-rush-1000' || gameId === 'super-rush') return THEMES['sugar-rush-1000'];
   if (gameId === 'le-bandit') return THEMES['le-bandit'];

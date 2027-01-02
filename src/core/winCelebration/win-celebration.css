@@ -492,9 +492,9 @@
   }
 }
 
-/* In Canyon and Forge the artwork contains the title. Keep both the
+/* In Canyon, Forge, Sticky and Dust & Lead the artwork contains the title. Keep both the
    free spins header and the win tier visible above the final amount. */
-:is(.wcm-theme-canyon, .wcm-theme-forge, .wcm-theme-sticky) {
+:is(.wcm-theme-canyon, .wcm-theme-forge, .wcm-theme-sticky, .wcm-theme-dust) {
   .wcm-panel {
     width: min(100cqw, 560px);
     max-height: 100cqh;
@@ -544,3 +544,20 @@
   --wcm-radius: 18px;
 }
 .wcm-theme-sticky .wcm-emblem { max-height: 22dvh; width: auto; }
+
+/* ============================================================================
+   DUST & LEAD — Western cinemático escuro: ocre, ferrugem, ferro e carmesim
+   ============================================================================ */
+.wcm-theme-dust {
+  --wcm-aura: #d97706;
+  --wcm-light: #fde68a;
+  --wcm-secondary: #b91c1c;
+  --wcm-border: #c2823a;
+  --wcm-backdrop: radial-gradient(ellipse at center, rgba(78, 22, 10, 0.72), rgba(12, 7, 5, 0.94));
+  --wcm-panel-bg: linear-gradient(165deg, rgba(31, 18, 12, 0.98), rgba(58, 24, 14, 0.96) 52%, rgba(18, 10, 8, 0.98));
+  --wcm-title-font: Georgia, 'Times New Roman', serif;
+  --wcm-radius: 16px;
+}
+.wcm-theme-dust .wcm-emblem { max-height: 30dvh; width: auto; border-radius: 10px; }
+.wcm-theme-dust.wcm-tier-max_win .wcm-title { display: none; }
+.wcm-theme-dust.wcm-tier-summary .wcm-title { display: block; }

@@ -75,6 +75,11 @@ if (!euro_valid_batch($row,$buy,$moves)
     || euro_debit(['a','bet',-12.5,'sweet-bonanza-2500',10,1.25,1],1) !== 1250
     || euro_debit(['a','bet',-50000,'ferrao-hilo',50000,1,250],250) !== 5000000
     || euro_debit(['a','bet',-50000,'ferrao-minas',50000,1,249],249) !== -1
+    || euro_debit(['a','bet',-2,'dust-and-lead',2,1,1],1) !== 200
+    || euro_debit(['a','bonus_buy',-80,'dust-and-lead',1,80,1],1) !== 8000
+    || euro_debit(['a','bonus_buy',-200,'dust-and-lead',1,200,1],1) !== 20000
+    || euro_debit(['a','bonus_buy',-400,'dust-and-lead',1,400,1],1) !== 40000
+    || euro_debit(['a','bonus_buy',-100,'dust-and-lead',1,100,1],1) !== -1
     || !euro_valid_batch($row,$batch('999.87',1,0,['totalSpins'=>1,'totalWagered'=>0.13],26),
        [['a','bet',-0.13,'sweet-bonanza-2500',0.1,1.25,1],['x','wager_xp',26]])
     || euro_sum('1000000000000000000000000.99','0.01') !== '1000000000000000000000001.00') {

@@ -52,7 +52,15 @@ const { resolveBaseSpin } = await load('games/wanted-dead-or-a-wild/engine/baseG
 const { BONUS_MODES, GAME_ID, MODE_COST, placeBet, prepareAndSettleRound } = await load(
   'games/dust-and-lead/round.ts',
 );
-const { buildReelSchedule, paylineSvgPoints } = await load('games/dust-and-lead/motion.ts');
+const {
+  buildCollectReelSchedule,
+  buildReelSchedule,
+  CHOREOGRAPHY,
+  paylineSvgPoints,
+  resolveCelebrationCountMs,
+  resolveInlineCountUpMs,
+  WIN_COUNT_UP,
+} = await load('games/dust-and-lead/motion.ts');
 const { dustSound } = await load('games/dust-and-lead/sound.ts');
 const { audioManager } = await load('core/audio/audioManager.ts');
 
@@ -62,7 +70,7 @@ const round2 = (n) => Math.round(n * 100) / 100;
 
 test('assets WebP completos, dimensões exatas e sem originals/ nem ZIP em public/', () => {
   const expectedAssets = [
-    ['cover/cover.webp', 864, 1152],
+    ['cover/cover.webp', 864, 540],
     ['backgrounds/bg-base.webp', 1344, 756],
     ['backgrounds/bg-bonus-iron-rail-robbery.webp', 1344, 756],
     ['backgrounds/bg-bonus-high-noon-duel.webp', 1344, 756],
@@ -367,3 +375,60 @@ test('áudio sintetizado Western seguro sem Web Audio e silencioso quando mute e
   assert.equal(created, 0, 'com som silenciado não pode instanciar AudioContext');
   delete globalThis.AudioContext;
 });
+
+test('separação entre coreografia pausada e contagem rápida de prémios em € (Normal e Turbo)', () => {
+  const n = CHOREOGRAPHY.normal;
+  const tb = CHOREOGRAPHY.turbo;
+
+  // DuelReels™ choreography: ~400ms expand, 550-700ms aim, ~300ms shot, ~450ms lock, 350-450ms between duels
+  assert.ok(n.vsExpand >= 380 && n.vsExpand <= 450);
+  assert.ok(n.duelAim >= 550 && n.duelAim <= 700);
+  assert.ok(n.duelShot >= 280 && n.duelShot <= 340);
+  assert.ok(n.duelLock >= 420 && n.duelLock <= 500);
+  assert.ok(n.betweenDuels >= 350 && n.betweenDuels <= 450);
+
+  // Iron Rail Robbery & High Noon Duel breathing pauses & sticky lock
+  assert.ok(n.stickyLock >= 500 && n.stickyLock <= 700);
+  assert.ok(n.betweenSpins >= 800 && n.betweenSpins <= 1100);
+
+  // Dead Man's Hand Phase 1 (Collect) real 5-reel drop (~800-1000ms) + reset/dead pauses + 2.2s Showdown transition
+  const dummyCollect = Array.from({ length: 5 }, (_, c) =>
+    Array.from({ length: 5 }, (_, r) =>
+      c === 2 && r === 2 ? { kind: 'multiplier', value: 5 } : { kind: 'dead' },
+    ),
+  );
+  const collectPlan = buildCollectReelSchedule(dummyCollect, false);
+  const turboCollectPlan = buildCollectReelSchedule(dummyCollect, true);
+  assert.equal(collectPlan.length, 5);
+  assert.ok(collectPlan[4].stopMs >= 800 && collectPlan[4].stopMs <= 1000);
+  assert.equal(collectPlan[2].hasMultiplier, true);
+  assert.ok(turboCollectPlan[4].stopMs < collectPlan[4].stopMs * 0.6);
+  assert.ok(n.collectResetPause >= 700 && n.collectResetPause <= 900);
+  assert.ok(n.collectDeadPause >= 650 && n.collectDeadPause <= 800);
+  assert.ok(n.showdownTransitionAutoMs >= 2000 && n.showdownTransitionAutoMs <= 2500);
+  assert.ok(n.showdownBetweenSpins >= 1000 && n.showdownBetweenSpins <= 1200);
+
+  // Turbo scales proportionally (~45-55% of Normal) while keeping legibility
+  assert.ok(tb.duelAim >= 260 && tb.duelAim <= n.duelAim * 0.56);
+  assert.ok(tb.betweenSpins >= 400 && tb.betweenSpins <= n.betweenSpins * 0.56);
+
+  // Win Count-Up: small 0.35-0.70s, medium 0.80-1.10s, celebrations 1.30-2.20s max
+  assert.ok(resolveInlineCountUpMs(1.0, false) >= 350 && resolveInlineCountUpMs(1.0, false) <= 700);
+  assert.ok(resolveInlineCountUpMs(3.5, false) >= 350 && resolveInlineCountUpMs(3.5, false) <= 700);
+  assert.ok(resolveInlineCountUpMs(8.0, false) >= 800 && resolveInlineCountUpMs(8.0, false) <= 1100);
+  for (const tier of ['big', 'mega', 'super', 'legendary', 'max_win']) {
+    const ms = resolveCelebrationCountMs(tier, false);
+    assert.ok(ms >= 1300 && ms <= 2200, `${tier} count-up ${ms}ms fora de 1300..2200ms`);
+  }
+  assert.ok(WIN_COUNT_UP.turbo.mediumMs < WIN_COUNT_UP.normal.mediumMs);
+
+  // Explicit entry ("Começar") and exit ("Continuar", autoCloseMs: 0) gates in DustAndLeadView
+  const viewSrc = readFileSync(new URL('../DustAndLeadView.tsx', import.meta.url), 'utf8');
+  assert.match(viewSrc, /Começar/);
+  assert.match(viewSrc, /FASE 2 — SHOWDOWN/);
+  assert.match(viewSrc, /ctaLabel:\s*'Continuar'/);
+  assert.match(viewSrc, /autoCloseMs:\s*opts\?\.bonusSummary\s*\?\s*0/);
+  assert.match(viewSrc, /spinCollectReelsTo/);
+  assert.match(viewSrc, /skipActiveCountUp/);
+});
+

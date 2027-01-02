@@ -56,7 +56,15 @@ import { BG_ART, DUEL_REEL_ART, SYMBOL_ART, WIN_BANNER_ART } from './assets';
 import { Board, type ActiveDuelDisplay, type ReelMotion } from './Board';
 import { BuyBonusModal } from './BuyBonusModal';
 import './dust-and-lead.css';
-import { buildReelSchedule, TIMING } from './motion';
+import {
+  buildCollectReelSchedule,
+  buildReelSchedule,
+  CHOREOGRAPHY,
+  easeOutCubic,
+  resolveCelebrationCountMs,
+  resolveInlineCountUpMs,
+  WIN_COUNT_UP,
+} from './motion';
 import {
   BONUS_MODES,
   MODE_COST,
@@ -82,6 +90,7 @@ type GateState =
       collectedWilds: number;
       effectiveMultiplier: number;
       showdownSpins: number;
+      autoMs: number;
     };
 
 interface BonusHudState {
@@ -92,8 +101,13 @@ interface BonusHudState {
   readonly stickyCount?: number;
   readonly respinsLeft?: number;
   readonly livesResetFlash?: boolean;
+  /** Index (0..2) of the life bullet that was just spent on a dead respin. */
+  readonly spentLifeIndex?: number | null;
   readonly collectedWilds?: number;
   readonly collectedMult?: number;
+  /** Pulse key incremented whenever wilds or multiplier counters jump. */
+  readonly wildsPulseKey?: number;
+  readonly multPulseKey?: number;
   readonly totalWon: number;
 }
 
@@ -163,6 +177,7 @@ export function DustAndLeadView({
   const [activeBg, setActiveBg] = useState<'base' | BonusModeId>('base');
   const [grid, setGrid] = useState<Grid>(PREVIEW_GRID);
   const [collectGrid, setCollectGrid] = useState<CollectCell[][] | null>(null);
+  const [collectHighlightCells, setCollectHighlightCells] = useState<GridPosition[]>([]);
   const [reelStates, setReelStates] = useState<ReelMotion[]>(STILL_REELS);
   const [tensionReels, setTensionReels] = useState<number[]>([]);
   const [activeDuels, setActiveDuels] = useState<ActiveDuelDisplay[]>([]);
@@ -172,6 +187,7 @@ export function DustAndLeadView({
   const [hitCells, setHitCells] = useState<GridPosition[]>([]);
   const [scatterCells, setScatterCells] = useState<GridPosition[]>([]);
   const [activeLineWin, setActiveLineWin] = useState<LineWin | null>(null);
+  const [activeShowdownMult, setActiveShowdownMult] = useState(0);
   const [vsSumBadges, setVsSumBadges] = useState<number[]>([]);
   const [calloutText, setCalloutText] = useState('');
   const [shake, setShake] = useState(false);
@@ -195,6 +211,8 @@ export function DustAndLeadView({
   const lockRef = useRef(false);
   const mountedRef = useRef(true);
   const gateResolveRef = useRef<(() => void) | null>(null);
+  const gateAutoTimerRef = useRef<number | null>(null);
+  const countSkipRef = useRef<(() => void) | null>(null);
 
   const blocked = busy || auto > 0 || !!prize || !!gate || tournament;
 
@@ -213,6 +231,10 @@ export function DustAndLeadView({
     }
     return () => {
       mountedRef.current = false;
+      if (gateAutoTimerRef.current !== null) {
+        window.clearTimeout(gateAutoTimerRef.current);
+        gateAutoTimerRef.current = null;
+      }
       unsubscribe();
     };
   }, []);
@@ -228,18 +250,91 @@ export function DustAndLeadView({
 
   const waitGate = (next: GateState) =>
     new Promise<void>((resolve) => {
-      gateResolveRef.current = () => {
+      const finish = () => {
+        if (gateAutoTimerRef.current !== null) {
+          window.clearTimeout(gateAutoTimerRef.current);
+          gateAutoTimerRef.current = null;
+        }
+        if (!gateResolveRef.current) return;
         gateResolveRef.current = null;
         setGate(null);
         resolve();
       };
+      gateResolveRef.current = finish;
       setGate(next);
+      // Phase 1 -> Phase 2 Showdown transition auto-proceeds after ~2.2s (or immediately on click/Space).
+      // Bonus intro overlays ALWAYS wait for explicit player confirmation ("Começar").
+      if (next.kind === 'showdown_intro' && next.autoMs > 0) {
+        gateAutoTimerRef.current = window.setTimeout(() => {
+          if (mountedRef.current) finish();
+        }, next.autoMs);
+      }
     });
 
   const confirmGate = () => {
     if (!gateResolveRef.current) return;
     audioManager.play('click');
     gateResolveRef.current();
+  };
+
+  /** Skip active inline win count-up immediately to its final euro value on tap/Space. */
+  const skipActiveCountUp = () => {
+    if (countSkipRef.current) {
+      countSkipRef.current();
+    }
+  };
+
+  /**
+   * Agile rAF cubic ease-out euro count-up (strictly decoupled from gameplay choreography).
+   * Tapping the stage or pressing Space immediately snaps to `toValue`.
+   */
+  const runCountUp = (fromValue: number, toValue: number, durationMs: number): Promise<void> => {
+    if (!mountedRef.current || toValue <= fromValue || durationMs <= 0) {
+      setWon(toValue);
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve) => {
+      let rafId: number | null = null;
+      let finished = false;
+      const start = performance.now();
+      let lastTickAt = start;
+
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (rafId !== null) {
+          cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        countSkipRef.current = null;
+        if (mountedRef.current) setWon(toValue);
+        resolve();
+      };
+
+      countSkipRef.current = finish;
+
+      const frame = (now: number) => {
+        if (finished || !mountedRef.current) {
+          finish();
+          return;
+        }
+        const t = Math.min(1, Math.max(0, (now - start) / durationMs));
+        const current = roundCoinAmount(fromValue + (toValue - fromValue) * easeOutCubic(t));
+        setWon(current);
+        if (now - lastTickAt >= 75) {
+          lastTickAt = now;
+          dustSound.tick();
+        }
+        if (t < 1) {
+          rafId = requestAnimationFrame(frame);
+        } else {
+          finish();
+        }
+      };
+
+      rafId = requestAnimationFrame(frame);
+    });
   };
 
   const celebrate = (
@@ -254,6 +349,12 @@ export function DustAndLeadView({
     const picked = pickBannerForWin(mult, isMax);
     if (!opts?.bonusSummary && !isMax && picked.tier === 'summary') return Promise.resolve();
 
+    const isTurbo = turboRef.current;
+    const countMs = resolveCelebrationCountMs(picked.tier, isTurbo);
+    const bufferMs = isTurbo
+      ? WIN_COUNT_UP.turbo.celebrationAutoCloseBufferMs
+      : WIN_COUNT_UP.normal.celebrationAutoCloseBufferMs;
+
     return new Promise<void>((resume) => {
       setPrize({
         amount,
@@ -265,7 +366,10 @@ export function DustAndLeadView({
         kind: opts?.bonusSummary ? 'bonus_summary' : 'celebration',
         titleOverride: opts?.bonusSummary && !picked.src ? opts.bonusSummary.title : undefined,
         metaLine: opts?.bonusSummary?.metaLine,
-        ctaLabel: opts?.bonusSummary ? 'Recolher' : 'Continuar',
+        ctaLabel: 'Continuar',
+        countDurationMs: countMs,
+        // Bonus exit summary NEVER auto-closes; transient celebrations hold cleanly after fast count-up.
+        autoCloseMs: opts?.bonusSummary ? 0 : countMs + bufferMs,
         onClose: () => {
           setPrize(null);
           resume();
@@ -276,12 +380,13 @@ export function DustAndLeadView({
 
   async function spinReelsTo(targetGrid: Grid, allowVsStrip: boolean) {
     const isTurbo = turboRef.current;
-    const t = isTurbo ? TIMING.turbo : TIMING.normal;
+    const t = isTurbo ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal;
     const plan = buildReelSchedule(targetGrid, isTurbo);
 
     setHitCells([]);
     setScatterCells([]);
     setActiveLineWin(null);
+    setActiveShowdownMult(0);
     setVsSumBadges([]);
     setCalloutText('');
     setActiveDuels([]);
@@ -324,27 +429,73 @@ export function DustAndLeadView({
     setReelStates(STILL_REELS);
   }
 
+  /**
+   * Real sequential 5-reel drop/stop for Dead Man's Hand Phase 1 (Collect).
+   * Eliminates instant grid pops so every respin reads clearly column-by-column.
+   */
+  async function spinCollectReelsTo(targetCollectGrid: CollectCell[][]) {
+    const isTurbo = turboRef.current;
+    const t = isTurbo ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal;
+    const plan = buildCollectReelSchedule(targetCollectGrid, isTurbo);
+
+    setCollectHighlightCells([]);
+    setCalloutText('');
+    setCollectGrid(targetCollectGrid);
+    setReelStates(SPIN_REELS);
+    dustSound.spin();
+
+    let elapsed = 0;
+    for (const step of plan) {
+      const waitToStop = Math.max(0, step.stopMs - elapsed);
+      if (waitToStop > 0) await sleep(waitToStop);
+      elapsed = step.stopMs;
+      if (!mountedRef.current) return;
+
+      setReelStates((prev) => prev.map((s, idx) => (idx === step.col ? 'land' : s)));
+      dustSound.reel(step.col);
+      if (step.hasMultiplier) {
+        dustSound.collectHit('multiplier');
+      } else if (step.hasWild) {
+        dustSound.collectHit('wild');
+      }
+    }
+
+    await sleep(t.collectSettle);
+    if (!mountedRef.current) return;
+    setReelStates(STILL_REELS);
+  }
+
   async function animateDuelReels(duels: readonly DuelReelResult[]) {
     const expanded = duels.filter((d) => d.expanded);
     if (expanded.length === 0) return;
 
     const isTurbo = turboRef.current;
-    const t = isTurbo ? TIMING.turbo : TIMING.normal;
+    const t = isTurbo ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal;
     const current: ActiveDuelDisplay[] = [];
 
-    for (const duel of expanded) {
+    for (const [idx, duel] of expanded.entries()) {
       if (!mountedRef.current) return;
+
+      // Clear legible gap between consecutive VS duels on the same spin
+      if (idx > 0) {
+        await sleep(t.betweenDuels);
+        if (!mountedRef.current) return;
+      }
+
+      // 1) Unfold 1×5 DuelReel (~400ms normal)
       current.push({ result: duel, phase: 'expanding' });
       setActiveDuels([...current]);
       dustSound.vsExpand();
       await sleep(t.vsExpand);
       if (!mountedRef.current) return;
 
+      // 2) Clear pause to read both gunslingers' multipliers (~640ms normal)
       current[current.length - 1] = { result: duel, phase: 'aim' };
       setActiveDuels([...current]);
       await sleep(t.duelAim);
       if (!mountedRef.current) return;
 
+      // 3) Gunshot muzzle flash & cabinet kick (~300ms normal)
       current[current.length - 1] = { result: duel, phase: 'shot' };
       setActiveDuels([...current]);
       setShake(true);
@@ -353,6 +504,7 @@ export function DustAndLeadView({
       if (!mountedRef.current) return;
       setShake(false);
 
+      // 4) Lock winning multiplier crest (~460ms normal)
       current[current.length - 1] = { result: duel, phase: 'locked' };
       setActiveDuels([...current]);
       dustSound.duelLock();
@@ -370,61 +522,80 @@ export function DustAndLeadView({
   ): Promise<number> {
     if (lineWins.length === 0 || spinWinDisplay <= 0) return shownBefore;
     const isTurbo = turboRef.current;
-    const t = isTurbo ? TIMING.turbo : TIMING.normal;
+    const t = isTurbo ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal;
     const expandedByReel = new Map(
       duels.filter((d) => d.expanded).map((d) => [d.reel, d.multiplier]),
     );
 
     const allCells = lineWins.flatMap((lw) => lw.positions);
+    const maxTarget = roundCoinAmount(shownBefore + spinWinDisplay);
+    const spinMult = bet > 0 ? spinWinDisplay / bet : 0;
+
+    // 1) Highlight all winning cells together briefly
     setHitCells(allCells);
+    setActiveShowdownMult(extraMultiplier > 1 ? extraMultiplier : 0);
     await sleep(t.allWins);
     if (!mountedRef.current) return shownBefore;
 
-    let running = shownBefore;
-    const maxTarget = roundCoinAmount(shownBefore + spinWinDisplay);
+    // 2) Focus the highest-value winning lines while running a SINGLE agile, skippable euro count-up
+    const sortedForPreview = [...lineWins]
+      .sort((a, b) => b.totalPayout - a.totalPayout)
+      .slice(0, Math.min(3, lineWins.length));
 
-    for (const [idx, lw] of lineWins.entries()) {
-      if (!mountedRef.current) return running;
+    const leadLine = sortedForPreview[0];
+    const leadPayout = roundCoinAmount(leadLine.totalPayout * extraMultiplier * coinBoost);
+    const leadVs: number[] = [];
+    for (let c = 0; c < leadLine.count; c++) {
+      const m = expandedByReel.get(c);
+      if (m) leadVs.push(m);
+    }
+    setHitCells([...leadLine.positions]);
+    setActiveLineWin({ ...leadLine, totalPayout: leadPayout });
+    setVsSumBadges(leadVs);
+    dustSound.lineWin(0);
+
+    // Agile count-up (0.38s–0.95s normal, tap/Space skips immediately!)
+    const countMs = resolveInlineCountUpMs(spinMult, isTurbo);
+    await runCountUp(shownBefore, maxTarget, countMs);
+    if (!mountedRef.current) return maxTarget;
+
+    // Briefly preview additional top winning lines (if multiple) so player reads the paylines
+    for (let idx = 1; idx < sortedForPreview.length; idx++) {
+      if (!mountedRef.current) return maxTarget;
+      const lw = sortedForPreview[idx];
       const linePayout = roundCoinAmount(lw.totalPayout * extraMultiplier * coinBoost);
       const contributingVs: number[] = [];
       for (let c = 0; c < lw.count; c++) {
         const m = expandedByReel.get(c);
         if (m) contributingVs.push(m);
       }
-
       setHitCells([...lw.positions]);
       setActiveLineWin({ ...lw, totalPayout: linePayout });
       setVsSumBadges(contributingVs);
       dustSound.lineWin(idx);
-
-      const ticks = isTurbo ? 2 : 6;
-      const targetAfterLine = Math.min(maxTarget, roundCoinAmount(running + linePayout));
-      const delta = targetAfterLine - running;
-      for (let k = 1; k <= ticks; k++) {
-        setWon(roundCoinAmount(running + (delta * k) / ticks));
-        dustSound.tick();
-        await sleep(t.perLine / ticks);
-        if (!mountedRef.current) return targetAfterLine;
-      }
-      running = targetAfterLine;
+      await sleep(t.perLinePreview);
     }
 
+    if (!mountedRef.current) return maxTarget;
     setWon(maxTarget);
     setHitCells(allCells);
     setActiveLineWin(null);
     setVsSumBadges([]);
-    if (lineWins.length > 1) {
+    if (lineWins.length > 1 || extraMultiplier > 1) {
+      const multNote = extraMultiplier > 1 ? ` · ×${extraMultiplier} Showdown` : '';
       setCalloutText(
-        `${lineWins.length} linhas vencedoras · ${formatCompactCoins(spinWinDisplay)}`,
+        `${lineWins.length} ${lineWins.length === 1 ? 'linha' : 'linhas'}${multNote} · ${formatCompactCoins(spinWinDisplay)}`,
       );
     }
-    await sleep(t.afterWins);
+    // Clear reading pause on the winning lines before returning control / next spin
+    await sleep(t.afterWinsRead);
     return maxTarget;
   }
 
   async function runTrainRobbery(session: TrainRobberySession, startShown: number, coinBoost: number) {
     let shown = startShown;
     let lockedSoFar: GridPosition[] = [];
+    let wildsPulseKey = 0;
     setStickyBadge('FIXO');
 
     for (const spin of session.spins) {
@@ -435,6 +606,7 @@ export function DustAndLeadView({
         spinCurrent: spin.spinIndex + 1,
         spinTotal: session.initialSpins,
         stickyCount: lockedSoFar.length,
+        wildsPulseKey,
         totalWon: roundCoinAmount(shown - startShown),
       });
       setFreshStickyWilds([]);
@@ -443,22 +615,29 @@ export function DustAndLeadView({
       await spinReelsTo(spin.rawGrid, false);
       if (!mountedRef.current) return shown;
 
+      // Dedicated visual pause when new Sticky Wilds lock onto the grid (~620ms normal)
       if (spin.newStickyWilds.length > 0) {
         lockedSoFar = [...spin.stickyWilds];
+        wildsPulseKey++;
         setStickyWilds(lockedSoFar);
         setFreshStickyWilds([...spin.newStickyWilds]);
         setGrid(spin.resolvedGrid);
         spin.newStickyWilds.forEach((_, i) => dustSound.stickyWild(i));
+        setCalloutText(
+          `+${spin.newStickyWilds.length} ${spin.newStickyWilds.length === 1 ? 'Wild Fixo' : 'Wilds Fixos'} bloqueado${spin.newStickyWilds.length === 1 ? '' : 's'}!`,
+        );
         setBonusHud({
           mode: 'train',
           phase: 'train',
           spinCurrent: spin.spinIndex + 1,
           spinTotal: session.initialSpins,
           stickyCount: lockedSoFar.length,
+          wildsPulseKey,
           totalWon: roundCoinAmount(shown - startShown),
         });
-        await sleep((turboRef.current ? TIMING.turbo : TIMING.normal).stickyLock);
+        await sleep((turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).stickyLock);
         if (!mountedRef.current) return shown;
+        setCalloutText('');
       } else {
         setGrid(spin.resolvedGrid);
       }
@@ -471,11 +650,13 @@ export function DustAndLeadView({
         spinCurrent: spin.spinIndex + 1,
         spinTotal: session.initialSpins,
         stickyCount: lockedSoFar.length,
+        wildsPulseKey,
         totalWon: roundCoinAmount(shown - startShown),
       });
       if (!mountedRef.current) return shown;
       await celebrate(spinPaid, { isMaxWin: spin.cappedAtMaxWin });
-      await sleep((turboRef.current ? TIMING.turbo : TIMING.normal).betweenSpins);
+      // Mandatory breathing pause between free spins (~950ms normal)
+      await sleep((turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).betweenSpins);
     }
     return shown;
   }
@@ -510,75 +691,160 @@ export function DustAndLeadView({
       });
       if (!mountedRef.current) return shown;
       await celebrate(spinPaid, { isMaxWin: spin.cappedAtMaxWin });
-      await sleep((turboRef.current ? TIMING.turbo : TIMING.normal).betweenSpins);
+      // Mandatory breathing pause between free spins (~950ms normal)
+      await sleep((turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).betweenSpins);
     }
     return shown;
   }
 
   async function runDeadMansHand(session: DeadMansHandSession, startShown: number, coinBoost: number) {
     let shown = startShown;
+    let wildsPulseKey = 0;
+    let multPulseKey = 0;
 
-    // Phase 1: Collect (3 renewable respins)
+    // Phase 1: Collect (3 renewable respins with real sequential 5-reel drop)
+    let prevWilds = 0;
+    let prevMult = 0;
+    let prevLives: number = MATH_CONFIG.deadCollectInitialRespins;
+
     setBonusHud({
       mode: 'dead',
       phase: 'collect',
       spinCurrent: 0,
       spinTotal: session.collectSteps.length,
-      respinsLeft: MATH_CONFIG.deadCollectInitialRespins,
-      collectedWilds: 0,
-      collectedMult: 0,
+      respinsLeft: prevLives,
+      spentLifeIndex: null,
+      collectedWilds: prevWilds,
+      collectedMult: prevMult,
+      wildsPulseKey,
+      multPulseKey,
       totalWon: 0,
     });
 
     for (const step of session.collectSteps) {
       if (!mountedRef.current) return shown;
-      const t = turboRef.current ? TIMING.turbo : TIMING.normal;
-      setCollectGrid(step.grid);
+      const t = turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal;
+
       setHitCells([]);
       setActiveLineWin(null);
       setVsSumBadges([]);
 
-      if (step.multiplierAdded > 0) {
-        dustSound.collectHit('multiplier');
-        setCalloutText(
-          `+${step.multiplierAdded}× Multiplicador${step.wildsLanded > 0 ? ` · +${step.wildsLanded} Wild` : ''} · Vidas repostas!`,
-        );
-      } else if (step.wildsLanded > 0) {
-        dustSound.collectHit('wild');
-        setCalloutText(`+${step.wildsLanded} Wild recolhido · Vidas repostas!`);
-      } else {
-        dustSound.collectDead();
-        setCalloutText(
-          step.respinsRemainingAfter > 0
-            ? `Sem captura · ${step.respinsRemainingAfter} ${step.respinsRemainingAfter === 1 ? 'vida restante' : 'vidas restantes'}`
-            : 'Fase de recolha concluída',
-        );
-      }
-
+      // Show current lives & totals while the 5 collect reels spin and land sequentially (~880ms)
       setBonusHud({
         mode: 'dead',
         phase: 'collect',
         spinCurrent: step.respinIndex + 1,
         spinTotal: session.collectSteps.length,
-        respinsLeft: step.respinsRemainingAfter,
-        livesResetFlash: step.resetTriggered,
-        collectedWilds: step.collectedWildsAfter,
-        collectedMult: step.collectedMultiplierAfter,
+        respinsLeft: prevLives,
+        livesResetFlash: false,
+        spentLifeIndex: null,
+        collectedWilds: prevWilds,
+        collectedMult: prevMult,
+        wildsPulseKey,
+        multPulseKey,
         totalWon: 0,
       });
 
-      await sleep(step.resetTriggered ? t.collectStep + t.collectResetPause : t.collectStep);
+      await spinCollectReelsTo(step.grid);
       if (!mountedRef.current) return shown;
+
+      // Identify every landed Wild / Multiplier cell on this respin
+      const landedHits: GridPosition[] = [];
+      for (let c = 0; c < step.grid.length; c++) {
+        for (let r = 0; r < (step.grid[c]?.length ?? 0); r++) {
+          if (step.grid[c][r]?.kind !== 'dead') {
+            landedHits.push({ col: c, row: r });
+          }
+        }
+      }
+
+      if (landedHits.length > 0) {
+        // 1) Dedicated highlight beat on all landed Wilds / Multipliers
+        setCollectHighlightCells(landedHits);
+        await sleep(t.collectHitHighlight);
+        if (!mountedRef.current) return shown;
+
+        // 2) Pulse HUD counters (Wilds & Multiplier) and visibly reset 3 bullets back to 3!
+        if (step.wildsLanded > 0) wildsPulseKey++;
+        if (step.multiplierAdded > 0) multPulseKey++;
+
+        const parts: string[] = [];
+        if (step.wildsLanded > 0) {
+          parts.push(`+${step.wildsLanded} ${step.wildsLanded === 1 ? 'Wild' : 'Wilds'}`);
+        }
+        if (step.multiplierAdded > 0) {
+          parts.push(`+${step.multiplierAdded}× Mult.`);
+        }
+        setCalloutText(`${parts.join(' · ')} · Vidas repostas (3/3)!`);
+
+        prevWilds = step.collectedWildsAfter;
+        prevMult = step.collectedMultiplierAfter;
+        prevLives = step.respinsRemainingAfter;
+
+        setBonusHud({
+          mode: 'dead',
+          phase: 'collect',
+          spinCurrent: step.respinIndex + 1,
+          spinTotal: session.collectSteps.length,
+          respinsLeft: prevLives,
+          livesResetFlash: true,
+          spentLifeIndex: null,
+          collectedWilds: prevWilds,
+          collectedMult: prevMult,
+          wildsPulseKey,
+          multPulseKey,
+          totalWon: 0,
+        });
+
+        await sleep(t.collectResetPause);
+        if (!mountedRef.current) return shown;
+        setCollectHighlightCells([]);
+      } else {
+        // Dead respin: visibly consume 1 life bullet (3 -> 2 -> 1 -> 0) and hold so player reads it
+        dustSound.collectDead();
+        const spentIdx = step.respinsRemainingAfter;
+        prevLives = step.respinsRemainingAfter;
+
+        setCalloutText(
+          step.respinsRemainingAfter > 0
+            ? `Sem captura · ${step.respinsRemainingAfter} ${step.respinsRemainingAfter === 1 ? 'vida restante' : 'vidas restantes'}`
+            : '0 vidas restantes · Recolha concluída!',
+        );
+
+        setBonusHud({
+          mode: 'dead',
+          phase: 'collect',
+          spinCurrent: step.respinIndex + 1,
+          spinTotal: session.collectSteps.length,
+          respinsLeft: prevLives,
+          livesResetFlash: false,
+          spentLifeIndex: spentIdx,
+          collectedWilds: prevWilds,
+          collectedMult: prevMult,
+          wildsPulseKey,
+          multPulseKey,
+          totalWon: 0,
+        });
+
+        await sleep(t.collectDeadPause);
+        if (!mountedRef.current) return shown;
+      }
     }
 
-    // Dramatic Transition Overlay: Phase 1 -> Phase 2 Showdown
+    // Brief dramatic hold on 0/3 lives before unveiling Phase 2 transition overlay
+    await sleep((turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).collectZeroHold);
+    if (!mountedRef.current) return shown;
+
+    // Dramatic Transition Overlay: Phase 1 -> Phase 2 Showdown (~2.2s auto or immediate click)
     setCalloutText('');
+    setCollectHighlightCells([]);
     dustSound.bonusIntro('dead');
     await waitGate({
       kind: 'showdown_intro',
       collectedWilds: session.collectedWilds,
       effectiveMultiplier: session.effectiveMultiplier,
       showdownSpins: session.showdownSpins.length,
+      autoMs: (turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).showdownTransitionAutoMs,
     });
     if (!mountedRef.current) return shown;
 
@@ -588,6 +854,7 @@ export function DustAndLeadView({
     // Phase 2: 3 Showdown Spins
     for (const spin of session.showdownSpins) {
       if (!mountedRef.current) return shown;
+      const t = turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal;
       setStickyWilds([]);
       setFreshStickyWilds([]);
       setBonusHud({
@@ -597,19 +864,58 @@ export function DustAndLeadView({
         spinTotal: MATH_CONFIG.deadShowdownSpins,
         collectedWilds: session.collectedWilds,
         collectedMult: spin.showdownMultiplier,
+        wildsPulseKey,
+        multPulseKey,
         totalWon: roundCoinAmount(shown - startShown),
       });
 
       await spinReelsTo(spin.baseGrid, false);
       if (!mountedRef.current) return shown;
 
+      // Visible staggered drop of collected Wilds onto the 5×5 Showdown grid
       if (spin.placedWilds.length > 0) {
-        setGrid(spin.resolvedGrid);
-        setStickyWilds([...spin.placedWilds]);
-        setFreshStickyWilds([...spin.placedWilds]);
-        dustSound.stickyWild(spin.spinIndex);
-        await sleep((turboRef.current ? TIMING.turbo : TIMING.normal).showdownWildDrop);
+        const totalWilds = spin.placedWilds.length;
+        const stepMs = Math.max(
+          22,
+          Math.min(t.showdownWildStagger, Math.floor(t.showdownWildMaxStaggerTotal / totalWilds)),
+        );
+        const placedSoFar: GridPosition[] = [];
+        setCalloutText(
+          `A posicionar ${totalWilds} ${totalWilds === 1 ? 'Wild' : 'Wilds'} · Mult. Global ${spin.showdownMultiplier}×`,
+        );
+
+        for (let i = 0; i < totalWilds; i++) {
+          if (!mountedRef.current) return shown;
+          const pos = spin.placedWilds[i];
+          placedSoFar.push(pos);
+          setStickyWilds([...placedSoFar]);
+          setFreshStickyWilds([pos]);
+          if (i % 2 === 0 || totalWilds <= 5) dustSound.stickyWild(i);
+          await sleep(stepMs);
+        }
+
         if (!mountedRef.current) return shown;
+        setGrid(spin.resolvedGrid);
+        setFreshStickyWilds([...spin.placedWilds]);
+        if (spin.showdownMultiplier > 1) {
+          multPulseKey++;
+          setBonusHud({
+            mode: 'dead',
+            phase: 'showdown',
+            spinCurrent: spin.spinIndex + 1,
+            spinTotal: MATH_CONFIG.deadShowdownSpins,
+            collectedWilds: session.collectedWilds,
+            collectedMult: spin.showdownMultiplier,
+            wildsPulseKey,
+            multPulseKey,
+            totalWon: roundCoinAmount(shown - startShown),
+          });
+        }
+        await sleep(t.showdownWildSettle);
+        if (!mountedRef.current) return shown;
+        setCalloutText('');
+      } else {
+        setGrid(spin.resolvedGrid);
       }
 
       const spinPaid = roundCoinAmount(spin.spinWin * coinBoost);
@@ -628,11 +934,14 @@ export function DustAndLeadView({
         spinTotal: MATH_CONFIG.deadShowdownSpins,
         collectedWilds: session.collectedWilds,
         collectedMult: spin.showdownMultiplier,
+        wildsPulseKey,
+        multPulseKey,
         totalWon: roundCoinAmount(shown - startShown),
       });
       if (!mountedRef.current) return shown;
       await celebrate(spinPaid, { isMaxWin: spin.cappedAtMaxWin });
-      await sleep((turboRef.current ? TIMING.turbo : TIMING.normal).betweenSpins);
+      // Clear reading breath (~1100ms normal) before next Showdown spin
+      await sleep((turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).showdownBetweenSpins);
     }
 
     return shown;
@@ -664,8 +973,10 @@ export function DustAndLeadView({
     setBusy(true);
     setWon(0);
     setCollectGrid(null);
+    setCollectHighlightCells([]);
     setStickyWilds([]);
     setFreshStickyWilds([]);
+    setActiveShowdownMult(0);
     setBonusHud(null);
     setActiveBg('base');
 
@@ -708,7 +1019,9 @@ export function DustAndLeadView({
         setCalloutText(
           `${full.baseSpin.scatterTrigger.count}× ${BONUS_MODES[full.bonus.kind].title}!`,
         );
-        await sleep(turboRef.current ? 320 : 650);
+        await sleep(
+          (turboRef.current ? CHOREOGRAPHY.turbo : CHOREOGRAPHY.normal).scatterTriggerHold,
+        );
         if (!mountedRef.current) return;
       }
 
@@ -753,11 +1066,13 @@ export function DustAndLeadView({
       // Return cleanly to base canyon
       setActiveBg('base');
       setCollectGrid(null);
+      setCollectHighlightCells([]);
       setStickyWilds([]);
       setFreshStickyWilds([]);
       setActiveDuels([]);
       setHitCells([]);
       setActiveLineWin(null);
+      setActiveShowdownMult(0);
       setVsSumBadges([]);
       setCalloutText('');
       setBonusHud(null);
@@ -807,6 +1122,11 @@ export function DustAndLeadView({
         return;
       }
       if (e.code !== 'Space') return;
+      if (countSkipRef.current) {
+        e.preventDefault();
+        if (!e.repeat) skipActiveCountUp();
+        return;
+      }
       const onSpinBtn = e.target instanceof Element && e.target.matches('[data-dl-spin]');
       if (e.target !== document.body && !onSpinBtn) return;
       e.preventDefault();
@@ -1126,7 +1446,11 @@ export function DustAndLeadView({
                       <i
                         key={i}
                         className={`dl-life-chamber${
-                          i < (bonusHud.respinsLeft ?? 0) ? ' dl-life-on' : ''
+                          i < (bonusHud.respinsLeft ?? 0)
+                            ? ' dl-life-on'
+                            : bonusHud.spentLifeIndex === i
+                              ? ' dl-life-spent'
+                              : ''
                         }`}
                       />
                     ))}
@@ -1134,11 +1458,23 @@ export function DustAndLeadView({
                 </span>
                 <span className="dl-hud-divider" />
                 <span className="dl-hud-pill">
-                  Wilds <strong>{bonusHud.collectedWilds ?? 0}/{MATH_CONFIG.deadCollectMaxWilds}</strong>
+                  Wilds{' '}
+                  <strong
+                    key={`cw-${bonusHud.wildsPulseKey ?? 0}`}
+                    className={bonusHud.wildsPulseKey ? 'dl-hud-pulse' : undefined}
+                  >
+                    {bonusHud.collectedWilds ?? 0}/{MATH_CONFIG.deadCollectMaxWilds}
+                  </strong>
                 </span>
                 <span className="dl-hud-divider" />
                 <span className="dl-hud-pill">
-                  Mult. <strong>{Math.max(1, bonusHud.collectedMult ?? 0)}×</strong>
+                  Mult.{' '}
+                  <strong
+                    key={`cm-${bonusHud.multPulseKey ?? 0}`}
+                    className={bonusHud.multPulseKey ? 'dl-hud-pulse' : undefined}
+                  >
+                    {Math.max(1, bonusHud.collectedMult ?? 0)}×
+                  </strong>
                 </span>
               </>
             ) : bonusHud.phase === 'showdown' ? (
@@ -1152,7 +1488,13 @@ export function DustAndLeadView({
                 </span>
                 <span className="dl-hud-divider" />
                 <span className="dl-hud-pill">
-                  Mult. Global <strong>{bonusHud.collectedMult ?? 1}×</strong>
+                  Mult. Global{' '}
+                  <strong
+                    key={`sm-${bonusHud.multPulseKey ?? 0}`}
+                    className={bonusHud.multPulseKey ? 'dl-hud-pulse' : undefined}
+                  >
+                    {bonusHud.collectedMult ?? 1}×
+                  </strong>
                 </span>
                 <span className="dl-hud-divider" />
                 <span className="dl-hud-pill">
@@ -1168,7 +1510,13 @@ export function DustAndLeadView({
                   <>
                     <span className="dl-hud-divider" />
                     <span className="dl-hud-pill">
-                      Wilds Fixos <strong>{bonusHud.stickyCount ?? 0}</strong>
+                      Wilds Fixos{' '}
+                      <strong
+                        key={`tw-${bonusHud.wildsPulseKey ?? 0}`}
+                        className={bonusHud.wildsPulseKey ? 'dl-hud-pulse' : undefined}
+                      >
+                        {bonusHud.stickyCount ?? 0}
+                      </strong>
                     </span>
                   </>
                 )}
@@ -1186,6 +1534,7 @@ export function DustAndLeadView({
             <Board
               grid={grid}
               collectGrid={collectGrid}
+              collectHighlightCells={collectHighlightCells}
               reelStates={reelStates}
               tensionReels={tensionReels}
               turbo={turbo}
@@ -1197,9 +1546,11 @@ export function DustAndLeadView({
               hitCells={hitCells}
               scatterCells={scatterCells}
               activeLineWin={activeLineWin}
+              showdownMultiplier={activeShowdownMult}
               calloutText={calloutText}
               vsSumBadges={vsSumBadges}
               shake={shake}
+              onStageTap={skipActiveCountUp}
             />
 
             {/* Bonus Intro / Dead Man's Hand Showdown Transition Overlay */}
@@ -1227,17 +1578,17 @@ export function DustAndLeadView({
                       <button
                         type="button"
                         onClick={confirmGate}
-                        className="dl-spin-btn mt-4 inline-flex h-10 items-center justify-center rounded-lg px-6 text-sm font-black"
+                        className="dl-spin-btn mt-4 inline-flex h-10 items-center justify-center rounded-lg px-7 text-sm font-black"
                       >
-                        Iniciar Bónus
+                        Começar
                       </button>
                     </>
                   ) : (
                     <>
                       <div className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-red-400">
-                        Dead Man&apos;s Hand · Fase 2
+                        Dead Man&apos;s Hand
                       </div>
-                      <h2 className="dl-gate-title mt-1">SHOWDOWN</h2>
+                      <h2 className="dl-gate-title mt-1">FASE 2 — SHOWDOWN</h2>
                       <div className="mt-3 grid grid-cols-2 gap-2">
                         <div className="rounded-lg border border-amber-500/35 bg-black/50 p-2.5">
                           <div className="text-[10px] uppercase tracking-wider text-[#b89f85]">
@@ -1267,6 +1618,12 @@ export function DustAndLeadView({
                       >
                         Iniciar Showdown
                       </button>
+                      <div className="dl-gate-progress-track" aria-hidden="true">
+                        <div
+                          className="dl-gate-progress-bar"
+                          style={{ animationDuration: `${gate.autoMs}ms` }}
+                        />
+                      </div>
                     </>
                   )}
                 </div>
